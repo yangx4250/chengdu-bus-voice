@@ -437,13 +437,16 @@
   #fabSpeak:active { transform: scale(.94); }
   #fabSpeak.hidden { display: none; }
 
+  /* toast 以前写死深底 + var(--text)，浅色模式下就是深字压深底，看不见。
+     现在走主题变量：浅色=浅底深字，深色=深底浅字，两套都清楚。 */
   #toast { position: fixed; left: 50%; top: 10px; transform: translateX(-50%) translateY(-6px);
-    background: rgba(22,31,50,.97); border: 1px solid var(--line); color: var(--text);
+    background: var(--card); border: 1px solid var(--line2); color: var(--text);
     padding: 8px 14px; border-radius: 999px; font-size: 13px; max-width: 86vw;
     text-align: center; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
-    z-index: 60; }
+    z-index: 60; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  #toast.err { border-color: var(--hot); color: var(--hot); }
+  /* 错误态用 --err（浅色下是深红 #b3261e），比 --hot 在浅底上更清楚 */
+  #toast.err { border-color: var(--err-strong); color: var(--err); font-weight: 600; }
 
   /* 车辆详情页 */
   .selbar { display: flex; align-items: center; gap: 10px; background: var(--card);
@@ -928,10 +931,11 @@
   <div id="dirs" class="chips"></div>
   <div id="chips" class="chips vertical"></div>
   <main id="list"><div class="empty">正在获取附近公交站…</div></main>
-
-
-  <div id="toast"></div>
 </div>
+
+<!-- toast 必须放在 body 顶层：#home 在详情页会被 hidden，
+     放里面的话详情页上永远看不到提示。 -->
+<div id="toast"></div>
 
 <div id="cityPicker" class="hidden">
   <div class="cityhead">
@@ -5496,7 +5500,7 @@
       setStatus("先选一个站点再盯站", true);
       return;
     }
-    stopWatch();
+    stopWatch(true);          // 静默清理旧状态，别和下面的「盯站中」抢 toast
     watch.on = true;
     watch.target = target;
     watch.lastSpoken = 0;
@@ -5528,13 +5532,21 @@
     renderStationFavRow();
   }
 
-  function stopWatch() {
+  /**
+   * 停止盯站。
+   *
+   * @param silent true 时不弹「已停止盯站」提示。
+   *   startWatch() 开头会先 stopWatch() 清理旧状态，如果它弹一次 toast，
+   *   紧接着「盯站中…」又弹一次，两条在 2.2 秒内互相覆盖 ——
+   *   用户看到的就是「点了盯站没反应」。所以重开时走静默清理。
+   */
+  function stopWatch(silent) {
     if (watch.timer) clearInterval(watch.timer);
     watch.timer = null;
     watch.on = false;
     watch.target = null;
     watch.lastUrgent = false;
-    setStatus("已停止盯站");
+    if (!silent) setStatus("已停止盯站");
     stopBackgroundWatch();
     repaintWatchState();   // 站名高亮、「📌 已盯站」按钮一起恢复
   }
@@ -6163,7 +6175,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.0.6";
+  var APP_FALLBACK_VERSION = "2.0.7";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {

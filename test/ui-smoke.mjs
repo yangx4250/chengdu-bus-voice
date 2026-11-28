@@ -5059,6 +5059,50 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 首次通知权限通过：自动预热盯站/下车常驻通知渠道（只一次）');
 }
 
+/* ---------------------- 点盯站必须只弹一条提示 */
+{
+  const fail = [];
+  const h = String(html);
+  /* stopWatch 要支持静默参数 */
+  const fn = (h.match(/function stopWatch\([^)]*\) \{[\s\S]{0,400}/) || [''])[0];
+  if (!/function stopWatch\(silent\)/.test(fn)) fail.push('stopWatch 没有 silent 参数');
+  if (!/if \(!silent\) setStatus/.test(fn)) fail.push('stopWatch 静默时仍会弹提示');
+  /* startWatch 开头必须静默清理，否则「已停止盯站」和「盯站中」抢 toast */
+  const sw = (h.match(/function startWatch\(target\) \{[\s\S]{0,300}/) || [''])[0];
+  if (!/stopWatch\(true\)/.test(sw)) {
+    fail.push('startWatch 重开时没静默清理（会连弹两条、看起来像没反应）');
+  }
+  /* 用户主动取消盯站仍要有提示 */
+  if (!/stopWatch\(\);\s*\n\s*setStatus\("已取消盯站"\)/.test(h)) {
+    fail.push('取消盯站没有提示');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（盯站提示）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 盯站提示通过：开启只弹「盯站中」，取消仍弹「已取消盯站」');
+}
+
+/* ---------------------- toast 必须跟随明暗主题 */
+{
+  const fail = [];
+  const rule = (String(html).match(/#toast \{[^}]*\}/) || [''])[0];
+  if (!rule) fail.push('找不到 #toast 样式');
+  /* 以前写死深底 rgba(22,31,50,.97)，浅色模式下深字压深底，看不见 */
+  if (/rgba\(22,\s*31,\s*50/.test(rule)) fail.push('toast 底色仍写死深色，浅色模式看不清');
+  if (!/background:\s*var\(--card\)/.test(rule)) fail.push('toast 底色没跟随主题变量');
+  if (!/color:\s*var\(--text\)/.test(rule)) fail.push('toast 文字没跟随主题变量');
+  const errRule = (String(html).match(/#toast\.err \{[^}]*\}/) || [''])[0];
+  if (!/color:\s*var\(--err\)/.test(errRule)) fail.push('toast 错误态没用 --err（浅底上对比度不够）');
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（toast 主题）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
+}
+
 /* ---------------------- 首次启动：用户许可协议弹窗 */
 {
   const fail = [];

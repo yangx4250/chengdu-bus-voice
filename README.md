@@ -56,7 +56,7 @@ $ cd-bus near --city 绵阳
 
 | 产物 | 说明 |
 |---|---|
-| **[APK（v2.0.6）](https://github.com/yangx4250/chengdu-bus-voice/releases/latest)** | Android 7.0+，约 742 KB，自签名；首次安装需允许「安装未知应用」 |
+| **[APK（v2.0.7）](https://github.com/yangx4250/chengdu-bus-voice/releases/latest)** | Android 7.0+，约 742 KB，自签名；首次安装需允许「安装未知应用」 |
 | [源码 zip](https://github.com/yangx4250/chengdu-bus-voice/archive/refs/heads/main.zip) | 含 App / CLI / 测试 / 构建脚本 |
 
 APK 签名指纹（后续版本可直接覆盖安装）：
@@ -491,6 +491,18 @@ WebView 加固：关掉 `AllowFileAccessFromFileURLs`/`AllowUniversalAccessFromF
 
 **装法**：把 APK 传到手机点开安装（首次会要求允许「安装未知应用」，给文件管理器/浏览器授权一次即可）。
 包名 `com.chengdu.bus`，用的本地自签名证书（debug keystore 在 `build/` 下，别用于正式分发）。
+
+### v2.0.7：toast 修复
+
+- **详情页看不到 toast**：`<div id="toast">` 原本放在 `#home` 容器内部，
+  切到详情页时 `#home` 被加 `hidden`，toast 跟着消失 —— 所以只有首页能弹。
+  现在移到 `body` 顶层，不受页面显隐影响。
+- **浅色模式 toast 看不清**：底色原来写死 `rgba(22,31,50,.97)` 深色，文字却是
+  `var(--text)`（浅色模式下是深色），深字压深底。改成 `var(--card)` + `var(--text)`
+  跟随主题；错误态用 `var(--err)`（浅色下深红，对比度 6.5:1）。
+- **点盯站像「没反应」**：`startWatch()` 开头调 `stopWatch()`，后者会弹「已停止盯站」，
+  紧接着「盯站中…」又弹一条，2.2 秒内互相覆盖。`stopWatch(silent)` 加静默参数，
+  重开时静默清理；用户主动取消仍弹「已取消盯站」。
 
 ### v2.0.6：首次启动的用户许可协议
 

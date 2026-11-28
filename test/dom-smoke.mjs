@@ -205,6 +205,17 @@ for (const e of entries) {
   }
 }
 
+/* toast 必须在 body 顶层：#home 在详情页会被 hidden，
+   放在里面的话详情页上永远看不到提示。 */
+{
+  const toast = doc.getElementById('toast');
+  if (!toast) fail.push('找不到 #toast');
+  else if (toast.parentElement !== doc.body) {
+    fail.push('toast 不在 body 顶层（父元素是 #' + (toast.parentElement && toast.parentElement.id) +
+      '），详情页会被一起隐藏');
+  }
+}
+
 /* 设置页：语音入口已移除；「关于 ›」那行显示真实版本，不能留「v—」 */
 {
   if (doc.getElementById('setVoice')) fail.push('设置页仍挂着「语音与播报」入口（#setVoice）');
