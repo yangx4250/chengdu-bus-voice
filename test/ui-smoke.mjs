@@ -722,14 +722,30 @@ try {
 
 await new Promise((r) => setTimeout(r, 600));
 
-/* 首次打开必须自动弹使用说明（未读状态下，1.5 秒后触发）。
-   这是真实路径，不是手动调 openGuideModal —— 之前 view.name 没初始化
-   导致条件恒为 false，弹窗永远不出现。 */
+/* 首次打开：先弹许可协议，同意后才轮到使用说明。
+   这里模拟真实路径：先点「我同意」，再等使用说明自动弹。 */
+{
+  /* 协议弹窗存在且必须先同意 */
+  const eula = document.getElementById('eulaModal');
+  if (!eula) {
+    console.error('✗ 首次打开缺少许可协议弹窗');
+    process.exit(1);
+  }
+  const agree = document.getElementById('eulaAgree');
+  if (!agree || typeof agree.onclick !== 'function') {
+    console.error('✗ 许可协议「我同意」按钮没绑定');
+    process.exit(1);
+  }
+  agree.onclick();   // 同意 → 记录已读，并触发使用说明
+  await new Promise((r) => setTimeout(r, 600));
+}
+
+/* 使用说明：同意协议后自动弹出（未读状态下） */
 {
   // 假 DOM 不解析 HTML 属性，不能靠 className 判断「是否隐藏」；
   // 直接等自动触发（脚本里是 1500ms）后检查内容是否被填进来。
   const gmBox = document.getElementById('guideModalList');
-  for (let i = 0; i < 40 && !String(gmBox.__rawHtml || '').includes('盯站'); i++) {
+  for (let i = 0; i < 60 && !String(gmBox.__rawHtml || '').includes('盯站'); i++) {
     await new Promise((r) => setTimeout(r, 100));
   }
   const gml = textOf(gmBox);
@@ -5041,6 +5057,37 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('首次授权后没有「只预热一次」的标记（会每次启动都弹通知）');
   }
   console.log('✓ 首次通知权限通过：自动预热盯站/下车常驻通知渠道（只一次）');
+}
+
+/* ---------------------- 首次启动：用户许可协议弹窗 */
+{
+  const fail = [];
+  const h = String(html);
+  if (!/id="eulaModal"/.test(h)) fail.push('缺少用户许可协议弹窗 #eulaModal');
+  if (!/id="eulaAgree"/.test(h) || !/id="eulaExit"/.test(h)) {
+    fail.push('协议弹窗缺少「我同意 / 退出」按钮');
+  }
+  if (!/cdbus\.eula\.seen/.test(h)) fail.push('没有记录协议已同意的标记');
+  /* 协议必须比使用说明更早 */
+  const eulaOpen = h.indexOf('openEulaModal()');
+  if (eulaOpen < 0) fail.push('没有 openEulaModal()');
+  if (!/if \(!eulaSeen\(\)\)/.test(h)) fail.push('启动时没有先判断协议是否已同意');
+  /* 退出按钮必须真的退出 App */
+  const exitFn = (h.match(/\$\("eulaExit"\)\.onclick = function \(\) \{[\s\S]{0,220}/) || [''])[0];
+  if (!/exitApp/.test(exitFn)) fail.push('点「退出」没有退出 App');
+  /* 返回键不能绕过协议 */
+  const back = (h.match(/function backHandler\(\)[\s\S]{0,400}/) || [''])[0];
+  if (!/eulaModal/.test(back)) fail.push('返回键能绕过许可协议弹窗');
+  /* 关于页数据来源要含掌上公交和月城公交 */
+  if (!/掌上公交/.test(h) || !/月城公交/.test(h)) {
+    fail.push('关于页数据来源没补全（需掌上公交 + 月城公交）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（许可协议）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 许可协议通过：首次启动强制同意、退出可关 App、返回键不绕过、数据来源已补全');
 }
 
 /* ---------------------- 搜索缓存必须按城市隔离

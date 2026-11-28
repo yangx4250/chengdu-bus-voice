@@ -624,6 +624,12 @@
   .guidemodal .gmprimary { background: var(--accent); color: #fff; border-color: var(--accent);
     font-weight: 600; }
   .guidemodal .gmghost { background: transparent; color: var(--muted); border-color: var(--line); }
+  /* 许可协议正文：可滚动，字号小一点，链接用主题色 */
+  .eulatext { max-height: 52vh; overflow-y: auto; font-size: var(--fs-sm);
+    line-height: 1.75; color: var(--text2); }
+  .eulatext p { margin: 0 0 10px; }
+  .eulatext p:last-child { margin-bottom: 0; }
+
 
   /* 说明条目：图标 + 标题 + 说明文字 */
   .gitem { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0;
@@ -808,6 +814,32 @@
 </script>
 </head>
 <body>
+
+<!-- 首次打开：用户许可协议（必须先同意才能用，点退出直接关 App） -->
+<div id="eulaModal" class="guidemodal hidden" style="z-index:90">
+  <div class="gmbox">
+    <div class="gmhead">
+      <div class="gmicon">📄</div>
+      <div class="gmtext">
+        <div class="gmtitle">欢迎使用公交来了</div>
+        <div class="gmsub">请阅读并同意以下条款后继续使用</div>
+      </div>
+    </div>
+    <div class="eulatext">
+      <p>本 App 用于查询四川全省公交班次与预计到达信息，并可选语音播报。</p>
+      <p><b>定位</b>：为显示附近站点，需要读取你的位置；位置只在本机使用，不上传服务器。</p>
+      <p><b>通知</b>：盯站和下车提醒需要发送通知，用于在后台/锁屏显示到站进度。</p>
+      <p><b>数据</b>：线路与到站数据来自车来了、掌上公交、月城公交等第三方公开接口，
+      到站时间为算法预测，仅供参考，不作为出行承诺。</p>
+      <p><b>本地存储</b>：收藏、盯站状态、设置项仅保存在你的手机上。</p>
+      <p>点击「我同意」表示你已阅读并接受上述条款。</p>
+    </div>
+    <div class="gmbtns">
+      <button id="eulaExit" class="gmghost">退出</button>
+      <button id="eulaAgree" class="gmprimary">我同意</button>
+    </div>
+  </div>
+</div>
 
 <!-- 首次打开：使用说明弹窗（只弹一次，点过「知道了」就不再弹） -->
 <div id="guideModal" class="guidemodal hidden">
@@ -1060,7 +1092,7 @@
         <div id="aboutBody" class="aboutrows">
           <div class="kv"><span>版本</span><span id="abVersion">—</span></div>
           <div class="kv"><span>运行环境</span><span id="abEnv">—</span></div>
-          <div class="kv"><span>数据来源</span><span>车来了（公交实时）· OpenStreetMap</span></div>
+          <div class="kv"><span>数据来源</span><span>车来了 · 掌上公交 · 月城公交（西昌）· OpenStreetMap</span></div>
           <div class="kv" style="border:none"><span>说明</span><span>到站时间为预测，仅供参考。</span></div>
         </div>
       </div>
@@ -2777,6 +2809,9 @@
   }
 
   function backHandler() {
+    /* 许可协议：只能点「我同意 / 退出」，返回键不许绕过 */
+    var em = $("eulaModal");
+    if (em && !/\bhidden\b/.test(em.className)) return true;
     /* 首次说明弹窗只能点「知道了 / 稍后再说」关：返回键和点空白都不生效 */
     var gm = $("guideModal");
     if (gm && !/\bhidden\b/.test(gm.className)) return true;
@@ -6128,7 +6163,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.0.5";
+  var APP_FALLBACK_VERSION = "2.0.6";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -6265,6 +6300,28 @@
         demo: "关于 · 版本 v2.0.0  ›" }
     ]}
   ];
+
+  /* ---------------------------------------------------------- 用户许可协议
+
+     首次启动必须先同意才能用（比使用说明更早）。
+     拒绝就直接关掉 App —— 和图中「退出 / 我同意」两颗按钮一致。 */
+  var EULA_SEEN_KEY = "cdbus.eula.seen";
+
+  function eulaSeen() {
+    try { return localStorage.getItem(EULA_SEEN_KEY) === "1"; } catch (e) { return false; }
+  }
+  function markEulaSeen() {
+    try { localStorage.setItem(EULA_SEEN_KEY, "1"); } catch (e) {}
+  }
+
+  function openEulaModal() {
+    var el = $("eulaModal");
+    if (el) el.classList.remove("hidden");
+  }
+  function closeEulaModal() {
+    var el = $("eulaModal");
+    if (el) el.classList.add("hidden");
+  }
 
   var GUIDE_SEEN_KEY = "cdbus.guide.seen";
 
@@ -7354,6 +7411,21 @@
     if (id === "setPageDiag") { renderHeartbeatInfo(); syncLockNotifySwitch(); }
   }
   /* 首次打开：进入首页后弹一次使用说明 */
+  $("eulaAgree").onclick = function () {
+    markEulaSeen();
+    closeEulaModal();
+    /* 同意后再决定要不要弹使用说明（没看过才弹） */
+    if (!guideSeen()) {
+      setTimeout(function () { if (!view.open) openGuideModal(); }, 400);
+    }
+  };
+  $("eulaExit").onclick = function () {
+    /* 不同意就不用：直接退出 App（不是只关弹窗） */
+    if (bridge && bridge.exitApp) {
+      try { bridge.exitApp(); return; } catch (e) {}
+    }
+    closeEulaModal();
+  };
   $("guideOk").onclick = function () { closeGuideModal(true); };
   $("guideLater").onclick = function () { closeGuideModal(false); };
   $("dnavpickCancel").onclick = function () { closeNavPick(); };
@@ -7366,7 +7438,10 @@
     if (bridge && bridge.updateCheck) updCheck(false);
   }, 6000);
 
-  if (!guideSeen()) {
+  /* 协议优先：没同意过就先弹协议，同意后再走使用说明那套 */
+  if (!eulaSeen()) {
+    setTimeout(function () { openEulaModal(); }, 600);
+  } else if (!guideSeen()) {
     setTimeout(function () {
       /* 只有仍在首页、且没有打开任何二级页时才弹 */
       if (!view.open) openGuideModal();

@@ -56,7 +56,7 @@ $ cd-bus near --city 绵阳
 
 | 产物 | 说明 |
 |---|---|
-| **[APK（v2.0.5）](https://github.com/yangx4250/chengdu-bus-voice/releases/latest)** | Android 7.0+，约 742 KB，自签名；首次安装需允许「安装未知应用」 |
+| **[APK（v2.0.6）](https://github.com/yangx4250/chengdu-bus-voice/releases/latest)** | Android 7.0+，约 742 KB，自签名；首次安装需允许「安装未知应用」 |
 | [源码 zip](https://github.com/yangx4250/chengdu-bus-voice/archive/refs/heads/main.zip) | 含 App / CLI / 测试 / 构建脚本 |
 
 APK 签名指纹（后续版本可直接覆盖安装）：
@@ -491,6 +491,14 @@ WebView 加固：关掉 `AllowFileAccessFromFileURLs`/`AllowUniversalAccessFromF
 
 **装法**：把 APK 传到手机点开安装（首次会要求允许「安装未知应用」，给文件管理器/浏览器授权一次即可）。
 包名 `com.chengdu.bus`，用的本地自签名证书（debug keystore 在 `build/` 下，别用于正式分发）。
+
+### v2.0.6：首次启动的用户许可协议
+
+- 首次启动先弹**用户许可协议**（比使用说明更早）：写明定位、通知、数据来源、本地存储四项，
+  正文可滚动。
+- 「我同意」记录 `cdbus.eula.seen` 后进入 App；「退出」直接调 `bridge.exitApp()` 关掉 App。
+  返回键被 `backHandler` 拦住，绕不过去。
+- 关于页数据来源补全为：车来了 · 掌上公交 · 月城公交（西昌）· OpenStreetMap。
 
 ### v2.0.2 ~ v2.0.5：小米锁屏通知与首次权限
 
