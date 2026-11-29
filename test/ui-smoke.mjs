@@ -5148,6 +5148,62 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
 }
 
+/* ---------------------- 上游临时故障必须重试（不是一次就放弃） */
+{
+  const fail = [];
+  const lib = readSafe('lib/chelaile.mjs');
+  const java = readSafe('app/src/com/chengdu/bus/ChelaileClient.java');
+  /* 旧写法 `err.status && err.status < 500` 会把字符串业务码（'01'）当成
+     1 < 500 → 立即抛出，一次都不重试，界面上就是「偶发失败」。 */
+  /* 剥掉注释再查，否则解释「为什么这么改」的注释本身会被误判 */
+  const libCode = lib.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  if (/err\.status && err\.status < 500/.test(libCode)) {
+    fail.push('lib 还在用 err.status < 500 判快速失败（字符串业务码会被当成数字 1）');
+  }
+  if (!/code !== 408 && code !== 429/.test(lib)) {
+    fail.push('lib 没把 408/429 排除出快速失败（限流最该重试）');
+  }
+  /* Java 侧也要有重试 */
+  if (!/RETRIES\s*=\s*2/.test(java)) fail.push('Java 客户端没有重试次数常量');
+  if (!/for \(int attempt = 0; attempt <= RETRIES/.test(java)) {
+    fail.push('Java 客户端 call() 没有重试循环');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（上游重试）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 上游重试通过：业务码/限流会退避重试，只有明确拒绝才快速失败');
+}
+
+/* ---------------------- 方向芯片突出选中方向 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 选中的方向：主题色底 + 描边 + 方向名加粗着色 */
+  const onRule = (h.match(/\.chip\.dirchip\.on \{[\s\S]{0,320}/) || [''])[0];
+  if (!/background:\s*var\(--accent-bg\)/.test(onRule)) {
+    fail.push('选中方向没有主题色底色（不够明显）');
+  }
+  if (!/border-color:\s*var\(--accent\)/.test(onRule)) {
+    fail.push('选中方向没有主题色描边');
+  }
+  const onName = (h.match(/\.chip\.dirchip\.on \.dirname \{[\s\S]{0,200}/) || [''])[0];
+  if (!/font-weight:\s*700/.test(onName) || !/color:\s*var\(--accent-soft\)/.test(onName)) {
+    fail.push('选中方向的方向名没有加粗着色');
+  }
+  /* 未选中的方向要弱化，形成对比 */
+  if (!/\.chip\.dirchip:not\(\.on\)[\s\S]{0,60}opacity:\s*\.?[0-6]/.test(h)) {
+    fail.push('未选中的方向没有弱化（对比不明显）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（方向芯片）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 方向芯片通过：选中方向实心强调，未选中弱化');
+}
+
 /* ---------------------- 末班车已过所选站 → 不在运营时段 */
 {
   const fail = [];

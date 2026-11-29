@@ -885,8 +885,38 @@ public final class ChelaileClient {
         return call(BASE, endpoint, extra);
     }
 
-    /** 支持自定义域名前缀（换乘规划在 /api/transfer/ 下）。 */
+    /** 网络/上游临时故障的重试次数（业务错误码也算，见下面的注释）。 */
+    private static final int RETRIES = 2;
+
+    /**
+     * 支持自定义域名前缀（换乘规划在 /api/transfer/ 下）。
+     *
+     * <p>带重试：车来了的业务错误码（status=01/02）实测是**上游临时故障**
+     * （常见于短时间请求过密被限流），隔几百毫秒再问多半就正常了。
+     * 以前这里一次就抛，导致界面上「偶发失败」，用户只能手动点刷新。</p>
+     */
     private JSONObject call(String base, String endpoint, LinkedHashMap<String, String> extra) throws Exception {
+        Exception last = null;
+        for (int attempt = 0; attempt <= RETRIES; attempt++) {
+            try {
+                return callOnce(base, endpoint, extra);
+            } catch (ApiException e) {
+                last = e;
+                /* 明确的「查无此项」不值得重试（业务上就是没有） */
+                String msg = e.getMessage() == null ? "" : e.getMessage();
+                if (msg.contains("无结果") || msg.contains("没有")) break;
+                if (attempt < RETRIES) {
+                    try { Thread.sleep(400L * (attempt + 1)); } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+        }
+        throw last == null ? new ApiException("接口请求失败") : last;
+    }
+
+    private JSONObject callOnce(String base, String endpoint, LinkedHashMap<String, String> extra) throws Exception {
         LinkedHashMap<String, String> params = new LinkedHashMap<>(BASE_PARAMS);
         params.put("cityId", cityId);
         params.put("localCityId", cityId);
