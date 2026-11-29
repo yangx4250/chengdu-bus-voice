@@ -736,11 +736,43 @@ await new Promise((r) => setTimeout(r, 600));
     console.error('✗ 许可协议「我同意」按钮没绑定');
     process.exit(1);
   }
-  agree.onclick();   // 同意 → 记录已读，并触发使用说明
+  agree.onclick();   // 同意 → 记录已读，然后先弹字号选择
   await new Promise((r) => setTimeout(r, 600));
 }
 
-/* 使用说明：同意协议后自动弹出（未读状态下） */
+/* 字号选择：同意后先弹它（没选过时），选完才轮到使用说明 */
+{
+  const listBox = document.getElementById('fontPickList');
+  for (let i = 0; i < 30 && !String(listBox.__rawHtml || '').includes('fontopt'); i++) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const fl = textOf(listBox);
+  if (!/标准/.test(fl)) {
+    console.error('✗ 同意条款后没有弹出字号选择窗口');
+    process.exit(1);
+  }
+  /* 点一档 + 确认，让它记住并继续走后面的流程 */
+  const rows = findByClass(listBox, 'fontopt');
+  if (!rows.length) {
+    console.error('✗ 字号选择窗口没有渲染选项');
+    process.exit(1);
+  }
+  rows[2].onclick && rows[2].onclick();
+  await new Promise((r) => setTimeout(r, 100));
+  const okBtn = document.getElementById('fontPickOk');
+  if (!okBtn || typeof okBtn.onclick !== 'function') {
+    console.error('✗ 字号选择窗口的确认按钮没绑定');
+    process.exit(1);
+  }
+  okBtn.onclick();
+  await new Promise((r) => setTimeout(r, 700));
+  if (typeof storage.get('cdbus.fontPicked') === 'undefined') {
+    console.error('✗ 字号选择没有被记住（下次启动会再弹）');
+    process.exit(1);
+  }
+}
+
+/* 使用说明：字号选完后自动弹出（未读状态下） */
 {
   // 假 DOM 不解析 HTML 属性，不能靠 className 判断「是否隐藏」；
   // 直接等自动触发（脚本里是 1500ms）后检查内容是否被填进来。
@@ -974,7 +1006,8 @@ if (!/还有 \d+ 站/.test(favsHtml)) failures.push('收藏卡没有拉到实时
 /* v1.0.29：站点收藏卡不再显示「xx路 还有 N 站」——只有线路收藏卡才显示到站 */
 {
   const allFavCards = findByClass(document.getElementById('favs'), 'fav');
-  const stationFav = allFavCards.find((c) => /站点收藏|这一站/.test(textOf(c)));
+  /* 站点收藏卡有专属 class（stationfav），不再靠文案猜 */
+  const stationFav = allFavCards.find((c) => String(c.className || '').includes('stationfav'));
   if (stationFav && /还有 \d+ 站/.test(textOf(stationFav))) {
     failures.push('站点收藏卡还在显示「xx路 还有 N 站」：' + textOf(stationFav).slice(0, 80));
   }
@@ -1019,8 +1052,15 @@ if (!/\.searchgo\s*\{[^}]*width:\s*46px/.test(html)) {
 if (/查询并播报|自动播报开关|「当前位置」|id="near"/.test(html)) failures.push('使用说明里还在讲已删除的功能');
 if (/点击车辆看沿途各站/.test(html)) failures.push('使用说明里还在讲已合并的「车辆页」');
 const guideAll = (html.match(/var GUIDE_FULL = \[([\s\S]*?)\n  \];/) || ['', ''])[1];
-for (const need of ['🔍', '🔄', '三列', '方向', '锁屏通知', '字体大小', '盯站', '下车提醒', '导航', '同站其他']) {
+/* 覆盖当前真实入口：搜索、刷新、站点卡片、方向、站名条、到站表、
+   锁屏通知、字体大小、盯站、下车提醒、导航、同站其它、字号首启选择 */
+for (const need of ['🔍', '刷新', '站点卡片', '方向', '站名条', '到站表', '锁屏',
+  '字体大小', '盯站', '下车提醒', '导航', '同站其它', '米数', '已过']) {
   if (guideAll.indexOf(need) < 0) failures.push('使用说明缺少「' + need + '」相关说明');
+}
+/* 已删除的功能不能再出现在说明里 */
+for (const gone of ['右侧的铃铛', '右下角喇叭', '点车辆', '车辆页']) {
+  if (guideAll.indexOf(gone) >= 0) failures.push('使用说明里还在讲已删除的功能：' + gone);
 }
 const fullLen = (html.match(/var GUIDE_FULL = \[([\s\S]*?)\n  \];/) || [])[1] || '';
 const secCount = (fullLen.match(/\{ title:/g) || []).length;
@@ -1283,12 +1323,13 @@ if (!stationChips.length) {
     if (!textOf(nearestChips[0]).includes('花园公交站')) {
       stage2.push('线路页最近站标错了：' + textOf(nearestChips[0]).slice(0, 60));
     }
-    // 徽标只写「最近」（距离太长时显示 5 位数米数没有意义）
-    if (!/最近/.test(textOf(nearestChips[0]))) {
-      stage2.push('线路页最近站没有「最近」徽标');
+    /* 用户要求取消「最近」文字徽标：改为靠站名字体变绿 + 圆点变绿来区分。
+       这里断言的是「没有徽标文字」，并确认 nearest class 仍在（样式挂得上）。 */
+    if (/最近/.test(textOf(nearestChips[0]))) {
+      stage2.push('线路页最近站还画着「最近」徽标（已要求取消）');
     }
     if (/\d+m/.test(textOf(nearestChips[0]))) {
-      stage2.push('线路页徽标不该显示米数：' + textOf(nearestChips[0]).slice(0, 60));
+      stage2.push('线路页站名不该带米数：' + textOf(nearestChips[0]).slice(0, 60));
     }
   }
 }
@@ -1533,7 +1574,7 @@ const favCardsAll = findByClass(document.getElementById('favs'), 'fav');
   }
 }
 const hasClass2 = (el, cls) => String((el && el.className) || '').split(/\s+/).includes(cls);
-const stationCard = favCardsAll.find((c) => /站点收藏|这一站/.test(textOf(c)));
+const stationCard = favCardsAll.find((c) => String(c.className || '').includes('stationfav'));
 if (!stationCard) {
   stage2.push('没有渲染站点收藏卡片');
 } else {
@@ -3919,19 +3960,23 @@ const stage20 = [];
     stage20.push('renderLineView 里写死了 scroll: true，自动刷新也会被拽回最近站');
   }
   const viewBody = (html.match(/function renderLineView\(opts\) \{([\s\S]*?)\n  \}/) || [])[1] || '';
-  if (!/renderLineStations\(\{\s*scroll:\s*Boolean\(opts && opts\.scroll\)\s*\}\)/.test(viewBody)) {
+  if (!/renderLineStations\(\{[\s\S]{0,200}scroll:\s*Boolean\(opts && opts\.scroll\)/.test(viewBody)) {
     stage20.push('renderLineView 没有把 opts.scroll 传给 renderLineStations');
   }
 
-  /* 2) 自动刷新路径必须不滚 */
-  if (/\(!auto\) \|\| view\.scrollOnLoad/.test(html) === false) {
-    stage20.push('loadMatrix 里没有「自动刷新不滚、手动才滚」的判定');
+  /* 2) 自动刷新 + 手动刷新都保持视野，只有首次进页/切方向才对齐 */
+  if (!/\(!auto && !keepView\) \|\| view\.scrollOnLoad/.test(html)) {
+    stage20.push('loadMatrix 里没有「自动/手动刷新都保持视野」的判定');
+  }
+  if (!/loadMatrix\(\{\s*keepView:\s*true\s*\}\)/.test(html)) {
+    stage20.push('手动刷新按钮没有传 keepView（顶栏站名和站名条会跳）');
   }
   /* 3) 30 秒车辆刷新必须显式 scroll:false */
   const busesIdx = html.indexOf('async function refreshLineBuses');
   const busesSeg = busesIdx >= 0 ? html.slice(busesIdx, busesIdx + 1600) : '';
-  if (!/renderLineStations\(\{\s*scroll:\s*false\s*\}\)/.test(busesSeg)) {
-    stage20.push('车辆位置刷新（30 秒定时）仍会拽回最近站，应为 scroll:false');
+  /* 现在 30 秒刷新走 busesOnly（只挪 🚌、完全不重建芯片），比 scroll:false 更彻底 */
+  if (!/renderLineStations\(\{\s*busesOnly:\s*true\s*\}\)/.test(busesSeg)) {
+    stage20.push('车辆位置刷新（30 秒定时）没有走 busesOnly（会拽回最近站）');
   }
   /* 4) 点站名不滚 */
   if (/点站名[\s\S]{0,200}renderLineView\(\)/.test(html)) {
@@ -5101,6 +5146,364 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     process.exit(1);
   }
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
+}
+
+/* ---------------------- 末班车已过所选站 → 不在运营时段 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 空状态必须区分「暂时没车」和「已收班」 */
+  const emptySeg = (h.match(/if \(!data \|\| !data\.buses\.length\) \{[\s\S]{0,700}/) || [''])[0];
+  if (!/pastLastTime\(lvEmpty\.firstTime, lvEmpty\.lastTime\)/.test(emptySeg)) {
+    fail.push('没有在途车辆时没判断这个方向是否已过末班');
+  }
+  if (!/endedText\(lvEmpty\.firstTime, lvEmpty\.lastTime\)/.test(emptySeg)) {
+    fail.push('收班时没有显示「不在运营时段」');
+  }
+  if (!/这条线暂时没有在途车辆/.test(emptySeg)) {
+    fail.push('没保留「暂时没有在途车辆」的正常提示');
+  }
+  /* 分支顺序：先判收班，再退回普通提示 */
+  if (emptySeg.indexOf('endedText') > emptySeg.indexOf('这条线暂时没有在途车辆')) {
+    fail.push('收班判断排在普通提示之后，等于不生效');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（收班提示）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 收班提示通过：末班已过所选站时显示「不在运营时段」');
+}
+
+/* ---------------------- 同意条款后弹字号选择 */
+{
+  const fail = [];
+  const h = String(html);
+  if (!/id="fontPickModal"/.test(h)) fail.push('没有字号选择弹窗');
+  if (!/id="fontPickList"/.test(h)) fail.push('字号选择弹窗没有选项列表');
+  if (!/id="fontPickOk"/.test(h)) fail.push('字号选择弹窗没有确认按钮');
+  if (!/function openFontPickModal\(/.test(h)) fail.push('没有 openFontPickModal()');
+  /* 同意 → 先字号（没选过），选完才使用说明 */
+  const agreeFn = (h.match(/\$\("eulaAgree"\)\.onclick = function \(\) \{[\s\S]{0,700}/) || [''])[0];
+  if (!/openFontPickModal\(\)/.test(agreeFn)) fail.push('同意后没有弹字号选择');
+  if (!/fontPicked\(\)/.test(agreeFn)) fail.push('同意后没判断「是否已选过字号」');
+  const okFn = (h.match(/\$\("fontPickOk"\)\.onclick = function \(\) \{[\s\S]{0,700}/) || [''])[0];
+  if (!/markFontPicked\(\)/.test(okFn)) fail.push('确认字号后没有记住（下次启动还会弹）');
+  if (!/openGuideModal\(\)/.test(okFn)) fail.push('确认字号后没有继续弹使用说明');
+  /* 点选项只做预览，必须用待选值，不能直接落盘 */
+  if (!/fontPickPending/.test(h)) fail.push('没有记录待确认的字号（确认时会读回旧值）');
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（首启字号）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 首启字号通过：同意条款后弹字号选择，记住后不再弹');
+}
+
+/* ---------------------- 站点收藏按方向区分 + 首页显示方向 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 站点收藏的唯一性必须带上 lineId（方向），否则同一站的反方向会互相覆盖 */
+  const sameFavFn = (h.match(/function sameFav\(a, b\)[\s\S]{0,600}/) || [''])[0];
+  const stationBranch = (sameFavFn.match(/favType\(a\) === "station"\) \{[\s\S]{0,300}/) || [''])[0];
+  if (!/String\(a\.lineId \|\| ""\) === String\(b\.lineId \|\| ""\)/.test(stationBranch)) {
+    fail.push('站点收藏没按方向区分（同站不同方向会互相覆盖）');
+  }
+  /* 收藏按钮的「已收藏」状态也要带方向 */
+  const favBtn = (h.match(/function makeStationFavBtn\(target\)[\s\S]{0,900}/) || [''])[0];
+  if (!/String\(f\.lineId \|\| ""\) === favLineId/.test(favBtn)) {
+    fail.push('收藏按钮没按方向判断已收藏状态');
+  }
+  /* 首页收藏卡要显示「往哪个方向」 */
+  const cardFn = (h.match(/function renderStationFavCard\(fav, row\)[\s\S]{0,900}/) || [''])[0];
+  if (!/往 " \+ fav\.toward/.test(cardFn)) {
+    fail.push('站点收藏卡没有显示方向（往 XX）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（收藏方向）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 收藏方向通过：同站不同方向分开收藏，首页显示往哪个方向');
+}
+
+/* ---------------------- 到站表显示米数（车来了 distanceToWaitStn） */
+{
+  const fail = [];
+  const h = String(html);
+  const cl = readSafe('app/src/com/chengdu/bus/ChelaileClient.java');
+  /* 数据层：matrix 的逐站切片必须带 distanceMeters，否则前端拿不到米数 */
+  const sliceSeg = (cl.match(/JSONObject slice = new JSONObject\(\);[\s\S]{0,600}/) || [''])[0];
+  if (!/slice\.put\("distanceMeters"/.test(sliceSeg)) {
+    fail.push('matrix 切片没带 distanceMeters（到站表拿不到米数）');
+  }
+  /* 前端：格式化函数存在 */
+  if (!/function fmtDistance\(/.test(h)) fail.push('没有 fmtDistance()');
+  /* 近距离优先显示米数 */
+  if (!/distM <= 500/.test(h)) fail.push('没有「500 米内优先显示米数」的判定');
+  if (!/else if \(distM !== null && distM <= 500\) when = fmtDistance\(distM\)/.test(h)) {
+    fail.push('米数没有接进 status 文案');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（到站米数）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 到站米数通过：matrix 透传距离，500 米内显示米数');
+}
+
+/* ---------------------- 「已到站」到点转「已过」 */
+{
+  const fail = [];
+  const h = String(html);
+  if (!/ARRIVED_HOLD_MS\s*=\s*30 \* 1000/.test(h)) {
+    fail.push('没有「已到站」停留上限常量');
+  }
+  if (!/function arrivedExpired\(/.test(h)) fail.push('没有 arrivedExpired()');
+  /* 停留超时后必须真的按「已过」渲染，而不是只算了个标志 */
+  if (!/var leftAlready = Number\(station\.order\) === Number\(bus\.order\) && busOrderExpired/.test(h)) {
+    fail.push('没有把超时的当站视为已驶离');
+  }
+  if (!/var passed = basePassed \|\| leftAlready/.test(h)) {
+    fail.push('超时状态没有并入 passed（界面不会变「已过」）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（已到站停留）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 已到站停留通过：车到站超 30 秒转「已过」，不再等到下一站');
+}
+
+/* ---------------------- 自动刷新时标题站名不跳 */
+{
+  const fail = [];
+  const h = String(html);
+  /* loadMatrix 对齐当前站时，必须优先保留用户选中的站，
+     否则每次刷新都会被 view.fromOrder（进页那一站）拉回去，标题站名来回跳。 */
+  const lm = (h.match(/async function loadMatrix\(options\)[\s\S]{0,2600}/) || [''])[0];
+  const seg = lm.slice(lm.indexOf('var curStation = null'), lm.indexOf('state.station = curStation') + 30);
+  if (!/state\.station\)/.test(seg)) {
+    fail.push('loadMatrix 没有优先保留 state.station（标题站名会跳回进页那一站）');
+  }
+  /* 保留分支必须在 fromOrder 兜底之前 */
+  const iKeep = seg.indexOf('state.station)');
+  const iFrom = seg.indexOf('view.fromOrder');
+  if (iKeep < 0 || (iFrom >= 0 && iKeep > iFrom)) {
+    fail.push('保留用户选中站的判断排在 view.fromOrder 之后，等于没生效');
+  }
+  /* 点站名要把当前站写进 view，matrix 才会按新站查 */
+  if (!/view\.fromOrder = station\.order/.test(h)) fail.push('点站名没有同步 view.fromOrder');
+  /* 进新线路要清掉上一条线的残留站 */
+  if (!/state\.lineView = null;[\s\S]{0,300}state\.station = null/.test(h)) {
+    fail.push('openDetail 没有清空残留的 state.station（会选错站）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（标题站名固定）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 标题站名通过：自动刷新保留用户选中的站，不跳回进页那一站');
+}
+
+/* ---------------------- 自动刷新只挪 🚌 + 🚌 车头朝右 */
+{
+  const fail = [];
+  const h = String(html);
+  /* ① 自动刷新不能重建站名条芯片，否则选中站和滚动位置会跳 */
+  if (!/function updateBusMarksOnly\(/.test(h)) fail.push('没有 updateBusMarksOnly（只更新 🚌）');
+  const onlyFn = (h.match(/function updateBusMarksOnly\(box\)[\s\S]{0,1800}/) || [''])[0];
+  if (/box\.innerHTML\s*=/.test(onlyFn)) fail.push('updateBusMarksOnly 还在重建 DOM（会跳动）');
+  /* 不能依赖 querySelector：测试桩与部分老 WebView 没有这个 API */
+  if (/chip\.querySelector\(/.test(onlyFn)) fail.push('updateBusMarksOnly 用了 querySelector（兼容性差）');
+  /* 30 秒车辆刷新与自动 matrix 都必须走 busesOnly */
+  const busesIdx = h.indexOf('async function refreshLineBuses');
+  const busesSeg = busesIdx >= 0 ? h.slice(busesIdx, busesIdx + 1600) : '';
+  if (!/renderLineStations\(\{\s*busesOnly:\s*true\s*\}\)/.test(busesSeg)) {
+    fail.push('车辆刷新没走 busesOnly');
+  }
+  if (!/busesOnly:\s*\(auto \|\| keepView\) && !view\.scrollOnLoad/.test(h)) {
+    fail.push('loadMatrix 自动/手动刷新没走 busesOnly');
+  }
+  /* 芯片要能按站序定位 */
+  if (!/setAttribute\("data-order"/.test(h)) fail.push('芯片没有 data-order，无法按站更新 🚌');
+
+  /* ② 🚌 车头朝右（emoji 原朝左，需 scaleX(-1) 镜像） */
+  const onebus = (h.match(/\.chip \.busmark \.onebus \{[\s\S]{0,160}/) || [''])[0];
+  if (!/scaleX\(-1\)/.test(onebus)) fail.push('🚌 没有镜像（车头仍朝左）');
+  const pulse = (h.match(/@keyframes busPulse \{[\s\S]{0,200}/) || [''])[0];
+  if (!/scaleX\(-1\)/.test(pulse)) fail.push('脉冲动画覆盖了镜像（车头会翻回左边）');
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（自动刷新/车头方向）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 自动刷新通过：只挪 🚌 不重建站名条；🚌 车头朝右');
+}
+
+/* ---------------------- 节拍线贯穿 + 🚌 在圆点上方 + 15 秒切两站之间 */
+{
+  const fail = [];
+  const h = String(html);
+  /* ① 连线宽度必须带上站间距，否则站与站之间断开 */
+  if (!/width:\s*calc\(100% \+ var\(--beat-gap\)\)/.test(h)) {
+    fail.push('节拍连线没算上站间距（线会在站与站之间断开）');
+  }
+  const vRule = (h.match(/\.chips\.vertical \{[^}]*\}/) || [''])[0].replace(/\s+/g, ' ');
+  if (!/--beat-gap:\s*14px/.test(vRule) || !/gap:\s*var\(--beat-gap\)/.test(vRule)) {
+    fail.push('--beat-gap 与 gap 不一致（连线会断开）');
+  }
+  /* ② 🚌 必须在圆点上方，且都在芯片内部（不能用负偏移 ——
+       横向滚动容器 overflow-x:auto 会把纵轴强制成 auto，负偏移会被裁掉）。
+       做法：圆点下移到 18px，🚌 放 top:0，文字 padding-top:30px。 */
+  if (!/--beat-top:\s*18px/.test(h)) fail.push('圆点位置没给 🚌 留出上方空间');
+  /* 基础定位必须挂在 .chip 上（不是 .chip.hasbus）：
+     只有 hasbus-between 的芯片否则拿不到 absolute，🚌 会掉进文档流跑到站名下面。 */
+  const baseMark = (h.match(/\.chip \.busmark \{[\s\S]{0,300}/) || [''])[0];
+  if (!/position:\s*absolute/.test(baseMark)) {
+    fail.push('🚌 基础定位没挂在 .chip 上（hasbus-between 会掉进文档流）');
+  }
+  if (!/top:\s*0;/.test(baseMark)) fail.push('🚌 没画在芯片顶部（圆点上方）');
+  if (/-\s*17px/.test(h)) fail.push('🚌 又用负偏移定位了（纵向会被滚动容器裁掉）');
+  if (!/padding-top:\s*30px/.test(h)) fail.push('站名文字没给圆点+🚌 留出空间');
+  /* ③ 15 秒判定不能依赖 distanceMeters/etaSeconds
+        （那是到终点站的值，会让 between 永远不成立） */
+  /* ③ 「两站之间」必须由真实 order 变化驱动，不能掐秒也无法靠 distance/eta
+        （那两个是到终点站的值）。检查 updateBusBetween 存在且比较 order。 */
+  const updFn = (h.match(/function updateBusBetween\(buses\)[\s\S]{0,900}/) || [''])[0];
+  if (!updFn) fail.push('没有 updateBusBetween（无法判断车是否换站）');
+  else {
+    const code = updFn.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    /* 🚌 位置改为跟「下方到站表显示已过」一致 */
+    if (!/isBusStationPassed\(/.test(code)) {
+      fail.push('updateBusBetween 没按「已过」判定（应与下方到站表一致）');
+    }
+    if (/distanceMeters|etaSeconds/.test(code)) {
+      fail.push('updateBusBetween 用了 distanceMeters/etaSeconds（那是到终点站的值，判断不准）');
+    }
+  }
+  /* 旧的 15 秒掐秒方案必须彻底移除 */
+  if (/BUS_LEAVE_MS|busSlotOf|busDwellAt/.test(h)) {
+    fail.push('还残留 15 秒停留计时的旧实现');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（节拍线/车辆位置）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 节拍线通过：连线贯穿、🚌 在圆点上方、15 秒后移到两站之间');
+}
+
+/* ---------------------- 站名字体四色（最近/选中/盯站/下车提醒） */
+{
+  const fail = [];
+  const h = String(html);
+  const color = (sel) => {
+    const m = h.match(new RegExp('\\.chips\\.vertical \\.chip\\.' + sel +
+      ' \\.cname \\{([^}]*)\\}'));
+    return m ? m[1] : '';
+  };
+  const near = color('nearest');
+  const on = color('on');
+  const watched = color('watched');
+  const alighting = color('alighting');
+  if (!/color:\s*var\(--ok\)/.test(near)) fail.push('最近站的站名不是绿色');
+  if (!/color:\s*var\(--accent\)/.test(on)) fail.push('选中站的站名不是蓝色');
+  if (!/color:\s*var\(--err\)/.test(watched)) fail.push('盯站中的站名不是红色');
+  if (!/color:\s*var\(--warn\)/.test(alighting)) fail.push('下车提醒的站名不是橙色');
+  /* 下车提醒站要在渲染时打上 alighting class */
+  if (!/classes \+= " alighting"/.test(h)) fail.push('站名条没有标记下车提醒的目的站');
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（站名字体四色）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 站名字体四色通过：最近绿 / 选中蓝 / 盯站红 / 下车提醒橙');
+}
+
+/* ---------------------- 站名条节拍点 + 车辆到站 15 秒后移到两站之间 */
+{
+  const fail = [];
+  const h = String(html);
+  /* ① 节拍点与连线：每个芯片顶部一个圆点，与下一站之间一条连线 */
+  if (!/\.chips\.vertical \.chip::before[\s\S]{0,200}border-radius:\s*50%/.test(h)) {
+    fail.push('站名条没有节拍点（chip::before 圆点）');
+  }
+  if (!/\.chips\.vertical \.chip::after[\s\S]{0,260}height:\s*1px/.test(h)) {
+    fail.push('站名条没有站与站之间的连线（chip::after）');
+  }
+  if (!/chip:last-child::after\s*\{\s*display:\s*none/.test(h)) {
+    fail.push('最后一站没有去掉多余连线');
+  }
+  /* ② 车辆换站（order 变大）后画在两站之间 */
+  if (!/function updateBusBetween\(/.test(h)) fail.push('没有 updateBusBetween()');
+  if (!/hasbus-between/.test(h)) fail.push('没有 hasbus-between 样式（两站之间的车辆）');
+  /* ③ 不再掐秒：旧的 15 秒计时与 5 秒重绘都该移除 */
+  if (/BUS_LEAVE_MS|busSlotOf|busDwellAt|startBusSlotTimer/.test(h)) {
+    fail.push('还残留 15 秒掐秒的旧实现');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（站名条节拍点/车辆位置）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 站名条通过：节拍点+连线、车辆换站后移到两站之间');
+}
+
+/* ---------------------- 10 分钟节点阈值放宽到 630 */
+{
+  const fail = [];
+  const h = String(html);
+  const ws = readSafe('app/src/com/chengdu/bus/WatchService.java');
+  /* 数据层已 +15 秒，阈值必须同步放宽，否则原始 600~630 秒会被跳过 */
+  if (!/etaF > 0 && etaF <= 630 && !watchMarks\.ten/.test(h)) {
+    fail.push('前端 10 分钟节点阈值没放宽到 630');
+  }
+  if (!/eta > 0 && eta <= 630 && !spoke10m/.test(ws)) {
+    fail.push('原生 10 分钟节点阈值没放宽到 630');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（10 分钟阈值）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 10 分钟阈值通过：放宽到 630 秒，抵消 15 秒偏移不漏节点');
+}
+
+/* ---------------------- 到站数据整体延后 15 秒（数据层） */
+{
+  const fail = [];
+  const cl = readSafe('app/src/com/chengdu/bus/ChelaileClient.java');
+  const mg = readSafe('app/src/com/chengdu/bus/MyGolbsClient.java');
+  const libCl = readSafe('lib/chelaile.mjs');
+  const libMg = readSafe('lib/mygolbs.mjs');
+  /* 两个数据源都要有常量 + helper */
+  for (const [name, src] of [['ChelaileClient', cl], ['MyGolbsClient', mg]]) {
+    if (!/ETA_LATE_SEC = 15/.test(src)) fail.push(name + ' 没有 15 秒延时常量');
+    if (!/lateEta\(/.test(src)) fail.push(name + ' 没有 lateEta() 偏移');
+  }
+  /* 只给正数加：0/负数保持语义，否则「已到站」会变回「还有 15 秒」 */
+  const helper = (cl.match(/private static int lateEta\(int eta\) \{[\s\S]{0,120}/) || [''])[0];
+  if (!/eta > 0 \? eta \+ ETA_LATE_SEC : eta/.test(helper)) {
+    fail.push('lateEta 没有只给正数加偏移');
+  }
+  /* 产出点必须调用 lateEta（而不是直接透传原始值） */
+  if (!/int eta = lateEta\(travel\.optInt/.test(cl)) fail.push('车来了到站表没走 lateEta');
+  if (!/lateEta\(state\.optInt/.test(cl)) fail.push('车来了 nearby/lines 没走 lateEta');
+  if (!/lateEta\(parseEta\(nearText\)\)/.test(mg)) fail.push('掌上公交 nearby 没走 lateEta');
+  if (!/lateEta\(etaMin \* 60\)/.test(mg)) fail.push('掌上公交到站表没走 lateEta');
+  /* CLI 侧同步 */
+  if (!/ETA_LATE_SEC = 15/.test(libCl)) fail.push('lib/chelaile.mjs 没同步 15 秒');
+  if (!/lateEta\(travel\.travelTime\)/.test(libCl)) fail.push('lib/chelaile.mjs 到站表没走 lateEta');
+  if (!/ETA_LATE_SEC = 15/.test(libMg)) fail.push('lib/mygolbs.mjs 没同步 15 秒');
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（ETA 延时）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ ETA 延时通过：车来了/掌上公交数据层统一 +15 秒，只延时正数');
 }
 
 /* ---------------------- 首次启动：用户许可协议弹窗 */

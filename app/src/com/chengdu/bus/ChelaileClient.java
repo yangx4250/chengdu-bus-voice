@@ -522,6 +522,23 @@ public final class ChelaileClient {
     }
 
     /** 指定线路 + 站点的实时到站。 */
+    /**
+     * 到站时间整体延后 15 秒。
+     *
+     * <p>车来了/掌上公交给的 ETA 实测偏早 10~30 秒（车其实还没到，界面已经显示
+     * 「即将进站」）。这里在**数据层**统一加 15 秒，所有消费方（站点卡、到站表、
+     * 盯站播报、语音）都自动一致，不用在十几处文案里各改一遍。</p>
+     *
+     * <p>只给**正数** ETA 加偏移：{@code eta <= 0} 表示已经到站/无预测，
+     * 加了会把「已到站」变成「还有 15 秒」，反而错。</p>
+     */
+    static final int ETA_LATE_SEC = 15;
+
+    /** ETA 加偏移（正数才加，0 和负数原样保留语义）。 */
+    private static int lateEta(int eta) {
+        return eta > 0 ? eta + ETA_LATE_SEC : eta;
+    }
+
     public JSONArray arrivals(String lineId, JSONObject station) throws Exception {
         int order = station.getInt("order");
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
@@ -572,7 +589,7 @@ public final class ChelaileClient {
             item.put("order", busOrder);
             item.put("stationsAway", Math.max(0, order - busOrder));
             item.put("distanceMeters", Math.round(distance));
-            int eta = travel.optInt("travelTime", -1);
+            int eta = lateEta(travel.optInt("travelTime", -1));
             item.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
             item.put("arrivalAt", travel.has("arrivalTime") ? travel.optLong("arrivalTime") : JSONObject.NULL);
             list.add(item);
@@ -650,7 +667,7 @@ public final class ChelaileClient {
                 item.put("preArrivalTime", entry.optString("preArrivalTime", ""));
                 item.put("toward", line == null ? "" : line.optString("endSn"));
                 item.put("stationsAway", stationsAway);
-                int eta = state.optInt("travelTime", -1);
+                int eta = lateEta(state.optInt("travelTime", -1));
                 item.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
                 item.put("arrived", stationsAway == 0);
                 arrivals.put(item);
@@ -776,6 +793,10 @@ public final class ChelaileClient {
                 slice.put("name", station.getString("name"));
                 slice.put("etaSeconds", bus.optInt("etaSeconds", -1));
                 slice.put("arrivalAt", bus.opt("arrivalAt"));
+                /* 车到**这一站**还有多少米（车来了的 distanceToWaitStn）。
+                   以前只在 arrivals 里带出去、没进逐站矩阵，所以到站表拿不到米数。
+                   车已经驶过本站时该值是负的，前端据此判断「已过」。 */
+                slice.put("distanceMeters", bus.optInt("distanceMeters", -1));
                 times.get(key).put(station.getInt("order"), slice);
             }
         }

@@ -359,7 +359,7 @@ public final class WatchService extends Service {
             updateNotification(detail.isEmpty() ? "等待车辆" : detail);
 
             /* 播报规则（v9.26 重置）：**只有四个节点，各播一次，绝不重复**
-                 ① 10 分钟：0 < eta <= 600
+                 ① 10 分钟：0 < eta <= 630
                  ② 5 分钟 ：0 < eta <= 300
                  ③ 2 站   ：0 < away <= 2
                  ④ 已到站 ：away == 0 或 eta == 0
@@ -393,7 +393,9 @@ public final class WatchService extends Service {
                     finishAndStop(4 * 1000);   // 留 4 秒让语音播完再停
                 }
             } else {
-                if (eta > 0 && eta <= 600 && !spoke10m) {
+                /* 上限 630：数据层已加 15 秒偏移，阈值同步放宽，
+                   原始 600~630 秒这一段也能进 10 分钟节点。 */
+                if (eta > 0 && eta <= 630 && !spoke10m) {
                     spoke10m = true;
                     announce(etaWords(eta));
                 }
