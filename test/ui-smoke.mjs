@@ -5156,6 +5156,44 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
 }
 
+/* ---------------------- 倒计时数字放在刷新图标中心 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 数字必须是刷新按钮的子元素（放在按钮里才能压在图标空心处） */
+  const btnStart = h.indexOf('id="refreshHome"');
+  const btnEnd = h.indexOf('</button>', btnStart);
+  const btnHtml = btnStart < 0 ? '' : h.slice(btnStart, btnEnd);
+  if (!/id="refreshNote"/.test(btnHtml)) {
+    fail.push('倒计时不在刷新按钮内部（放不到图标中心）');
+  }
+  /* 按钮要能作为绝对定位容器 */
+  if (!/#refreshHome\.edgebtn \{\s*position:\s*relative/.test(h)) {
+    fail.push('#refreshHome 没有 position: relative，数字无法居中');
+  }
+  const rule = (h.match(/\.homehead \.refreshnote \{[\s\S]{0,500}?\}/) || [''])[0];
+  if (!rule) {
+    fail.push('找不到倒计时样式');
+  } else {
+    if (!/position:\s*absolute/.test(rule) || !/inset:\s*0/.test(rule)) {
+      fail.push('倒计时没有铺满按钮');
+    }
+    if (!/align-items:\s*center/.test(rule) || !/justify-content:\s*center/.test(rule)) {
+      fail.push('数字没有在图标中心居中');
+    }
+  }
+  /* 图标要放大，否则圆心放不下两位数字 */
+  if (!/#refreshHome \.btn-icon \{\s*width:\s*32px;\s*height:\s*32px/.test(h)) {
+    fail.push('刷新图标没有放大（圆心放不下数字）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（倒计时居中）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 倒计时居中通过：数字压在刷新图标圆心，图标已放大');
+}
+
 /* ---------------------- 更新时可选下载源（Gitee / GitHub） */
 {
   const fail = [];

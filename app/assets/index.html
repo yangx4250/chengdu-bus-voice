@@ -497,9 +497,27 @@
   #refreshHome.edgebtn { order: 0; }
 
   /* 倒计时数字：按钮正下方，11px 灰字，不挡点击 */
-  .homehead .refreshnote { flex: 0 0 auto; margin: 1px 0 0;
-    font-size: 10px; line-height: 1; color: var(--muted);
-    white-space: nowrap; pointer-events: none; }
+  /* 倒计时数字直接压在刷新图标的圆环空心处。
+     图标本身是个圆（圆形箭头），把数字放圆心最省地方，
+     也不用再额外占一行高度。
+     做法：图标从 24px 放大到 32px（圆心空洞相应变大，放得下两位数字），
+     数字用绝对定位铺满按钮并居中。 */
+  #refreshHome.edgebtn { position: relative; }
+  #refreshHome .btn-icon { width: 32px; height: 32px; }
+  .homehead .refreshnote {
+    position: absolute; inset: 0;
+    /* 通用 .refreshnote 规则里有 margin-left:auto —— 绝对定位下配合
+       left/right:0 会把数字推到右边，必须归零才真正居中 */
+    margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    /* 图标是固定 32px，所以数字也用固定字号，避免大字号时撑出圆环 */
+    font-size: 10px;
+    line-height: 1; color: var(--text2);
+    white-space: nowrap; pointer-events: none;
+    font-variant-numeric: tabular-nums;   /* 数字等宽，跳动时不晃 */
+  }
+  /* 没有倒计时（不在首页/已暂停）时什么都不显示 */
+  .homehead .refreshnote:empty { display: none; }
 
   /* 状态行也要跟顶栏一样抵消 body 的内边距，否则它比顶栏窄、
      居中轴差了几个像素，看起来和标题对不齐。 */
@@ -1058,8 +1076,9 @@
           <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M17.65 6.35A8 8 0 1 0 19.73 15h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
           </svg>
+          <!-- 倒计时数字放在刷新图标（圆形箭头）的空心里 -->
+          <span id="refreshNote" class="refreshnote"></span>
         </button>
-        <span id="refreshNote" class="refreshnote"></span>
       </div>
     </div>
     <!-- 第二行：定位状态 + 城市 -->
@@ -6727,7 +6746,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.7";
+  var APP_FALLBACK_VERSION = "2.1.9";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
