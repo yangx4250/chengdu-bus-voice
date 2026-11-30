@@ -816,6 +816,10 @@ public final class ChelaileClient {
                     .put("loopLen", station.optInt("loopLen", 0)));
         }
         int terminusOrder = allStations.getJSONObject(allStations.length() - 1).getInt("order");
+        /* 环线：首末站是同一站，车到「终点」会继续绕回去，不能剔除。
+           只看首个站点的 loop 标记即可（同一个站表，标记一致）。 */
+        boolean isLoopLine = allStations.length() > 0
+                && allStations.getJSONObject(0).optBoolean("loop", false);
         int queriedFrom = targets.get(0).getInt("order");
         int queriedTo = targets.get(targets.size() - 1).getInt("order");
 
@@ -830,6 +834,13 @@ public final class ChelaileClient {
 
         JSONArray busesOut = new JSONArray();
         for (JSONObject meta : busList) {
+            int busOrderPre = meta.optInt("order");
+            /* 车已经开到终点站（或越过）就结束运营，不再算「在途车辆」。
+               不剔除的话，到终点后这辆车会一直挂在车辆列表和站名条上，
+               界面长时间不消失，看着像卡住了。
+               环线例外：绕回去还会再开，保留。 */
+            if (!isLoopLine && busOrderPre >= terminusOrder) continue;
+
             JSONObject item = new JSONObject(meta.toString());
             int busOrder = meta.optInt("order");
             JSONArray slices = new JSONArray();

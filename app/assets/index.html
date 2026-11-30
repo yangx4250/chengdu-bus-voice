@@ -143,8 +143,9 @@
   /* 线路页的方向 chip：第一行方向，第二行该方向的首末班 */
   .chip.dirchip { flex-direction: column; align-items: flex-start; gap: 1px;
     border-radius: 12px; padding: 7px 12px; }
-  .chip.dirchip .dirname { font-size: 13px; line-height: 1.25; }
-  .chip.dirchip .dirtime { font-size: 11px; line-height: 1.3; color: var(--muted); }
+  /* 方向芯片的字号也要跟随「字体大小」，否则调大字号后这两行纹丝不动 */
+  .chip.dirchip .dirname { font-size: var(--fs-sm); line-height: 1.25; }
+  .chip.dirchip .dirtime { font-size: calc(var(--fs-sm) * 0.85); line-height: 1.3; color: var(--muted); }
   /* 方向芯片要一眼看出「现在看的是哪个方向」：
      未选中的整块变淡，选中的换主题色底 + 加粗描边 + 方向名加粗着色。
      只用 1px 边框区分太弱，竖排站名那一屏很难注意到。 */
@@ -309,11 +310,18 @@
     /* 顶部的圆点占位由各状态规则给（基础 18px / 有车 34px），
        这里只写左右和底部，不用简写，否则会盖掉后面的 padding-top。 */
     padding-left: 7px; padding-right: 7px; padding-bottom: 10px; padding-top: 30px;
-    height: 150px;
+    /* 高度跟着字号一起缩放：写死 150px 时，调到特大/超大后竖排站名会超出芯片、
+       压到下面的导航行上。 */
+    /* 基础高度从 150px 收到 120px：竖排站名最多 6~7 个字，120px 够用，
+       再高只是留白，却把下方的「同站其它 / 到站表」顶到屏幕外。 */
+    height: calc(120px * var(--font-scale));
     /* 不能再 overflow:hidden —— 🚌 画在圆点上方（负偏移），
        设置裁剪会把它切掉，连线跨到下一站也会被切。 */
     overflow: visible;
-    line-height: 1.15; letter-spacing: 1px; font-size: 13px;
+    line-height: 1.15; letter-spacing: 1px;
+    /* 站名字号必须跟着「字体大小」走：写死 13px 时，把字号调到特大/超大
+       这一排站名是唯一不变的地方，看起来像没生效。 */
+    font-size: var(--fs-sm);
     position: relative; }
   /* 竖排时徽标不能横在字中间：挪到顶部，独立一行小字。
      去掉气泡后不需要再为它留 18px 内边距，稍微留一点避免和圆点叠。 */
@@ -417,6 +425,27 @@
      必须显式覆盖成纵向、宽度拉满、不居中。 */
   .homehead { display: flex; flex-direction: column; gap: 6px;
     width: 100%; align-items: stretch; }
+
+  /* ---------------------------------------------------------- 首页吸顶区
+     标题栏 + 搜索 + 去哪儿/地铁入口 一起钉在顶部，滚动站点列表时不动。
+     踩过的坑：#home 里还有 #favs/#watchcard/#selbar/#dirs/#chips 等块，
+     如果逐个 sticky，各自的 top 值要手工累加（高度会随字号变），
+     一旦算错就会互相压住。所以统一包进 #homeTop，只让它一个 sticky。
+     负边距抵掉 body 的左右 padding，背景铺满整宽，滚动时不会露出缝隙。 */
+  #homeTop { position: sticky; top: 0; z-index: 18;
+    background: var(--bg);
+    margin: 0 calc(-1 * var(--pad));
+    padding: 0 var(--pad) 2px;
+    border-bottom: 1px solid var(--line); }
+
+  /* 压紧吸顶区内部间距：原来这一块约 286px，压掉约 80px 给下面的站点卡。
+     只动纵向间距，不改字号和点击区域高度，避免误触。 */
+  #homeTop header { margin-bottom: 6px; }
+  #homeTop .card { padding: 10px 12px; margin-bottom: 6px; }
+  #homeTop input { padding: 9px 16px; }
+  #homeTop .selbar { padding: 7px 12px; margin-bottom: 6px; }
+  #homeTop .selbar button { padding: 6px 12px; }
+  #homeTop .homehead { gap: 4px; }
 
   /* 顶栏：flex，只有三个参与布局的元素（设置 / 标题 / 刷新）。
      踩过的坑，别再改回去：
@@ -536,11 +565,17 @@
   #status { display: none; }
 
   /* 顶部浮动提示：替代原来右下角那行小字 */
-  #fabSpeak { position: fixed; left: 18px; bottom: 26px; width: 58px; height: 58px;
+  /* 播报按钮：可任意拖动。
+     位置用 left/top（不是 bottom），拖动时 JS 直接改这两个值；
+     用户拖到哪就记在哪，下次进来还在原处（存 localStorage）。
+     默认位置由 JS 在首次显示时给（左下角），避免写死 bottom 与拖拽互相打架。 */
+  #fabSpeak { position: fixed; left: 18px; top: 60vh; width: 58px; height: 58px;
     border-radius: 50%; background: var(--accent); color: #fff; font-size: 24px;
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 6px 18px rgba(79,140,255,.45); z-index: 45; }
-  #fabSpeak:active { transform: scale(.94); }
+    box-shadow: 0 6px 18px rgba(79,140,255,.45); z-index: 45;
+    touch-action: none; user-select: none; cursor: grab; }
+  #fabSpeak.dragging { transform: scale(1.06); cursor: grabbing;
+    box-shadow: 0 10px 24px rgba(79,140,255,.6); }
   #fabSpeak.hidden { display: none; }
 
   /* toast 以前写死深底 + var(--text)，浅色模式下就是深字压深底，看不见。
@@ -637,18 +672,20 @@
 
   /* 详情页：「同站其他」及其以上全部吸顶不动，只有它下面的发车预测 + 到站表滚动。
      #dtop 用 sticky 钉在顶部，本身不内部滚动（否则车牌会跟着滚走）。 */
+  /* 吸顶区纵向压缩：这一块 + 站名条很占高度，把「同站其它」以下的内容挤下去了。
+     只压纵向间距与内边距，字号和按钮高度不动（避免误触、也保持可读性）。 */
   #dtop { position: sticky; top: 0; z-index: 20; background: var(--bg);
-    margin: 0 -14px; padding: 2px 14px 8px;
+    margin: 0 -14px; padding: 0 14px 4px;
     border-bottom: 1px solid var(--line); }
-  .detail-head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .detail-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
   .detail-head .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .detail-head .dh-actions { display: flex; gap: 8px; }
-  .detail-head button { padding: 8px 12px; font-size: var(--fs-sm); line-height: 1.2; }
+  .detail-head button { padding: 6px 12px; font-size: var(--fs-sm); line-height: 1.2; }
   .detail-head .titles { min-width: 0; }
   .detail-head .titles div:first-child { font-size: var(--fs-lg); font-weight: 700;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .detail-head .titles div:last-child { font-size: var(--fs-sm); color: var(--muted);
-    margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* 更新弹窗里的进度条与按钮排 */
   .updmodalbar { height: 6px; background: var(--card2); border-radius: 999px;
@@ -698,7 +735,7 @@
     border-radius: 999px; padding: 2px 7px; line-height: 1.5; white-space: nowrap; }
 
   /* 导航按钮条：调起手机里已装的地图 App 导航到选中站点 */
-  .navrow { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+  .navrow { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
   .navrow .navlabel { flex: 0 0 auto; font-size: var(--fs-sm); color: var(--muted);
     white-space: nowrap; }
   .navrow .navbtns { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
@@ -881,7 +918,8 @@
   .chip { white-space: normal; word-break: break-word; }
   .chips.vertical { flex-wrap: nowrap; }
   .chips.vertical .chip { white-space: nowrap; word-break: normal;
-    height: auto; min-height: 8rem; max-height: none; }
+    /* 小屏也要跟字号缩放，否则调大字号后站名还是会溢出 / 被压扁 */
+    height: auto; min-height: calc(8rem * var(--font-scale)); max-height: none; }
 
   .fav { min-width: clamp(150px, 44vw, 200px); padding: 12px 44px 12px var(--pad); }
   .fav .fl { font-size: var(--fs); }
@@ -891,7 +929,7 @@
   .watchcard .wc-sub { font-size: var(--fs-sm); }
 
   #dtop { margin: 0 calc(-1 * var(--pad)); padding: 2px var(--pad) 6px; }
-  #dtop #ddirs, #dtop #dbuses { margin-bottom: 8px; }
+  #dtop #ddirs, #dtop #dbuses { margin-bottom: 5px; }
   #depbar { margin: 0 2px 8px; }
   #deptext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .srow .spk { flex: 0 0 auto; }
@@ -993,6 +1031,9 @@
 <div id="fabSpeak" class="hidden">🔊</div>
 
 <div id="home">
+  <!-- 吸顶区：标题栏 + 搜索 + 去哪儿/地铁入口。
+       放在同一个容器里才能整体 sticky，滚动站点列表时这几块一直留在顶部。 -->
+  <div id="homeTop">
   <header class="homehead">
     <!-- 第一行：设置贴左、标题居中、刷新贴右。
          用 flex：两侧按钮固定同宽 44px + 对称边距，中间 h1 占满并居中，
@@ -1047,6 +1088,7 @@
     <span class="seltext">🚇 地铁 / 有轨电车 · 站点查询（静态）</span>
     <button id="openMetro">查看</button>
   </div>
+  </div><!-- /#homeTop -->
 
   <div id="favs"></div>
   <div id="watchcard"></div>
@@ -3322,6 +3364,9 @@
       return Number(a.order) - Number(b.order);
     });
     var terminus = sorted[sorted.length - 1];
+    var termOrder = Number(terminus.order);
+    /* 环线不做终点剔除：首末站是同一站，车「到终点」会继续绕回去 */
+    var isLoop = Boolean(terminus.loop) || Boolean((lv.stations[0] || {}).loop);
     var buses = await rpc("arrivals", { lineId: lv.lineId, station: terminus });
     return (buses || []).map(function (b) {
       return {
@@ -3332,7 +3377,13 @@
         distanceMeters: Number(b.distanceMeters),
         etaSeconds: b.etaSeconds === null || b.etaSeconds === undefined ? null : Number(b.etaSeconds)
       };
-    }).filter(function (b) { return isFinite(b.order) && b.order > 0; });
+    }).filter(function (b) {
+      if (!isFinite(b.order) || b.order <= 0) return false;
+      /* 已到终点站的车不再挂 🚌：否则车跑完全程后图标还钉在末端不动，
+         看起来像「半天不消失」。环线除外（会绕回来）。 */
+      if (!isLoop && isFinite(termOrder) && b.order >= termOrder) return false;
+      return true;
+    });
   }
 
   /* 拉一次并重画（失败静默：车辆位置是锦上添花，不能因此挡住线路页） */
@@ -4113,6 +4164,17 @@
       var buses = (data.buses || []).slice().sort(function (a, b) {
         return Number(a.order) - Number(b.order);
       });
+      /* 兜底：已到终点站的车不再显示。
+         数据层已经剔过一遍，这里再挡一次 —— 万一上游给的 order 恰好等于
+         终点站序、或后端版本还没更新，界面也不会把「跑完全程的车」继续挂在
+         车辆列表和站名条上（用户看到的就是「半天不消失」）。
+         环线不算终点（绕回去还会再开）。 */
+      var staList = data.stations || [];
+      var isLoop = staList.length > 0 && Boolean(staList[0].loop);
+      if (!isLoop && staList.length) {
+        var termOrder = Number(staList[staList.length - 1].order);
+        buses = buses.filter(function (b) { return Number(b.order) < termOrder; });
+      }
       view.buses = buses;
 
       // 离我（打开的那站）最近的那辆
@@ -4869,7 +4931,11 @@
     var scrollNearest = Boolean(options && options.nearest);
     var data = view.data;
     var list = $("dlist");
-    if (!data || !data.buses.length) {
+    /* 注意：判空要看 view.buses（已按「到终点站就不再算在途」过滤过），
+       不能只看 data.buses —— 否则过滤后视图为空、data 却非空，
+       下面 ordered[view.index] 会拿到 undefined 直接抛异常。 */
+    var viewBusesEmpty = !view.buses || !view.buses.length;
+    if (!data || !data.buses.length || viewBusesEmpty) {
       /* 没有在途车辆时要说清是「暂时没车」还是「已经收班」。
          这个方向自己的末班时间都过了（末班车已经开过所选站），
          就该明说「不在运营时段」，而不是让人以为等一会儿就有车。 */
@@ -6647,7 +6713,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.1";
+  var APP_FALLBACK_VERSION = "2.1.5";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -6889,9 +6955,9 @@
     { id: "xs", name: "特小", scale: 0.85 },
     { id: "sm", name: "小", scale: 0.92 },
     { id: "md", name: "标准", scale: 1 },
-    { id: "lg", name: "大", scale: 1.12 },
-    { id: "xl", name: "特大", scale: 1.25 },
-    { id: "xxl", name: "超大", scale: 1.4 }
+    { id: "lg", name: "大", scale: 1.2 },
+    { id: "xl", name: "特大", scale: 1.4 },
+    { id: "xxl", name: "超大", scale: 1.6 }
   ];
   var FONT_KEY = "cdbus.fontScale";
   var DEFAULT_FONT_SCALE = 1;
@@ -8249,7 +8315,89 @@
     speak(text, true);
   }
 
-  $("fabSpeak").onclick = function () { speakCurrentStation(); };
+  /* -------------------------------------------------- 播报按钮：可拖动
+     用 pointer 事件统一处理鼠标/触摸；移动超过 6px 才算拖动，
+     否则当点击（防止想拖却触发播报，或者轻微抖动就播）。
+     拖动结果存 localStorage，下次进来还在用户放的位置。 */
+  (function initFabDrag() {
+    var fab = $("fabSpeak");
+    if (!fab) return;
+    var KEY_X = "cdbus.fab.x", KEY_Y = "cdbus.fab.y";
+    var dragging = false, moved = false;
+    var startX = 0, startY = 0, originL = 0, originT = 0;
+
+    function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+    /* 恢复上次位置；没有记录就放在左下角 */
+    function restore() {
+      var w = window.innerWidth || 360, h = window.innerHeight || 640;
+      var size = fab.offsetWidth || 58;
+      var x, y;
+      try {
+        x = parseFloat(localStorage.getItem(KEY_X));
+        y = parseFloat(localStorage.getItem(KEY_Y));
+      } catch (e) {}
+      if (!isFinite(x) || !isFinite(y)) {
+        x = 18;
+        y = h - size - 26;          /* 默认左下角（原来的 bottom:26px） */
+      }
+      fab.style.left = clamp(x, 4, w - size - 4) + "px";
+      fab.style.top = clamp(y, 4, h - size - 4) + "px";
+    }
+    restore();
+
+    function save() {
+      try {
+        localStorage.setItem(KEY_X, String(parseFloat(fab.style.left) || 0));
+        localStorage.setItem(KEY_Y, String(parseFloat(fab.style.top) || 0));
+      } catch (e) {}
+    }
+
+    fab.addEventListener("pointerdown", function (ev) {
+      dragging = true; moved = false;
+      startX = ev.clientX; startY = ev.clientY;
+      originL = parseFloat(fab.style.left) || 0;
+      originT = parseFloat(fab.style.top) || 0;
+      fab.classList.add("dragging");
+      if (fab.setPointerCapture && ev.pointerId !== undefined) {
+        try { fab.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
+    });
+
+    fab.addEventListener("pointermove", function (ev) {
+      if (!dragging) return;
+      var dx = ev.clientX - startX, dy = ev.clientY - startY;
+      if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;  /* 抖动不算拖 */
+      moved = true;
+      var size = fab.offsetWidth || 58;
+      var w = window.innerWidth || 360, h = window.innerHeight || 640;
+      fab.style.left = clamp(originL + dx, 4, w - size - 4) + "px";
+      fab.style.top = clamp(originT + dy, 4, h - size - 4) + "px";
+    });
+
+    function endDrag(ev) {
+      if (!dragging) return;
+      dragging = false;
+      fab.classList.remove("dragging");
+      if (moved) save();      /* 拖过才保存，纯点击不动位置 */
+    }
+    fab.addEventListener("pointerup", endDrag);
+    fab.addEventListener("pointercancel", endDrag);
+
+    /* 点击播报：拖过就不算点击（避免拖完手一松就念） */
+    fab.onclick = function () {
+      if (moved) { moved = false; return; }
+      speakCurrentStation();
+    };
+
+    /* 转屏/窗口尺寸变化后，保证按钮仍在屏幕内 */
+    window.addEventListener("resize", function () {
+      var size = fab.offsetWidth || 58;
+      var w = window.innerWidth || 360, h = window.innerHeight || 640;
+      fab.style.left = clamp(parseFloat(fab.style.left) || 0, 4, w - size - 4) + "px";
+      fab.style.top = clamp(parseFloat(fab.style.top) || 0, 4, h - size - 4) + "px";
+    });
+  })();
 
   function exitSearchView() {
     searching = false;

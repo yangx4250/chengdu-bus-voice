@@ -356,8 +356,9 @@ const bridge = {
             { order: 9, name: '友爱公交站', stationId: '028-3', lat: 30.6, lng: 103.9 },
           ],
           buses: [
-            { busId: 'p36a', plate: '42001', order: 9, stationsAway: 0, stationsToEnd: 0, passedSelected: false,
-              times: [{ order: 9, passed: false, etaSeconds: 0, arrivalAt: Date.now() }] },
+            /* 车放在 order 7（还没到终点 order 9）：到终点的车已被剔除，不能当在途 */
+            { busId: 'p36a', plate: '42001', order: 7, stationsAway: 2, stationsToEnd: 2, passedSelected: false,
+              times: [{ order: 7, passed: false, etaSeconds: 90, arrivalAt: Date.now() + 90000 }] },
             { busId: 'p36b', plate: '42002', order: 3, stationsAway: 6, stationsToEnd: 6, passedSelected: false,
               times: [{ order: 9, passed: false, etaSeconds: 900, arrivalAt: Date.now() + 900000 }] },
           ],
@@ -1346,9 +1347,9 @@ if (!stationChips.length) {
     const marks = findByClass(lchips, 'busmark');
     if (!marks.length) stage2.push('有车的站没有 🚌 图标');
     const texts = withBus.map((c) => textOf(c));
-    // 桩里两辆车分别在 order 9（友爱公交站）和 order 3（招呼站）
-    if (!texts.some((t) => t.includes('友爱公交站'))) {
-      stage2.push('🚌 没挂在 order 9 的友爱公交站上：' + texts.join(' | ').slice(0, 120));
+    // 桩里两辆车分别在 order 7（招呼站）和 order 3（招呼站）
+    if (!texts.some((t) => t.includes('招呼站'))) {
+      stage2.push('🚌 没挂到有车的站上：' + texts.join(' | ').slice(0, 120));
     }
     if (!texts.some((t) => t.includes('招呼站'))) {
       stage2.push('🚌 没挂在 order 3 的招呼站上：' + texts.join(' | ').slice(0, 120));
@@ -3065,12 +3066,12 @@ const fontText = textOf(document.getElementById('fontList'));
 for (const name of ['特小', '小', '标准', '大', '特大', '超大']) {
   if (!fontText.includes(name)) stage9.push('字体页面缺少档位：' + name);
 }
-if (!fontText.includes('125%')) stage9.push('选项没有显示百分比：' + fontText.slice(0, 200));
+if (!fontText.includes('140%')) stage9.push('选项没有显示百分比：' + fontText.slice(0, 200));
 
 // 默认应是标准 100%
 if (Math.abs(fontScaleOf() - 1) > 0.01) stage9.push('默认字号系数不是 1，实际 ' + fontScaleOf());
 
-// 点「特大」→ 系数 1.25、写入 localStorage
+// 点「特大」→ 系数 1.4、写入 localStorage
 const fontRows = findByClass(document.getElementById('fontList'), 'fontopt');
 if (fontRows.length !== 6) stage9.push('字号选项数量不是 6，实际 ' + fontRows.length);
 else {
@@ -3080,11 +3081,11 @@ else {
   else {
     xlRow.onclick();
     await new Promise((r) => setTimeout(r, 200));
-    if (Math.abs(fontScaleOf() - 1.25) > 0.01) {
-      stage9.push('点「特大」后系数应为 1.25，实际 ' + fontScaleOf());
+    if (Math.abs(fontScaleOf() - 1.4) > 0.01) {
+      stage9.push('点「特大」后系数应为 1.4，实际 ' + fontScaleOf());
     }
     const stored = localStorage.getItem('cdbus.fontScale');
-    if (stored !== '1.25') stage9.push('字号没有写进 localStorage，实际 ' + stored);
+    if (stored !== '1.4') stage9.push('字号没有写进 localStorage，实际 ' + stored);
     // 注意：className 里 "fontopt" 本身就含子串 "on"，必须按空格分词比较
     const onRows = findByClass(document.getElementById('fontList'), 'fontopt')
       .filter((el) => String(el.className || '').split(/\s+/).includes('on'));
@@ -3097,14 +3098,14 @@ else {
 document.getElementById('fontBack').onclick();
 await new Promise((r) => setTimeout(r, 200));
 const sub = textOf(document.getElementById('setFontSub'));
-if (!sub.includes('特大') || !sub.includes('125%')) {
+if (!sub.includes('特大') || !sub.includes('140%')) {
   stage9.push('设置主页副标题没反映当前字号：' + sub);
 }
 
 // 再进一次，确认选项状态被保留（不是每次重新渲染就丢）
 document.getElementById('setFont').onclick();
 await new Promise((r) => setTimeout(r, 200));
-if (Math.abs(fontScaleOf() - 1.25) > 0.01) stage9.push('重新进入后字号被重置');
+if (Math.abs(fontScaleOf() - 1.4) > 0.01) stage9.push('重新进入后字号被重置');
 
 if (stage9.length) {
   console.error('✗ UI 冒烟失败（字体大小）：');
@@ -5148,6 +5149,130 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
 }
 
+/* ---------------------- 车到终点站后不再显示 */
+{
+  const fail = [];
+  const h = String(html);
+  const java = readSafe('app/src/com/chengdu/bus/ChelaileClient.java');
+
+  /* ① 数据层：matrix 里把「已到终点站」的车剔掉（环线除外） */
+  if (!/if \(!isLoopLine && busOrderPre >= terminusOrder\) continue;/.test(java)) {
+    fail.push('Java matrix 没剔除已到终点站的车');
+  }
+  if (!/boolean isLoopLine = allStations\.length\(\) > 0/.test(java)) {
+    fail.push('Java 没区分环线（环线到终点会绕回，不能剔）');
+  }
+
+  /* ② 前端兜底：view.buses 过滤；站名条 🚌 同样过滤 */
+  if (!/buses = buses\.filter\(function \(b\) \{ return Number\(b\.order\) < termOrder; \}\)/.test(h)) {
+    fail.push('前端没有兜底剔除已到终点的车');
+  }
+  const strip = (h.match(/async function loadLineBuses\(\)[\s\S]{0,1600}/) || [''])[0];
+  if (!/if \(!isLoop && isFinite\(termOrder\) && b\.order >= termOrder\) return false;/.test(strip)) {
+    fail.push('站名条 🚌 没有剔除已到终点的车');
+  }
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（终点站剔除）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 终点站剔除通过：车辆到终点后从车辆列表和站名条消失，环线除外');
+}
+
+/* ---------------------- 播报按钮可拖动 + 详情页吸顶区压缩 */
+{
+  const fail = [];
+  const h = String(html);
+
+  /* ① 播报按钮：必须可拖（pointer 事件 + 位置持久化 + 拖过不算点击） */
+  if (!/function initFabDrag/.test(h)) fail.push('没有 initFabDrag（播报按钮不可拖）');
+  const drag = (h.match(/function initFabDrag[\s\S]{0,2600}/) || [''])[0];
+  if (!/pointerdown/.test(drag)) fail.push('拖拽没绑 pointerdown');
+  if (!/pointermove/.test(drag)) fail.push('拖拽没绑 pointermove');
+  if (!/cdbus\.fab\.x/.test(drag)) fail.push('拖动位置没有持久化');
+  if (!/if \(moved\) \{ moved = false; return; \}/.test(drag)) {
+    fail.push('拖完松手会被当成点击（会误触发播报）');
+  }
+  /* 定位方式必须是 left/top，bottom 写死会和拖动打架 */
+  const fabRule = (h.match(/#fabSpeak \{[\s\S]{0,320}/) || [''])[0];
+  if (/bottom:/.test(fabRule)) fail.push('#fabSpeak 还在用 bottom 定位（拖动会与它冲突）');
+  if (!/touch-action:\s*none/.test(fabRule)) fail.push('#fabSpeak 没禁用手势滚动，拖不动');
+
+  /* ② 详情页吸顶区压缩：内边距/间距要比原来小 */
+  const dtop = (h.match(/#dtop \{[\s\S]{0,220}/) || [''])[0];
+  if (!/padding:\s*0 14px 4px/.test(dtop)) fail.push('#dtop 内边距没压缩');
+  const dh = (h.match(/\.detail-head \{[\s\S]{0,160}/) || [''])[0];
+  if (!/margin-bottom:\s*4px/.test(dh)) fail.push('.detail-head 下边距没压缩');
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（拖动/压缩）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 拖动与压缩通过：播报按钮可任意拖动并记住位置，详情页吸顶区已压紧');
+}
+
+/* ---------------------- 首页吸顶区 + 站名字号跟随缩放 */
+{
+  const fail = [];
+  const h = String(html);
+
+  /* ① 吸顶区：标题栏 + 搜索 + 两个入口 必须包在同一容器里整体 sticky */
+  if (!/id="homeTop"/.test(h)) fail.push('没有 #homeTop 吸顶容器');
+  const topRule = (h.match(/#homeTop \{[\s\S]{0,320}/) || [''])[0];
+  if (!/position:\s*sticky/.test(topRule)) fail.push('#homeTop 没有 position: sticky');
+  if (!/top:\s*0/.test(topRule)) fail.push('#homeTop 没有 top: 0');
+  if (!/background:\s*var\(--bg\)/.test(topRule)) fail.push('#homeTop 没有背景（滚动会透出下面内容）');
+  /* 不能把吸顶区做成 overflow 容器，否则 sticky 失效 */
+  if (/overflow:\s*(hidden|auto|scroll)/.test(topRule)) {
+    fail.push('#homeTop 设了 overflow，sticky 会失效');
+  }
+  /* 三个块都要真的在容器内（顺序：header → 搜索卡 → metroEntry → 闭合） */
+  const iTop = h.indexOf('id="homeTop"');
+  const iHeader = h.indexOf('class="homehead"', iTop);
+  const iSearch = h.indexOf('id="line"', iTop);
+  const iMetro = h.indexOf('id="metroEntry"', iTop);
+  const iClose = h.indexOf('/#homeTop', iTop);
+  if (!(iTop < iHeader && iHeader < iSearch && iSearch < iMetro && iMetro < iClose)) {
+    fail.push('标题栏/搜索/入口没被 #homeTop 完整包住');
+  }
+
+  /* ② 压紧：吸顶区内部纵向间距要小于全局默认 */
+  if (!/#homeTop \.card \{[^}]*padding:\s*10px 12px/.test(h)) {
+    fail.push('搜索卡没有压紧内边距');
+  }
+  if (!/#homeTop \.selbar \{[^}]*padding:\s*7px 12px/.test(h)) {
+    fail.push('入口条没有压紧内边距');
+  }
+
+  /* ③ 站名字号必须跟随「字体大小」，不能写死 px */
+  /* 只看挂 writing-mode 的那条基础规则（里面同时有 font-size 和 height） */
+  const iVert = h.indexOf('writing-mode: vertical-rl');
+  const vChip = iVert < 0 ? '' : h.slice(iVert, iVert + 900);
+  if (!vChip) {
+    fail.push('找不到竖排站名芯片的基础规则');
+  } else {
+    const base = vChip.slice(0, vChip.indexOf('position: relative;') + 20);
+    if (/font-size:\s*1[0-9]px/.test(base)) {
+      fail.push('站名条字号还是写死的 px（不会跟随字体大小）');
+    }
+    if (!/font-size:\s*var\(--fs-sm\)/.test(base)) {
+      fail.push('站名条字号没有用 var(--fs-sm)');
+    }
+    if (!/height:\s*calc\(\d+px \* var\(--font-scale\)\)/.test(base)) {
+      fail.push('站名芯片高度没跟随字号缩放（放大后会溢出）');
+    }
+  }
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（吸顶/字号）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 吸顶与字号通过：首页顶区整体吸顶并压缩，站名字号跟随设置');
+}
+
 /* ---------------------- 上游临时故障必须重试（不是一次就放弃） */
 {
   const fail = [];
@@ -5209,19 +5334,28 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const fail = [];
   const h = String(html);
   /* 空状态必须区分「暂时没车」和「已收班」 */
-  const emptySeg = (h.match(/if \(!data \|\| !data\.buses\.length\) \{[\s\S]{0,700}/) || [''])[0];
-  if (!/pastLastTime\(lvEmpty\.firstTime, lvEmpty\.lastTime\)/.test(emptySeg)) {
-    fail.push('没有在途车辆时没判断这个方向是否已过末班');
+  /* 空状态现在同时看 view.buses（已剔除到终点的车），条件写法变了 */
+  const iEmpty = h.indexOf('if (!data || !data.buses.length || viewBusesEmpty)');
+  const emptySeg = iEmpty < 0 ? '' : h.slice(iEmpty, iEmpty + 800);
+  if (!emptySeg) {
+    fail.push('找不到「没有在途车辆」的空状态分支');
+  } else {
+    if (!/pastLastTime\(lvEmpty\.firstTime, lvEmpty\.lastTime\)/.test(emptySeg)) {
+      fail.push('没有在途车辆时没判断这个方向是否已过末班');
+    }
+    if (!/endedText\(lvEmpty\.firstTime, lvEmpty\.lastTime\)/.test(emptySeg)) {
+      fail.push('收班时没有显示「不在运营时段」');
+    }
+    if (!/这条线暂时没有在途车辆/.test(emptySeg)) {
+      fail.push('没保留「暂时没有在途车辆」的正常提示');
+    }
+    if (emptySeg.indexOf('endedText') > emptySeg.indexOf('这条线暂时没有在途车辆')) {
+      fail.push('收班判断排在普通提示之后，等于不生效');
+    }
   }
-  if (!/endedText\(lvEmpty\.firstTime, lvEmpty\.lastTime\)/.test(emptySeg)) {
-    fail.push('收班时没有显示「不在运营时段」');
-  }
-  if (!/这条线暂时没有在途车辆/.test(emptySeg)) {
-    fail.push('没保留「暂时没有在途车辆」的正常提示');
-  }
-  /* 分支顺序：先判收班，再退回普通提示 */
-  if (emptySeg.indexOf('endedText') > emptySeg.indexOf('这条线暂时没有在途车辆')) {
-    fail.push('收班判断排在普通提示之后，等于不生效');
+  /* 过滤后视图为空必须也走空状态，否则渲染会崩 */
+  if (!/var viewBusesEmpty = !view\.buses \|\| !view\.buses\.length/.test(h)) {
+    fail.push('空状态没考虑 view.buses（剔除终点的车后可能为空）');
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（收班提示）：');
