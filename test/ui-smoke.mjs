@@ -5249,19 +5249,30 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* ③ 站名字号必须跟随「字体大小」，不能写死 px */
   /* 只看挂 writing-mode 的那条基础规则（里面同时有 font-size 和 height） */
   const iVert = h.indexOf('writing-mode: vertical-rl');
-  const vChip = iVert < 0 ? '' : h.slice(iVert, iVert + 900);
+  const vChip = iVert < 0 ? '' : h.slice(iVert, iVert + 2000);
   if (!vChip) {
     fail.push('找不到竖排站名芯片的基础规则');
   } else {
-    const base = vChip.slice(0, vChip.indexOf('position: relative;') + 20);
+    /* 按规则块的花括号收尾截取，不靠固定字符数 —— 加注释会把关键行挤出窗口 */
+    const close = vChip.indexOf('position: relative;');
+    const base = close < 0 ? vChip.slice(0, 2000) : vChip.slice(0, close + 20);
     if (/font-size:\s*1[0-9]px/.test(base)) {
       fail.push('站名条字号还是写死的 px（不会跟随字体大小）');
     }
     if (!/font-size:\s*var\(--fs-sm\)/.test(base)) {
       fail.push('站名条字号没有用 var(--fs-sm)');
     }
-    if (!/height:\s*calc\(\d+px \* var\(--font-scale\)\)/.test(base)) {
-      fail.push('站名芯片高度没跟随字号缩放（放大后会溢出）');
+    /* 高度必须按内容自适应：固定高度遇到 7 字长站名 + 超大字号会裁掉末字。
+       最少也要有一个随字号缩放的 min-height 兜底。 */
+    /* 注意：不能用 \b，否则 min-height 也会被当成固定 height 命中 */
+    if (/(^|[\s;{])height:\s*calc\(\d+px \* var\(--font-scale\)\)/.test(base)) {
+      fail.push('站名芯片还在用固定高度（长站名 + 大字号会裁字）');
+    }
+    if (!/height:\s*auto/.test(base)) {
+      fail.push('站名芯片高度没有按内容自适应');
+    }
+    if (!/min-height:\s*calc\(\d+px \* var\(--font-scale\)\)/.test(base)) {
+      fail.push('站名芯片没给随字号缩放的 min-height（短站名会高低不齐）');
     }
   }
 

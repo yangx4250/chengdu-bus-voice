@@ -310,11 +310,15 @@
     /* 顶部的圆点占位由各状态规则给（基础 18px / 有车 34px），
        这里只写左右和底部，不用简写，否则会盖掉后面的 padding-top。 */
     padding-left: 7px; padding-right: 7px; padding-bottom: 10px; padding-top: 30px;
-    /* 高度跟着字号一起缩放：写死 150px 时，调到特大/超大后竖排站名会超出芯片、
-       压到下面的导航行上。 */
-    /* 基础高度从 150px 收到 120px：竖排站名最多 6~7 个字，120px 够用，
-       再高只是留白，却把下方的「同站其它 / 到站表」顶到屏幕外。 */
-    height: calc(120px * var(--font-scale));
+    /* 高度不再写死：竖排站名有几个字、字号多大，芯片就该多高。
+       以前固定 150px/120px，遇到「郫花路花样广场」这种 7 字长站名，
+       调到特大/超大后末字会被裁掉。
+       现在 height:auto 让高度由内容决定，再给一个随字号缩放的 min-height
+       保证短站名也有一致的高度；容器是 align-items:stretch，
+       所以整排芯片仍会拉齐到最高的那一块，视觉上依然整齐。 */
+    height: auto;
+    min-height: calc(120px * var(--font-scale));
+    max-height: none;
     /* 不能再 overflow:hidden —— 🚌 画在圆点上方（负偏移），
        设置裁剪会把它切掉，连线跨到下一站也会被切。 */
     overflow: visible;
@@ -918,8 +922,8 @@
   .chip { white-space: normal; word-break: break-word; }
   .chips.vertical { flex-wrap: nowrap; }
   .chips.vertical .chip { white-space: nowrap; word-break: normal;
-    /* 小屏也要跟字号缩放，否则调大字号后站名还是会溢出 / 被压扁 */
-    height: auto; min-height: calc(8rem * var(--font-scale)); max-height: none; }
+    /* 小屏同样按内容自适应，min-height 与基础规则一致（跟着字号缩放） */
+    height: auto; min-height: calc(120px * var(--font-scale)); max-height: none; }
 
   .fav { min-width: clamp(150px, 44vw, 200px); padding: 12px 44px 12px var(--pad); }
   .fav .fl { font-size: var(--fs); }
@@ -6713,7 +6717,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.5";
+  var APP_FALLBACK_VERSION = "2.1.6";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {

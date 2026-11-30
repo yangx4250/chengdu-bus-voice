@@ -492,6 +492,20 @@ WebView 加固：关掉 `AllowFileAccessFromFileURLs`/`AllowUniversalAccessFromF
 **装法**：把 APK 传到手机点开安装（首次会要求允许「安装未知应用」，给文件管理器/浏览器授权一次即可）。
 包名 `com.chengdu.bus`，用的本地自签名证书（debug keystore 在 `build/` 下，别用于正式分发）。
 
+### v2.1.6：长站名不再被裁
+
+- 站名芯片原来是固定高度（150px，后来收到 120px×字号系数）。竖排站名一旦
+  超过一定字数，末尾的字会被裁掉。
+- 量化一下：360px 屏下 7 字站名在「超大(160%)」档需要约 **202px**，
+  而固定高度只有 192px —— 「郫花路花样广场」这类就会缺点字。
+- 改成按内容自适应：
+  ```css
+  height: auto;
+  min-height: calc(120px * var(--font-scale));
+  ```
+  高度由实际字数决定，`min-height` 随字号缩放保证短站名也整齐；
+  容器本来就是 `align-items: stretch`，整排仍会拉齐到最高的那一块。
+
 ### v2.1.5：字号档位加大 · 播报按钮可拖 · 到站即消失
 
 **到终点站的车不再显示**
