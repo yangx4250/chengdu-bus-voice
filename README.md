@@ -492,6 +492,21 @@ WebView 加固：关掉 `AllowFileAccessFromFileURLs`/`AllowUniversalAccessFromF
 **装法**：把 APK 传到手机点开安装（首次会要求允许「安装未知应用」，给文件管理器/浏览器授权一次即可）。
 包名 `com.chengdu.bus`，用的本地自签名证书（debug keystore 在 `build/` 下，别用于正式分发）。
 
+### v2.1.7：更新时可自选下载源
+
+- 以前更新**写死 Gitee 优先**，用户没法选。现在点「立即更新」先出两颗按钮：
+  **Gitee（国内）** / **GitHub**。
+- 原生 `Updater.downloadAndInstall(listener, source)` 按来源分组：
+  - Gitee 组：检查阶段拿到的确切地址 + 用 tag 拼的确定路径
+  - GitHub 组：代理优先（国内直连 github 常超时）→ 最后直连
+  - 两组互斥（选 GitHub 不会偷偷走 Gitee）；所选组全失败才自动退到另一组
+- 桥接同时保留无参 `updateDownload()`（兼容旧调用，默认 Gitee）。
+- 弹窗每次重开会复位，不残留上次的选择或「下载中…」状态。
+- 设置 → 关于里的「下载并安装」走同一套选择。
+
+> 注意：本版的下载源选择界面，**要等下一次更新才会被用到** ——
+> 当前安装的旧版没有这个 UI。装好 2.1.7 后，下一版发布时点更新就能看到。
+
 ### v2.1.6：长站名不再被裁
 
 - 站名芯片原来是固定高度（150px，后来收到 120px×字号系数）。竖排站名一旦

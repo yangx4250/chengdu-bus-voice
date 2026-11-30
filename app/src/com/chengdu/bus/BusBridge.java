@@ -248,20 +248,34 @@ public final class BusBridge {
         });
     }
 
+    /** 兼容旧调用：默认走 Gitee（国内）。 */
     @JavascriptInterface
     public void updateDownload() {
+        updateDownload("gitee");
+    }
+
+    /**
+     * 下载安装包。
+     *
+     * @param source "gitee"（国内，默认）或 "github"（国外/有梯子）。
+     *               选中的源优先，全失败会自动退到另一组。
+     */
+    @JavascriptInterface
+    public void updateDownload(final String source) {
         final Updater u = updater;
         if (u == null) {
             pushUpdate("error", "{\"message\":\"更新模块不可用\"}");
             return;
         }
         pushUpdate("downloading", "{\"percent\":0}");
+        final String src = (source == null || source.trim().isEmpty())
+                ? "gitee" : source.trim();
         u.downloadAndInstall(new Updater.Listener() {
             @Override
             public void onState(String state, org.json.JSONObject data) {
                 pushUpdate(state, data == null ? "{}" : data.toString());
             }
-        });
+        }, src);
     }
 
     @JavascriptInterface

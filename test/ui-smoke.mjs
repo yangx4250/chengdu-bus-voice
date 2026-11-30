@@ -4162,8 +4162,15 @@ const stage25 = [];
   }
   /* 5) 立即更新要触发下载 */
   if (!/\$\("updModalGo"\)\.onclick/.test(html)) stage25.push('「立即更新」按钮没有绑定');
+  /* 现在「立即更新」先展开下载源选择（Gitee 国内 / GitHub），再调下载。
+     两步都要在，缺一步用户就点不到下载。 */
   const goBlock = html.slice(html.indexOf('$("updModalGo").onclick'));
-  if (!/updDownload\(\)/.test(goBlock.slice(0, 300))) stage25.push('「立即更新」没有调用下载');
+  const goSeg = goBlock.slice(0, 900);
+  if (!/updSrcRow/.test(goSeg)) stage25.push('「立即更新」没有展开下载源选择');
+  if (!/updDownload\("gitee"\)/.test(goSeg)) stage25.push('「立即更新」没有调用下载');
+  /* 两个源各自要能触发对应下载 */
+  if (!/updDownload\("gitee"\)/.test(html)) stage25.push('缺少 Gitee 下载入口');
+  if (!/updDownload\("github"\)/.test(html)) stage25.push('缺少 GitHub 下载入口');
   /* 6) 以后再说要关闭并记 skip */
   const laterBlock = html.slice(html.indexOf('$("updModalLater").onclick'));
   if (!/updSkipVersion/.test(laterBlock.slice(0, 300))) stage25.push('「以后再说」没有记 skip');
@@ -5147,6 +5154,41 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     process.exit(1);
   }
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
+}
+
+/* ---------------------- 更新时可选下载源（Gitee / GitHub） */
+{
+  const fail = [];
+  const h = String(html);
+  const java = readSafe('app/src/com/chengdu/bus/Updater.java');
+  const bridge = readSafe('app/src/com/chengdu/bus/BusBridge.java');
+
+  /* ① 弹窗里要有两颗源按钮 */
+  if (!/id="updSrcRow"/.test(h)) fail.push('更新弹窗没有下载源选择行');
+  if (!/id="updSrcGitee"[^>]*>Gitee（国内）</.test(h)) fail.push('缺少「Gitee（国内）」按钮');
+  if (!/id="updSrcGithub"[^>]*>GitHub</.test(h)) fail.push('缺少「GitHub」按钮');
+
+  /* ② 原生要能按来源分组：Gitee 组 / GitHub 组，选中的优先 */
+  if (!/public void downloadAndInstall\(final Listener listener, final String source\)/.test(java)) {
+    fail.push('Updater 没有接收下载源参数');
+  }
+  if (!/preferGitee/.test(java)) fail.push('Updater 没有按选择决定优先组');
+  if (!/if \(u\.contains\("gitee\.com"\)\) continue;/.test(java)) {
+    fail.push('Updater 没把 Gitee 从 GitHub 组里排除（选 GitHub 也会试 Gitee）');
+  }
+  /* 桥接要暴露带参数的方法 */
+  if (!/public void updateDownload\(final String source\)/.test(bridge)) {
+    fail.push('桥接没有 updateDownload(source)');
+  }
+  /* ③ 弹窗重开要复位，别把上次的选择留着 */
+  if (!/function updResetSourceRow\(\)/.test(h)) fail.push('没有 updResetSourceRow（重开会残留状态）');
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（下载源选择）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 下载源选择通过：更新时可自选 Gitee（国内）/ GitHub，原生按选择优先');
 }
 
 /* ---------------------- 车到终点站后不再显示 */

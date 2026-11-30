@@ -361,6 +361,16 @@ public final class Updater {
      * 不可信，签名校验是唯一能挡住「代理返回投毒包」的手段。</p>
      */
     public void downloadAndInstall(final Listener listener) {
+        downloadAndInstall(listener, "gitee");
+    }
+
+    /**
+     * 按用户选定的下载源下载。
+     *
+     * @param source "gitee"（国内，默认）或 "github"（国外/有梯子）。
+     *               选中的那一组优先，全挂了再退到另一组，不会因为一组不通就彻底失败。
+     */
+    public void downloadAndInstall(final Listener listener, final String source) {
         if (!busy.compareAndSet(false, true)) {
             emit(listener, "busy", null);
             return;
@@ -377,24 +387,48 @@ public final class Updater {
                        以前 DOWNLOAD_SOURCES 里 Gitee 那条带 "LATEST_TAG" 占位符，
                        会被下面的过滤条件跳过 —— 如果用户没先点「检查更新」就点下载，
                        Gitee 根本不会被尝试，直接跳到第三方代理。现在用真实 tag 拼。 */
-                    java.util.List<String> urls = new java.util.ArrayList<>();
-                    java.util.Set<String> seenUrl = new java.util.HashSet<>();
-
-                    /* ① 检查阶段拿到的确切地址 */
+                    /* Gitee 组：检查阶段拿到的确切地址 + 用已知 tag 拼的确定路径 */
+                    java.util.List<String> giteeUrls = new java.util.ArrayList<>();
+                    java.util.Set<String> seenGitee = new java.util.HashSet<>();
                     String first = lastDownloadUrl;
-                    if (first != null && !first.isEmpty() && seenUrl.add(first)) {
-                        urls.add(first);
+                    if (first != null && !first.isEmpty() && first.contains("gitee.com")
+                            && seenGitee.add(first)) {
+                        giteeUrls.add(first);
                     }
-                    /* ② 用已知 tag 拼 Gitee 的确定路径（仓库名、文件名都是固定的） */
                     if (lastTag != null && !lastTag.isEmpty()) {
                         String giteeUrl = "https://gitee.com/" + GT_REPO
                                 + "/releases/download/" + lastTag + "/" + APK_NAME;
-                        if (seenUrl.add(giteeUrl)) urls.add(giteeUrl);
+                        if (seenGitee.add(giteeUrl)) giteeUrls.add(giteeUrl);
                     }
-                    /* ③ 兜底：代理和 GitHub 直连 */
+
+                    /* GitHub 组：代理优先（国内直连 github 常超时），最后才是直连 */
+                    java.util.List<String> githubUrls = new java.util.ArrayList<>();
+                    java.util.Set<String> seenGh = new java.util.HashSet<>();
                     for (String u : DOWNLOAD_SOURCES) {
                         if (u == null || u.isEmpty() || u.contains("LATEST_TAG")) continue;
+                        if (u.contains("gitee.com")) continue;
+                        if (seenGh.add(u)) githubUrls.add(u);
+                    }
+
+                    /* 按用户选择排序：选中的那组先试，全失败再退另一组。
+                       这样即使所选的源临时不可用，也不会直接下载失败。 */
+                    java.util.List<String> urls = new java.util.ArrayList<>();
+                    java.util.Set<String> seenUrl = new java.util.HashSet<>();
+                    boolean preferGitee = !"github".equalsIgnoreCase(
+                            source == null ? "" : source.trim());
+                    java.util.List<String> firstGroup = preferGitee ? giteeUrls : githubUrls;
+                    java.util.List<String> secondGroup = preferGitee ? githubUrls : giteeUrls;
+                    for (String u : firstGroup) {
                         if (seenUrl.add(u)) urls.add(u);
+                    }
+                    for (String u : secondGroup) {
+                        if (seenUrl.add(u)) urls.add(u);
+                    }
+                    if (urls.isEmpty()) {
+                        for (String u : DOWNLOAD_SOURCES) {
+                            if (u == null || u.isEmpty() || u.contains("LATEST_TAG")) continue;
+                            if (seenUrl.add(u)) urls.add(u);
+                        }
                     }
 
                     File dir = ApkProvider.dir(activity);
