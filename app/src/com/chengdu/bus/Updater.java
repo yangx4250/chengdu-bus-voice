@@ -188,6 +188,8 @@ public final class Updater {
                     data.put("hasUpdate", remote > local);
                     data.put("url", rel.downloadUrl);
                     data.put("source", rel.source);
+                    /* 更新说明：给弹窗显示「这一版改了什么」 */
+                    data.put("notes", rel.notes);
                     /* 记住这次检查到的地址和 tag，下载时优先用 */
                     lastDownloadUrl = rel.downloadUrl;
                     lastTag = rel.tag;
@@ -267,7 +269,7 @@ public final class Updater {
                     if (!u2.isEmpty()) { url2 = u2; break; }
                 }
             }
-            return new Release(tag, url2, "gitee");
+            return new Release(tag, url2, "gitee", rel.optString("body", ""));
         } catch (Throwable e) {
             Log.w(TAG, "Gitee 检查失败", e);
             return null;
@@ -320,7 +322,9 @@ public final class Updater {
             String name = versionedApkName(tag);
             String dl = base + "https://github.com/" + GH_REPO
                     + "/releases/latest/download/" + name;
-            return new Release(tag, dl, base.isEmpty() ? "github" : "proxy");
+            /* GitHub 这个分支只拿得到 tag（靠 302 的 Location），没有更新说明。
+               更新说明优先来自 Gitee，取不到时弹窗只显示版本号。 */
+            return new Release(tag, dl, base.isEmpty() ? "github" : "proxy", "");
         } catch (Throwable e) {
             Log.w(TAG, "GitHub 检查失败（" + (base.isEmpty() ? "直连" : "代理") + "）", e);
             return null;
@@ -353,11 +357,16 @@ public final class Updater {
         final String tag;
         final String downloadUrl;
         final String source;
+        /** 这次发布的更新说明（release body），给弹窗显示「新版本有什么」。 */
+        final String notes;
 
-        Release(String tag, String downloadUrl, String source) {
+        Release(String tag, String downloadUrl, String source) { this(tag, downloadUrl, source, ""); }
+
+        Release(String tag, String downloadUrl, String source, String notes) {
             this.tag = tag;
             this.downloadUrl = downloadUrl;
             this.source = source;
+            this.notes = notes == null ? "" : notes;
         }
     }
 

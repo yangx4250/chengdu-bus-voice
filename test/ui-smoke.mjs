@@ -4146,8 +4146,9 @@ const stage25 = [];
     }
   }
   /* 2) 发现新版必须开弹窗，不能只 toast */
-  if (!/updOpenModal\(latest\)/.test(html)) {
-    stage25.push('发现新版本时没有调用 updOpenModal');
+  /* 现在还要把更新说明一起带进弹窗 */
+  if (!/updOpenModal\(latest, data\.notes/.test(html)) {
+    stage25.push('发现新版本时没有调用 updOpenModal（或没带更新说明）');
   }
   const checkedBlock = html.slice(html.indexOf('updLast = { latest: latest'));
   if (!/updOpenModal/.test(checkedBlock.slice(0, 900))) {
@@ -5154,6 +5155,48 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     process.exit(1);
   }
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
+}
+
+/* ---------------------- 更新弹窗显示简洁更新日志 */
+{
+  const fail = [];
+  const h = String(html);
+  const java = readSafe('app/src/com/chengdu/bus/Updater.java');
+
+  /* 原生：release body 要一路带到 checked 事件 */
+  if (!/final String notes;/.test(java)) fail.push('Release 没有 notes 字段');
+  if (!/data\.put\("notes", rel\.notes\)/.test(java)) {
+    fail.push('checked 事件没有带 notes（弹窗拿不到更新说明）');
+  }
+  if (!/new Release\(tag, url2, "gitee", rel\.optString\("body"/.test(java)) {
+    fail.push('Gitee 检查没有把 release body 当成更新说明');
+  }
+
+  /* 前端：弹窗要有容器、渲染函数、精简规则 */
+  if (!/id="updModalNotes"/.test(h)) fail.push('弹窗里没有更新日志容器');
+  if (!/function updNoteLines\(/.test(h)) fail.push('没有精简更新说明的函数');
+  if (!/function updRenderNotes\(/.test(h)) fail.push('没有渲染更新日志的函数');
+  if (!/updRenderNotes\(notes\)/.test(h)) fail.push('打开弹窗时没有填更新日志');
+
+  const fn = (h.match(/function updNoteLines\(notes\) \{[\s\S]{0,1600}?\n  \}/) || [''])[0];
+  if (fn) {
+    /* 函数体里应该有「以 | 开头就跳过」的判断 */
+    if (fn.indexOf('^\\|') < 0) fail.push('精简规则没过滤 markdown 表格行');
+    if (!/slice\(0, 40\)/.test(fn)) fail.push('单条没有截断（会一行占满弹窗）');
+    if (!/split\(\/\[\.\u3002;\uff1b\]\//.test(fn) && !/split\(\/[^/]*。/.test(fn)) {
+      fail.push('长段落没有按句号拆成多条要点');
+    }
+    if (!/out\.length < 5/.test(fn)) fail.push('没有限制最多 5 条');
+  }
+  /* 没有说明时不能留个空框 */
+  if (!/box\.classList\.add\("hidden"\)/.test(h)) fail.push('没有说明时没有隐藏空框');
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（更新日志）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 更新日志通过：弹窗显示本版要点，表格/标题/代码块已过滤，最多 5 条');
 }
 
 /* ---------------------- 取消下车提醒后站名颜色要恢复 */

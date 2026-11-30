@@ -56,6 +56,12 @@ public final class WatchService extends Service {
     private double lng = 0;
 
     private static volatile String currentBusId = "";
+    /** 上一轮这辆车离目标站还有几站（-1 表示还没读到过）。
+        用来判断「车消失时是不是刚好快到站」——车在两轮之间开过站时，
+        数据源会把已过站的车整辆丢掉，只能靠这个信息兜住。 */
+    private int lastAway = -1;
+    /** 连续几轮在列表里找不到盯的那辆车 / 列表为空 */
+    private int missTicks = 0;
     /* static：这些「已播节点」要暴露给页面 —— 后台/锁屏播过之后，
        页面接手前台时必须知道哪些节点已经念过，否则回到 App 会再念一遍。
        页面通过 watchStatus() 读走它们，与自己的 watchMarks 对齐。 */
@@ -193,6 +199,8 @@ public final class WatchService extends Service {
         }
 
         currentBusId = "";
+        lastAway = -1;
+        missTicks = 0;
         autoStopping = false;
         spoke10m = false;
         spoke5m = false;
@@ -335,11 +343,59 @@ public final class WatchService extends Service {
 
         try {
             JSONArray buses = client.arrivals(lineId, station);
-            if (buses.length() == 0) {
-                updateNotification("当前没有在途车辆");
+
+            /* 盯的是**这一辆车**，所以按 busId 找，不能只取 buses[0]。
+               关键原因：车开过本站后，数据层会把「已过站」的车整辆丢掉
+               （distanceToWaitStn < 0 → continue），stationsAway 又被截断到 0。
+               于是 30 秒一轮的轮询很容易看到「还有 1 站」→ 下一轮车直接消失，
+               列表第一个换成了后面那辆很远的车 —— away == 0 永远等不到，
+               盯站就一直不结束（息屏时轮询更稀，几乎必然错过）。
+               现在：车从列表里消失 + 上一轮已经很近 → 判定为已到站。 */
+            JSONObject bus = null;
+            for (int i = 0; i < buses.length(); i++) {
+                JSONObject b = buses.getJSONObject(i);
+                if (!currentBusId.isEmpty() && currentBusId.equals(b.optString("busId", ""))) {
+                    bus = b;
+                    break;
+                }
+            }
+
+            /* 刚开始盯站（还没记住是哪辆车）：取最近的那辆 */
+            if (bus == null && currentBusId.isEmpty() && buses.length() > 0) {
+                bus = buses.getJSONObject(0);
+            }
+
+            boolean vanished = (bus == null) && !currentBusId.isEmpty();
+            /* 列表为空也算「可能已经到站」，但要连续两轮才认，防止上游抽风 */
+            boolean emptyList = buses.length() == 0;
+            if (vanished || emptyList) {
+                missTicks++;
+                /* 判定「车已经开过站」的把握程度：
+                     - 上一轮已经很近（≤2 站）→ 一轮消失就认，反应快
+                     - 上一轮 3~4 站            → 要连续两轮都找不到才认，
+                                                  避免上游偶发缺数据被误判成到站
+                     - 更远                     → 不认为是到站（只是数据抖动） */
+                boolean veryNear = lastAway >= 0 && lastAway <= 2;
+                boolean near = lastAway >= 0 && lastAway <= 4;
+                boolean confident = veryNear || (near && missTicks >= 2);
+                if (confident) {
+                    /* 车已经开过本站：按「已到站」收尾 */
+                    if (!spokeArrived) {
+                        spokeArrived = true;
+                        spoke10m = true;
+                        spoke5m = true;
+                        spoke2s = true;
+                        updateNotification(stationName + " · 已到站，请上车");
+                        announce("已到站，请上车");
+                        finishAndStop(5 * 1000);
+                    }
+                    return;
+                }
+                updateNotification(emptyList ? "当前没有在途车辆" : "正在确认车辆位置…");
                 return;
             }
-            JSONObject bus = buses.getJSONObject(0);
+            missTicks = 0;
+
             String busId = bus.optString("busId", "");
             if (!busId.equals(currentBusId)) {
                 currentBusId = busId;
@@ -352,6 +408,7 @@ public final class WatchService extends Service {
 
             int away = bus.optInt("stationsAway", -1);
             int eta = bus.isNull("etaSeconds") ? -1 : bus.optInt("etaSeconds", -1);
+            lastAway = away;
             String detail = away >= 0 ? ("还有 " + away + " 站") : "";
             if (eta > 0) {
                 detail += (detail.isEmpty() ? "" : "，") + Math.max(1, Math.round(eta / 60f)) + " 分钟";
@@ -365,7 +422,8 @@ public final class WatchService extends Service {
                  ④ 已到站 ：away == 0 或 eta == 0
                注意 ③ 用 away > 0（不含 0），避免和 ④ 连播两句「马上进站」+「已到站」。
                阈值只决定「什么时候播」，文案用实际 ETA。 */
-            boolean arrivedNow = (away == 0) || (eta == 0);
+            /* 0 站 / 已驶过（负数，万一数据层以后保留负值）都算到站 */
+            boolean arrivedNow = (away <= 0) || (eta == 0);
 
             /* 起点站发车提醒（v1.0.13）：盯的站离起点只有 1~3 站时，
                起点一有车发出就立刻播一次，让用户知道「车刚发车」。

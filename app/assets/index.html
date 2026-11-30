@@ -709,6 +709,15 @@
   .detail-head .titles div:last-child { font-size: var(--fs-sm); color: var(--muted);
     margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  /* 更新弹窗里的「本版更新」列表：只显示要点，最多 5 行，超出可滚 */
+  .updnotes { margin: 10px 0 2px; padding: 10px 12px;
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 12px;
+    max-height: 32vh; overflow-y: auto; }
+  .updnotes .un-title { font-size: var(--fs-sm); color: var(--muted); margin-bottom: 6px; }
+  .updnotes ul { margin: 0; padding-left: 18px; }
+  .updnotes li { font-size: var(--fs-sm); color: var(--text2); line-height: 1.5;
+    margin: 3px 0; word-break: break-word; }
+
   /* 更新弹窗里的进度条与按钮排 */
   .updmodalbar { height: 6px; background: var(--card2); border-radius: 999px;
     margin-top: 12px; overflow: hidden; }
@@ -1149,6 +1158,8 @@
         <div class="gmsub" id="updModalVer">—</div>
       </div>
     </div>
+    <!-- 简洁更新日志：只保留前几条，太长会滚 -->
+    <div class="updnotes hidden" id="updModalNotes"></div>
     <div class="updmodalbar" id="updModalBarWrap" style="display:none">
       <div class="updbar-fill" id="updModalBarFill"></div>
     </div>
@@ -6179,7 +6190,17 @@
     var first = buses && buses.length ? buses[0] : null;
 
     /* 回前台时先把后台已播的节点同步过来，避免重复播报 */
-    if (!document.hidden) syncWatchMarksFromNative();
+    if (!document.hidden) {
+      var stSync = syncWatchMarksFromNative();
+      /* 后台服务已经自己结束了（到站自动收尾 / 被系统回收）：
+         页面这边也要跟着收，否则回前台还显示「盯站中」。
+         后台在息屏时轮询变稀，车可能直接开过站（数据源会把已过站的车丢掉），
+         服务侧已按 busId 追踪兜住，这里同步它的结果。 */
+      if (stSync && stSync.running === false && watch.on) {
+        watchArrivedCleanup();
+        return;
+      }
+    }
 
     /* 【回退到可靠版本】页面自己播报。
        之前把播报交给原生服务，结果服务因各种原因不播（frontAndScreenOn 判断、
@@ -6760,7 +6781,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.11";
+  var APP_FALLBACK_VERSION = "2.1.12";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -7921,7 +7942,7 @@
            「以后再说」过的同一版本不再自动弹，但手动检查仍会弹。 */
         var skipped = updSkippedVersion();
         if (!silent || skipped !== latest) {
-          updOpenModal(latest);
+          updOpenModal(latest, data.notes || "");
         }
       } else {
         updSetState("已是最新版本");
@@ -8012,9 +8033,64 @@
     try { localStorage.setItem(UPD_SKIP_KEY, v || ""); } catch (e) {}
   }
 
-  function updOpenModal(latest) {
+  /**
+   * 把 release 说明精简成「几条要点」塞进更新弹窗。
+   *
+   * 发布说明是 markdown，可能很长（含表格、代码块），弹窗里放不下也不该放。
+   * 规则：按行切 → 去掉标题/分隔线/代码块/空行 → 去掉 markdown 记号
+   *      → 每条截到 40 字 → 最多 5 条。
+   */
+  function updNoteLines(notes) {
+    var raw = String(notes || "").replace(/\r/g, "");
+    if (!raw.trim()) return [];
+    var out = [];
+    var lines = raw.split("\n");
+    for (var i = 0; i < lines.length && out.length < 5; i++) {
+      var t = lines[i].trim();
+      if (!t) continue;
+      if (/^```/.test(t)) continue;                 // 代码块围栏
+      if (/^\|/.test(t)) continue;                  // markdown 表格行
+      if (/^[|\-*_=]{3,}$/.test(t)) continue;        // 分隔线
+      if (/^#{1,6}\s/.test(t)) continue;             // 标题行不要
+      if (/^>\s?/.test(t)) t = t.replace(/^>\s?/, "");
+      /* 列表符号 / 粗体 / 行内代码 一律去掉，只留正文 */
+      t = t.replace(/^[-*+]\s+/, "").replace(/^\d+[.)]\s+/, "");
+      t = t.replace(/\*\*/g, "").replace(/`/g, "");
+      if (!t) continue;
+      /* 发布说明常常写成一大段。整段塞进弹窗只会显示成一条被截断的长句，
+         所以按句号/分号拆成几条，读起来才是「要点列表」。 */
+      var parts = t.length > 40 ? t.split(/[。；;]/) : [t];
+      for (var k = 0; k < parts.length && out.length < 5; k++) {
+        var seg = parts[k].trim();
+        if (!seg) continue;
+        if (seg.length > 40) seg = seg.slice(0, 40) + "…";
+        out.push(seg);
+      }
+    }
+    return out;
+  }
+
+  /** 填更新日志；没有说明就整块隐藏（老版本接口没这个字段） */
+  function updRenderNotes(notes) {
+    var box = $("updModalNotes");
+    if (!box) return;
+    var lines = updNoteLines(notes);
+    if (!lines.length) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    var html = '<div class="un-title">本版更新</div><ul>';
+    lines.forEach(function (t) { html += "<li>" + t + "</li>"; });
+    html += "</ul>";
+    box.innerHTML = html;
+    box.classList.remove("hidden");
+  }
+
+  function updOpenModal(latest, notes) {
     var modal = $("updModal");
     if (!modal) return;
+    updRenderNotes(notes);
     var ver = $("updModalVer");
     if (ver) ver.textContent = "版本 " + latest + "（当前 " + curVersionName() + "）";
     var st = $("updModalState");
