@@ -492,6 +492,31 @@ WebView 加固：关掉 `AllowFileAccessFromFileURLs`/`AllowUniversalAccessFromF
 **装法**：把 APK 传到手机点开安装（首次会要求允许「安装未知应用」，给文件管理器/浏览器授权一次即可）。
 包名 `com.chengdu.bus`，用的本地自签名证书（debug keystore 在 `build/` 下，别用于正式分发）。
 
+### v2.1.10：修在线更新的两个硬 Bug
+
+**① 选了 Gitee 却偷偷走 GitHub（OTA 其实一直没成功过）**
+
+- 代码里写死 `APK_NAME = "chengdu-bus-latest.apk"`，但打包脚本早已把上传名
+  改成 **`gongjiao-laile-<版本>.apk`**（v1.3.x 时代才是老名字）。
+- 于是 Gitee 检查按旧名匹配附件 → 匹配不到 → 退回用旧名拼路径 → **404**
+  → 静默跳到 GitHub 组；GitHub 那条也用的是固定名，同样 404。
+- 修法：Gitee 改为**取第一个 `.apk` 附件**，不再依赖具体文件名；
+  下载兜底同时试「版本化命名」和「老命名」；GitHub 也按 tag 拼版本化文件名。
+- 实测修复后能解析到 `gongjiao-laile-2.1.9.apk`，HEAD 返回 200 / 825,298 字节。
+
+**② 点「立即更新」/「以后再说」闪一下又弹回来**
+
+- 更新进度每 250ms 轮询一次，而原生端「检查完成」这个状态会一直留在返回值里。
+  `updHandle` 每收到一次 `"checked"` 就调一次 `updOpenModal` —— 关掉 250ms 后又被弹回。
+- 修法：加 `updCheckedHandled` 标记，一轮检查只处理一次；收到 `checked` 后
+  立即停止轮询；「以后再说」也显式停轮询。
+
+**③ 顺手修：`@JavascriptInterface` 不支持方法重载**
+
+- 原来同时有 `updateDownload()` 和 `updateDownload(String)`，同名重载在 WebView 里
+  只会注入其中一个，调用可能落到错误那个。已改名 `updateDownloadFrom(String)`，
+  前端优先用它、老版本缺失时回退无参版。
+
 ### v2.1.9：倒计时数字放进刷新图标圆心
 
 - 原来是刷新按钮下面单独一行 10px 小字，容易被忽略，也占一行高度。

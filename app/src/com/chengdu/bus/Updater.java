@@ -250,19 +250,21 @@ public final class Updater {
             if (rel == null) return null;
             String tag = rel.optString("tag_name", "");
             if (tag.isEmpty()) return null;
-            /* 附件里找 APK */
-            String url2 = "https://gitee.com/" + GT_REPO + "/releases/download/"
-                    + tag + "/" + APK_NAME;
-            /* 有 attach_files 就用它给的地址，否则用约定路径 */
+            /* 附件里找 APK。
+               注意：以前是按固定文件名 APK_NAME 精确匹配的，但打包脚本
+               后来把上传名改成了「gongjiao-laile-<版本>.apk」，
+               APK_NAME 还停在老的 chengdu-bus-latest.apk —— 匹配不到就退回
+               用固定名拼路径，结果是 404，Gitee 永远失败、静默退到 GitHub。
+               所以这里改成「取第一个 .apk 附件」，不再依赖具体文件名。 */
+            String url2 = giteeUrlFor(tag);
             org.json.JSONArray assets = rel.optJSONArray("assets");
             if (assets != null) {
                 for (int i = 0; i < assets.length(); i++) {
                     org.json.JSONObject a = assets.getJSONObject(i);
-                    if (APK_NAME.equals(a.optString("name"))) {
-                        String u2 = a.optString("browser_download_url", "");
-                        if (!u2.isEmpty()) url2 = u2;
-                        break;
-                    }
+                    String name = a.optString("name", "");
+                    if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) continue;
+                    String u2 = a.optString("browser_download_url", "");
+                    if (!u2.isEmpty()) { url2 = u2; break; }
                 }
             }
             return new Release(tag, url2, "gitee");
@@ -272,6 +274,19 @@ public final class Updater {
         } finally {
             if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
         }
+    }
+
+    /** 版本化 APK 文件名：gongjiao-laile-2.1.9.apk（tag 去掉前面的 v）。 */
+    private static String versionedApkName(String tag) {
+        String v = tag == null ? "" : tag.trim();
+        if (v.startsWith("v") || v.startsWith("V")) v = v.substring(1);
+        return "gongjiao-laile-" + v + ".apk";
+    }
+
+    /** Gitee 下载地址（用的是当前发布实际采用的文件名）。 */
+    private static String giteeUrlFor(String tag) {
+        return "https://gitee.com/" + GT_REPO + "/releases/download/"
+                + tag + "/" + versionedApkName(tag);
     }
 
     /** GitHub 的 latest 重定向（可经代理）。 */
@@ -298,8 +313,13 @@ public final class Updater {
                 }
             }
             if (tag == null || tag.isEmpty()) return null;
+            /* 下载地址：不能再用 "latest/download/" + 固定文件名 ——
+               现在的资产名是版本化的（gongjiao-laile-<版本>.apk），
+               固定名会 404。按 tag 拼出版本化文件名，走 latest/download 路径
+               （GitHub 会重定向到该 tag），代理前缀原样保留。 */
+            String name = versionedApkName(tag);
             String dl = base + "https://github.com/" + GH_REPO
-                    + "/releases/latest/download/" + APK_NAME;
+                    + "/releases/latest/download/" + name;
             return new Release(tag, dl, base.isEmpty() ? "github" : "proxy");
         } catch (Throwable e) {
             Log.w(TAG, "GitHub 检查失败（" + (base.isEmpty() ? "直连" : "代理") + "）", e);
@@ -396,9 +416,13 @@ public final class Updater {
                         giteeUrls.add(first);
                     }
                     if (lastTag != null && !lastTag.isEmpty()) {
-                        String giteeUrl = "https://gitee.com/" + GT_REPO
+                        /* 版本化命名（现在实际用的） + 老命名（早期发布用过的），
+                           两个都试一下，避免又因为改名而 404。 */
+                        String versioned = giteeUrlFor(lastTag);
+                        if (seenGitee.add(versioned)) giteeUrls.add(versioned);
+                        String legacy = "https://gitee.com/" + GT_REPO
                                 + "/releases/download/" + lastTag + "/" + APK_NAME;
-                        if (seenGitee.add(giteeUrl)) giteeUrls.add(giteeUrl);
+                        if (seenGitee.add(legacy)) giteeUrls.add(legacy);
                     }
 
                     /* GitHub 组：代理优先（国内直连 github 常超时），最后才是直连 */

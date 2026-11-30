@@ -251,17 +251,22 @@ public final class BusBridge {
     /** 兼容旧调用：默认走 Gitee（国内）。 */
     @JavascriptInterface
     public void updateDownload() {
-        updateDownload("gitee");
+        updateDownloadFrom("gitee");
     }
 
     /**
-     * 下载安装包。
+     * 按指定来源下载安装包。
      *
-     * @param source "gitee"（国内，默认）或 "github"（国外/有梯子）。
+     * <p>方法名必须和 {@link #updateDownload()} 不同：Android 的
+     * {@code @JavascriptInterface} **不支持方法重载**，同名两个方法
+     * 只有一个会被注入到 JS，调用时可能落到错误的那个（表现为「选了 Gitee
+     * 却走 GitHub」）。所以这里用独立名字。</p>
+     *
+     * @param source "gitee"（国内）或 "github"（国外/有梯子）。
      *               选中的源优先，全失败会自动退到另一组。
      */
     @JavascriptInterface
-    public void updateDownload(final String source) {
+    public void updateDownloadFrom(final String source) {
         final Updater u = updater;
         if (u == null) {
             pushUpdate("error", "{\"message\":\"更新模块不可用\"}");

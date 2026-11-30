@@ -6746,7 +6746,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.9";
+  var APP_FALLBACK_VERSION = "2.1.10";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -7881,6 +7881,11 @@
       return;
     }
     if (state === "checked") {
+      /* 同一轮检查只处理一次：否则轮询会反复重开弹窗 */
+      if (updCheckedHandled) return;
+      updCheckedHandled = true;
+      /* 检查已结束，不用再轮询（下载时才需要继续） */
+      updStopPoll();
       var latest = data.latest || "";
       var has = Boolean(data.hasUpdate);
       var row = updEl("updRow");
@@ -8056,11 +8061,18 @@
     updTimer = null;
   }
 
+  /* 轮询每 250ms 会把同一个 "checked" 状态再送一遍。
+     以前 updHandle 每次收到都会调 updOpenModal —— 于是用户点「以后再说」
+     或「立即更新」把弹窗关掉，250ms 后又被弹回来，看起来就是「闪一下又回到这个界面」。
+     这个标记保证一轮检查只处理一次。 */
+  var updCheckedHandled = false;
+
   function updCheck(manual) {
     if (!bridge || !bridge.updateCheck) {
       showToast("仅支持在 App 内检查更新", true);
       return;
     }
+    updCheckedHandled = false;
     updShowActions(false);
     updSetBar(null);
     if (manual) updSetState("正在检查…");
@@ -8080,7 +8092,14 @@
     updSetBar(0);
     updSetState(source === "github" ? "准备从 GitHub 下载…" : "准备下载…");
     updStartPoll();
-    try { bridge.updateDownload(source || "gitee"); } catch (e) { updSetState("下载失败"); }
+    try {
+      /* 优先用带来源的方法；老版本 App 没有它，退回无参版本（默认 Gitee） */
+      if (typeof bridge.updateDownloadFrom === "function") {
+        bridge.updateDownloadFrom(source || "gitee");
+      } else {
+        bridge.updateDownload();
+      }
+    } catch (e) { updSetState("下载失败"); }
   }
 
   /* 设置页导航 */
@@ -8226,6 +8245,7 @@
   $("updModalLater").onclick = function () {
     /* 记住这个版本，同一版本不再自动弹 */
     if (updLast.latest) updSkipVersion(updLast.latest);
+    updStopPoll();
     updCloseModal();
   };
   /* 点遮罩也能关（不记 skip，下次还会提醒） */

@@ -5156,6 +5156,44 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
 }
 
+/* ---------------------- 更新链路两个回归点 */
+{
+  const fail = [];
+  const h = String(html);
+  const java = readSafe('app/src/com/chengdu/bus/Updater.java');
+
+  /* ① 不能按固定文件名找附件：实际资产名是 gongjiao-laile-<版本>.apk，
+        写死 chengdu-bus-latest.apk 会 404 → Gitee 永远失败、静默退到 GitHub */
+  if (/APK_NAME\.equals\(a\.optString\("name"\)\)/.test(java)) {
+    fail.push('还在按固定文件名匹配发布资产（会 404）');
+  }
+  if (!/endsWith\("\.apk"\)/.test(java)) {
+    fail.push('没有按「第一个 .apk 附件」挑选（改过名的发布就取不到）');
+  }
+  if (!/gongjiao-laile-/.test(java)) {
+    fail.push('没有版本化文件名兜底（gongjiao-laile-<版本>.apk）');
+  }
+
+  /* ② 弹窗不能被轮询反复重开 */
+  if (!/var updCheckedHandled = false/.test(h)) {
+    fail.push('没有「本轮检查只处理一次」的标记（弹窗会被轮询顶回来）');
+  }
+  if (!/if \(updCheckedHandled\) return;/.test(h)) {
+    fail.push('checked 状态没有去重判断');
+  }
+  const laterFn = (h.match(/\$\("updModalLater"\)\.onclick = function \(\) \{[\s\S]{0,300}/) || [''])[0];
+  if (!/updStopPoll\(\)/.test(laterFn)) {
+    fail.push('「以后再说」没有停止轮询（关掉会被重新弹出）');
+  }
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（更新链路）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 更新链路通过：按实际资产名解析、弹窗不被轮询重开');
+}
+
 /* ---------------------- 倒计时数字放在刷新图标中心 */
 {
   const fail = [];
@@ -5215,9 +5253,19 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('Updater 没把 Gitee 从 GitHub 组里排除（选 GitHub 也会试 Gitee）');
   }
   /* 桥接要暴露带参数的方法 */
-  if (!/public void updateDownload\(final String source\)/.test(bridge)) {
-    fail.push('桥接没有 updateDownload(source)');
+  /* 必须用**独立方法名**：@JavascriptInterface 不支持重载，
+     同名两个方法只有一个会被注入，会出现「选了 Gitee 却走 GitHub」 */
+  if (!/public void updateDownloadFrom\(final String source\)/.test(bridge)) {
+    fail.push('桥接没有 updateDownloadFrom(source)');
   }
+  if (!/@JavascriptInterface\s*\n\s*public void updateDownload\(\)/.test(bridge)) {
+    fail.push('无参 updateDownload() 被破坏');
+  }
+  /* 同一接口里不允许出现同名重载 */
+  const ifaceNames = [...bridge.matchAll(/@JavascriptInterface\s*\n\s*public [\w\[\]<>]+ (\w+)\(/g)]
+    .map((m) => m[1]);
+  const dup = ifaceNames.filter((n, i) => ifaceNames.indexOf(n) !== i);
+  if (dup.length) fail.push('桥接里有同名重载（WebView 不支持）：' + [...new Set(dup)].join(', '));
   /* ③ 弹窗重开要复位，别把上次的选择留着 */
   if (!/function updResetSourceRow\(\)/.test(h)) fail.push('没有 updResetSourceRow（重开会残留状态）');
 
