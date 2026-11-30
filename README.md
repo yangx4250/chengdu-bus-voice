@@ -492,6 +492,18 @@ WebView 加固：关掉 `AllowFileAccessFromFileURLs`/`AllowUniversalAccessFromF
 **装法**：把 APK 传到手机点开安装（首次会要求允许「安装未知应用」，给文件管理器/浏览器授权一次即可）。
 包名 `com.chengdu.bus`，用的本地自签名证书（debug keystore 在 `build/` 下，别用于正式分发）。
 
+### v2.1.11：关掉下车提醒后站名颜色不恢复
+
+- 橙色状态 `alighting` 画在**站名条** `#lchips` 的芯片上，但取消下车提醒时
+  只调了 `renderTimes()` —— 那只重画下半部分的**到站表**，站名条没重画，
+  class 一直留着，所以关掉后站名仍是橙色。
+- 新增 `refreshAlightChips()` 重画站名条（传空参 → `keepScroll` 生效，滚动位置不跳），
+  在四个时机都调用：
+  - 开启下车提醒（原来也没重画，橙色不会及时出现，对称的 bug，一起修了）
+  - 手动取消
+  - 到站自动结束
+  - 服务被系统回收（轮询发现已停）
+
 ### v2.1.10：修在线更新的两个硬 Bug
 
 **① 选了 Gitee 却偷偷走 GitHub（OTA 其实一直没成功过）**

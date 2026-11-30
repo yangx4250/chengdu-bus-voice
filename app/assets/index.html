@@ -6376,8 +6376,18 @@
     } catch (e) {}
     setStatus("下车提醒已开 · " + alightDest.name + " · 每 5 秒看一次定位");
     updateAlightUI();
+    /* 开启时也要重画站名条，橙色才会立刻出现（对端就是关闭/结束时收掉） */
+    refreshAlightChips();
     startAlightTimer();
     if (view.name === "detail" && view.data) renderTimes({ scroll: false });
+  }
+
+  /* 取消/结束后要同时重画**站名条**：橙色状态是挂在 #lchips 的 chip 上的，
+     只重画到站表（renderTimes）不会把它摘掉，站名会一直保持橙色。
+     传空参调用 → keepScroll 生效，滚动位置原样保留，不会跳。 */
+  function refreshAlightChips() {
+    if (!state.lineView) return;
+    try { renderLineStations(); } catch (e) {}
   }
 
   function stopAlight(silent) {
@@ -6397,6 +6407,7 @@
       setStatus(alightDest ? "已取消下车提醒（" + alightDest.name + "）" : "已取消下车提醒");
     }
     updateAlightUI();
+    refreshAlightChips();
     if (view.name === "detail" && view.data) renderTimes({ scroll: false });
   }
 
@@ -6423,6 +6434,8 @@
       // 本地存储一起清掉，下次打开 App 不会又弹出来
       try { localStorage.removeItem(ALIGHT_KEY); } catch (e) {}
       updateAlightUI();
+      /* 服务停了 = 这条提醒结束：站名条上的橙色也要一起收掉 */
+      refreshAlightChips();
       return;
     }
     alightRunning = true;
@@ -6499,6 +6512,7 @@
     alightLine = null;
     setStatus("已到站，下车提醒自动结束");
     updateAlightUI();
+    refreshAlightChips();
     /* 站点行的 🔔 恢复成「可再次点开」——它依赖 alightRunning/alightDest 渲染，
        两个都已经清空，重画一次列表让按钮立刻变回来 */
     if (view.name === "detail" && view.data) renderTimes({ scroll: false });
@@ -6746,7 +6760,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.10";
+  var APP_FALLBACK_VERSION = "2.1.11";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {

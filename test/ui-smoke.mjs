@@ -5156,6 +5156,44 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ toast 主题通过：明暗两套都跟随 --card/--text，错误态用 --err');
 }
 
+/* ---------------------- 取消下车提醒后站名颜色要恢复 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 橙色挂在 #lchips 的 chip 上，只重画到站表摘不掉 */
+  if (!/function refreshAlightChips\(\)/.test(h)) {
+    fail.push('没有 refreshAlightChips（站名条不会跟着更新）');
+  }
+  /* 四个时机都要重画：开启 / 取消 / 自动结束 / 服务已停 */
+  const seg = (name, len) => {
+    const i = h.indexOf('function ' + name + '(');
+    return i < 0 ? '' : h.slice(i, i + len);
+  };
+  const checks = [
+    ['stopAlight', '取消下车提醒'],
+    ['alightArrivedCleanup', '到站自动结束'],
+  ];
+  for (const [fn, label] of checks) {
+    const body = seg(fn, 1200);
+    if (!/refreshAlightChips\(\)/.test(body)) fail.push(label + ' 时没有重画站名条（颜色不恢复）');
+    if (!/renderTimes\(/.test(body)) fail.push(label + ' 时没有重画到站表');
+  }
+  /* 服务被系统回收那条分支 */
+  if (!/updateAlightUI\(\);\s*\n\s*\/\* 服务停了[\s\S]{0,120}refreshAlightChips\(\)/.test(h)) {
+    fail.push('服务停止时没有重画站名条');
+  }
+  /* 开启时也要重画，否则橙色不会立刻出现 */
+  if (!/setStatus\("下车提醒已开[\s\S]{0,300}refreshAlightChips\(\)/.test(h)) {
+    fail.push('开启下车提醒时没有重画站名条（橙色不出现）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（下车提醒颜色）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 下车提醒颜色通过：开启出现橙色，取消/结束/服务停止都会恢复');
+}
+
 /* ---------------------- 更新链路两个回归点 */
 {
   const fail = [];
