@@ -1188,9 +1188,17 @@ TTS 和在线合成（MediaPlayer）两条路径都走这套属性。
 没有定位（或坐标是 `0,0`）时算不出距离，按驾车处理，不会瞎猜。
 按钮文字也会跟着变：近距离显示「步行去」，远距离显示「导航到」。
 
-> 版本号规矩：**每改一次就升一版**——`AndroidManifest.xml` 的
-> `versionCode`/`versionName` 与页面里的 `APP_FALLBACK_VERSION` 三处一起改，
-> 再重新 `./build-apk.sh` 出包。
+> 版本号规矩：**改代码时不改版本号**，只在「要发版」那一刻才升。
+>
+> - 平时改功能 / 修 bug：`AndroidManifest.xml` 的 `versionCode`/`versionName`
+>   和页面里的 `APP_FALLBACK_VERSION` **一个字都不动**，直接 `./build-apk.sh`
+>   出测试包给用户验；
+> - 用户说「发版」时，才把三处一起改（`versionCode` +1、`versionName` 用
+>   用户指定的版本号、`APP_FALLBACK_VERSION` 同步），再重新出包、提交、打 tag。
+>
+> 为什么这么改：以前每改一次就升版本，测试包和正式包的版本号一路往上爬，
+> 结果测试版号比正式版还大；用户要发的正式版号反而更小，容易搞混。
+> 现在版本号只在发版时前进一格，语义清楚。
 
 ### 点进车辆看沿途各站（v1.2）
 
