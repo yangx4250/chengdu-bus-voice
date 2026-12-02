@@ -84,6 +84,10 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    /* 注意：这里绝对不要写 overscroll-behavior —— 在 Android WebView 上给
+       html/body 设了它，body 会被提升成滚动容器，#homeTop 的 position:sticky
+       就失效了：上滑时吸顶区会跟着内容一起被顶出屏幕（用户截图就是这个）。
+       橡皮筋在下面用别的办法处理。 */
     font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif; }
   body { padding: 14px 14px 96px; min-height: 100vh;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -238,6 +242,13 @@
   /* 「末班在途」：比「N 辆在途」更醒目一点，提示这是当天最后一班 */
   .lvbuses .lvb-last { color: var(--warn-soft); font-weight: 600; }
   .lvbuses .lvb-upd { margin-left: auto; opacity: .7; }
+  /* 刷新中：这条变成「正在刷新…」，前面那个小圆环自己转（不要 emoji 图标） */
+  .lvbuses .lvb-loading { color: var(--accent); font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; }
+  .lvbuses .lvb-loading::before { content: ""; width: 12px; height: 12px;
+    box-sizing: border-box; border-radius: 50%;
+    border: 2px solid var(--accent); border-right-color: transparent;
+    animation: drefreshSpin .8s linear infinite; }
 
   .chip.nearest .nbadge { font-style: normal; font-size: 10px; line-height: 1.5;
     background: var(--ok); color: var(--ok-strong); border-radius: 999px; padding: 0 5px;
@@ -440,7 +451,11 @@
     background: var(--bg);
     margin: 0 calc(-1 * var(--pad));
     padding: 0 var(--pad) 2px;
-    border-bottom: 1px solid var(--line); }
+    border-bottom: 1px solid var(--line);
+    /* 吸顶区只管横向手势（站名条/方向条左右滑）：纵向手势留给下拉刷新，
+       所以在这里上滑不会带着页面滚（用户要求「吸顶区只能下滑刷新，不能上滑」）。
+       注意别改成 touch-action:none —— 那会把点击也一起吞掉。 */
+    touch-action: pan-x; }
 
   /* 压紧吸顶区内部间距：原来这一块约 286px，压掉约 80px 给下面的站点卡。
      只动纵向间距，不改字号和点击区域高度，避免误触。 */
@@ -474,50 +489,21 @@
     margin-right: calc(-1 * var(--pad));
     box-sizing: border-box; }
 
-  /* 顶栏只有三个参与布局的元素：设置、标题、刷新。
-     设置和刷新用相同的固定宽度占位（各占 44px），中间标题 flex:1 居中 ——
-     这样标题永远是屏幕正中，与两侧图标内容宽窄无关。 */
-  #settingsBtn.edgebtn,
-  #refreshHome.edgebtn { flex: 0 0 44px; width: 44px; height: 44px;
-    display: flex; align-items: center; justify-content: center; padding: 0; }
-  /* 左右边距、宽度完全对称 → 标题精确落在屏幕中线 */
-  #settingsBtn.edgebtn { order: 1; margin: 0; }
-
-  /* 标题：占满中间，文字居中 */
-  .homehead .topline h1 { order: 2; flex: 1 1 auto; min-width: 0;
+  /* 顶栏只有两个参与布局的元素：标题 + 右侧设置按钮。
+     刷新按钮和倒计时已去掉，改用下拉手势刷新。
+     右侧容器和左侧各占 44px、标题 flex:1 —— 两侧对称，标题仍精确居中。 */
+  #settingsBtn.edgebtn { flex: 0 0 44px; width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+    margin: 0; }
+  /* 标题必须精确居中：右侧有 44px 的设置按钮，
+     左侧也要有同样 44px 占位，否则标题会被右侧挤偏。
+     用 ::before 撑出左侧空间，不引入真实 DOM 节点。 */
+  .homehead .topline::before { content: ""; flex: 0 0 44px; width: 44px; }
+  .homehead .topline h1 { flex: 1 1 auto; min-width: 0;
     margin: 0; font-weight: 700; font-size: 19px; letter-spacing: .2px;
     text-align: center; white-space: nowrap; }
-
-  /* 右侧：刷新按钮 + 倒计时上下排。
-     宽度锁定 44px（只跟按钮等宽），倒计时竖着放在按钮下面，
-     不占横向空间 → 标题仍在屏幕正中，与左侧按钮对称。 */
-  .homehead .refwrap { order: 3; flex: 0 0 44px; width: 44px;
-    display: flex; flex-direction: column; align-items: center;
-    margin: 0; }
-  #refreshHome.edgebtn { order: 0; }
-
-  /* 倒计时数字：按钮正下方，11px 灰字，不挡点击 */
-  /* 倒计时数字直接压在刷新图标的圆环空心处。
-     图标本身是个圆（圆形箭头），把数字放圆心最省地方，
-     也不用再额外占一行高度。
-     做法：图标从 24px 放大到 32px（圆心空洞相应变大，放得下两位数字），
-     数字用绝对定位铺满按钮并居中。 */
-  #refreshHome.edgebtn { position: relative; }
-  #refreshHome .btn-icon { width: 32px; height: 32px; }
-  .homehead .refreshnote {
-    position: absolute; inset: 0;
-    /* 通用 .refreshnote 规则里有 margin-left:auto —— 绝对定位下配合
-       left/right:0 会把数字推到右边，必须归零才真正居中 */
-    margin: 0;
-    display: flex; align-items: center; justify-content: center;
-    /* 图标是固定 32px，所以数字也用固定字号，避免大字号时撑出圆环 */
-    font-size: 10px;
-    line-height: 1; color: var(--text2);
-    white-space: nowrap; pointer-events: none;
-    font-variant-numeric: tabular-nums;   /* 数字等宽，跳动时不晃 */
-  }
-  /* 没有倒计时（不在首页/已暂停）时什么都不显示 */
-  .homehead .refreshnote:empty { display: none; }
+  .homehead .topright { flex: 0 0 44px; width: 44px;
+    display: flex; justify-content: flex-end; align-items: center; margin: 0; }
 
   /* 状态行也要跟顶栏一样抵消 body 的内边距，否则它比顶栏窄、
      居中轴差了几个像素，看起来和标题对不齐。 */
@@ -537,7 +523,6 @@
     align-items: center; gap: 6px; }
   .locbar.err { color: var(--hot); }
   .locbar .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: 0 0 auto; }
-  .refreshnote { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
   .locbar.err .dot { background: var(--hot); }
 
   /* 在线更新进度条 */
@@ -599,6 +584,38 @@
   #fabSpeak.dragging { transform: scale(1.06); cursor: grabbing;
     box-shadow: 0 10px 24px rgba(79,140,255,.6); }
   #fabSpeak.hidden { display: none; }
+
+  /* 下拉刷新：首页列表整体跟手下滑，露出上方一圈转动的箭头 + 一行提示文字。
+     - 跟手阶段：圆环跟着下拉角度转（--pull-rot），文字「下拉刷新 → 松开刷新」；
+     - 松手刷新：圆环进入无限旋转，文字「正在刷新…」，刷完再收起。
+     位移和旋转都走 transform（合成层），不触发重排，跟手才不掉帧。 */
+  .pullhint { position: fixed; left: 0; right: 0; top: 0; z-index: 55;
+    text-align: center; font-size: var(--fs-sm); color: var(--muted);
+    line-height: 1.2; opacity: 0; pointer-events: none;
+    transition: opacity .12s;
+    transform: translate3d(0, var(--pull-hint-y, 0px), 0); }
+  .pullhint .pullspin { width: 20px; height: 20px; margin: 0 auto 7px;
+    box-sizing: border-box; border-radius: 50%;
+    border: 2px solid var(--line2); border-top-color: var(--muted);
+    transform: rotate(var(--pull-rot, 0deg)); }
+  .pullhint.refreshing .pullspin { border-top-color: var(--accent);
+    animation: pullSpin .75s linear infinite; }
+  @keyframes pullSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .pullhint .pulltext { display: block; }
+  /* 首页吸顶区下面这一整块（收藏/盯站/下车提醒/站名条/站点列表）：
+     下拉时整体往下位移，露出上面的提示，松手回弹。
+     关键：位移必须走 transform（合成层），不能改 top / margin ——
+     改 top 会让这一整块长列表每帧重排，手机上就是明显卡顿。
+     而且 transform 只在「跟手 / 回弹」这两个状态加：
+     静止时不建合成层，免得整块长列表常驻一个巨大图层、反而拖慢滚动。 */
+  #homeBody { position: relative; }
+  #homeBody.pulling { transform: translate3d(0, var(--pull-y, 0px), 0);
+    transition: none; will-change: transform; }
+  #homeBody.releasing { transform: translate3d(0, 0px, 0);
+    transition: transform .2s cubic-bezier(.22,.61,.36,1); }
+  /* 刷新中：内容停在下方一点，让「正在刷新…」一直看得见，刷完再落回去 */
+  #homeBody.holding { transform: translate3d(0, 42px, 0);
+    transition: transform .18s ease-out; }
 
   /* toast 以前写死深底 + var(--text)，浅色模式下就是深字压深底，看不见。
      现在走主题变量：浅色=浅底深字，深色=深底浅字，两套都清楚。 */
@@ -696,12 +713,52 @@
      #dtop 用 sticky 钉在顶部，本身不内部滚动（否则车牌会跟着滚走）。 */
   /* 吸顶区纵向压缩：这一块 + 站名条很占高度，把「同站其它」以下的内容挤下去了。
      只压纵向间距与内边距，字号和按钮高度不动（避免误触、也保持可读性）。 */
-  #dtop { position: sticky; top: 0; z-index: 20; background: var(--bg);
+  /* 详情页上半部分（方向/站名条/车牌/导航/同站其他）固定不动，
+     只有下方 #dscroll 里的发车预测 + 到站表滚动。
+     以前用 sticky，但 #dtop 太高（站名条 120px+），页面滚动时它的下半部分
+     「站名详情/时间区」仍会先滑走 —— 用户看到的就是「吸顶区下面的内容跟着滑」。
+     改成 flex 布局：#detail 占满视口，#dtop 不参与滚动，#dscroll 自己滚。 */
+  /* 必须脱离文档流（fixed）。以前只写 height:100dvh，但 body 还有
+     padding: var(--pad) var(--pad) 96px，两者一加就超过一屏 ——
+     外层 window 会自己滚起来，#dtop（position:relative）于是跟着整页滚走，
+     用户看到的就是「吸顶区被一起推上去」。
+     fixed 后 #detail 自己占满视口，窗口不再滚，只有 #dscroll 内部滚。 */
+  #detail { position: fixed; left: 0; right: 0; top: 0; bottom: 0;
+    display: flex; flex-direction: column;
+    height: 100vh; height: 100dvh; overflow: hidden;
+    background: var(--bg);
+    /* 以前这些内边距由 body 提供（body 有 padding: var(--pad) ...）；
+       fixed 之后脱离 body 的盒，必须自己补回来：
+       - 左右：给 #dtop 的负边距留出抵消空间，内容不会被切掉；
+       - 上：顶部留出和首页一致的呼吸位（返回按钮不贴状态栏）。 */
+    padding: var(--pad) var(--pad) 0; }
+  /* 吸顶区固定死：flex:0 0 auto 不参与压缩，#dscroll 才是唯一滚动区。
+     translateZ(0) 单独提一个合成层，滚动时不会再跟下面的列表互相牵连。 */
+  #dtop { flex: 0 0 auto; position: relative; z-index: 20; background: var(--bg);
     margin: 0 -14px; padding: 0 14px 4px;
-    border-bottom: 1px solid var(--line); }
+    border-bottom: 1px solid var(--line);
+    transform: translateZ(0);
+    /* 同首页吸顶区：只放行横向手势（站名条左右滑），纵向交给 #dscroll。
+       这样在站名条/导航按钮/车牌区上滑不会带动任何滚动。 */
+    touch-action: pan-x; }
+  #dscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    /* 到顶后继续往下拉不要再触发浏览器自带的橡皮筋/整页回弹，
+       统一交给页面的下拉刷新处理。 */
+    overscroll-behavior-y: contain; }
+  /* 下拉刷新在 #dscroll 内部触发时也允许（滚动到顶时） */
   .detail-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
   .detail-head .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .detail-head .dh-actions { display: flex; gap: 8px; }
+  .detail-head .dh-actions { display: flex; gap: 8px; align-items: center; }
+  /* 详情页刷新按钮：图标本身转起来表示正在刷新。
+     用 animation 而不是 JS 改 transform，转一圈接一圈不会卡壳。 */
+  #drefresh { display: flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; padding: 0; border-radius: 12px;
+    background: transparent; border-color: transparent; color: var(--text); }
+  #drefresh .btn-icon { width: 21px; height: 21px; }
+  #drefresh:active { background: var(--press); }
+  #drefresh.spinning .btn-icon { animation: drefreshSpin .8s linear infinite; }
+  @keyframes drefreshSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .detail-head button { padding: 6px 12px; font-size: var(--fs-sm); line-height: 1.2; }
   .detail-head .titles { min-width: 0; }
   .detail-head .titles div:first-child { font-size: var(--fs-lg); font-weight: 700;
@@ -915,7 +972,7 @@
 
   body { font-size: var(--fs); padding: var(--pad) var(--pad) 96px; }
   header h1 { font-size: var(--fs-xl); }
-  .locbar, .refreshnote, #toast { font-size: var(--fs-sm); }
+  .locbar, #toast { font-size: var(--fs-sm); }
 
   input { font-size: var(--fs); padding: 12px var(--pad); }
   button { font-size: var(--fs); padding: 12px var(--pad); }
@@ -1073,20 +1130,14 @@
          倒计时不放在这里 —— 它哪怕绝对定位也参与过布局，把右侧顶宽过，
          导致标题偏左、右边距比左边大一截。现在它挪到下面那行。 -->
     <div class="topline">
-      <button id="settingsBtn" class="iconbtn edgebtn" title="设置" aria-label="设置">
-        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.48.41h3.84c.23 0 .43-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/>
-        </svg>
-      </button>
       <h1 id="homeTitle">公交来了</h1>
-      <!-- 倒计时竖排在刷新按钮正下方：不占横向空间，所以标题仍居正中 -->
-      <div class="refwrap">
-        <button id="refreshHome" class="iconbtn edgebtn" title="刷新" aria-label="刷新">
+      <!-- 设置按钮放到右上角（原刷新按钮位置）。
+           刷新改为下拉手势，顶栏不再需要刷新按钮和倒计时。 -->
+      <div class="topright">
+        <button id="settingsBtn" class="iconbtn edgebtn" title="设置" aria-label="设置">
           <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M17.65 6.35A8 8 0 1 0 19.73 15h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+          <path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.48.41h3.84c.23 0 .43-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/>
           </svg>
-          <!-- 倒计时数字放在刷新图标（圆形箭头）的空心里 -->
-          <span id="refreshNote" class="refreshnote"></span>
         </button>
       </div>
     </div>
@@ -1122,6 +1173,9 @@
   </div>
   </div><!-- /#homeTop -->
 
+  <!-- 吸顶区以下整块：下拉刷新手势让这一块整体位移，
+       在吸顶区和它之间露出「下拉刷新 / 松开刷新」提示。 -->
+  <div id="homeBody">
   <div id="favs"></div>
   <div id="watchcard"></div>
   <div id="alightcard"></div>
@@ -1133,6 +1187,7 @@
   <div id="dirs" class="chips"></div>
   <div id="chips" class="chips vertical"></div>
   <main id="list"><div class="empty">正在获取附近公交站…</div></main>
+  </div><!-- /#homeBody -->
 </div>
 
 <!-- toast 必须放在 body 顶层：#home 在详情页会被 hidden，
@@ -1406,8 +1461,12 @@
       <div class="dh-row">
         <button id="back">← 返回</button>
         <div class="dh-actions">
+          <button id="drefresh" class="iconbtn" title="刷新" aria-label="刷新">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+            </svg>
+          </button>
           <button id="dfav">☆</button>
-          <button id="drefresh">刷新</button>
         </div>
       </div>
       <div class="titles">
@@ -1540,6 +1599,7 @@
     lastSpoken: 0,
     lastUrgent: false,
     busy: false,
+    refreshing: false,  // 正在手动刷新（详情页刷新按钮 / 下拉刷新）
     lineView: null,     // 线路页：{lineId,name,startSn,endSn,firstTime,lastTime,stations,directions}
     favView: null       // 收藏站点视图：{stationId,name}
   };
@@ -2089,6 +2149,28 @@
       /* 已经完整露在吸顶区下方就不用动，避免自动刷新时页面抖动 */
       if (rect.top >= calc.visTop && rect.top <= calc.visMid + rect.height / 2) return;
       window.cdBusLastScrollTarget = calc;
+
+      /* 详情页的滚动只发生在 #dscroll 里（#detail 是 fixed，window 不滚），
+         所以这里必须滚 #dscroll，滚 window 完全没反应。 */
+      var box = view.name === "detail" ? $("dscroll") : null;
+      if (box && box.getBoundingClientRect) {
+        var br = box.getBoundingClientRect();
+        var offset = rect.top - br.top;       /* 目标相对滚动容器可视区顶部的位置 */
+        var target = (box.scrollTop || 0) + offset
+                     - Math.max(0, (box.clientHeight || 0) - rect.height) / 2;
+        if (target < 0) target = 0;
+        window.cdBusLastScrollTarget.scrollTop = target;
+        try {
+          if (typeof box.scrollTo === "function") {
+            box.scrollTo({ top: target, behavior: "smooth" });
+          } else {
+            box.scrollTop = target;
+          }
+        } catch (e) {
+          try { box.scrollTop = target; } catch (e2) {}
+        }
+        return;
+      }
       try {
         if (typeof window.scrollTo === "function") {
           window.scrollTo({ top: calc.target, behavior: "smooth" });
@@ -3497,11 +3579,22 @@
     return cur >= lastMin;
   }
 
-  /* 站名芯片上挂 🚌：一个站有多辆车也只画一个，标出车辆数 */
+  /* 正在刷新（手动刷新按钮 / 下拉刷新）：顶部这条「N 辆在途 · HH:MM 更新」
+     换成「正在刷新…」，用户一眼能看到刷新正在进行。
+     放在这个函数里，是因为每次刷新完成都会重画这条，状态能自己恢复。 */
   function renderLineBuses() {
     var box = $("lvbuses");
     var lv = state.lineView;
     if (!box) return;
+    if (state.refreshing) {
+      box.classList.remove("hidden");
+      box.innerHTML = "";
+      var spin = document.createElement("span");
+      spin.className = "lvb-loading";
+      spin.textContent = "正在刷新…";
+      box.appendChild(spin);
+      return;
+    }
     if (!lv || !lv.buses || !lv.buses.length) {
       box.classList.add("hidden");
       box.innerHTML = "";
@@ -4899,6 +4992,10 @@
   window.cdBusOpenDetail = openDetail;
   window.cdBusOthersFolded = function () { return othersFolded; };
   window.cdBusRefreshHome = refreshHome;
+  /* 下拉刷新 / 测试用：详情页刷新（保持当前视野） */
+  window.cdBusReloadMatrix = function (opts) {
+    return loadMatrix(opts || { keepView: true });
+  };
   window.cdBusOutsideService = outsideService;
   window.cdBusIsLastBusInTransit = isLastBusInTransit;
   window.cdBusLineView = function () { return state.lineView; };
@@ -5080,13 +5177,17 @@
       })(rows[i]);
     }
 
-    /* 仅首次进入时滚到「当前站」（state.station），没有选中站时退回离我最近的站；
+    /* 仅首次进入时滚到「车当前所在那一站」——用户要的是直接看到车在哪，
+       而不是离自己最近的那站。没有车所在行时再退回选中站 / 最近站。
        之后的手动/自动刷新都不滚，保持用户当前浏览位置。 */
-    var scrollRow = (scrollNearest && (selectedRow || nearestRow)) || currentRow;
+    var scrollRow = currentRow || (scrollNearest && (selectedRow || nearestRow)) || null;
     /* 调试/测试钩子：记录这次渲染要不要滚、滚到哪一行（DOM 桩里 children 为空，测不到真实滚动） */
     window.cdBusLastTimes = {
       scroll: doScroll,
       nearest: scrollNearest,
+      busOrder: Number(bus && bus.order),
+      /* 目标站序：优先车当前所在站；没有那一行时退回选中站 / 最近站 */
+      targetOrder: Number(currentOrder),
       hasRow: Boolean(scrollRow),
       order: scrollRow && scrollRow.getAttribute ? scrollRow.getAttribute("data-order") : null
     };
@@ -5103,7 +5204,6 @@
         if (shouldAutoRefreshHome()) refreshHome({ locate: true });
       }, 250);
     } else {
-      paintCountdown();
     }
   }
 
@@ -5617,7 +5717,6 @@
       setStatus(cityName() + " · 附近暂无实时车辆");
       state.groups = [];
       resetCountdown();
-      paintCountdown();
       return;
     }
 
@@ -5626,7 +5725,6 @@
     renderFavs();
     state.groups = groups;
     resetCountdown();
-    paintCountdown();
     setStatus(new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 已刷新 · " +
       groups.length + " 个站点");
     if (announce && voiceOn()) speak(nearbyText(groups));
@@ -5658,46 +5756,13 @@
     return true;
   }
 
-  var autoCountdown = 30;
-  var countdownTimer = null;
-
   function resetCountdown() {
-    autoCountdown = 30;
     state.nextRefreshAt = Date.now() + 30000;
   }
 
   /* 首页数据是否已过期（离开过首页时计时继续走，回来只补一次） */
   function homeRefreshDue() {
     return Boolean(state.nextRefreshAt) && Date.now() >= state.nextRefreshAt;
-  }
-
-  /* 倒计时只在首页显示（不看 busy，避免正在刷新时闪没） */
-  function countdownVisible() {
-    if (document.hidden) return false;
-    if (view.open || searching) return false;
-    if (state.lineView || state.favView) return false;
-    return true;
-  }
-
-  function paintCountdown() {
-    var note = $("refreshNote");
-    if (!note) return;
-    if (!countdownVisible()) { note.textContent = ""; return; }
-    var left = 30;
-    if (state.nextRefreshAt) {
-      left = Math.ceil((state.nextRefreshAt - Date.now()) / 1000);
-      if (left < 0) left = 0;
-      if (left > 30) left = 30;
-    }
-    autoCountdown = left;
-    note.textContent = String(left);
-    note.title = left + " 秒后自动刷新";
-  }
-
-  function startCountdown() {
-    if (countdownTimer) clearInterval(countdownTimer);
-    paintCountdown();
-    countdownTimer = setInterval(paintCountdown, 1000);
   }
 
   var homeTimer = null;
@@ -5950,7 +6015,6 @@
        想听的时候点站点卡，仍会照常播报。 */
     await refreshHome({ announce: false, budget: 18 });
     startHomeAutoRefresh();
-    startCountdown();
   }
 
   var autoStarted = false;
@@ -6781,7 +6845,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.12";
+  var APP_FALLBACK_VERSION = "2.1.24";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -6845,12 +6909,12 @@
      两处永远一致。每条只写一句，图解只留最必要的。 */
   var GUIDE_FULL = [
     { title: "首页", items: [
-      { icon: "↻", name: "刷新与自动刷新",
-        desc: "右上角 ↻ 重新定位并刷新附近站点；平时每 30 秒自动刷新一次，下方小字是倒计时。",
-        demo: "公交来了                 ↻\n                        23" },
+      { icon: "↻", name: "下拉刷新",
+        desc: "在首页，把吸顶区下面那一整块（站名条、站点列表）往下拉，整块跟手下滑，上面露出一圈跟着转的圆环：没过阈值写「下拉刷新」，过了写「松开刷新」，松手就刷新，转圈时显示「正在刷新…」。吸顶区往上划不会滚动。平时每 30 秒也会自动刷新一次。",
+        demo: "列表整体下滑 ↓  圆环跟手转\n下拉刷新 → 松开刷新 → 正在刷新…" },
       { icon: "⚙", name: "设置",
-        desc: "左上角齿轮进设置：使用说明、当前城市、字体大小、浅色模式、后台诊断、关于。",
-        demo: "⚙   公交来了" },
+        desc: "右上角齿轮进设置：使用说明、当前城市、字体大小、浅色模式、后台诊断、关于。",
+        demo: "公交来了                 ⚙" },
       { icon: "🔍", name: "搜索",
         desc: "输线路号（如 16）或站名，回车即可。只输数字会把 16、P36、T36 都列出来。",
         demo: "[16              ] [🔍]" },
@@ -6877,13 +6941,19 @@
       { icon: "🚌", name: "车在哪",
         desc: "🚌 停在车当前所在站的上方；一旦下方到站表把这一站标成「已过」，🚌 就移到这一站与下一站之间。",
         demo: "      🚌\n●─────●─────●\n已过        下一站" },
+      { icon: "🔄", name: "刷新按钮",
+        desc: "右上角 ☆ 左边的圆形箭头就是刷新。点一下图标开始转圈，顶部「N 辆在途 · 更新时间」那一条也会变成「正在刷新…」；刷完自动停下并恢复。网络不好最多转 8 秒就收。",
+        demo: "↻ 刷新中…  🚌 2 辆在途 → 正在刷新…" },
       { icon: "📍", name: "刷新不跳",
-        desc: "自动刷新、手动点「刷新」都不会改变你正在看的站和横向位置，只有 🚌 会动。",
-        demo: "刷新 → 只挪 🚌，视野不动" }
+        desc: "自动刷新、下拉刷新都不会改变你正在看的站和横向位置，只有 🚌 会动。",
+        demo: "下拉刷新 → 只挪 🚌，视野不动" },
+      { icon: "📌", name: "吸顶区固定",
+        desc: "详情页上半部分（标题、方向、站名条、导航按钮、车牌、同站其它）固定不动，只有下面的发车预测和到站表能上下滑；在这一块上往上划不会带动页面。",
+        demo: "上半部分固定不动\n只有到站表上下滑 ↕" },
     ]},
     { title: "详情页 · 下半部分", items: [
       { icon: "⏱", name: "到站表",
-        desc: "逐站列出还有几站、几分钟到；500 米内改显示米数，比时间更直观。已过的站变淡。",
+        desc: "逐站列出还有几站、几分钟到；500 米内改显示米数，比时间更直观。已过的站变淡。进详情页会自动停到「车当前所在那一站」，一眼就知道车开到哪了。",
         demo: "花园场口    350 米 · 10:42\n大红牌楼    3 分钟 · 10:45" },
       { icon: "🕐", name: "到站状态",
         desc: "「已到站」只停留约 30 秒，车开走后自动变「已过」，不会一直挂着等下一站。",
@@ -7794,7 +7864,6 @@
     renderStops(kept, 10);
     state.groups = buildGroups(kept);
     resetCountdown();
-    paintCountdown();
     if (!kept.length) {
       setStatus("附近没有正在跑的「" + k + "」", true);
     } else {
@@ -7806,25 +7875,6 @@
   }
 
   $("go").onclick = runSearchFromInput;
-  $("refreshHome").onclick = function () {
-    run(function () {
-      // 搜索页：只刷当前选中的站点 / 线路，不拉回首页
-      if (state.detail && state.station) {
-        return refresh(false).then(function () {
-          setStatus(clockTime() + " 已刷新当前站点");
-        });
-      }
-      if (state.detail) {
-        renderStationChips();
-        renderHomeDirections();
-        updateSelbar();
-        setStatus("已刷新线路站点");
-        return Promise.resolve();
-      }
-      // 首页：刷新附近站点
-      return refreshHome({ announce: false, budget: 18 });
-    });
-  };
   $("line").onkeydown = function (e) { if (e.key === "Enter") $("go").click(); };
   $("settingsBtn").onclick = openDiag;
   $("dClose").onclick = function () { closeDiag(); };
@@ -8490,7 +8540,6 @@
   $("back").onclick = closeDetail;
   /* 手动刷新：刷新数据、挪动 🚌，但顶栏站名和站名条的位置/选中都保持不动
      —— 用户正看着某几站时，点刷新不应该被拽回最近站。 */
-  $("drefresh").onclick = function () { loadMatrix({ keepView: true }); };
 
   function speakCurrentStation() {
     var lineName = view.lineName || (view.data && view.data.line && view.data.line.name) || "";
@@ -8709,6 +8758,32 @@
 
   /* 二级页面的返回 / 刷新 */
   $("pback").onclick = function () { backHandler(); };
+  /* 详情页刷新按钮：转圈表示在刷新，刷完（成功或失败）都停。
+     8 秒兜底，网络卡住不会一直转。 */
+  if ($("drefresh")) {
+    $("drefresh").onclick = function () {
+      var btn = $("drefresh");
+      if (!btn || btn.classList.contains("spinning")) return;
+      if (state.busy) return;
+      btn.classList.add("spinning");
+      /* 顶部「N 辆在途 · HH:MM 更新」这条也切成「正在刷新…」，
+         比只有按钮转圈更明显；刷完由 renderLineBuses 自己恢复。 */
+      state.refreshing = true;
+      renderLineBuses();
+      var stop = function () {
+        btn.classList.remove("spinning");
+        state.refreshing = false;
+        renderLineBuses();
+      };
+      var guard = setTimeout(stop, 8000);
+      loadMatrix({ keepView: true }).then(function () {
+        clearTimeout(guard); stop();
+      }).catch(function () {
+        clearTimeout(guard); stop();
+      });
+      setStatus(clockTime() + " 正在刷新…");
+    };
+  }
   $("prefresh").onclick = function () {
     // 搜索页重跑一次同样的关键字，首末班没加载出来的会补上
     runSearchFromInput();
@@ -8724,6 +8799,248 @@
     if (ev && ev.stopPropagation) ev.stopPropagation();
     stopAlight();
   };
+
+  /* -------------------------------------------------- 下拉刷新（首页）
+     手感：在首页从吸顶区下面那一整块（收藏/盯站/下车提醒/站名条/站点列表）
+     往下拖，**整块内容跟手下移**，吸顶区和它之间露出一行提示：
+     没过阈值「下拉刷新」，过了「松开刷新」，松手刷新再回弹。
+     吸顶区（标题/搜索/去哪儿/地铁）里往上划必须拦住，不能带着页面滚。
+     详情页的下拉提示这版先不做，手势仍可刷新。 */
+  (function initPullRefresh() {
+    var pullBar = document.createElement("div");
+    pullBar.className = "pullhint";
+    var pullSpin = document.createElement("div");
+    pullSpin.className = "pullspin";
+    var pullText = document.createElement("div");
+    pullText.className = "pulltext";
+    pullText.textContent = "下拉刷新";
+    pullBar.appendChild(pullSpin);
+    pullBar.appendChild(pullText);
+    /* 某些测试桩没有 document.body.appendChild，跳过提示条即可，不能让初始化抛异常 */
+    if (document.body && document.body.appendChild) document.body.appendChild(pullBar);
+    /* 刷新中标记 + 兜底定时器：网络卡住时不能一直转，最多转 8 秒就收 */
+    var refreshing = false;
+    var refreshTimer = null;
+
+    var homeBody = document.getElementById("homeBody");
+    var startY = null, startX = null, pulling = false, inSticky = false, dist = 0;
+    var THRESHOLD = 70;
+    /* 提示条基准位置 = 吸顶区下沿（量不到就退回顶部） */
+    var baseTop = 0;
+    function atTop() {
+      /* 详情页滚动发生在 #dscroll 内，首页是 window 滚 */
+      if (view.name === "detail" && $("dscroll")) {
+        return ($("dscroll").scrollTop || 0) <= 2;
+      }
+      return (window.scrollY || document.documentElement.scrollTop || 0) <= 2;
+    }
+    function active() {
+      /* 只在首页和详情页生效，其它二级页不掺和 */
+      return view.name === "home" || view.name === "detail";
+    }
+    function stickyEl() {
+      /* 首页吸顶区 #homeTop（标题 + 搜索 + 去哪儿/地铁）
+         详情页吸顶区 #dtop（标题 + 方向 + 站名条 + 导航 + 车牌 + 同站其它） */
+      return view.name === "detail" ? $("dtop") : $("homeTop");
+    }
+    /* 起点是不是落在吸顶区里。吸顶区里上滑要拦住（用户要求不许上滑），
+       下拉时吸顶区不动，位移的是它下面的内容。 */
+    function inStickyZone(ev) {
+      var topEl = stickyEl();
+      if (!topEl || !topEl.getBoundingClientRect) return false;
+      var rect = topEl.getBoundingClientRect();
+      if (!rect || !isFinite(rect.top) || !isFinite(rect.bottom)) return false;
+      var y = typeof ev.clientY === "number" ? ev.clientY : pointY(ev);
+      if (typeof y !== "number") return false;
+      return y >= rect.top && y <= rect.bottom;
+    }
+    /* 位移量只写到 CSS 变量上，由 transform 去渲染（合成层，不重排）。
+       以前每帧改 top，长列表会整块重排 —— 这就是「有几率卡顿」的来源。 */
+    var rafPending = false;
+    function paint() {
+      rafPending = false;
+      var d = dist > 0 ? Math.min(dist, 140) : 0;
+      var moving = pulling && d > 12;
+      var y = moving ? Math.round(d * 0.6) : 0;
+      if (homeBody && homeBody.style && homeBody.style.setProperty) {
+        if (homeBody.classList) {
+          if (moving) homeBody.classList.remove("releasing");
+          homeBody.classList.toggle("pulling", moving);
+        }
+        homeBody.style.setProperty("--pull-y", y + "px");
+      }
+      if (view.name !== "home") {
+        /* 详情页这版不出提示 */
+        pullBar.style.opacity = "0";
+        return;
+      }
+      pullBar.style.setProperty("--pull-hint-y", (baseTop + 8) + "px");
+      if (refreshing) return;      /* 刷新中的状态由 endPull 接管，别被跟手帧覆盖 */
+      if (moving) {
+        /* 圆环跟着下拉角度转：拉满一圈（70px → 300°），松手前一眼看出进度 */
+        var rot = Math.round(Math.min(d, THRESHOLD) / THRESHOLD * 300);
+        pullBar.style.setProperty("--pull-rot", rot + "deg");
+        pullText.textContent = dist >= THRESHOLD ? "松开刷新" : "下拉刷新";
+        pullBar.style.opacity = "1";
+      } else {
+        pullBar.style.opacity = "0";
+      }
+    }
+    function updateBar() {
+      /* 一帧最多画一次：touchmove 触发频率远高于刷新率，逐次写样式会白烧性能 */
+      if (rafPending) return;
+      rafPending = true;
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(paint);
+      else paint();
+    }
+    function doRefresh() {
+      if (state.busy) return;
+      var onHome = view.name === "home";
+      /* 刷新完成就收动画；请求失败也一样收，不能一直转 */
+      var done = function () {
+        if (onHome) stopRefreshAnim();
+        else { state.refreshing = false; renderLineBuses(); }
+      };
+      if (!onHome) {
+        /* 详情页下拉手势刷新：顶部那条也切成「正在刷新…」 */
+        state.refreshing = true;
+        renderLineBuses();
+        loadMatrix({ keepView: true }).then(done).catch(done);
+      } else {
+        startRefreshAnim();
+        refreshHome({ announce: false, budget: 18, locate: true }).then(done).catch(done);
+      }
+      setStatus(clockTime() + " 已刷新");
+    }
+    /* 必须用 touch 事件（passive:false）：用 pointer 时浏览器一判定成页面滚动
+       就会发 pointercancel，手势根本收不全 —— 这就是「下拉不生效」的原因。
+       触摸场景统一走 touchstart/touchmove/touchend，鼠标留给 pointer。 */
+    function pointY(ev) {
+      if (ev.touches && ev.touches.length) return ev.touches[0].clientY;
+      if (ev.changedTouches && ev.changedTouches.length) return ev.changedTouches[0].clientY;
+      return ev.clientY;
+    }
+    function pointX(ev) {
+      if (ev.touches && ev.touches.length) return ev.touches[0].clientX;
+      if (ev.changedTouches && ev.changedTouches.length) return ev.changedTouches[0].clientX;
+      return ev.clientX;
+    }
+    function beginPull(ev) {
+      if (!active()) return false;
+      var t = ev.target;
+      /* 输入框/按钮上不启动下拉，避免影响输入和点击 */
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "BUTTON")) return false;
+      var sticky = inStickyZone(ev);
+      /* 吸顶区里随时能下拉；列表区要求已经滚到顶部，避免抢了正常滚动 */
+      if (!sticky && !atTop()) return false;
+      startY = pointY(ev);
+      startX = pointX(ev);
+      inSticky = sticky;
+      pulling = false;
+      dist = 0;
+      baseTop = 0;
+      var topEl = stickyEl();
+      if (topEl && topEl.getBoundingClientRect) {
+        var tr = topEl.getBoundingClientRect();
+        if (tr && isFinite(tr.bottom) && tr.bottom > 0) baseTop = tr.bottom;
+      }
+      return true;
+    }
+    function movePull(ev) {
+      if (startY === null) return;
+      var y = pointY(ev);
+      if (y === undefined) return;
+      dist = y - startY;
+      var x = pointX(ev);
+      var dx = (x === undefined || startX === null) ? 0 : x - startX;
+      /* 方向锁定：竖着划才算下拉，横着划让站名条/方向条照常左右滑 */
+      var vertical = Math.abs(dist) >= Math.abs(dx);
+
+      if (dist < 0) {
+        /* 向上划：吸顶区必须拦住（不让页面/列表被带起来），列表区不动它 */
+        if (inSticky && vertical && !pulling && ev.preventDefault) ev.preventDefault();
+        if (pulling) { pulling = false; dist = 0; }
+        updateBar();
+        return;
+      }
+      if (dist > 12 && vertical) {
+        pulling = true;
+        /* 进入下拉态后要阻止页面跟着滚，否则内容会一起动 */
+        if (ev.preventDefault) ev.preventDefault();
+      } else if (!vertical && pulling) {
+        /* 已经被判成下拉了又变成横划：撤销，交回滚动 */
+        pulling = false;
+        updateBar();
+        return;
+      }
+      updateBar();
+    }
+    /* 刷新动画：圆环转起来 + 文字「正在刷新…」+ 内容停在下方一点。
+       刷完（或 8 秒兜底超时）收起。 */
+    function startRefreshAnim() {
+      refreshing = true;
+      pullText.textContent = "正在刷新…";
+      pullBar.style.setProperty("--pull-rot", "0deg");
+      pullBar.classList.add("refreshing");
+      pullBar.style.opacity = "1";
+      if (homeBody && homeBody.classList) homeBody.classList.add("holding");
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(stopRefreshAnim, 8000);
+    }
+    function stopRefreshAnim() {
+      if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+      if (!refreshing) return;
+      refreshing = false;
+      pullBar.classList.remove("refreshing");
+      pullBar.style.opacity = "0";
+      if (homeBody && homeBody.classList) {
+        homeBody.classList.remove("holding");
+        homeBody.classList.add("releasing");
+        setTimeout(function () { homeBody.classList.remove("releasing"); }, 220);
+      }
+    }
+    window.cdBusStopPullRefresh = stopRefreshAnim;
+
+    function endPull() {
+      var wasPulling = pulling;
+      if (pulling && dist >= THRESHOLD) doRefresh();
+      startY = null;
+      startX = null;
+      inSticky = false;
+      pulling = false;
+      dist = 0;
+      updateBar();
+      /* 松手回弹：先撤掉跟手态，再挂一小段回弹过渡，播完就摘掉，
+         让 #homeBody 回到「没有 transform」的普通状态（不常驻合成层）。 */
+      if (wasPulling && !refreshing && homeBody && homeBody.classList) {
+        homeBody.classList.remove("pulling");
+        homeBody.classList.add("releasing");
+        setTimeout(function () {
+          homeBody.classList.remove("releasing");
+          if (homeBody.style && homeBody.style.setProperty) {
+            homeBody.style.setProperty("--pull-y", "0px");
+          }
+        }, 240);
+      }
+    }
+    document.addEventListener("touchstart", function (ev) { beginPull(ev); }, { passive: true });
+    document.addEventListener("touchmove", function (ev) { movePull(ev); }, { passive: false });
+    document.addEventListener("touchend", endPull);
+    document.addEventListener("touchcancel", endPull);
+    /* 鼠标（桌面/调试）走 pointer */
+    document.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "touch") return;
+      beginPull(ev);
+    });
+    document.addEventListener("pointermove", function (ev) {
+      if (ev.pointerType === "touch") return;
+      movePull(ev);
+    });
+    document.addEventListener("pointerup", function (ev) {
+      if (ev.pointerType === "touch") return;
+      endPull();
+    });
+  })();
 
   setStatus(bridge ? "语音：" + bridge.backend() : "仅支持 App 内使用");
   renderFavs();

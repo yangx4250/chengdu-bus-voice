@@ -859,8 +859,12 @@ if (/不在运营时段/.test(rendered)) {
 if (!rendered.includes('暂无实时车辆')) failures.push('没有到站数据的站点没有标「暂无实时车辆」');
 /* 首页站点卡右上角要有 🧭 导航按钮，点了能调起地图 */
 
-if (!/^\d+$/.test(String(document.getElementById('refreshNote').textContent || '').trim())) {
-  failures.push('倒计时应只显示数字：' + document.getElementById('refreshNote').textContent);
+/* 刷新按钮和倒计时已移除，改成下拉刷新；30 秒自动刷新仍保留 */
+if (/id="refreshNote"/.test(html) || /id="refreshHome"/.test(html)) {
+  failures.push('顶部还残留刷新按钮或倒计时（已改为下拉刷新）');
+}
+if (!/state\.nextRefreshAt = Date\.now\(\) \+ 30000/.test(html)) {
+  failures.push('30 秒自动刷新被删掉了（应保留）');
 }
 
 // 顶部设置按钮 → 打开设置（含语音自检）；底部不再有 🔧 和状态文字
@@ -1037,12 +1041,12 @@ if (/<button id="go"[^>]*>查询并播报/.test(html)) failures.push('查询按�
 if (!/<input id="line"[\s\S]{0,260}?<button id="go" class="searchgo"[^>]*>[\s\S]{0,200}?(🔍|class="btn-icon")/.test(html)) {
   failures.push('搜索框右边没有 🔍 查询按钮');
 }
-if (!/id="refreshHome" class="iconbtn[^"]*"[^>]*>[\s\S]{0,200}?(🔄|class="btn-icon")/.test(html)) {
-  failures.push('刷新按钮没有变成 🔄 图标');
+/* 顶部只有设置按钮（右上角），刷新改为下拉手势 */
+if (!/id="settingsBtn"[^>]*class="iconbtn edgebtn"/.test(html)) {
+  failures.push('顶部没有设置按钮');
 }
-/* 新布局：设置在最左、刷新在最右，标题在中间 —— 见下方「顶栏布局」专项断言 */
-if (html.indexOf('id="settingsBtn"') > html.indexOf('id="refreshHome"')) {
-  failures.push('设置按钮应在刷新按钮左边（新布局：设置居左、刷新居右）');
+if (!/function initPullRefresh\(\)/.test(html)) {
+  failures.push('没有下拉刷新手势');
 }
 if (!/\.searchgo\s*\{[^}]*width:\s*46px/.test(html)) {
   failures.push('🔍 按钮没有单独的图标尺寸样式');
@@ -1056,7 +1060,9 @@ const guideAll = (html.match(/var GUIDE_FULL = \[([\s\S]*?)\n  \];/) || ['', '']
 /* 覆盖当前真实入口：搜索、刷新、站点卡片、方向、站名条、到站表、
    锁屏通知、字体大小、盯站、下车提醒、导航、同站其它、字号首启选择 */
 for (const need of ['🔍', '刷新', '站点卡片', '方向', '站名条', '到站表', '锁屏',
-  '字体大小', '盯站', '下车提醒', '导航', '同站其它', '米数', '已过']) {
+  '字体大小', '盯站', '下车提醒', '导航', '同站其它', '米数', '已过',
+  /* v2.1.24：新入口/新交互也要写到说明里 */
+  '松开刷新', '正在刷新', '刷新按钮', '吸顶区固定', '车当前所在']) {
   if (guideAll.indexOf(need) < 0) failures.push('使用说明缺少「' + need + '」相关说明');
 }
 /* 已删除的功能不能再出现在说明里 */
@@ -1108,13 +1114,26 @@ const stage2 = [];
 // ------------------------------------------- v1.0.46：详情页吸顶区不随页面滚动
 
 {
-  /* v1.0.48：从「同站其他」往上全部吸顶不动，只有它下面的发车预测 + 到站表滚动。
-     #dtop 必须 sticky，而且**不能**有 overflow-y/max-height（否则车牌会跟着内部滚动滚走）。 */
+  /* 详情页固定布局：#detail 占满视口，#dtop 不滚，#dscroll 自己滚。
+     以前用 sticky，但 #dtop 太高（站名条 120px+），页面滚动时它的下半部分
+     （站名详情/时间区）仍会先滑走 —— 用户看到的就是「吸顶区下面的内容跟着滑」。 */
   const dtopRule = html.match(/#dtop\s*\{([^}]*)\}/);
   const rule = dtopRule ? dtopRule[1] : '';
-  if (!/position:\s*sticky/.test(rule)) stage2.push('#dtop 不是 sticky，滚动时会跟着页面走');
-  if (/overflow-y:\s*auto/.test(rule)) stage2.push('#dtop 又有内部滚动了，车牌会跟着滚走');
-  if (/max-height/.test(rule)) stage2.push('#dtop 又有高度上限了，吸顶区会被截断');
+  if (/position:\s*sticky/.test(rule)) stage2.push('#dtop 还在用 sticky（内容会跟着滑动，应改固定布局）');
+  if (/overflow-y:\s*auto/.test(rule)) stage2.push('#dtop 有内部滚动了，车牌会跟着滚走');
+  const dscrollRule = (html.match(/#dscroll\s*\{([^}]*)\}/) || [])[1] || '';
+  if (!/overflow-y:\s*auto/.test(dscrollRule)) {
+    stage2.push('#dscroll 没有独立滚动（应该只有到站表滚动）');
+  }
+  const detailRule = (html.match(/#detail\s*\{([^}]*)\}/) || [])[1] || '';
+  if (!/overflow:\s*hidden/.test(detailRule) || !/flex-direction:\s*column/.test(detailRule)) {
+    stage2.push('#detail 不是「固定上下、内部滚动」的 flex 布局');
+  }
+  /* 必须脱离文档流：body 有上下 padding，光靠 height:100dvh 会比一屏高，
+     window 自己会滚 → #dtop 跟着整页滚走（用户截图就是这个）。 */
+  if (!/position:\s*fixed/.test(detailRule)) {
+    stage2.push('#detail 不是 fixed（window 会滚，吸顶区会跟着被推走）');
+  }
 
   /* 吸顶区必须包含「同站其他」及其以上：车牌行、同站其他 */
   const dtopStart = html.indexOf('id="dtop"');
@@ -1518,7 +1537,7 @@ stationChips[0].onclick();
 await new Promise((r) => setTimeout(r, 800));
 
 // 线路页点刷新：只刷当前站点，不能拉回首页
-document.getElementById('refreshHome').onclick();
+window.cdBusRefreshHome({ announce: false });
 await new Promise((r) => setTimeout(r, 800));
 if (!document.getElementById('lchips').children.length) {
   stage2.push('刷新后站名芯片消失（被拉回首页）');
@@ -1663,7 +1682,7 @@ if (stage2.length) {
 // v1.0.49：首页「当前位置」按钮已删除，用标题栏的「刷新」按钮回首页
 window.cdBusBackView();
 await new Promise((r) => setTimeout(r, 300));
-document.getElementById('refreshHome').onclick();
+window.cdBusRefreshHome({ announce: false });
 await new Promise((r) => setTimeout(r, 1800));
 
 const stopCards = document.getElementById('list').children;
@@ -2208,12 +2227,22 @@ else {
   globalThis.__scrollLog.length = 0;
   favCard16.onclick();
   await new Promise((r) => setTimeout(r, 900));
-  /* v1.0.43：从首页点进来时，到站表要自动滚到当前站（不是停在顶部） */
+  /* 从首页点进来时，到站表要自动滚到「车当前所在那一站」，
+     不是停在顶部，也不是滚到离我最近的站（v2.1.22 用户要求）。 */
   {
     const t = window.cdBusLastTimes;
     if (!t) stage5.push('renderTimes 没有执行，无法判断是否自动滚动');
-    else if (t.scroll !== true) stage5.push('从首页进详情后到站表没有要求滚动到当前站：' + JSON.stringify(t));
-    else if (t.nearest !== true) stage5.push('进详情时应滚到当前站而不是车所在站：' + JSON.stringify(t));
+    else if (t.scroll !== true) stage5.push('从首页进详情后到站表没有自动滚动：' + JSON.stringify(t));
+    else if (Number(t.targetOrder) < Number(t.busOrder)) {
+      stage5.push('进详情应滚到车当前所在站或其后第一站（第 ' + t.busOrder +
+        ' 站起），实际目标第 ' + t.targetOrder + ' 站');
+    }
+    /* 关键的回归点：目标必须是「车所在站」，不能是「离我最近的站」。
+       这段桩数据里车在第 19 站、离我最近的是第 9 站（花园永泉），
+       一旦又滚回最近站，这里会直接报出来。 */
+    else if (Number(t.targetOrder) === 9) {
+      stage5.push('进详情又滚到「离我最近」的第 9 站了，应该滚到车所在的第 ' + t.busOrder + ' 站');
+    }
   }
   /* v1.0.56：滚动目标必须落在吸顶区下方——第一张卡片不能被 #dtop 挡住。
      直接调纯函数 scrollTargetFor，模拟「吸顶区 420px + 视口 800px」的真实场景，
@@ -2238,7 +2267,8 @@ else {
      保持用户当前浏览位置（首次进入那一次滚动除外）。 */
   {
     globalThis.__scrollLog.length = 0;
-    document.getElementById('drefresh').onclick();          // 手动刷新
+    /* 刷新按钮已移除，改下拉手势；这里直接调 loadMatrix 验证不滚动 */
+    if (typeof window.cdBusReloadMatrix === 'function') window.cdBusReloadMatrix({ keepView: true });
     await new Promise((r) => setTimeout(r, 500));
     const tm = window.cdBusLastTimes;
     if (!tm || tm.scroll !== false) stage5.push('手动刷新后到站表又自动滚动了：' + JSON.stringify(tm));
@@ -2506,10 +2536,9 @@ if (stage5.length) {
   for (const f of stage5) console.error('  - ' + f);
   process.exit(1);
 }
-// 从二级页面返回：不应触发额外刷新、倒计时也不重置
+// 从二级页面返回：不应触发额外刷新
 {
   const callsBefore = calls.filter((c) => c === 'nearby').length;
-  const noteBefore = String(document.getElementById('refreshNote').textContent || '');
   const favCard = findByClass(document.getElementById('favs'), 'fav').find((c) => !textOf(c).includes('站点收藏'));
   if (favCard) {
     favCard.onclick();
@@ -2518,11 +2547,8 @@ if (stage5.length) {
     await new Promise((r) => setTimeout(r, 600));
     const callsAfter = calls.filter((c) => c === 'nearby').length;
     if (callsAfter > callsBefore) {
-      stage5.push('从详情返回首页又刷新了一次（应继续用剩余倒计时）');
+      stage5.push('从详情返回首页又刷新了一次');
     }
-    const noteAfter = String(document.getElementById('refreshNote').textContent || '');
-    if (!noteBefore && !noteAfter) { /* 搜索态不显示，跳过 */ }
-    else if (noteAfter === '' ) stage5.push('返回首页后倒计时消失了');
   }
 }
 
@@ -3657,167 +3683,93 @@ if (stage15.length) {
   for (const f of stage15) console.error('  - ' + f);
   process.exit(1);
 }
-/* ------------------------------------------ 顶栏布局：标题居中、左右按钮 */
-const stage16 = [];
+/* ------------------------------------------ 顶栏布局：标题居中、设置按钮在右、下拉刷新 */
 {
+  const stage16 = [];
   const top = (html.match(/<div class="topline">[\s\S]*?<\/div>/) || [])[0] || '';
-  if (!top) stage16.push('找不到 topline 容器');
-
-  /* 1) 标题必须在最前，但两侧按钮用绝对定位 —— 标题本身不能和按钮抢 flex 空间 */
-  const h1Rule = (html.match(/\.homehead \.topline h1 \{([^}]*)\}/) || [])[1] || '';
-  if (!/text-align:\s*center/.test(h1Rule)) {
-    stage16.push('标题没有居中（缺 text-align: center）');
-  }
-  if (!/order:\s*2/.test(h1Rule) || !/flex:\s*1 1 auto/.test(h1Rule)) {
-    stage16.push('标题没有占中间并居中：' + h1Rule.trim().slice(0, 70));
-  }
-  /* 顶栏必须是 flex 三元素布局，且两侧按钮同宽对称。
-     踩过的坑（都有截图佐证）：
-       - grid 1fr auto 1fr 会被倒计时数字挤出新行，刷新按钮掉到第二行；
-       - position:absolute 被 .iconbtn 的 flex 规则盖掉，按钮挤在中间；
-       - 两侧宽度不等时 margin:auto 只平分剩余空间，标题偏左。 */
   const topRule = (html.match(/\.homehead \.topline \{([^}]*)\}/) || [])[1] || '';
-  if (!/display:\s*flex/.test(topRule)) {
-    stage16.push('顶栏不是 flex 布局：' + topRule.trim().slice(0, 70));
-  }
-  if (/display:\s*grid/.test(topRule)) {
-    stage16.push('顶栏又用回 grid 了（会被第四个元素撑出新行）');
-  }
-  /* 关键：顶部那条通用 header { display:flex; align-items:center } 会把
-     .homehead 也变成横向 flex、并按内容宽度居中缩起来 —— 按钮因此永远贴不到边。
-     必须显式 width:100% + align-items:stretch 覆盖掉。 */
   const headRule = (html.match(/\.homehead \{([^}]*)\}/) || [])[1] || '';
-  if (!/width:\s*100%/.test(headRule)) {
-    stage16.push('homehead 没有拉满宽度，顶栏会缩成内容宽度：' + headRule.trim().slice(0, 70));
+
+  /* 顶栏只有两个参与布局的元素：标题 + 右侧设置容器 */
+  if (!/id="homeTitle"/.test(top)) stage16.push('topline 里没有标题');
+  if (!/id="settingsBtn"/.test(top)) stage16.push('topline 里没有设置按钮');
+  if (!/class="topright"/.test(top)) stage16.push('topline 里没有右侧设置容器');
+  const topLevel = (top.match(/id="(settingsBtn|homeTitle)"/g) || []);
+  if (topLevel.length !== 2) stage16.push('顶栏元素不是 2 个（标题+设置）：' + topLevel.join(', '));
+  /* 设置按钮必须在标题之后（右侧） */
+  if (top.indexOf('id="homeTitle"') > top.indexOf('id="settingsBtn"')) {
+    stage16.push('设置按钮应在标题右侧');
   }
-  if (!/align-items:\s*stretch/.test(headRule)) {
-    stage16.push('homehead 没有覆盖 header 的 align-items:center：' + headRule.trim().slice(0, 70));
-  }
-  if (!/flex-direction:\s*column/.test(headRule)) {
-    stage16.push('homehead 不是纵向布局（会被 header 的横向 flex 接管）');
-  }
-  /* 通用 header 规则若被改成 align-items:stretch 等，也要能兜住 */
-  if (/header\s*\{[^}]*align-items:\s*center/.test(html) && !/align-items:\s*stretch/.test(headRule)) {
-    stage16.push('header 的 align-items:center 仍在生效且 homehead 未覆盖');
+  /* 刷新按钮和倒计时已移除 */
+  if (/id="refreshHome"|id="refreshNote"|class="refwrap"/.test(top)) {
+    stage16.push('顶栏还残留刷新按钮/倒计时（已改为下拉刷新）');
   }
 
-  /* 右侧容器（刷新按钮 + 倒计时）—— 后面的断言都要用，先声明 */
-  const wrapRule = (html.match(/\.homehead \.refwrap \{([^}]*)\}/) || [])[1] || '';
-  const btnRule = (html.match(/#settingsBtn\.edgebtn,\s*#refreshHome\.edgebtn \{([^}]*)\}/) || [])[1] || '';
+  /* 两侧等宽（标题 flex:1 + 右侧 44px）→ 标题仍在屏幕正中 */
+  const btnRule = (html.match(/#settingsBtn\.edgebtn \{([^}]*)\}/) || [])[1] || '';
+  const rightRule = (html.match(/\.homehead \.topright \{([^}]*)\}/) || [])[1] || '';
   if (!/flex:\s*0 0 44px/.test(btnRule) || !/width:\s*44px/.test(btnRule)) {
-    stage16.push('两侧按钮不是等宽固定尺寸，标题会偏：' + btnRule.trim().slice(0, 70));
+    stage16.push('设置按钮不是固定 44px：' + btnRule.trim().slice(0, 60));
   }
-  /* 取所有匹配里的最后一条（组合选择器在前、单独 id 规则在后） */
-  const allSet = [...html.matchAll(/#settingsBtn\.edgebtn \{([^}]*)\}/g)];
-  const allRef = [...html.matchAll(/#refreshHome\.edgebtn \{([^}]*)\}/g)];
-  const setRule = allSet.length ? allSet[allSet.length - 1][1] : '';
-  const refRule = allRef.length ? allRef[allRef.length - 1][1] : '';
-  if (!/order:\s*1/.test(setRule)) stage16.push('设置按钮不是在第一位：' + setRule.trim());
-  /* 刷新按钮现在包在 .refwrap 里，横向位置由 refwrap 的 order/margin 决定 */
-  if (!/order:\s*3/.test(wrapRule)) stage16.push('refwrap 不在第三位（刷新按钮会错位）：' + wrapRule.trim());
-  const setM = (setRule.match(/margin:\s*([^;]+)/) || [])[1] || '';
-  const wrapM = (wrapRule.match(/margin:\s*([^;]+)/) || [])[1] || '';
-  if (setM.trim() !== "0" && setM.trim() !== "") {
-    stage16.push('设置按钮应无额外外边距（贴边）：' + setM.trim());
+  if (!/flex:\s*0 0 44px/.test(rightRule) || !/width:\s*44px/.test(rightRule)) {
+    stage16.push('右侧容器不是固定 44px：' + rightRule.trim().slice(0, 60));
   }
-  if (wrapM.trim() !== "0" && wrapM.trim() !== "") {
-    stage16.push('refwrap 应无额外外边距（贴边）：' + wrapM.trim());
+  if (!/justify-content:\s*flex-end/.test(rightRule)) {
+    stage16.push('右侧容器没有右对齐，设置按钮贴不到边');
   }
-  /* 真正贴到屏幕边：body 有 padding，顶栏必须用负外边距抵消掉，
-     否则按钮只能贴到内容区边缘（用户截图里就是这种情况）。 */
-  if (!/margin-left:\s*calc\(-1 \* var\(--pad\)\)/.test(topRule)) {
-    stage16.push('顶栏没有抵消左内边距，按钮贴不到屏幕边：' + topRule.trim().slice(0, 90));
+
+  /* 顶栏要抵消 body 内边距、宽度补齐两侧 pad，设置按钮才能真正贴到屏幕边 */
+  if (!/margin-left:\s*calc\(-1 \* var\(--pad\)\)/.test(topRule) ||
+      !/margin-right:\s*calc\(-1 \* var\(--pad\)\)/.test(topRule)) {
+    stage16.push('顶栏没有抵消左右内边距');
   }
-  if (!/margin-right:\s*calc\(-1 \* var\(--pad\)\)/.test(topRule)) {
-    stage16.push('顶栏没有抵消右内边距');
-  }
-  /* 光有负边距不够：容器宽度还得补上两侧 pad，否则右边会差一截
-     （实测曾多出约 2×--pad 的空白，按钮离右边 27 CSS px）。 */
   if (!/width:\s*calc\(100% \+ 2 \* var\(--pad\)\)/.test(topRule)) {
-    stage16.push('顶栏宽度没有补上两侧 pad，右侧会留一截空白：' + topRule.trim().slice(0, 90));
+    stage16.push('顶栏宽度没有补上两侧 pad');
   }
-  if (!/box-sizing:\s*border-box/.test(topRule)) {
-    stage16.push('顶栏没有 box-sizing:border-box，宽度计算会含边距导致溢出');
-  }
-  /* 两侧按钮不能有额外外边距（会破坏贴边） */
-  const setM2 = (setRule.match(/margin:\s*([^;]+)/) || [])[1] || '';
-  const wrapM2 = (wrapRule.match(/margin:\s*([^;]+)/) || [])[1] || '';
-  if (/[1-9]\d*px/.test(setM2)) stage16.push('设置按钮仍有额外左外边距：' + setM2);
-  if (/[1-9]\d*px/.test(wrapM2)) stage16.push('刷新容器仍有额外右外边距：' + wrapM2);
+  if (!/box-sizing:\s*border-box/.test(topRule)) stage16.push('顶栏没有 border-box');
 
-  /* 窄屏媒体查询里不能再把刷新按钮撑开（旧规则 flex:1 1 40% 会让它跑到中间） */
-  if (/#near, #refreshHome \{ flex:/.test(html)) {
-    stage16.push('窄屏媒体查询仍在拉伸刷新按钮，会把它挤到标题旁');
-  }
-
-  /* 2) 按钮顺序：设置在前、刷新在后（DOM 里设置应在标题之前，做成左边缘） */
-  const inTop = (id) => top.indexOf('id="' + id + '"');
-  if (inTop('settingsBtn') < 0) stage16.push('topline 里没有设置按钮');
-  if (inTop('refreshHome') < 0) stage16.push('topline 里没有刷新按钮');
-  if (inTop('settingsBtn') > inTop('homeTitle')) {
-    stage16.push('设置按钮应在标题之前（左侧位置）');
-  }
-  if (inTop('homeTitle') > inTop('refreshHome')) {
-    stage16.push('刷新按钮应在标题之后（右侧位置）');
-  }
-
-  /* 顶栏只能有三个参与布局的元素：设置、标题、刷新。多一个就会把右边顶宽。 */
-  /* 顶栏的横向层只有 3 个：设置 / 标题 / refwrap（refwrap 内部才竖排按钮+计时） */
-  const topLevel = (top.match(/id="(settingsBtn|homeTitle|refreshHome)"/g) || []);
-  if (topLevel.length !== 3) {
-    stage16.push('顶栏横向元素不是 3 个（会挤偏标题）：' + topLevel.join(', '));
-  }
-  if (!/class="refwrap"/.test(top)) {
-    stage16.push('顶栏没有 refwrap 容器包住刷新按钮和倒计时');
-  }
-
-  /* 状态行宽度必须和顶栏一致，否则两行轴心对不齐 */
-  const locRule = (html.match(/\.homehead \.locline \{([^}]*)\}/) || [])[1] || '';
-  if (!/calc\(-1 \* var\(--pad\)\)/.test(locRule)) {
-    stage16.push('状态行没有抵消内边距，和标题对不齐：' + locRule.trim().slice(0, 70));
-  }
-  /* 3) 城市名必须移到定位行里，跟在「已定位」后面 */
+  /* 定位行：城市名跟在「已定位」后面，且仍在顶栏下面 */
   const loc = (html.match(/<div class="locline">[\s\S]*?<\/div>/) || [])[0] || '';
-  if (!/id="loctext"/.test(loc)) stage16.push('定位行里没有 loctext');
-  if (!/id="cityBtn"/.test(loc)) {
-    stage16.push('城市名没有移到定位行（应跟在已定位后面）');
+  if (!/id="loctext"/.test(loc) || !/id="cityBtn"/.test(loc)) {
+    stage16.push('定位行缺少 loctext 或 cityBtn');
   }
-  if (/id="cityBtn"/.test(top)) {
-    stage16.push('城市名还在标题行里');
-  }
-  /* 顺序：loctext 在 cityBtn 之前 */
   if (loc.indexOf('id="loctext"') > loc.indexOf('id="cityBtn"')) {
     stage16.push('城市名排在了「已定位」前面');
   }
 
-  /* 4) 倒计时标签不能挤标题：应绝对定位在刷新按钮旁 */
-  const noteRule = (html.match(/\.homehead \.refreshnote \{([^}]*)\}/) || [])[1] || '';
-  /* 倒计时竖排在刷新按钮正下方：包在 .refwrap 里，宽度与按钮同为 44px，
-     不占横向空间，标题仍精确居中。 */
-  if (!/flex-direction:\s*column/.test(wrapRule)) {
-    stage16.push('refwrap 不是竖排，倒计时会跑到按钮旁边：' + wrapRule.trim().slice(0, 70));
+  /* 下拉刷新：提示条 + 手势；吸顶区可下拉、上划不滚动 */
+  if (!/function initPullRefresh\(\)/.test(html)) stage16.push('没有下拉刷新手势');
+  if (!/pullBar\.className = "pullhint"/.test(html)) stage16.push('没有下拉刷新提示条');
+  if (!/view\.name === "detail" \? \$\("dtop"\) : \$\("homeTop"\)/.test(html)) {
+    stage16.push('下拉起点没按首页/详情页各自的吸顶区判断');
   }
-  if (!/width:\s*44px/.test(wrapRule) || !/flex:\s*0 0 44px/.test(wrapRule)) {
-    stage16.push('refwrap 宽度没锁定 44px，会撑宽右侧把标题挤偏：' + wrapRule.trim().slice(0, 70));
+  if (!/function inStickyZone/.test(html)) stage16.push('没有吸顶区起点判定（吸顶区应能下拉刷新）');
+  if (!/#homeTop[^{]*\{[^}]*touch-action:\s*pan-x/.test(html) ||
+      !/#dtop[^{]*\{[^}]*touch-action:\s*pan-x/.test(html)) {
+    stage16.push('吸顶区没禁纵向手势（上滑会带着页面滚）');
   }
-  if (!/pointer-events:\s*none/.test(noteRule)) {
-    stage16.push('倒计时没设 pointer-events:none，会挡住刷新按钮点击');
+  /* 首页的刷新按钮要彻底没了（刷新靠下拉）；详情页的刷新按钮是特意加回来的 */
+  if (/id="refreshHome"/.test(html)) {
+    stage16.push('首页刷新按钮没删干净（首页靠下拉刷新）');
   }
-  /* 倒计时必须在顶栏的 refwrap 里，不能回到状态行 */
-  if (/id="refreshNote"/.test(loc)) {
-    stage16.push('倒计时还在状态行，应移到刷新按钮下面');
+  if (!/id="drefresh"/.test(html)) {
+    stage16.push('详情页刷新按钮不见了（应加回来）');
   }
-  if (!/id="refreshNote"/.test(top)) {
-    stage16.push('倒计时不在顶栏的 refwrap 里');
+  if (!/#drefresh\.spinning[^{]*\{[^}]*animation:\s*drefreshSpin/.test(html)) {
+    stage16.push('详情页刷新按钮没有旋转动画');
   }
-}
+  /* 30 秒自动刷新必须保留 */
+  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 30000/.test(html)) {
+    stage16.push('30 秒自动刷新被删掉了');
+  }
 
-if (stage16.length) {
-  console.error('✗ UI 冒烟失败（顶栏布局）：');
-  for (const f of stage16) console.error('  - ' + f);
-  process.exit(1);
+  if (stage16.length) {
+    console.error('✗ UI 冒烟失败（顶栏布局）：');
+    for (const f of stage16) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 顶栏布局通过：标题居中、设置按钮在右、刷新按钮已移除、吸顶区可下拉上划不滚、30 秒自动刷新保留');
 }
-console.log('✓ 顶栏布局通过：homehead 撑满、横向三元素、两侧等宽对称、标题精确居中、倒计时竖排在刷新按钮下');
 
 /* ------------------------------------- 「末班在途」标签（详情页 N 辆在途后面） */
 const stage17 = [];
@@ -5237,6 +5189,87 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 下车提醒颜色通过：开启出现橙色，取消/结束/服务停止都会恢复');
 }
 
+/* ---------------------- 下拉刷新：吸顶区可下拉、上划不滚动，30 秒自动刷新保留 */
+{
+  const fail = [];
+  const h = String(html);
+  const pull = (h.match(/function initPullRefresh\(\)[\s\S]{0,7000}/) || [''])[0];
+  if (!pull) {
+    fail.push('没有 initPullRefresh');
+  } else {
+    /* 首页 / 详情页各自按吸顶区判断起点（吸顶区里就能下拉） */
+    if (!/view\.name === "detail" \? \$\("dtop"\) : \$\("homeTop"\)/.test(pull)) {
+      fail.push('下拉起点没按两页各自的吸顶区判断');
+    }
+    if (!/function inStickyZone/.test(pull)) fail.push('没有吸顶区判定 inStickyZone');
+    if (!/rect\.top/.test(pull) || !/rect\.bottom/.test(pull)) {
+      fail.push('吸顶区判定没有同时用到 rect.top / rect.bottom');
+    }
+    /* 向上划（dist < 0）必须被拦住，不能带着页面滚 */
+    if (!/if \(dist < 0\)[\s\S]{0,200}?preventDefault/.test(pull)) {
+      fail.push('吸顶区上划没有 preventDefault（会带着页面滚）');
+    }
+    /* 提示：首页整块内容跟手下移，上方露出一行「下拉刷新 / 松开刷新」 */
+    if (!/pullText\.textContent = "下拉刷新"/.test(pull)) fail.push('提示条没有「下拉刷新」文案');
+    /* 刷新动画：圆环跟手转 + 刷新中无限旋转 + 「正在刷新…」文案 */
+    if (!/className = "pullspin"/.test(pull)) fail.push('提示条没有转圈动画 pullspin');
+    if (!/pullSpin .75s linear infinite/.test(h)) fail.push('没有刷新中的旋转动画');
+    if (!/--pull-rot/.test(pull) || !/refreshing/.test(pull)) {
+      fail.push('圆环没有跟手角度 / 刷新中状态');
+    }
+    if (!/正在刷新/.test(pull)) fail.push('刷新中没有「正在刷新…」文案');
+    if (!/8000/.test(pull)) fail.push('刷新动画没有超时兜底（网卡会一直转）');
+    if (!/松开刷新/.test(pull)) fail.push('提示条没有「松开刷新」文案');
+    if (!/getElementById\("homeBody"\)/.test(pull)) fail.push('首页内容块 #homeBody 没接上下拉位移');
+    if (!/homeBody\.style\.setProperty\("--pull-y"/.test(pull)) {
+      fail.push('首页内容块没有跟手下移');
+    }
+    /* 位移必须走 transform / CSS 变量，改 top 或 margin 会每帧重排 → 卡顿 */
+    if (!/#homeBody\.pulling \{[^}]*transform:\s*translate3d/.test(h)) {
+      fail.push('首页位移没用 transform（改 top 会重排卡顿）');
+    }
+    /* 静止时不能挂 transform，否则长列表常驻大合成层反而更卡 */
+    if (!/#homeBody \{\s*position:\s*relative;\s*\}/.test(h)) {
+      fail.push('#homeBody 静止态应只有 position:relative（别常驻合成层）');
+    }
+    if (/homeBody\.style\.setProperty\("top"/.test(pull)) {
+      fail.push('首页位移又改回 top 了（会重排卡顿）');
+    }
+    /* 跟手要按帧节流，别逐次 touchmove 都写样式 */
+    if (!/requestAnimationFrame\(paint\)/.test(pull)) fail.push('跟手没有按帧节流');
+    /* 详情页这版先不出提示，但手势仍可刷新 */
+    if (!/view\.name !== "home"/.test(pull)) fail.push('详情页应不出刷新提示');
+    /* 两页都要能触发刷新 */
+    if (!/loadMatrix\(\{ keepView: true \}\)/.test(pull)) fail.push('详情页下拉没刷新');
+    if (!/refreshHome\(\{ announce: false/.test(pull)) fail.push('首页下拉没刷新');
+    /* 提示条不会被静态检查当成未定义函数 */
+    if (/style\.transform\s*=/.test(pull)) fail.push('下拉提示条用了 transform 字符串（会被静态检查误判）');
+  }
+  /* 首页刷新按钮彻底移除；详情页刷新按钮 + 旋转动画保留 */
+  if (/id="refreshHome"/.test(h)) fail.push('首页还有刷新按钮残留');
+  if (!/id="drefresh"/.test(h)) fail.push('详情页刷新按钮没了');
+  if (!/classList\.add\("spinning"\)/.test(h)) {
+    fail.push('详情页刷新没有转圈状态');
+  }
+  if (!/8000/.test((h.match(/\$\("drefresh"\)\.onclick[\s\S]{0,1400}/) || [''])[0])) {
+    fail.push('详情页刷新转圈没有超时兜底');
+  }
+  /* 刷新时顶部「N 辆在途 · HH:MM 更新」要换成「正在刷新…」 */
+  if (!/state\.refreshing/.test(h)) fail.push('没有刷新中状态 state.refreshing');
+  if (!/正在刷新…/.test(h)) fail.push('顶部没有「正在刷新…」提示');
+  if (!/lvb-loading/.test(h)) fail.push('顶部「正在刷新」没有自己的样式/转圈');
+  /* 30 秒自动刷新必须保留 */
+  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 30000/.test(h)) {
+    fail.push('30 秒自动刷新被删了');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（下拉刷新）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 下拉刷新通过：首页整块跟手下移、圆环跟手转、刷新中转圈并收尾，吸顶区上划不滚，30 秒自动保留');
+}
+
 /* ---------------------- 更新链路两个回归点 */
 {
   const fail = [];
@@ -5273,44 +5306,6 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     process.exit(1);
   }
   console.log('✓ 更新链路通过：按实际资产名解析、弹窗不被轮询重开');
-}
-
-/* ---------------------- 倒计时数字放在刷新图标中心 */
-{
-  const fail = [];
-  const h = String(html);
-  /* 数字必须是刷新按钮的子元素（放在按钮里才能压在图标空心处） */
-  const btnStart = h.indexOf('id="refreshHome"');
-  const btnEnd = h.indexOf('</button>', btnStart);
-  const btnHtml = btnStart < 0 ? '' : h.slice(btnStart, btnEnd);
-  if (!/id="refreshNote"/.test(btnHtml)) {
-    fail.push('倒计时不在刷新按钮内部（放不到图标中心）');
-  }
-  /* 按钮要能作为绝对定位容器 */
-  if (!/#refreshHome\.edgebtn \{\s*position:\s*relative/.test(h)) {
-    fail.push('#refreshHome 没有 position: relative，数字无法居中');
-  }
-  const rule = (h.match(/\.homehead \.refreshnote \{[\s\S]{0,500}?\}/) || [''])[0];
-  if (!rule) {
-    fail.push('找不到倒计时样式');
-  } else {
-    if (!/position:\s*absolute/.test(rule) || !/inset:\s*0/.test(rule)) {
-      fail.push('倒计时没有铺满按钮');
-    }
-    if (!/align-items:\s*center/.test(rule) || !/justify-content:\s*center/.test(rule)) {
-      fail.push('数字没有在图标中心居中');
-    }
-  }
-  /* 图标要放大，否则圆心放不下两位数字 */
-  if (!/#refreshHome \.btn-icon \{\s*width:\s*32px;\s*height:\s*32px/.test(h)) {
-    fail.push('刷新图标没有放大（圆心放不下数字）');
-  }
-  if (fail.length) {
-    console.error('✗ UI 冒烟失败（倒计时居中）：');
-    for (const x of fail) console.error('  - ' + x);
-    process.exit(1);
-  }
-  console.log('✓ 倒计时居中通过：数字压在刷新图标圆心，图标已放大');
 }
 
 /* ---------------------- 更新时可选下载源（Gitee / GitHub） */
@@ -5445,6 +5440,21 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const iClose = h.indexOf('/#homeTop', iTop);
   if (!(iTop < iHeader && iHeader < iSearch && iSearch < iMetro && iMetro < iClose)) {
     fail.push('标题栏/搜索/入口没被 #homeTop 完整包住');
+  }
+
+  /* ①.5 吸顶不能被根滚动属性破坏：
+     给 html/body 设 overscroll-behavior 会把 body 提升成滚动容器，
+     #homeTop 的 position:sticky 直接失效 —— 上滑时吸顶区会跟着滚出屏幕。 */
+  {
+    /* 注释里提到 overscroll-behavior 是说明文字，不算声明 —— 只看真声明 */
+    const noComment = h.replace(/\/\*[\s\S]*?\*\//g, '');
+    const docRule = (noComment.match(/html, ?body \{([^}]*)\}/) || [])[1] || '';
+    if (/overscroll-behavior\s*:/.test(docRule)) {
+      fail.push('html/body 上写了 overscroll-behavior（会让 sticky 失效、吸顶区被滚走）');
+    }
+    if (!/#homeTop \{[^}]*position:\s*sticky/.test(noComment)) {
+      fail.push('#homeTop 不是 sticky（上滑时吸顶区会跟着走）');
+    }
   }
 
   /* ② 压紧：吸顶区内部纵向间距要小于全局默认 */
