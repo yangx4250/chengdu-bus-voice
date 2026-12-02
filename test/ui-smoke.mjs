@@ -1135,27 +1135,39 @@ const stage2 = [];
     stage2.push('#detail 不是 fixed（window 会滚，吸顶区会跟着被推走）');
   }
 
-  /* 吸顶区必须包含「同站其他」及其以上：车牌行、同站其他 */
+  /* v2.1.25 改结构（方案 E）：吸顶区只留「标题 + 方向 + 车辆数」，
+     站名条 / 导航按钮 / 车牌 / 车辆卡 / 同站其它全部移进滚动区。
+     原因：特大/超大字号下这些块会把吸顶区撑到一屏以上，到站表整个被挤出屏幕。 */
   const dtopStart = html.indexOf('id="dtop"');
   const scrollStart = html.indexOf('id="dscroll"');
   if (dtopStart < 0 || scrollStart < 0) {
     stage2.push('详情页缺少 #dtop 或 #dscroll 容器');
   } else {
     const dtopHtml = html.slice(dtopStart, scrollStart);
-    ['dbusinfo', 'dbuses', 'dothers', 'lchips', 'ddirs', 'lnav'].forEach(function (id) {
+    /* 吸顶区只保留这三样 */
+    ['ddirs', 'lvbuses'].forEach(function (id) {
       if (!new RegExp('id="' + id + '"').test(dtopHtml)) {
-        stage2.push('#' + id + ' 应该吸顶（在 #dtop 里），实际不在');
+        stage2.push('#' + id + ' 应该在吸顶区 #dtop 里');
       }
     });
-    /* 滚动区里只能有发车预测和到站表 */
-    const scrollHtml = html.slice(scrollStart, scrollStart + 600);
-    if (!/id="depbar"/.test(scrollHtml)) stage2.push('#depbar 应该在滚动区 #dscroll 里');
-    if (!/id="dlist"/.test(scrollHtml)) stage2.push('#dlist 应该在滚动区 #dscroll 里');
-    ['dbuses', 'dothers', 'lchips'].forEach(function (id) {
-      if (new RegExp('id="' + id + '"').test(scrollHtml)) {
-        stage2.push('#' + id + ' 不该在滚动区 #dscroll 里（应该吸顶）');
+    if (!/id="dtitle"/.test(dtopHtml)) stage2.push('#dtitle 应该在吸顶区 #dtop 里');
+    /* 其余必须搬出吸顶区，否则大字号会把到站表挤出屏幕 */
+    ['lchips', 'lnav', 'dbusinfo', 'dbuses', 'dothers'].forEach(function (id) {
+      if (new RegExp('id="' + id + '"').test(dtopHtml)) {
+        stage2.push('#' + id + ' 不该固定在吸顶区（大字号会把到站表挤出屏幕）');
       }
     });
+    /* 滚动区要包含：站名条、导航、车牌、车辆卡、同站其它、发车预测、到站表 */
+    const scrollHtml = html.slice(scrollStart, scrollStart + 2000);
+    ['lchips', 'lnav', 'dbusinfo', 'dbuses', 'dothers', 'depbar', 'dlist'].forEach(function (id) {
+      if (!new RegExp('id="' + id + '"').test(scrollHtml)) {
+        stage2.push('#' + id + ' 应该在滚动区 #dscroll 里');
+      }
+    });
+    /* 吸顶区必须很矮，不能吃掉半屏以上 */
+    if (/#dtop[^{]*\{[^}]*max-height/.test(html)) {
+      stage2.push('#dtop 不该靠 max-height 兜底（应该只留标题+方向）');
+    }
   }
 }
 
@@ -2227,21 +2239,13 @@ else {
   globalThis.__scrollLog.length = 0;
   favCard16.onclick();
   await new Promise((r) => setTimeout(r, 900));
-  /* 从首页点进来时，到站表要自动滚到「车当前所在那一站」，
-     不是停在顶部，也不是滚到离我最近的站（v2.1.22 用户要求）。 */
+  /* v2.1.27：进详情页**只让上方站名条横向对准当前站**，
+     下面的到站表保持停在顶部，不再自动滚（用户要求「只滚横向站名」）。 */
   {
     const t = window.cdBusLastTimes;
     if (!t) stage5.push('renderTimes 没有执行，无法判断是否自动滚动');
-    else if (t.scroll !== true) stage5.push('从首页进详情后到站表没有自动滚动：' + JSON.stringify(t));
-    else if (Number(t.targetOrder) < Number(t.busOrder)) {
-      stage5.push('进详情应滚到车当前所在站或其后第一站（第 ' + t.busOrder +
-        ' 站起），实际目标第 ' + t.targetOrder + ' 站');
-    }
-    /* 关键的回归点：目标必须是「车所在站」，不能是「离我最近的站」。
-       这段桩数据里车在第 19 站、离我最近的是第 9 站（花园永泉），
-       一旦又滚回最近站，这里会直接报出来。 */
-    else if (Number(t.targetOrder) === 9) {
-      stage5.push('进详情又滚到「离我最近」的第 9 站了，应该滚到车所在的第 ' + t.busOrder + ' 站');
+    else if (t.scroll !== false) {
+      stage5.push('进详情页到站表不该自动滚（应停在顶部），实际 ' + JSON.stringify(t));
     }
   }
   /* v1.0.56：滚动目标必须落在吸顶区下方——第一张卡片不能被 #dtop 挡住。
@@ -3935,18 +3939,22 @@ const stage20 = [];
   if (/点站名[\s\S]{0,200}renderLineView\(\)/.test(html)) {
     stage20.push('点站名的路径还在无参调用 renderLineView');
   }
-  /* 5) 决策顺序：**进页/手动刷新/切方向一律对准最近站**，不再看有没有选中站
-        （用户要求：无论从哪里进详情页，站名条都定到离我最近那一站） */
+  /* 5) 决策顺序：**进页/手动刷新/切方向一律对准「当前这一站」**
+        （用户要求：点哪个站进来就停在哪个站，不要滚到定位算出来的最近站）。
+        当前站不在列表里时才退回最近站。 */
   const blockStart = html.indexOf('if (opts && opts.scroll) {');
-  const scrollBlock = blockStart >= 0 ? html.slice(blockStart, blockStart + 900) : '';
+  const scrollBlock = blockStart >= 0 ? html.slice(blockStart, blockStart + 1200) : '';
   if (!scrollBlock) {
     stage20.push('找不到 scroll 分支');
   } else {
-    if (!/\.chip\.nearest/.test(scrollBlock)) {
-      stage20.push('滚动分支没有用 .chip.nearest 作为目标');
+    if (!/state\.station\.order/.test(scrollBlock)) {
+      stage20.push('滚动分支没有按当前站（state.station）定位');
     }
-    if (/!hasActive/.test(scrollBlock)) {
-      stage20.push('滚动分支还在判断「有没有选中站」，导致从首页车辆进来时不会对准最近站');
+    if (!/data-order/.test(scrollBlock)) {
+      stage20.push('滚动分支没有按 data-order 找当前站芯片');
+    }
+    if (!/\.chip\.nearest/.test(scrollBlock)) {
+      stage20.push('滚动分支没有保留退回最近站的兜底');
     }
   }
   /* 没有定位时要补一次定位再对齐，否则第一次进详情页停在哪全靠运气 */
@@ -4605,8 +4613,8 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
     setFix({ lat: near.lat, lng: near.lng, accuracy: 15, stale: false });
     window.cdBusSetStation ? window.cdBusSetStation(stations[1]) : null;
 
-    if (intent({ scroll: true }) !== 'nearest') {
-      fail.push('进详情页（scroll:true）没有对准最近站，实际：' + intent({ scroll: true }));
+    if (intent({ scroll: true }) !== 'current') {
+      fail.push('进详情页（scroll:true）应对准当前站 current，实际：' + intent({ scroll: true }));
     }
     /* 自动刷新必须保持原位 */
     if (intent({ scroll: false }) !== 'none') {
@@ -4615,11 +4623,12 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
     if (intent() !== 'none') {
       fail.push('无参调用仍在滚动站名条');
     }
-    /* 没定位 → 退回选中站，而不是乱滚 */
+    /* 没有当前站、也没定位 → 不许乱滚 */
+    window.cdBusSetStation ? window.cdBusSetStation(null) : null;
     setFix(null);
     const noFix = intent({ scroll: true });
-    if (noFix !== 'active' && noFix !== 'none') {
-      fail.push('没有定位时的回退值异常：' + noFix);
+    if (noFix !== 'active' && noFix !== 'none' && noFix !== 'nearest') {
+      fail.push('没有当前站时的回退值异常：' + noFix);
     }
     /* 收尾，别影响后面的用例 */
     setLineView(null);
@@ -4630,7 +4639,7 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
     for (const f of fail) console.error('  - ' + f);
     process.exit(1);
   }
-  console.log('✓ 进详情页对准最近站通过：任何入口都滚到最近站、自动刷新不滚、没定位才退回选中站');
+  console.log('✓ 进详情页对准当前站通过：点哪站就在哪站、没有当前站才退回最近站、自动刷新不滚');
 }
 
 /* ---------------------- 站名条居中：不留末尾空白，够不着就贴边 */
@@ -4656,10 +4665,18 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
     fail.push('centerChipNow 里用了 smooth 滚动，会被重画打断');
   }
 
-  /* 进详情页那一屏必须用 pinChipCenter 钉住最近站 */
-  const block = (html.match(/if \(opts && opts\.scroll\) \{[\s\S]{0,700}?\n    \}/) || [''])[0];
+  /* 进详情页那一屏必须用 pinChipCenter 钉住「当前站」（用户点进来的那站）；
+     当前站找不到时才退回最近站。 */
+  const block = (html.match(/if \(opts && opts\.scroll\) \{[\s\S]{0,1200}?\n    \}/) || [''])[0];
+  if (!/pinChipCenter\(box, curChip\)/.test(block)) {
+    fail.push('opts.scroll 分支没有用 pinChipCenter 对准当前站');
+  }
   if (!/pinChipCenter\(box, target\)/.test(block)) {
-    fail.push('opts.scroll 分支没有用 pinChipCenter 对准最近站');
+    fail.push('opts.scroll 分支没有保留「退回最近站」的兜底');
+  }
+  /* 当前站这一路必须排在最近站前面 */
+  if (block.indexOf('pinChipCenter(box, curChip)') > block.indexOf('pinChipCenter(box, target)')) {
+    fail.push('当前站应优先于最近站');
   }
   if (!/delays = \[0, 50, 150, 350, 700\]/.test(html)) fail.push('pinChipCenter 没有重试时间表');
   if (!/touchstart/.test(html) || !/touched/.test(html)) fail.push('用户自己滑动时没有停手');
@@ -4670,6 +4687,115 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
     process.exit(1);
   }
   console.log('✓ 站名条居中通过：末尾不留空白、能居中就居中、够不着就贴边、布局没好会重试、用户滑动就停手');
+}
+
+/* ---------------------- 「同站其它」大字号适配 */
+{
+  const fail = [];
+  const h = String(html);
+  const noComment = h.replace(/\/\*[\s\S]*?\*\//g, '');
+  /* 站名要能收缩/换行，否则会把「展开」顶出屏幕（截图里的问题） */
+  if (!/#dothers \.others-name[^{]*\{[^}]*min-width:\s*0/.test(noComment)) {
+    fail.push('「同站其它」站名没有 min-width:0（长站名会挤出「展开」）');
+  }
+  if (!/#dothers \.others-name[^{]*\{[^}]*white-space:\s*normal/.test(noComment)) {
+    fail.push('「同站其它」站名不会换行');
+  }
+  /* 展开按钮不能被压缩 */
+  if (!/\.others-toggle[^{]*\{[^}]*flex:\s*0 0 auto/.test(noComment)) {
+    fail.push('「展开 ▾」没有防压缩（会被长站名挤走）');
+  }
+  /* 大字号下两列改一列 */
+  if (!/html\[data-fs="xxl"\] #dothers[^{]*\{[^}]*grid-template-columns:\s*1fr/.test(noComment)) {
+    fail.push('超大字号下「同站其它」没退化成一列');
+  }
+  /* data-fs 必须真的被写上去，否则上面的选择器全部失效 */
+  if (!/root\.setAttribute\("data-fs"/.test(h)) {
+    fail.push('没有把字号档位写到 html[data-fs] 上');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（同站其它大字号）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 「同站其它」大字号通过：站名可收缩换行、展开不被挤出、超大字号改一列');
+}
+
+/* ---------------------- 详情页大字号不溢出（导航按钮 / 车辆芯片） */
+{
+  const fail = [];
+  const noComment = String(html).replace(/\/\*[\s\S]*?\*\//g, '');
+  /* 导航按钮条：必须能换行，不能再横向滚动把「下车提醒」切掉 */
+  const nav = (noComment.match(/\.navrow \.navbtns \{([^}]*)\}/) || [])[1] || '';
+  if (!/flex-wrap:\s*wrap/.test(nav)) fail.push('导航按钮条没换行（大字号会把下车提醒切掉）');
+  if (/overflow-x:\s*auto/.test(nav)) fail.push('导航按钮条还在横向滚动（会裁掉按钮）');
+  /* 车辆芯片条：同理 */
+  const buses = (noComment.match(/#dbuses \{([^}]*)\}/) || [])[1] || '';
+  if (!/flex-wrap:\s*wrap/.test(buses)) fail.push('车辆芯片条没换行（大字号会溢出屏幕）');
+  /* 大返回按钮行也要能折 */
+  if (!/flex-wrap:\s*wrap/.test((noComment.match(/\.navrow \{([^}]*)\}/) || [])[1] || '')) {
+    fail.push('.navrow 没放开换行');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（大字号不溢出）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 大字号不溢出通过：导航按钮与车辆芯片都会换行，不会被屏幕裁掉');
+}
+
+/* ---------------------- 进详情页只滚横向站名，不滚到站表 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 进页那次 renderTimes 必须明确关掉纵向滚动 */
+  if (!/renderTimes\(\{\s*scroll:\s*false,\s*nearest:\s*false\s*\}\)/.test(h)) {
+    fail.push('进详情页没有明确关掉到站表纵向滚动');
+  }
+  if (/var wantScroll = view\.scrollOnLoad;/.test(h)) {
+    fail.push('进详情页还在按 scrollOnLoad 纵向滚到站表');
+  }
+  /* 横向仍要对准当前站 */
+  if (!/pinChipCenter\(box, curChip\)/.test(h)) {
+    fail.push('横向站名条不再对准当前站了');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（只滚横向）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 只滚横向通过：进详情页站名条横向对准当前站，到站表停在顶部不滚');
+}
+
+/* ---------------------- 「最近」车辆不包含已过本站的车 */
+{
+  const fail = [];
+  const h = String(html);
+  const noComment = h.replace(/\/\*[\s\S]*?\*\//g, '');
+  /* 候选筛选：order 比本站大的（已开过本站）必须排除 */
+  if (!/if \(bOrd > fromOrd\) continue;/.test(noComment)) {
+    fail.push('「最近」车辆没有排除已过本站的车（应跳过 order > 本站）');
+  }
+  if (!/var gap = fromOrd - bOrd;/.test(noComment)) {
+    fail.push('「最近」判定没按「距本站还剩几站」算');
+  }
+  /* 徽标：已过本站的车不画「最近」 */
+  if (!/var passedHere = Number\(bus\.order\) > Number\(view\.fromOrder\);/.test(noComment)) {
+    fail.push('「最近」徽标没有排除已过本站的车');
+  }
+  if (!/var isNearest = !passedHere &&/.test(noComment)) {
+    fail.push('「最近」徽标判定没接上 passedHere');
+  }
+  /* 全部车都过站时要有兜底，不能空选 */
+  if (!/全部车都过了本站/.test(h)) {
+    fail.push('全部车都过站时没有兜底选一辆');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（最近车辆）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 「最近」车辆通过：只算还没开过本站的车，已过站的不标「最近」，全过站时兜底');
 }
 
 /* ---------------------- 深色 / 浅色模式 */
@@ -5268,6 +5394,48 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     process.exit(1);
   }
   console.log('✓ 下拉刷新通过：首页整块跟手下移、圆环跟手转、刷新中转圈并收尾，吸顶区上划不滚，30 秒自动保留');
+}
+
+/* ---------------------- 点车号 → 站名条滚到那辆车（🚌 所在站） */
+{
+  const fail = [];
+  const h = String(html);
+  if (!/function scrollLchipsToBus\(bus\)/.test(h)) {
+    fail.push('没有 scrollLchipsToBus（点车号联动站名条）');
+  }
+  /* 目标芯片的判定要和画 🚌 的规则一致：先本站、再下一站 */
+  if (!/var want = \[order, order \+ 1\]/.test(h)) {
+    fail.push('站名条定位没有按「本站 → 下一站」找 🚌');
+  }
+  if (!/cls\.indexOf\("hasbus"\) >= 0/.test(h)) {
+    fail.push('站名条定位没校验该站确实挂着 🚌');
+  }
+  /* 车辆芯片 onclick 必须调用它 */
+  const busClick = (h.match(/chip\.onclick = function \(\) \{\s*view\.index = i;[\s\S]{0,400}?\};/) || [''])[0];
+  if (!busClick) fail.push('找不到车辆芯片的点击处理');
+  else {
+    if (!/scrollLchipsToBus\(bus\)/.test(busClick)) {
+      fail.push('点车号没有联动站名条横向滚动');
+    }
+    /* 点车号只滚横向，下方到站表不许跟着滚 */
+    if (!/renderTimes\(\{\s*scroll:\s*false\s*\}\)/.test(busClick)) {
+      fail.push('点车号仍在纵向滚到站表（应只滚横向站名）');
+    }
+  }
+  /* 联动必须是「滚到中间」而不是随便滚一点 */
+  if (!/pinChipCenter\(box, chip\)/.test(h)) {
+    fail.push('站名条联动没有居中（应复用 pinChipCenter）');
+  }
+  /* 函数要可测 */
+  if (!/window\.cdBusScrollLchipsToBus = scrollLchipsToBus/.test(h)) {
+    fail.push('scrollLchipsToBus 没有导出测试钩子');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（点车号联动站名条）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 点车号联动通过：车号点击后站名条滚到该车 🚌 所在站并居中');
 }
 
 /* ---------------------- 更新链路两个回归点 */

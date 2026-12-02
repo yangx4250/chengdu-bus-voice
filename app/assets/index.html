@@ -269,16 +269,27 @@
     margin: 4px 0 14px; }
   #dnavpickList .navbtn { justify-content: center; padding: 10px 6px; }
 
+  /* 「同站其它」标签行：左边站名可能很长（如「郫都区中医医院（新院区）」），
+     字号调到特大/超大后如果整行 nowrap，就会把右边的「展开 ▾」顶出屏幕。
+     现在站名占满剩余宽度、放不下就换行，按钮永远贴在最右。 */
   #dothers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
     overflow: visible; padding-bottom: 2px; }
   #dothers .others-label { grid-column: 1 / -1; display: flex; align-items: center;
-    justify-content: space-between; gap: 8px; }
+    justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: nowrap; }
+  #dothers .others-name { flex: 1 1 auto; min-width: 0;
+    white-space: normal; word-break: break-all; line-height: 1.3; }
+  /* 大字号下 chip 两列放不下就退成一列，文字不被截成省略号 */
+  @media (max-width: 520px) {
+    html[data-fs="xl"] #dothers,
+    html[data-fs="xxl"] #dothers { grid-template-columns: 1fr; }
+  }
   #dothers .chip { min-width: 0; overflow: hidden; text-overflow: ellipsis;
-    justify-content: center; }
+    justify-content: center; white-space: normal; line-height: 1.3;
+    height: auto; text-align: center; }
   .others-label { font-size: var(--fs-sm); color: var(--muted); align-self: center;
-    margin-right: 2px; white-space: nowrap; }
-  .others-toggle { font-size: var(--fs-sm); color: var(--accent); cursor: pointer;
-    white-space: nowrap; user-select: none; }
+    margin-right: 2px; }
+  .others-toggle { flex: 0 0 auto; font-size: var(--fs-sm); color: var(--accent);
+    cursor: pointer; white-space: nowrap; user-select: none; padding: 4px 0 4px 4px; }
   .otherline { border-color: var(--press); }
   .otherline:active { background: var(--press); }
 
@@ -738,14 +749,19 @@
     margin: 0 -14px; padding: 0 14px 4px;
     border-bottom: 1px solid var(--line);
     transform: translateZ(0);
-    /* 同首页吸顶区：只放行横向手势（站名条左右滑），纵向交给 #dscroll。
-       这样在站名条/导航按钮/车牌区上滑不会带动任何滚动。 */
+    /* 吸顶区只剩标题 + 方向 + 车辆数（很矮），它自己不滚。
+       纵向手势放给下面 —— 但吸顶区里上滑仍然不动（用户要求），
+       所以横向只放 pan-x。 */
     touch-action: pan-x; }
   #dscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     /* 到顶后继续往下拉不要再触发浏览器自带的橡皮筋/整页回弹，
        统一交给页面的下拉刷新处理。 */
     overscroll-behavior-y: contain; }
+  /* 站名条在滚动区顶部：往上滑走、往下滑回来。
+     它是横向滚动容器，纵向手势要放给外层 #dscroll，所以这里
+     明确 touch-action: pan-x pan-y（pan-x 给站名横滑，pan-y 给页面纵向）。 */
+  #dscroll > #lchips { touch-action: pan-x pan-y; }
   /* 下拉刷新在 #dscroll 内部触发时也允许（滚动到顶时） */
   .detail-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
   .detail-head .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -823,16 +839,19 @@
     border-radius: 999px; padding: 2px 7px; line-height: 1.5; white-space: nowrap; }
 
   /* 导航按钮条：调起手机里已装的地图 App 导航到选中站点 */
-  .navrow { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+  /* 导航按钮条：以前是横向滚动条，字号调到特大/超大时按钮会横向溢出、
+     最后一个（下车提醒）被屏幕切掉一半，用户根本看不到。
+     现在改成可换行：一行放不下就折到下一行，所有按钮始终完整可见。 */
+  .navrow { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px;
+    flex-wrap: wrap; }
   .navrow .navlabel { flex: 0 0 auto; font-size: var(--fs-sm); color: var(--muted);
     white-space: nowrap; }
-  .navrow .navbtns { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
-  .navrow .navbtns::-webkit-scrollbar { display: none; }
+  .navrow .navbtns { display: flex; gap: 8px; flex-wrap: wrap;
+    flex: 1 1 auto; min-width: 0; padding-bottom: 2px; }
   .navrow .navbtn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
     background: var(--accent-bg); border: 1px solid var(--accent); color: var(--text2);
     border-radius: 999px; padding: 7px 13px; font-size: var(--fs-sm); line-height: 1.2;
-    white-space: nowrap; }
+    white-space: nowrap; max-width: 100%; }
   .navrow .navbtn:active { background: var(--press); }
   /* 已收藏的站点按钮：高亮 */
   .navrow .navbtn.stationfav.on { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
@@ -1017,7 +1036,16 @@
   .watchcard .wc-sub { font-size: var(--fs-sm); }
 
   #dtop { margin: 0 calc(-1 * var(--pad)); padding: 2px var(--pad) 6px; }
-  #dtop #ddirs, #dtop #dbuses { margin-bottom: 5px; }
+  #dtop #ddirs { margin-bottom: 5px; }
+  /* 车辆卡片：字号大时两颗芯片并排放不下。允许换行，别横向溢出屏幕。 */
+  #dbuses { flex-wrap: wrap; overflow-x: visible; }
+  #dbuses .chip { flex: 0 1 auto; max-width: 100%; }
+  /* 这些块现在都在 #dscroll 里，需要自己带上下留白（以前靠 #dtop 的内边距） */
+  #dscroll > #lchips { margin-top: 2px; }
+  #dscroll > #lnav { margin-bottom: 6px; }
+  #dscroll > #dbuses { margin-bottom: 5px; }
+  #dscroll > #dothers { margin-bottom: 6px; }
+  #dscroll > #dbusinfo { margin: 4px 2px 8px; }
   #depbar { margin: 0 2px 8px; }
   #deptext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .srow .spk { flex: 0 0 auto; }
@@ -1481,14 +1509,16 @@
     </div>
     <div id="ddirs" class="chips"></div>
     <div id="lvbuses" class="lvbuses hidden"></div>
+  </div>
+  <!-- 只有「标题 + 方向 + 车辆数」固定在顶部。
+       站名条 / 导航按钮 / 车牌 / 车辆卡 / 同站其它全部放进滚动区 ——
+       字号调成特大/超大时它们会把吸顶区撑到一屏以上，到站表整个被挤出屏幕。 -->
+  <div id="dscroll">
     <div id="lchips" class="chips vertical"></div>
     <div id="lnav" class="navrow hidden"></div>
-    
     <div id="dbusinfo" class="dhead" style="display:none"></div>
     <div id="dbuses" class="chips"></div>
     <div id="dothers" class="chips hidden"></div>
-  </div>
-  <div id="dscroll">
     <div id="depbar" class="locbar"><span class="dot"></span><span id="deptext">发车预测</span></div>
     <div id="dlist"></div>
   </div>
@@ -2235,6 +2265,45 @@
 
   /* 给测试用：jsdom 里没有布局，只能直接喂这几个函数验证滚动算法 */
   window.cdBusCenterChipNow = centerChipNow;
+
+  /**
+   * 把站名条横向滚到「某辆车」所在的位置（🚌 图标那一站）。
+   *
+   * 为什么需要：点下面的车号（#dbuses 里的车辆芯片）时，用户想立刻知道
+   * 这辆车开到哪里了。以前只换了到站表，上方站名条还停在别处，
+   * 得自己横向滑过去找 🚌。
+   *
+   * 找目标芯片的规则和画 🚌 的规则保持一致：
+   *   车停在本站        → 芯片在第 bus.order 站（class 有 hasbus）
+   *   车已在两站之间    → 🚌 画在下一站芯片上（class 有 hasbus-between）
+   * 所以先试 bus.order，再试 bus.order + 1，命中就居中。
+   *
+   * @returns {boolean} 找到并滚过去了返回 true
+   */
+  function scrollLchipsToBus(bus) {
+    var box = $("lchips");
+    if (!box || !bus || !box.children) return false;
+    var order = Number(bus.order);
+    if (!isFinite(order)) return false;
+    var want = [order, order + 1];
+    var chip = null;
+    for (var w = 0; w < want.length && !chip; w++) {
+      for (var i = 0; i < box.children.length; i++) {
+        var el = box.children[i];
+        if (!el || !el.getAttribute) continue;
+        if (Number(el.getAttribute("data-order")) !== want[w]) continue;
+        var cls = String(el.className || "");
+        /* 只认真的挂着 🚌 的那块，避免车已驶离时滚到空站上 */
+        if (cls.indexOf("hasbus") >= 0) { chip = el; break; }
+      }
+    }
+    if (!chip) return false;
+    /* 这一排可能是 display:none 或还没量出宽度，补几次再算 */
+    pinChipCenter(box, chip);
+    return true;
+  }
+  /* 测试钩子：验证「点车号 → 站名条滚到那辆车」 */
+  window.cdBusScrollLchipsToBus = scrollLchipsToBus;
 
   function centerActiveChip(box, opts) {
     if (!box || typeof box.querySelector !== "function") return;
@@ -3874,12 +3943,18 @@
         if (state.lineView === lv) renderLineStations({ scroll: true });
       }).catch(function () { nearestRetrying = false; });
     }
-    /* 站名条默认只画前 60 站；最近站在更后面就把上限撑到它，
-       否则「滚到最近站」找不到目标节点 */
+    /* 站名条默认只画前 60 站；当前站 / 最近站在更后面就把上限撑到它，
+       否则「滚到当前站」找不到目标节点 */
     var cap = 60;
-    if (nearSt) {
+    var curOrderForCap = state.station && state.station.order !== undefined
+      ? Number(state.station.order) : null;
+    if (nearSt || curOrderForCap !== null) {
       for (var ni = 0; ni < lv.stations.length; ni++) {
-        if (Number(lv.stations[ni].order) === nearestOrder) { cap = Math.max(cap, ni + 1); break; }
+        var so = Number(lv.stations[ni].order);
+        if ((nearestOrder !== null && so === nearestOrder) || so === curOrderForCap) {
+          cap = Math.max(cap, ni + 1);
+          if (so === curOrderForCap) break;    /* 当前站优先，找到就不往后看了 */
+        }
       }
     }
     /* 把车辆归集到「应画在哪一格」：
@@ -3998,17 +4073,33 @@
       return;
     }
 
-    /* scroll=true（进详情页 / 手动刷新 / 切方向）：**一律对准「离我最近」那一站**，
-       不管是从哪儿进来的、也不管当前有没有选中别的站 —— 用户要的是
-       「打开就看到我这一站」，而不是停在某个被点过的站上。
-       没有定位（没有最近站）时才退回选中站。 */
+    /* scroll=true（进详情页 / 手动刷新 / 切方向）：对准**当前这一站**
+       —— 就是用户点进来的那一站（state.station），不是「离我最近」的站。
+       点某个站进来却滚到另一个定位算出来的最近站，用户会找不到自己那一站。
+       当前站不在列表里时退回最近站，再退回选中态。 */
     if (opts && opts.scroll) {
+      var curOrder = state.station && state.station.order !== undefined
+        ? Number(state.station.order) : null;
+      var curChip = null;
+      if (curOrder !== null && box.children) {
+        for (var qi = 0; qi < box.children.length; qi++) {
+          var qe = box.children[qi];
+          if (qe && qe.getAttribute && Number(qe.getAttribute("data-order")) === curOrder) {
+            curChip = qe;
+            break;
+          }
+        }
+      }
+      if (curChip) {
+        pinChipCenter(box, curChip);   /* 钉到正中，失败会补几次（页面刚显示时布局还没算好） */
+        return;
+      }
       var target = nearestId && box.querySelector ? box.querySelector(".chip.nearest") : null;
       if (target) {
-        pinChipCenter(box, target);   /* 钉到正中，失败会补几次（页面刚显示时布局还没算好） */
+        pinChipCenter(box, target);
         return;    /* 交给它，别再让 centerActiveChip 抢滚动 */
       }
-      /* 没有定位 / 最近站不在列表里：退回对准选中站，总比停在开头强 */
+      /* 都没有：退回对准选中站，总比停在开头强 */
     }
     centerActiveChip(box);
   }
@@ -4314,14 +4405,36 @@
       }
       view.buses = buses;
 
-      // 离我（打开的那站）最近的那辆
-      var nearestIndex = 0;
+      /* 「最近」的车：只算**还没开过本站**的车。
+         站序越大 = 越靠前。车 order > 本站 order 就是已经开过本站了，
+         它下一趟要绕一整圈才回来，标成「最近」没有意义 ——
+         用户要的是「下一辆到这一站的」。
+         所以候选是 order <= 本站 order 的车，其中 order 最大（离本站最近）的那辆胜出。
+         一辆候选都没有（全都过了本站）时，退回全部车里最近的一辆，总得选一个。 */
+      var fromOrd = Number(view.fromOrder);
+      var nearestIndex = -1;
       var nearestGap = Infinity;
-      buses.forEach(function (bus, i) {
-        var gap = Math.abs(Number(bus.order) - Number(view.fromOrder));
-        if (gap < nearestGap) { nearestGap = gap; nearestIndex = i; }
-      });
+      for (var nb = 0; nb < buses.length; nb++) {
+        var bOrd = Number(buses[nb].order);
+        if (!isFinite(fromOrd) || !isFinite(bOrd)) continue;
+        if (bOrd > fromOrd) continue;                 /* 已过本站，跳过 */
+        var gap = fromOrd - bOrd;                     /* 越小越近 */
+        if (gap < nearestGap) { nearestGap = gap; nearestIndex = nb; }
+      }
+      if (nearestIndex < 0) {
+        /* 全部车都过了本站：退回绝对差最近的那辆，界面不能空选 */
+        nearestIndex = 0;
+        nearestGap = Infinity;
+        buses.forEach(function (bus, i) {
+          var gap2 = Math.abs(Number(bus.order) - fromOrd);
+          if (gap2 < nearestGap) { nearestGap = gap2; nearestIndex = i; }
+        });
+      }
       view.nearestBusId = buses.length ? buses[nearestIndex].busId : null;
+      /* 渲染层用它判断「这辆车该不该标『最近』」：已过本站的一律不标 */
+      view.nearestBusCandidates = buses.filter(function (b) {
+        return !isFinite(fromOrd) || Number(b.order) <= fromOrd;
+      }).map(function (b) { return b.busId; });
 
       if (auto && view.selectedBusId) {
         var keep = -1;
@@ -4397,9 +4510,12 @@
         scroll: scrollStations,
         busesOnly: (auto || keepView) && !view.scrollOnLoad
       });
-      var wantScroll = view.scrollOnLoad;
+      /* 进详情页只让「上方站名条」横向对准当前站；
+         下面的到站表**保持停在顶部**，不自动滚。
+         原来这里会滚到车所在那一站，用户一进页面就看到列表中段，
+         反而分不清自己在哪。 */
       view.scrollOnLoad = false;
-      renderTimes({ scroll: wantScroll, nearest: wantScroll });
+      renderTimes({ scroll: false, nearest: false });
     } catch (err) {
       $("dsub").textContent = "";
       $("dlist").innerHTML = '<div class="empty">' + (err.message || "加载失败") + "</div>";
@@ -4420,7 +4536,11 @@
       var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
         ? bus.stationsAway : bus.stationsToEnd;
       var selectedLabel = view.fromFavorite ? "收藏站" : "本站";
-      var isNearest = view.nearestBusId && bus.busId === view.nearestBusId;
+      /* 已过本站的车不算「最近」—— order 比本站大就是开过去了，不画徽标 */
+      var cands = view.nearestBusCandidates;
+      var passedHere = Number(bus.order) > Number(view.fromOrder);
+      var isNearest = !passedHere && bus.busId === view.nearestBusId &&
+        (!cands || cands.indexOf(bus.busId) >= 0);
 
       var selectedPart;
       if (bus.passedSelected) selectedPart = "已过" + selectedLabel;
@@ -4444,12 +4564,16 @@
 
       chip.appendChild(line1);
       chip.appendChild(line2);
-      /* 点车辆芯片：只切换选中车辆并原地刷新下方到站表，不跳车辆二级页 */
+      /* 点车辆芯片：只切换选中车辆并原地刷新下方到站表，不跳车辆二级页。
+         v2.1.29：下方到站表**不再跟着滚**（scroll:false）——
+         用户点的只是换一辆车看，页面不该跳走；
+         真正要联动的只有上方站名条：横向滑到这辆车 🚌 所在的那一站。 */
       chip.onclick = function () {
         view.index = i;
         view.selectedBusId = bus.busId;
         renderBusChips();
-        renderTimes();
+        renderTimes({ scroll: false });
+        scrollLchipsToBus(bus);
       };
       box.appendChild(chip);
     });
@@ -4887,6 +5011,7 @@
     label.className = "others-label";
 
     var nameSpan = document.createElement("span");
+    nameSpan.className = "others-name";
     nameSpan.textContent = "同站其它 · " + (station.name || "") +
       (othersFolded ? "（" + others.length + " 条）" : "");
     label.appendChild(nameSpan);
@@ -5006,10 +5131,12 @@
     if (!lv || !lv.stations || !lv.stations.length) return "none";
     /* 自动刷新（scroll 为假）保持原位，什么都不动 */
     if (!(opts && opts.scroll)) return "none";
-    /* 进页 / 手动刷新 / 切方向：一律对准「离我最近」那一站 */
+    /* 进页 / 手动刷新 / 切方向：对准「当前这一站」（用户点进来的那站），
+       不再滚到定位算出的最近站。 */
+    if (state.station) return "current";
+    /* 没有当前站才退回最近站 */
     if (nearestStation(lv.stations)) return "nearest";
-    /* 没定位才退回选中站 */
-    return state.station ? "active" : "none";
+    return "none";
   };
   window.cdBusSwitchCity = switchCity;
   window.cdBusOpenOtherNoRealtime = openOtherLineWithoutRealtime;
@@ -6845,7 +6972,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.24";
+  var APP_FALLBACK_VERSION = "2.1.25";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -6879,6 +7006,8 @@
   window.cdBusSetFix = function (fix) { state.fix = fix || null; };
   /* 调试用：直接塞一条 lineView，方便验证站名条滚动规则 */
   window.cdBusSetLineView = function (lv) { state.lineView = lv || null; };
+  /* 调试用：直接设「当前站」，验证进详情页时站名条对准哪一站 */
+  window.cdBusSetStation = function (st) { state.station = st || null; };
   window.cdBusGetFix = function () { return state.fix; };
   /* 城市相关的测试钩子（ui-smoke 用） */
   window.cdBusState = function () {
@@ -6948,8 +7077,11 @@
         desc: "自动刷新、下拉刷新都不会改变你正在看的站和横向位置，只有 🚌 会动。",
         demo: "下拉刷新 → 只挪 🚌，视野不动" },
       { icon: "📌", name: "吸顶区固定",
-        desc: "详情页上半部分（标题、方向、站名条、导航按钮、车牌、同站其它）固定不动，只有下面的发车预测和到站表能上下滑；在这一块上往上划不会带动页面。",
-        demo: "上半部分固定不动\n只有到站表上下滑 ↕" },
+        desc: "详情页只有顶部「线路名 + 方向 + 车辆数」固定不动，往上划也不会带动页面。站名条、导航按钮、车牌、同站其它跟着下面一起滚动 —— 这样把字号调到特大/超大时，到站表也不会被挤出屏幕。",
+        demo: "顶部只钉：线路 · 方向 · N 辆在途\n其余内容一起上下滑 ↕" },
+      { icon: "🚌", name: "点车号看位置",
+        desc: "点下面任意一个车号，上方站名条会横向滚到这辆车 🚌 所在的那一站并居中，一眼看出它开到哪了；下方到站表也会换成这辆车的数据。",
+        demo: "点 P1130 → 站名条滚到 🚌 所在站" },
     ]},
     { title: "详情页 · 下半部分", items: [
       { icon: "⏱", name: "到站表",
@@ -7125,6 +7257,15 @@
       var root = document && document.documentElement;
       if (root && root.style && root.style.setProperty) {
         root.style.setProperty("--font-scale", String(v));
+      }
+      /* 同时把档位写到 data-fs 上：大字号时有些布局要单独放宽
+         （比如「同站其它」两列改一列），CSS 用 html[data-fs="xxl"] 判断。 */
+      if (root && root.setAttribute) {
+        var id = "";
+        for (var i = 0; i < FONT_OPTIONS.length; i++) {
+          if (Math.abs(FONT_OPTIONS[i].scale - v) < 0.005) { id = FONT_OPTIONS[i].id; break; }
+        }
+        root.setAttribute("data-fs", id || "md");
       }
     } catch (e) {}
     var sub = $("setFontSub");
