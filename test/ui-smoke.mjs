@@ -4958,7 +4958,8 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   }
   /* 根因修复：🚌 必须和到站表用同一批数据（view.buses/matrix），
      不能再单独查终点站 —— 两个接口的 order 不一致会让 🚌 永远对不上。 */
-  const rf = (String(html).match(/async function refreshLineBuses\(\) \{[\s\S]{0,700}?\n  \}/) || [''])[0];
+  /* 函数体变长了（加了站序追踪），提取范围放宽到 1600 字 */
+  const rf = (String(html).match(/async function refreshLineBuses\(\) \{[\s\S]{0,1600}?\n  \}/) || [''])[0];
   if (!/var buses = view\.buses \|\| \[\]/.test(rf)) {
     fail.push('🚌 没有用 matrix 的 view.buses（和到站表同源）');
   }

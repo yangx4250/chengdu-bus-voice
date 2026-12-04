@@ -733,6 +733,7 @@ public final class BusBridge {
         final boolean xc = XichangClient.isMine(cityIdOf(args));
         if (xc && !"transit".equals(method) && !"nearby".equals(method)
                 && !"detail".equals(method) && !"arrivals".equals(method)
+                && !"stationStatus".equals(method)
                 && !"matrix".equals(method)
                 && !"city".equals(method) && !"citytable".equals(method)
                 && !"location".equals(method) && !"permissions".equals(method)
@@ -771,6 +772,17 @@ public final class BusBridge {
                 if (xc) return xcClientFor(args).lineDetail(args.optString("lineId"));
                 return mg ? mgClientFor(args).lineDetail(args.optString("lineId"))
                           : clientFor(args).lineDetail(args.optString("lineId"));
+            case "stationStatus":
+                /* 站点完整状态：车辆 + 车来了的「上一班 N 分钟前过站」文案 */
+                if (xc || mg) {
+                    /* 这两个数据源没有 depDesc，用空串兜底，前端会退回自己算 */
+                    return new org.json.JSONObject()
+                            .put("depDesc", "")
+                            .put("buses", xc
+                                ? xcClientFor(args).arrivals(args.optString("lineId"), args.optJSONObject("station"))
+                                : mgClientFor(args).arrivals(args.optString("lineId"), args.optJSONObject("station")));
+                }
+                return clientFor(args).stationStatus(args.optString("lineId"), args.getJSONObject("station"));
             case "arrivals":
                 if (xc) {
                     return xcClientFor(args).arrivals(args.optString("lineId"),

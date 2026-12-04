@@ -634,6 +634,53 @@ public final class ChelaileClient {
         return out;
     }
 
+    /**
+     * 某一站的完整状态：车辆列表 + 车来了自己的「上一班…前过站」文案。
+     *
+     * 车来了的 line!encryptedBusDetail.action 在 buses 之外还返回：
+     *   depDesc         "上一班20分钟前过站"（已过站时才有）
+     *   preArrivalTime  "03:26~03:36"（下一班发车区间，等待发车时）
+     *   departLeft      下一班发车时刻（epoch ms）
+     * arrivals() 只把 buses 挑出来，这些文案就丢了 —— 前端因此显示不出
+     * 「上一辆开走多久」。这里原样带出去。
+     */
+    public JSONObject stationStatus(String lineId, JSONObject station) throws Exception {
+        int order = station.getInt("order");
+        LinkedHashMap<String, String> extra = new LinkedHashMap<>();
+        extra.put("cshow", "busDetail");
+        extra.put("specail", "0");
+        extra.put("specialType", "undefined");
+        extra.put("lineId", lineId);
+        extra.put("targetOrder", String.valueOf(order));
+        extra.put("specialTargetOrder", String.valueOf(order));
+        extra.put("stationId", station.optString("stationId"));
+        String lat = String.valueOf(station.optDouble("lat", 0));
+        String lng = String.valueOf(station.optDouble("lng", 0));
+        extra.put("lat", lat);
+        extra.put("lng", lng);
+        extra.put("geo_lat", lat);
+        extra.put("geo_lng", lng);
+        extra.put("userId", "");
+        extra.put("h5Id", "");
+        extra.put("unionId", "");
+        extra.put("accountId", "");
+        extra.put("secret", "");
+
+        JSONObject data = call("line!encryptedBusDetail.action", extra);
+        JSONObject out = new JSONObject();
+        out.put("depDesc", data.optString("depDesc", ""));
+        out.put("preArrivalTime", data.optString("preArrivalTime", ""));
+        out.put("departLeft", data.optLong("departLeft", 0));
+        out.put("departRight", data.optLong("departRight", 0));
+        out.put("depIntervalM", data.optInt("depIntervalM", -1));
+        out.put("intervalLeft", data.optInt("intervalLeft", -1));
+        out.put("intervalRight", data.optInt("intervalRight", -1));
+        out.put("preStartTime", data.optString("preStartTime", ""));
+        out.put("predictionText", data.optString("predictionText", ""));
+        out.put("buses", arrivals(lineId, station));
+        return out;
+    }
+
     /** 附近站点 + 各线路最近一辆车的到站。 */
     public JSONObject nearby(double lat, double lng, int limit) throws Exception {
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
