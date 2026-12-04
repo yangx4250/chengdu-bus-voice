@@ -2375,24 +2375,31 @@
     var targetOrder = place.atOrder !== null ? place.atOrder
       : (place.between ? place.between.to : null);
     if (targetOrder === null) return false;
+    var wantId = String(bus.busId || bus.plate || "");
     var chip = null;
-    for (var i = 0; i < box.children.length; i++) {
+    /* ① 最准：这一格里明确记着这辆车的 busId */
+    for (var i = 0; i < box.children.length && wantId; i++) {
       var el = box.children[i];
-      if (!el || !el.getAttribute) continue;
-      if (Number(el.getAttribute("data-order")) !== Number(targetOrder)) continue;
-      var cls = String(el.className || "");
-      /* 只认真的挂着 🚌 的那块，避免车已驶离时滚到空站上 */
-      if (cls.indexOf("hasbus") >= 0) { chip = el; break; }
+      if (!el) continue;
+      var mark = busMarkOf(el);
+      if (!mark) continue;
+      var ids = String(mark.getAttribute ? mark.getAttribute("data-buses") : "").split(",");
+      if (ids.indexOf(wantId) >= 0) { chip = el; break; }
     }
-    /* 目标站没有 🚌（车已驶离这一站、或渲染时序还没挂上）：
-       **绝不退回「就是这一站」** —— 那样会滚到一个空站，用户看到的是
-       「点了车号跳到没车的地方」（用户反馈）。改成找页面上真正带 🚌 的那一格；
-       一格里都没有就干脆不滚，保持原位比乱跳好。 */
+    /* ② 次之：目标站序上挂着 🚌（老数据没有 data-buses 时） */
+    if (!chip) {
+      for (var j = 0; j < box.children.length; j++) {
+        var el2 = box.children[j];
+        if (!el2 || !el2.getAttribute) continue;
+        if (Number(el2.getAttribute("data-order")) !== Number(targetOrder)) continue;
+        if (String(el2.className || "").indexOf("hasbus") >= 0) { chip = el2; break; }
+      }
+    }
+    /* ③ 兜底：页面上任意一个真正挂 🚌 的格子。
+       **绝不退回「就是这一站」** —— 那样会滚到空站（用户反馈过）。 */
     if (!chip) {
       for (var k = 0; k < box.children.length; k++) {
-        var el3 = box.children[k];
-        if (!el3) continue;
-        if (busMarkOf(el3)) { chip = el3; break; }
+        if (busMarkOf(box.children[k])) { chip = box.children[k]; break; }
       }
     }
     if (!chip) return false;
@@ -4297,12 +4304,17 @@
       var bm = document.createElement("i");
       bm.className = "busmark";
       var total = here.length + between.length;
+      var allIds = [];
+      var allBuses = here.concat(between);
       for (var k = 0; k < total; k++) {
         var one = document.createElement("em");
         one.className = "onebus";
         one.textContent = "🚌";
         bm.appendChild(one);
+        if (allBuses[k]) allIds.push(String(allBuses[k].busId || allBuses[k].plate || ""));
       }
+      /* 增量刷新路径同样记录 busId，否则点车号会退回按站序猜（用户反馈的联动失效） */
+      bm.setAttribute("data-buses", allIds.join(","));
       chip.appendChild(bm);
     }
     return true;
@@ -4756,16 +4768,23 @@
       }
       if (hasHere || hasBetween) {
         /* 一辆车一个图标，几辆并排几个（不用数字角标，一眼看出是几辆车）。
-           本站停靠的车 + 从上一站驶来的车一起画。 */
+           本站停靠的车 + 从上一站驶来的车一起画。
+           同时在 data-buses 上记下这格里是哪几辆车 —— 点车号时要按 busId
+           精确找到「这一辆」的格子，而不是随便挑一格里，否则多车相邻时
+           会滚到别的车上（用户反馈的「联动有几率坏」）。 */
         var bm = document.createElement("i");
         bm.className = "busmark";
+        var ids = [];
         var busCount = here.length + between.length;
+        var all = here.concat(between);
         for (var bi = 0; bi < busCount; bi++) {
           var one = document.createElement("em");
           one.className = "onebus";
           one.textContent = "🚌";
           bm.appendChild(one);
+          if (all[bi]) ids.push(String(all[bi].busId || all[bi].plate || ""));
         }
+        bm.setAttribute("data-buses", ids.join(","));
         chip.appendChild(bm);
       }
       chip.onclick = function () {

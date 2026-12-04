@@ -5713,8 +5713,9 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (/var want = \[order, order \+ 1\]/.test(h)) {
     fail.push('站名条定位还在按 order/order+1 猜（会和 🚌 位置脱节）');
   }
-  if (!/cls\.indexOf\("hasbus"\) >= 0/.test(h)) {
-    fail.push('站名条定位没校验该站确实挂着 🚌');
+  /* 现在优先按 data-buses 上的 busId 精确匹配，而不是只按站序 */
+  if (!/data-buses/.test(h)) {
+    fail.push('站名条定位没有按 busId 精确匹配（多车同格时会滚错）');
   }
   /* 车辆芯片 onclick 必须调用它 */
   const busClick = (h.match(/chip\.onclick = function \(\) \{\s*view\.index = i;[\s\S]{0,1600}?\};/) || [''])[0];
