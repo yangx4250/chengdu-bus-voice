@@ -4020,7 +4020,6 @@
   /* 每辆车的贴站状态：{ order, hits } —— 记录「当前目标站」和连续贴近次数。
      hits 用来做防抖：GPS 单次抖动不能让它一下子跳到站头上。 */
   var busStopState = {};
-
   function busChipPlacement(bus) {
     var order = Number(bus && bus.order);
     if (!isFinite(order) || order <= 0) return { atOrder: null, between: null };
@@ -4052,6 +4051,17 @@
 
     if (!hasDist) {
       /* 完全没距离信息：保守认为已经在目标站（避免把车画丢） */
+      st.onStop = true;
+      st.hits = 2;
+      return { atOrder: order, between: null };
+    }
+
+    /* 时间列已经判定「已到站」（车确实贴过这一站）时，🚌 就固定在站头上，
+       直到明显驶离（>80 米）。以前这里只看 hits 防抖状态：点一下车辆芯片
+       会再跑一遍状态机，hits 被重置 → 🚌 当场从圆点退回两站之间（用户反馈）。
+       以「到过站」的永久记忆为准，重复调用多少次结果都一样。 */
+    var everHere = Boolean(stationEverArrived[arrivedHoldKey(bus, order)]);
+    if (everHere && toTarget <= ARRIVE_ON_STATION_M * 1.6) {
       st.onStop = true;
       st.hits = 2;
       return { atOrder: order, between: null };
@@ -5126,6 +5136,7 @@
         buses = buses.filter(function (b) { return Number(b.order) < termOrder; });
       }
       view.buses = buses;
+      /* 新一批车辆数据 = 新一轮：清掉上一轮的贴站缓存，让状态机重新推进 */
 
       /* 「最近」的车：只算**还没开过本站**的车。
          站序越大 = 越靠前。车 order > 本站 order 就是已经开过本站了，
