@@ -4302,22 +4302,44 @@
       }
       return out;
     }
-    var buf = "";
-    function flush() { if (buf) { out.push(buf); buf = ""; } }
+    /* 中文逐字一排，数字+紧跟的单位成块（「3分钟前开走」→ 3分钟 / 前 / 开 / 走）。
+       以前整段中文会被塞成一个长块，竖排时挤成一条横线。 */
+    var isCjk = /[\u4e00-\u9fff]/;
     for (var i = 0; i < str.length; i++) {
       var ch = str.charAt(i);
-      if (/\s/.test(ch)) { flush(); continue; }
+      if (/\s/.test(ch)) continue;
       /* 冒号/点/横杠这类分隔符**单独成段**（「17:30」的「:」自己一排） */
-      if (/[:：.．\-]/.test(ch)) { flush(); out.push(ch); continue; }
-      var isDigit = /[0-9]/.test(ch);
-      if (buf) {
-        var bufEndsWithDigit = /[0-9]$/.test(buf);
-        if (isDigit && !bufEndsWithDigit) { flush(); }
+      if (/[:：.．\-—~]/.test(ch)) { out.push(ch); continue; }
+      if (isCjk.test(ch)) { out.push(ch); continue; }
+      /* 数字连续成块（12、18、450） */
+      if (/[0-9]/.test(ch)) {
+        var last = out.length - 1;
+        if (last >= 0 && /^[0-9]+$/.test(out[last])) out[last] += ch;
+        else out.push(ch);
+        continue;
       }
-      buf += ch;
+      /* 字母（P、T 等）单独成块 */
+      out.push(ch);
     }
-    flush();
-    return out;
+    /* 数字块 + 紧跟的**单位**合并成一排：3分钟、30秒、430米、2号线、716路。
+       只吸收白名单单位，避免把「3分钟前开走」整段吞成一块。 */
+    var UNITS = ["分钟", "小时", "号线", "公里", "分", "秒", "米", "路", "站", "次"];
+    var merged = [];
+    for (var m = 0; m < out.length; m++) {
+      var cur = out[m];
+      if (/^[0-9]+$/.test(cur)) {
+        var rest = out.slice(m + 1).join("");
+        for (var u = 0; u < UNITS.length; u++) {
+          if (rest.indexOf(UNITS[u]) === 0) {
+            cur += UNITS[u];
+            m += UNITS[u].length;      /* 单位逐字排进 out，跳过对应个数 */
+            break;
+          }
+        }
+      }
+      merged.push(cur);
+    }
+    return merged;
   }
   window.cdBusChipWhenSegments = chipWhenSegments;
 
@@ -4340,9 +4362,13 @@
     var passJudge = busPassJudge(bus);
     var passed = (t ? t.passed : false) && !hasPred;
     if (!passed && !hasPred) passed = passJudge.isPassed(station.order);
-    /* 已过的站不在站名条上写「已过」（文字和圆点本来就会变淡，
-       详细状态看下方到站表）。 */
-    if (passed) return "";
+    /* 已过的站：显示「N分钟前开走」，让用户知道上一班走了多久。
+       刚开走（<1 分钟）显示「刚开走」；没有离开时刻就留空（点开才是精确的）。 */
+    if (passed) {
+      var leftMin = minutesSinceLeft(bus, station.order);
+      if (leftMin === null) return "";
+      return leftMin < 1 ? "刚开走" : (leftMin + "分钟前开走");
+    }
     var everHere = hasEverArrived(bus, station.order);
     var arrivedSlice = t || { etaSeconds: null, stationsAway: 1, distanceMeters: -1 };
     if (!everHere && isReallyArrived(arrivedSlice, station.order)) return "已到站";
@@ -6027,6 +6053,9 @@
   /* key = 车牌@站序 → 车「到过这一站」的永久标记（本轮盯线期间不清）。
      用途：到过的站不再显示「还有 XXX 米」，避免状态在米数/已到站之间来回跳。 */
   var stationEverArrived = {};
+  /* key = 车牌@站序 → 车**离开**这一站的时刻（epoch ms）。
+     用途：已过的站显示「N分钟前开走」，让用户知道上一班走了多久。 */
+  var stationLeftAt = {};
 
   function arrivedHoldKey(bus, order) {
     return String(bus.busId || bus.plate || "?") + "@" + Number(order);
@@ -6082,16 +6111,29 @@
    */
   function hasEverArrived(bus, order) {
     var key = arrivedHoldKey(bus, order);
+    var toStation = busDistToOrder(bus, order);
+    /* 到过站、现在又离站了 → 记下离开时刻（只记第一次） */
+    if (stationEverArrived[key] && !stationLeftAt[key] &&
+        toStation !== null && toStation > ARRIVE_ON_STATION_M * 1.6) {
+      stationLeftAt[key] = Date.now();
+    }
     /* 已经记过「到过」→ 永远保持（这是关键：stationArrivedAt 会被清，
        以前就是从它读，结果车一走远记忆就没了、米数又冒出来）。 */
     if (stationEverArrived[key]) return true;
     /* 现在就在站上（≤50 米）→ 永久记一笔 */
-    var toStation = busDistToOrder(bus, order);
     if (toStation !== null && toStation <= ARRIVE_ON_STATION_M) {
       stationEverArrived[key] = 1;
       return true;
     }
     return false;
+  }
+
+  /** 这一站上一辆车开走多久了（分钟）；没有记录返回 null。 */
+  function minutesSinceLeft(bus, order) {
+    var at = stationLeftAt[arrivedHoldKey(bus, order)];
+    if (!at) return null;
+    var m = Math.floor((Date.now() - at) / 60000);
+    return m >= 0 ? m : null;
   }
 
   /** 车换站后清掉旧记录，避免反复上下车时越攒越多。
@@ -6100,6 +6142,7 @@
   /** 换线路/切方向时清空「到过站」记忆（那是上一条线的站序）。 */
   function resetEverArrived() {
     stationEverArrived = {};
+    stationLeftAt = {};
   }
   window.cdBusResetEverArrived = resetEverArrived;
 
