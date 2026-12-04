@@ -246,6 +246,8 @@
   .lvbuses .lvb-num { color: var(--warn); font-weight: 600; }
   /* 「末班在途」：比「N 辆在途」更醒目一点，提示这是当天最后一班 */
   .lvbuses .lvb-last { color: var(--warn-soft); font-weight: 600; }
+  /* 上一辆车开走多久（跟在「N 辆在途」后面） */
+  .lvbuses .lvb-left { color: var(--muted); font-weight: 500; }
   .lvbuses .lvb-upd { margin-left: auto; opacity: .7; }
   /* 无在途车辆时的说明文字（不在运营时段 / 还没发车） */
   .lvbuses .lvb-empty { color: var(--muted); font-weight: 500; }
@@ -3818,9 +3820,14 @@
            有信息量（用户要的就是「下一班什么时候来」）。
            没有预测数据才退回「本时段暂无在途车辆」。 */
         var depNow = departureText((view.data && view.data.line) || lv);
+        var leftNo = minutesSinceLastDeparture(state.station && state.station.order);
+        var leftTail = (leftNo !== null && leftNo <= 120)
+          ? "（上一辆 " + (leftNo < 1 ? "刚开走" : leftNo + "分钟前") + "）" : "";
         if (depNow && depNow.text) {
-          tip.textContent = depNow.text;
+          tip.textContent = depNow.text + leftTail;
           tip.className = "lvb-empty lvb-next";
+        } else if (leftTail) {
+          tip.textContent = "本时段暂无在途车辆" + leftTail;
         } else {
           tip.textContent = "本时段暂无在途车辆";
         }
@@ -3856,6 +3863,15 @@
       tail.className = "lvb-last";
       tail.textContent = " · 末班在途";
       label.appendChild(tail);
+    }
+    /* 当前站上一辆车开走多久：让用户知道「刚走一班」还是「等了很久」。
+       超过 2 小时就不写了（那多半是上一轮的记录，没参考价值）。 */
+    var lastMin = minutesSinceLastDeparture(state.station && state.station.order);
+    if (lastMin !== null && lastMin <= 120) {
+      var left = document.createElement("span");
+      left.className = "lvb-left";
+      left.textContent = " · 上一辆 " + (lastMin < 1 ? "刚开走" : lastMin + "分钟前");
+      label.appendChild(left);
     }
     box.appendChild(label);
     /* 和车来了一样的「X 分钟 · XXX 米」：当前站下一辆车的预测。
@@ -4689,7 +4705,7 @@
       /* 站名 + 时间信息包进 .cbody：两者并排两列（各自竖排） */
       leadEl.appendChild(nameEl);       /* 站名在 clead 里，与序号同列 */
       /* 能换乘地铁/有轨电车的站：站名下面挂线路标签，底色用官方线路色 */
-      var mTags = metroTagsFor(station.name);
+      var mTags = metroTagsFor(station.name, station.lat, station.lng);
       if (mTags.length) {
         var tagsEl = document.createElement("span");
         tagsEl.className = "mlines";
@@ -6128,6 +6144,24 @@
     return false;
   }
 
+  /** 当前选中站「上一辆车开走多久」（分钟）。
+      遍历所有车的离开记录（key = 车牌@站序），取这一站最近的一次离开。
+      返回 null 表示这一站还没有车开走的记录。 */
+  function minutesSinceLastDeparture(order) {
+    if (order === null || order === undefined) return null;
+    var want = "@" + Number(order);
+    var best = 0;
+    for (var k in stationLeftAt) {
+      if (!stationLeftAt.hasOwnProperty(k)) continue;
+      if (k.slice(-want.length) !== want) continue;
+      if (stationLeftAt[k] > best) best = stationLeftAt[k];
+    }
+    if (!best) return null;
+    var m = Math.floor((Date.now() - best) / 60000);
+    return m >= 0 ? m : null;
+  }
+  window.cdBusMinutesSinceLastDeparture = minutesSinceLastDeparture;
+
   /** 这一站上一辆车开走多久了（分钟）；没有记录返回 null。 */
   function minutesSinceLeft(bus, order) {
     var at = stationLeftAt[arrivedHoldKey(bus, order)];
@@ -6143,6 +6177,7 @@
   function resetEverArrived() {
     stationEverArrived = {};
     stationLeftAt = {};
+    metroNearCache = {};
   }
   window.cdBusResetEverArrived = resetEverArrived;
 
@@ -8721,6 +8756,51 @@
     return idx;
   }
 
+  /** 扁平化的「地铁站点坐标」表：只建一次，避免每条线每次都重建。 */
+  var metroFlatStations = null;
+  function metroStationPoints() {
+    if (metroFlatStations) return metroFlatStations;
+    var d = loadMetroData();
+    var flat = [];
+    (d.lines || []).forEach(function (l) {
+      (l.stations || []).forEach(function (st) {
+        var sLat = Number(st.lat), sLng = Number(st.lng);
+        if (!isFinite(sLat) || !isFinite(sLng) || (sLat === 0 && sLng === 0)) return;
+        flat.push({ id: String(l.id), lat: sLat, lng: sLng });
+      });
+    });
+    if (!flat.length) return flat;      /* 空表不缓存（和 loadMetroData 一致） */
+    metroFlatStations = flat;
+    return flat;
+  }
+
+  /** 距离查询缓存：同一次渲染里同一坐标会被多次问到（重画/滚动都会）。 */
+  var metroNearCache = {};
+
+  /** 找出离给定坐标 ≤maxMeters 的地铁/有轨站点所属线路（去重）。
+      用于公交站名和地铁站名完全对不上的情况，如「高新西区公交站」。 */
+  function metroIdsNear(lat, lng, maxMeters) {
+    var la = Number(lat), ln = Number(lng);
+    if (!isFinite(la) || !isFinite(ln)) return null;
+    var ck = la.toFixed(4) + "," + ln.toFixed(4) + "," + maxMeters;
+    if (metroNearCache.hasOwnProperty(ck)) return metroNearCache[ck];
+    var flat = metroStationPoints();
+    var box = maxMeters / 111000;                 /* 先按经纬度粗筛，省掉大部分三角函数 */
+    var hit = {}, out = [];
+    for (var i = 0; i < flat.length; i++) {
+      var p = flat[i];
+      if (Math.abs(p.lat - la) > box || Math.abs(p.lng - ln) > box) continue;
+      if (geoDistanceMeters(la, ln, p.lat, p.lng) > maxMeters) continue;
+      if (hit[p.id]) continue;
+      hit[p.id] = 1;
+      out.push(p.id);
+    }
+    var res = out.length ? out : null;
+    metroNearCache[ck] = res;
+    return res;
+  }
+  window.cdBusMetroIdsNear = metroIdsNear;
+
   function metroLineLabel(id, line) {
     var lid = String(id);
     if (lid === "T2") return "蓉2号线";
@@ -8741,7 +8821,7 @@
   }
 
   /** 这一站能换乘哪些地铁/有轨线路；没有就返回空数组。 */
-  function metroTagsFor(stationName) {
+  function metroTagsFor(stationName, stationLat, stationLng) {
     var idx = metroStationIndex();
     var base = normalizeMetroName(stationName);
     var ids = idx[base];
@@ -8765,6 +8845,12 @@
         if (base.indexOf(k) >= 0 && k.length > best.length) best = k;
       }
       if (best) ids = idx[best];
+    }
+    /* 名字实在对不上（「高新西区公交站」这种，地铁里根本没这个站名）：
+       用坐标就近找 ≤120 米的站点，等同「走出站口就能换乘」。 */
+    if (!ids && isFinite(stationLat) && isFinite(stationLng) &&
+        !(Number(stationLat) === 0 && Number(stationLng) === 0)) {
+      ids = metroIdsNear(stationLat, stationLng, 120);
     }
     if (!ids || !ids.length) return [];
     var lm = metroLinesById();
