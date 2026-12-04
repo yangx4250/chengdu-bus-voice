@@ -3878,20 +3878,13 @@
     /* 当前站「上一班开走」——放在「N 辆在途」后面（用户要求）。
        优先用车来了的 depDesc 原话（「上一班20分钟前过站」），
        没有才退回本地观察到的离开时刻。 */
-    var leftTxt = "";
-    var depDesc = stationDepDesc(state.station && state.station.order);
-    if (depDesc) {
-      leftTxt = depDesc;
-    } else {
-      var lastMin = minutesSinceLastDeparture(state.station && state.station.order);
-      if (lastMin !== null && lastMin <= 120) {
-        leftTxt = lastMin < 1 ? "刚开走" : lastMin + "分钟前开走";
-      }
-    }
+    /* 「上一班开走」按**选中的那辆车**显示：换车各显示各的（用户要求）。
+       车还没到所选站就不显示 —— 不能拿站点级的 depDesc 顶上（那是别的车）。 */
+    var leftTxt = selectedBusLeftText();
     if (leftTxt) {
       var left = document.createElement("span");
       left.className = "lvb-left";
-      left.textContent = " · 上一班 " + leftTxt;
+      left.textContent = " · 这辆 " + leftTxt;
       label.appendChild(left);
     }
     box.appendChild(label);
@@ -5534,6 +5527,7 @@
         renderLineStations({ busesOnly: true });
         layoutLchipsTrack();               /* 文字宽度变了，圆点/连线先摆正 */
         renderBusChips();
+        renderLineBuses();                 /* 顶部「这辆 N分钟前开走」跟着换车 */
         renderTimes({ scroll: false });
         /* 最后再把这一站滚到中间：先滚会被上面的重画冲掉 */
         scrollLchipsToBus(hitBus);
@@ -6215,6 +6209,46 @@
     t = t.replace(/前过站$/, "前开走");
     return t;
   }
+
+  /** 选中的这辆车在「当前所选站」开走多久；车还没到这一站返回 ""。
+   *
+   *  必须只看这一辆车：车来了的 depDesc 是**站点级**的「上一班20分钟前过站」，
+   *  不分车辆。以前直接拿来用，结果选中的车还没到站（即将到本站），
+   *  顶部却显示「上一班 1 分钟前开走」（用户截图）。
+   *
+   *  返回 { text, source }，text 形如「3分钟前开走」/「刚开走」。
+   */
+  function selectedBusLeftText() {
+    var st = state.station;
+    if (!st || st.order === undefined || st.order === null) return "";
+    var list = view.buses || [];
+    var bus = list[view.index] || null;
+    if (!bus) return "";
+    var order = Number(st.order);
+    var t = null;
+    var times = bus.times || [];
+    for (var i = 0; i < times.length; i++) {
+      if (Number(times[i].order) === order) { t = times[i]; break; }
+    }
+    /* 这辆车到底过没过这一站：优先用源站的 passed 标记，其次比站序 */
+    var passed = (t && t.passed === true) || (Number(bus.order) > order);
+    if (!passed) return "";          /* 还没到站 → 不显示「开走」 */
+    /* ① 源站给了这一站的到达时刻（已过站时是过去的时刻） */
+    var at = t ? Number(t.arrivalAt) : 0;
+    if (isFinite(at) && at > 0 && at < Date.now()) {
+      var m = Math.floor((Date.now() - at) / 60000);
+      if (m >= 0 && m <= 240) return m < 1 ? "刚开走" : (m + "分钟前开走");
+    }
+    /* ② 我们观察到的离开时刻（按 busId@站序 存的，天然分车） */
+    var key = String(bus.busId || bus.plate || "?") + "@" + order;
+    var seen = stationLeftAt[key];
+    if (seen) {
+      var m2 = Math.floor((Date.now() - seen) / 60000);
+      if (m2 >= 0) return m2 < 1 ? "刚开走" : (m2 + "分钟前开走");
+    }
+    return "";
+  }
+  window.cdBusSelectedBusLeftText = selectedBusLeftText;
 
   /** 拉当前选中站的完整状态（含 depDesc），结果进缓存。 */
   async function refreshStationStatus() {
