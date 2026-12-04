@@ -3802,9 +3802,12 @@
     var overMidnight = firstMin !== null && lastMin < firstMin;
 
     if (overMidnight) {
-      /* 跨夜线路（如 22:00—01:30）：末班在凌晨。
-         已到末班 = 深夜已过 22:00（进入末班车运行期）或凌晨已过 01:30 之前。 */
-      return cur >= firstMin || cur <= lastMin;
+      /* 跨夜线路（如 21:00—04:30）：末班发车在**凌晨**。
+         只有「已经过了末班发车时刻、又还没到当晚首班」这一段，
+         路上还在跑的那趟才是末班车（04:30~21:00 之间）。
+         以前写成 `cur >= firstMin || cur <= lastMin`，等于整个运营时段
+         都判成末班在途 —— 00:33 坐 夜间1路 也会显示「末班在途」（用户截图）。 */
+      return cur >= lastMin && cur < firstMin;
     }
     return cur >= lastMin;
   }
