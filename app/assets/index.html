@@ -260,9 +260,6 @@
     border: 2px solid var(--accent); border-right-color: transparent;
     animation: drefreshSpin .8s linear infinite; }
 
-  .chip.nearest .nbadge { font-style: normal; font-size: 10px; line-height: 1.5;
-    background: var(--ok); color: var(--ok-strong); border-radius: 999px; padding: 0 5px;
-    margin-left: 5px; }
 
   /* 车辆芯片：上排车牌、下排距离，两排显示更好读 */
   .vchip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
@@ -378,7 +375,8 @@
   /* 下方竖向到站表（发车预测 + 站点行）**整块不显示**：
      每站的「已到站 / X 分 / XXX 米」已经写在站名条右侧那一列里。
      DOM 保留（下车提醒、ETA 推送等逻辑还在用里面的数据），只是视觉隐藏。 */
-  #detail #depbar, #detail #dlist { display: none; }
+  /* 下方竖向到站表已并进站名条，只隐藏它；发车预测那一行保留显示。 */
+  #detail #dlist { display: none; }
   /* 站序：横排小字，在站名正上方 */
   .chips.vertical .chip .cidx {
     writing-mode: horizontal-tb; text-orientation: mixed;
@@ -435,7 +433,7 @@
     border: 1px solid var(--line); border-radius: 12px; margin: 8px 2px;
     background: var(--card); cursor: pointer;
   }
-  .poiitem:active, .seg.tappable:active { background: var(--card2); }
+  .poiitem:active { background: var(--card2); }
   .poiitem .pname { font-weight: 600; flex: 0 0 auto; max-width: 60%; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
   .poiitem .paddr { color: var(--muted); font-size: 12px; flex: 1; min-width: 0;
@@ -900,8 +898,6 @@
      现在改成可换行：一行放不下就折到下一行，所有按钮始终完整可见。 */
   .navrow { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px;
     flex-wrap: wrap; }
-  .navrow .navlabel { flex: 0 0 auto; font-size: var(--fs-sm); color: var(--muted);
-    white-space: nowrap; }
   /* 四个按钮**一行排开**（导航 / 收藏站点 / 盯站 / 下车提醒）：
      以前每个都是 7px 13px 的胖胶囊，四个挤不进一行，最后那个孤零零
      掉到第二行。现在等分宽度、内边距和字号各收一档。 */
@@ -1124,7 +1120,12 @@
   #dscroll > #dbuses { margin-bottom: 5px; }
   #dscroll > #dothers { margin-bottom: 6px; }
   #dscroll > #dbusinfo { margin: 4px 2px 8px; }
-  #depbar { margin: 0 2px 8px; }
+  /* 发车预测：车辆卡下面一行小字，左侧圆点表示「起点站的下一班」。
+     没有可用数据时整行不占位（由 JS 加 .hidden）。 */
+  #detail #depbar { margin: 2px 2px 8px; align-items: center; }
+  #detail #depbar.hidden { display: none; }
+  #detail #depbar .dot { background: var(--accent); }
+  #detail #depbar .dot.err, #detail #depbar.err .dot { background: var(--hot); }
   #deptext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .srow .spk { flex: 0 0 auto; }
   .detail-head .titles div:first-child { font-size: var(--fs-lg); }
@@ -1596,8 +1597,8 @@
     <div id="lnav" class="navrow hidden"></div>
     <div id="dbusinfo" class="dhead" style="display:none"></div>
     <div id="dbuses" class="chips"></div>
+    <div id="depbar" class="locbar depbar-line"><span class="dot"></span><span id="deptext">发车预测</span></div>
     <div id="dothers" class="chips hidden"></div>
-    <div id="depbar" class="locbar"><span class="dot"></span><span id="deptext">发车预测</span></div>
     <div id="dlist"></div>
   </div>
 </div>
@@ -1881,42 +1882,9 @@
       return localStorage.getItem(WEB_MODE_KEY) === "1";
     } catch (e) { return false; }
   }
-
-  function setWebAudio(on) {
-    try { localStorage.setItem(WEB_MODE_KEY, on ? "1" : "0"); } catch (e) {}
-  }
-
   function note(text) {
     try { if (bridge && bridge.note) bridge.note(String(text).slice(0, 200)); } catch (e) {}
   }
-
-  /* 在 JS 里生成 1.5 秒 660Hz 的 wav，交给 WebView 的 <audio> 播 */
-  function testWavBase64() {
-    var rate = 22050, seconds = 1.5;
-    var n = Math.floor(rate * seconds);
-    var buffer = new ArrayBuffer(44 + n * 2);
-    var view = new DataView(buffer);
-    function ascii(offset, text) {
-      for (var i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
-    }
-    ascii(0, "RIFF"); view.setUint32(4, 36 + n * 2, true); ascii(8, "WAVE"); ascii(12, "fmt ");
-    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
-    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-    ascii(36, "data"); view.setUint32(40, n * 2, true);
-    for (var i = 0; i < n; i++) {
-      var t = i / rate;
-      var fade = Math.min(1, Math.min(i / (rate * 0.05), (n - i) / (rate * 0.15)));
-      view.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 660 * t) * 12000 * fade, true);
-    }
-    var bytes = new Uint8Array(buffer);
-    var binary = "";
-    for (var k = 0; k < bytes.length; k += 0x8000) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
-    }
-    return btoa(binary);
-  }
-
   function b64ToBlobUrl(base64, type) {
     var binary = atob(base64);
     var bytes = new Uint8Array(binary.length);
@@ -2481,24 +2449,6 @@
     if (Number(line.depIntervalM) > 0) return { text: "发车间隔约 " + line.depIntervalM + " 分钟" };
     return { text: "" };
   }
-
-  /* 首页行用的短文案：待发车 HH:MM / 发车间隔 X 分钟 */
-  function departureShort(line) {
-    if (!line) return "";
-    var now = Date.now();
-    var left = Number(line.departLeft) || 0;
-    if (left > now && left < now + 12 * 3600 * 1000) {
-      var d = new Date(left);
-      return "待发车 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-    }
-    var pre = String(line.preArrivalTime || "").trim();
-    if (pre) return "待发车 " + pre;
-    var il = Number(line.intervalLeft), ir = Number(line.intervalRight);
-    if (il > 0 && ir > 0 && ir >= il) return "发车间隔 " + il + "–" + ir + " 分钟";
-    if (Number(line.depIntervalM) > 0) return "发车间隔约 " + line.depIntervalM + " 分钟";
-    return "";
-  }
-
   function lineLabel(line) {
     var name = String((line && line.name) || "");
     return /[路线]$/.test(name) ? name : name + "路";
@@ -3964,47 +3914,6 @@
        记录每辆车上一轮的 order，一旦 order 变大，说明它真的开到了下一站，
        这一轮就把 🚌 画在「旧站」与「新站」之间的间隙上。 */
   var busBetween = {};     /* busId -> { from, to } 应画在两站之间 */
-
-  /** 用最新的车辆列表更新「谁在两站之间」。每次 refreshLineBuses 后调用。 */
-  /**
-   * 车当前所在的那一站，在**下方到站表里是不是显示「已过」**。
-   *
-   * 🚌 的位置直接跟着这个判定走：到站表显示「已过」→ 🚌 移到这一站与下一站中间；
-   * 显示「已到站」或还有时间 → 🚌 贴在这一站上。
-   * 这样上下两半永远说同一件事，不会出现「表里说已过、车上还钉在站上」。
-   *
-   * 判定来源和 renderTimes 完全一致：
-   *   ① matrix 逐站数据里的 passed（车已驶过该站）
-   *   ② 「已到站」停留超时（ARRIVED_HOLD_MS）
-   */
-  function isBusStationPassed(bus, order) {
-    var o = Number(order);
-    /* 完全按数据源的口径判「这一站过了没」：
-       1) 这一站还有正 ETA / 正距离 → 车一定会到，没到过；
-       2) 否则看源站给的 passed 标记（车来了/掌上公交/月城公交都带）；
-       3) 车就停在本站且「已到站」挂太久 → 当它已驶离。
-       不再用 GPS 反推（会和源站 App 显示不一致）。 */
-    var times0 = (bus && bus.times) || [];
-    for (var ti = 0; ti < times0.length; ti++) {
-      if (Number(times0[ti].order) !== o) continue;
-      var tt = times0[ti];
-      var hasPred = (tt.etaSeconds !== null && tt.etaSeconds !== undefined &&
-                     Number.isFinite(Number(tt.etaSeconds)) && Number(tt.etaSeconds) > 0) ||
-                    (tt.distanceMeters !== null && tt.distanceMeters !== undefined &&
-                     Number.isFinite(Number(tt.distanceMeters)) && Number(tt.distanceMeters) > 0);
-      if (hasPred) return false;          /* 有预测 → 还没过 */
-      if (tt.passed) return true;         /* 源站说过了 */
-      break;
-    }
-    /* 没有这一站的切片数据：用「到这一站的距离」判断到底进站没有。
-       注意 bus.order 是「正在开往的站」，它自己不一定是已过；只有在
-       这一站真的到了（距离≈0）且停留超时，才算驶离。 */
-    var toHere = busDistToOrder(bus, o);
-    if (toHere !== null && toHere > ARRIVE_ON_STATION_M) return false;
-    if (o === Number(bus.order) && arrivedExpired(bus, o)) return true;
-    return false;
-  }
-
   /** 每次刷新后重新计算「哪些车要画在两站之间」。 */
   function updateBusBetween(buses) {
     var nowBetween = {};
@@ -5275,10 +5184,15 @@
       var depTextEl = $("deptext");
       var depBar = $("depbar");
       if (depTextEl && depBar) {
-        depTextEl.textContent = dep.text
-          ? ("发车预测：" + dep.text)
-          : "发车预测：该线路此时段暂无预测";
-        depBar.className = "locbar" + (dep.text ? "" : " err");
+        /* 有预测才显示：没有就整行隐藏，不占位置也不刷红字。
+           文案：发车预测：预计 06:40 发车，发车间隔约 10 分钟 */
+        if (dep.text) {
+          depTextEl.textContent = "发车预测：" + dep.text;
+          depBar.className = "locbar depbar-line";
+        } else {
+          depTextEl.textContent = "";
+          depBar.className = "locbar depbar-line hidden";
+        }
       }
       updateFavStar();
       renderBusChips();

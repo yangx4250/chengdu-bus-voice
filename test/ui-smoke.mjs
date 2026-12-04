@@ -5787,9 +5787,16 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/fmtClock\(at\)/.test(cw) || !/main \+ " — " \+ clock/.test(cw)) {
     fail.push('到站信息没有带预计到达时刻（应有「X分 — HH:MM」）');
   }
-  /* 下方竖向到站表已隐藏 */
-  if (!/#detail #depbar, #detail #dlist \{ display: none; \}/.test(h)) {
+  /* 下方竖向到站表已隐藏；发车预测那一行保留显示 */
+  if (!/#detail #dlist \{ display: none; \}/.test(h)) {
     fail.push('下方竖向到站表没有隐藏（应该只留横向站名条）');
+  }
+  /* 只允许「没有数据时」的 .hidden 规则，不允许无条件隐藏 */
+  if (/#detail #depbar\s*(,\s*#detail #dlist)?\s*\{\s*display:\s*none/.test(h)) {
+    fail.push('发车预测被一起隐藏了（应该保留一行）');
+  }
+  if (!/#detail #depbar\.hidden \{ display: none; \}/.test(h)) {
+    fail.push('发车预测没有「无数据时隐藏」的规则');
   }
   /* 站名条上不再显示「已过」（那一站本来就变淡，重复写占地方） */
   const cw2 = (h.match(/function chipWhenText\(station\) \{[\s\S]*?\n  \}/) || [''])[0];
@@ -6806,8 +6813,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/if \(!hasRealPrediction && busRealOrder !== null\)/.test(noComment)) {
     fail.push('到站表没有「有预测就信预测、没数据才用 GPS」');
   }
-  /* 🚌 位置：同一优先级 */
-  if (!/if \(hasPred\) return false;/.test(noComment)) {
+  /* 🚌 位置：同一优先级（到站停留判定里，有预测就不判已过） */
+  if (!/if \(hasPredNow\) return false;/.test(noComment)) {
     fail.push('🚌 位置没有优先信任真实预测');
   }
   /* 两处都必须检查 ETA 和距离两个来源 */
