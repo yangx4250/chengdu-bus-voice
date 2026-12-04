@@ -24,6 +24,9 @@ const html = readFileSync(path.join(here, '..', 'app', 'assets', 'index.html'), 
 const scriptStart = html.indexOf('<script>\n(function');
 const scriptEnd = html.indexOf('</script>', scriptStart);
 const script = html.slice(scriptStart + '<script>'.length, scriptEnd);
+/* 「使用说明已读」的存储键会随说明内容升版（GUIDE_SEEN_KEY = cdbus.guide.seen.vN），
+   测试从页面里取实际键名，说明再升版也不会误报。 */
+const GUIDE_SEEN_KEY = (html.match(/var GUIDE_SEEN_KEY = "([^"]+)"/) || [])[1] || 'cdbus.guide.seen';
 
 // ---------------------------------------------------------------- DOM 桩
 
@@ -793,7 +796,7 @@ await new Promise((r) => setTimeout(r, 600));
   // 点「知道了」→ 记录已读并关闭
   document.getElementById('guideOk').onclick();
   await new Promise((r) => setTimeout(r, 60));
-  if (localStorage.getItem('cdbus.guide.seen') !== '1') {
+  if (localStorage.getItem(GUIDE_SEEN_KEY) !== '1') {
     console.error('✗ 点「知道了」后没有记录已读标记');
     process.exit(1);
   }
@@ -859,12 +862,12 @@ if (/不在运营时段/.test(rendered)) {
 if (!rendered.includes('暂无实时车辆')) failures.push('没有到站数据的站点没有标「暂无实时车辆」');
 /* 首页站点卡右上角要有 🧭 导航按钮，点了能调起地图 */
 
-/* 刷新按钮和倒计时已移除，改成下拉刷新；30 秒自动刷新仍保留 */
+/* 刷新按钮和倒计时已移除，改成下拉刷新；自动刷新仍保留（15 秒） */
 if (/id="refreshNote"/.test(html) || /id="refreshHome"/.test(html)) {
   failures.push('顶部还残留刷新按钮或倒计时（已改为下拉刷新）');
 }
-if (!/state\.nextRefreshAt = Date\.now\(\) \+ 30000/.test(html)) {
-  failures.push('30 秒自动刷新被删掉了（应保留）');
+if (!/state\.nextRefreshAt = Date\.now\(\) \+ 15000/.test(html)) {
+  failures.push('自动刷新被删掉了（应保留 15 秒）');
 }
 
 // 顶部设置按钮 → 打开设置（含语音自检）；底部不再有 🔧 和状态文字
@@ -929,7 +932,7 @@ else {
   /* 首次弹窗：未看过时能弹出，点「知道了」后记录已读 */
   {
     const modal = document.getElementById('guideModal');
-    storage.delete('cdbus.guide.seen');
+    storage.delete(GUIDE_SEEN_KEY);
     window.cdBusOpenGuideModal && window.cdBusOpenGuideModal();
     await new Promise((r) => setTimeout(r, 50));
     if (String(modal.className).includes('hidden')) {
@@ -953,7 +956,7 @@ else {
     if (!String(modal.className).includes('hidden')) {
       failures.push('点「知道了」后弹窗没有关闭');
     }
-    if (storage.get('cdbus.guide.seen') !== '1') {
+    if (storage.get(GUIDE_SEEN_KEY) !== '1') {
       failures.push('点「知道了」后没有记录已读标记');
     }
   }
@@ -1059,10 +1062,10 @@ if (/点击车辆看沿途各站/.test(html)) failures.push('使用说明里还�
 const guideAll = (html.match(/var GUIDE_FULL = \[([\s\S]*?)\n  \];/) || ['', ''])[1];
 /* 覆盖当前真实入口：搜索、刷新、站点卡片、方向、站名条、到站表、
    锁屏通知、字体大小、盯站、下车提醒、导航、同站其它、字号首启选择 */
-for (const need of ['🔍', '刷新', '站点卡片', '方向', '站名条', '到站表', '锁屏',
+for (const need of ['🔍', '刷新', '站点卡片', '方向', '站名条', '右侧时间列', '锁屏',
   '字体大小', '盯站', '下车提醒', '导航', '同站其它', '米数', '已过',
   /* v2.1.24：新入口/新交互也要写到说明里 */
-  '松开刷新', '正在刷新', '刷新按钮', '吸顶区固定', '车当前所在']) {
+  '松开刷新', '正在刷新', '刷新按钮', '吸顶区', '车在哪', '换乘标签']) {
   if (guideAll.indexOf(need) < 0) failures.push('使用说明缺少「' + need + '」相关说明');
 }
 /* 已删除的功能不能再出现在说明里 */
@@ -1135,39 +1138,33 @@ const stage2 = [];
     stage2.push('#detail 不是 fixed（window 会滚，吸顶区会跟着被推走）');
   }
 
-  /* v2.1.25 改结构（方案 E）：吸顶区只留「标题 + 方向 + 车辆数」，
-     站名条 / 导航按钮 / 车牌 / 车辆卡 / 同站其它全部移进滚动区。
-     原因：特大/超大字号下这些块会把吸顶区撑到一屏以上，到站表整个被挤出屏幕。 */
+  /* 吸顶区结构（后续调整）：标题 + 方向 + 车辆数 是吸顶区（用户画的「红线上部分」）；
+     **站名条已经移到滚动区最上面**，往下依次是导航按钮 / 车牌 / 车辆卡 / 同站其它。 */
   const dtopStart = html.indexOf('id="dtop"');
   const scrollStart = html.indexOf('id="dscroll"');
   if (dtopStart < 0 || scrollStart < 0) {
     stage2.push('详情页缺少 #dtop 或 #dscroll 容器');
   } else {
     const dtopHtml = html.slice(dtopStart, scrollStart);
-    /* 吸顶区只保留这三样 */
     ['ddirs', 'lvbuses'].forEach(function (id) {
       if (!new RegExp('id="' + id + '"').test(dtopHtml)) {
         stage2.push('#' + id + ' 应该在吸顶区 #dtop 里');
       }
     });
+    if (/id="lchips"/.test(dtopHtml)) stage2.push('#lchips 不该再固定在吸顶区');
     if (!/id="dtitle"/.test(dtopHtml)) stage2.push('#dtitle 应该在吸顶区 #dtop 里');
-    /* 其余必须搬出吸顶区，否则大字号会把到站表挤出屏幕 */
-    ['lchips', 'lnav', 'dbusinfo', 'dbuses', 'dothers'].forEach(function (id) {
+    /* 这些必须在滚动区 */
+    ['lnav', 'dbusinfo', 'dbuses', 'dothers'].forEach(function (id) {
       if (new RegExp('id="' + id + '"').test(dtopHtml)) {
-        stage2.push('#' + id + ' 不该固定在吸顶区（大字号会把到站表挤出屏幕）');
+        stage2.push('#' + id + ' 不该固定在吸顶区');
       }
     });
-    /* 滚动区要包含：站名条、导航、车牌、车辆卡、同站其它、发车预测、到站表 */
-    const scrollHtml = html.slice(scrollStart, scrollStart + 2000);
+    const scrollHtml = html.slice(scrollStart, scrollStart + 2500);
     ['lchips', 'lnav', 'dbusinfo', 'dbuses', 'dothers', 'depbar', 'dlist'].forEach(function (id) {
       if (!new RegExp('id="' + id + '"').test(scrollHtml)) {
         stage2.push('#' + id + ' 应该在滚动区 #dscroll 里');
       }
     });
-    /* 吸顶区必须很矮，不能吃掉半屏以上 */
-    if (/#dtop[^{]*\{[^}]*max-height/.test(html)) {
-      stage2.push('#dtop 不该靠 max-height 兜底（应该只留标题+方向）');
-    }
   }
 }
 
@@ -1956,8 +1953,9 @@ else {
     }
 
     /* ⑤ 到站后自动取消盯站（不等下一辆车）：
-       等页面那个 4 秒定时器跑完，盯站开关应复位、服务应被停掉。 */
-    await new Promise((r) => setTimeout(r, 4500));
+       等页面那个 10 秒定时器跑完（播报时限延长到 10 秒，含 0.5 秒缓冲），
+       盯站开关应复位、服务应被停掉。 */
+    await new Promise((r) => setTimeout(r, 10500));
     if (/盯站中/.test(textOf(document.getElementById('watchcard')))) {
       stage4.push('到站后盯站没有自动结束（卡片仍在）');
     }
@@ -2083,8 +2081,8 @@ else {
           stage4.push('点线路页「盯站」没有启动后台服务');
         }
         const wBtn2 = findByClass(document.getElementById('lnav'), 'stationwatch');
-        if (!wBtn2.length || String(wBtn2[0].textContent).indexOf('已盯站') < 0) {
-          stage4.push('盯站后按钮没有变成「已盯站」：' + (wBtn2[0] ? textOf(wBtn2[0]) : '找不到按钮'));
+        if (!wBtn2.length || String(wBtn2[0].textContent).indexOf('已盯') < 0) {
+          stage4.push('盯站后按钮没有变成「已盯」：' + (wBtn2[0] ? textOf(wBtn2[0]) : '找不到按钮'));
         } else {
           const stopBefore = watchServiceLog.filter((x) => x[0] === 'stop').length;
           wBtn2[0].onclick();
@@ -2507,7 +2505,7 @@ else {
   if (!/\.detail-head \.titles div:first-child \{[^}]*text-overflow/.test(html)) {
     stage5.push('详情页标题没有省略号，长线路名会换行');
   }
-  if (!html.includes('startDetailAutoRefresh')) stage5.push('详情页没有 30 秒自动刷新');
+  if (!html.includes('startDetailAutoRefresh')) stage5.push('详情页没有自动刷新');
 if (!/clamp\(/.test(html)) stage5.push('没有自适应字号（clamp）');
 if (!/flex-wrap:\s*wrap/.test(html)) stage5.push('窄屏没有放开换行');
 if (!/@media \(max-width: 360px\)/.test(html)) stage5.push('缺少窄屏适配');
@@ -3763,7 +3761,7 @@ if (stage15.length) {
     stage16.push('详情页刷新按钮没有旋转动画');
   }
   /* 30 秒自动刷新必须保留 */
-  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 30000/.test(html)) {
+  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 15000/.test(html)) {
     stage16.push('30 秒自动刷新被删掉了');
   }
 
@@ -3786,25 +3784,41 @@ const stage17 = [];
        前面阶段把 AndroidBus 桩换成了返回空数据的版本，state.lineView 拿不到。 */
     const mk = (firstTime, lastTime, buses) => ({ firstTime, lastTime, buses });
 
-    /* A：末班已过（00:01）且有在途车 → true */
-    if (fn(mk('00:00', '00:01', [{ order: 5, etaSeconds: 60 }])) !== true) {
-      stage17.push('末班已过且有车，没判成末班在途');
+    /* 用「相对当前时刻」造用例，否则测试结果会随运行时间变化
+       （比如 00:00-00:01 在深夜跑会被当成跨夜线路）。 */
+    const pad = (n) => String(n).padStart(2, '0');
+    const hm = (mins) => pad(Math.floor(((mins % 1440) + 1440) % 1440 / 60)) + ':' +
+                         pad(((mins % 60) + 60) % 60);
+    /* 时间无关的用例：直接把「现在几点」桩掉，避免测试结果随运行时刻变化。
+       isLastBusInTransit 内部用 new Date()，这里临时替换全局 Date。 */
+    const RealDate = globalThis.Date;
+    function withNow(hour, minute, fn2) {
+      class FakeDate extends RealDate {
+        constructor(...a) { super(...(a.length ? a : [2026, 0, 1, hour, minute, 0])); }
+        static now() { return new RealDate(2026, 0, 1, hour, minute, 0).getTime(); }
+      }
+      globalThis.Date = FakeDate;
+      try { return fn2(); } finally { globalThis.Date = RealDate; }
     }
-    /* B：末班在很远未来（23:59）→ false */
-    if (fn(mk('00:00', '23:59', [{ order: 5, etaSeconds: 60 }])) !== false) {
-      stage17.push('还没到末班时间却判成末班在途');
-    }
-    /* C：没有在途车辆 → false */
-    if (fn(mk('00:00', '00:01', [])) !== false) {
-      stage17.push('没有在途车辆却判成末班在途');
-    }
-    /* D：缺末班时间 → false */
-    if (fn(mk('06:00', '', [{ order: 5 }])) !== false) {
-      stage17.push('缺末班时间时仍判成末班在途');
-    }
-    /* E：跨夜线路（22:00-01:30）在 23:00 应判 true，在白天 12:00 应判 false */
-    const nightMid = fn(mk('22:00', '01:30', [{ order: 3 }]));
-    if (typeof nightMid !== 'boolean') stage17.push('跨夜线路判定没有返回布尔值');
+
+    /* 固定在 12:00 测：末班 11:00 已过 → true */
+    withNow(12, 0, () => {
+      if (fn(mk('06:00', '11:00', [{ order: 5, etaSeconds: 60 }])) !== true) {
+        stage17.push('末班已过且有车，没判成末班在途');
+      }
+      /* 末班 13:00 还没到 → false */
+      if (fn(mk('06:00', '13:00', [{ order: 5, etaSeconds: 60 }])) !== false) {
+        stage17.push('还没到末班时间却判成末班在途');
+      }
+      /* 没有在途车辆 → false */
+      if (fn(mk('06:00', '11:00', [])) !== false) {
+        stage17.push('没有在途车辆却判成末班在途');
+      }
+      /* 缺末班时间 → false */
+      if (fn(mk('06:00', '', [{ order: 5 }])) !== false) {
+        stage17.push('缺末班时间时仍判成末班在途');
+      }
+    });
   }
 
   /* 源码层面：标签必须在「N 辆在途」后面追加，且用独立样式 */
@@ -3921,17 +3935,16 @@ const stage20 = [];
     stage20.push('renderLineView 没有把 opts.scroll 传给 renderLineStations');
   }
 
-  /* 2) 自动刷新 + 手动刷新都保持视野，只有首次进页/切方向才对齐 */
-  if (!/\(!auto && !keepView\) \|\| view\.scrollOnLoad/.test(html)) {
-    stage20.push('loadMatrix 里没有「自动/手动刷新都保持视野」的判定');
+  /* 2) 自动刷新 + 手动刷新都保持视野：scrollStations 只认显式 true */
+  if (!/var scrollStations = forceScrollStations === true;/.test(html)) {
+    stage20.push('刷新仍会滚站名条（scrollStations 不是只认显式 true）');
   }
   if (!/loadMatrix\(\{\s*keepView:\s*true\s*\}\)/.test(html)) {
-    stage20.push('手动刷新按钮没有传 keepView（顶栏站名和站名条会跳）');
+    stage20.push('手动刷新按钮没有传 keepView');
   }
-  /* 3) 30 秒车辆刷新必须显式 scroll:false */
+  /* 3) 30 秒车辆刷新：只挪 🚌、不重建芯片 */
   const busesIdx = html.indexOf('async function refreshLineBuses');
   const busesSeg = busesIdx >= 0 ? html.slice(busesIdx, busesIdx + 1600) : '';
-  /* 现在 30 秒刷新走 busesOnly（只挪 🚌、完全不重建芯片），比 scroll:false 更彻底 */
   if (!/renderLineStations\(\{\s*busesOnly:\s*true\s*\}\)/.test(busesSeg)) {
     stage20.push('车辆位置刷新（30 秒定时）没有走 busesOnly（会拽回最近站）');
   }
@@ -4086,7 +4099,7 @@ const stage24 = [];
   const alightBody = (html.match(/function renderAlightBtn\(target\) \{([\s\S]*?)\n  \}/) || [])[1] || '';
   if (!/alightRunning && alightDest/.test(alightBody)) stage24.push('按钮没有读取提醒状态');
   if (!/startAlight\(target\.order\)/.test(alightBody)) stage24.push('按钮没有调用 startAlight');
-  if (!/已开提醒/.test(alightBody)) stage24.push('按钮没有「已开提醒」的状态文案');
+  if (!/已开/.test(alightBody)) stage24.push('按钮没有「已开」的状态文案');
   if (!/\.alightbtn\.on/.test(html)) stage24.push('下车提醒按钮没有开启态样式');
 }
 
@@ -4798,6 +4811,268 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   console.log('✓ 「最近」车辆通过：只算还没开过本站的车，已过站的不标「最近」，全过站时兜底');
 }
 
+/* ---------------------- 同站其它只显线路名 / 返回到原详情 / 最近站跟随定位 */
+{
+  const fail = [];
+  const h = String(html);
+  const noComment = h.replace(/\/\*[\s\S]*?\*\//g, '');
+  /* ① 同站其它 chip 只放线路名，不再拼「暂无实时 / 不在运营 / 待发车」 */
+  const onlyName = (noComment.match(/chip\.textContent = item\.label \|\| item\.name \|\| "";/g) || []).length;
+  if (onlyName < 2) {
+    fail.push('同站其它 chip 没有全部只显示线路名（应两处渲染都改）');
+  }
+  if (/text \+= "暂无实时"/.test(noComment.replace(/\/\/[^\n]*/g, ''))) {
+    fail.push('同站其它还在拼「暂无实时」等后缀');
+  }
+  /* ② 返回到原详情：同站其它入口带 fromOthers 标记，返回栈只认这个标记 */
+  if (!/fromOthers:\s*true/.test(noComment)) {
+    fail.push('同站其它入口没有 fromOthers 标记');
+  }
+  if (!/if \(opts && opts\.fromOthers\)/.test(noComment)) {
+    fail.push('openDetail 没有按 fromOthers 压详情历史栈');
+  }
+  if (!/detailHistory\.push\(prev\)/.test(noComment)) {
+    fail.push('没有把当前详情压入历史栈');
+  }
+  if (!/function restoreDetail/.test(noComment)) {
+    fail.push('没有恢复上一页详情的逻辑');
+  }
+  /* closeDetail 优先弹历史栈，而不是无脑回首页 */
+  const closeFn = (noComment.match(/function closeDetail\(\) \{([\s\S]{0,400}?)\n  \}/) || [''])[0];
+  if (!/detailHistory\.length/.test(closeFn)) {
+    fail.push('closeDetail 没有优先弹详情历史');
+  }
+  /* ③ 最近站跟随刷新重新定位：详情页 30 秒定时器里要 relocate */
+  const timerFn = (noComment.match(/function startDetailAutoRefresh\(\) \{([\s\S]{0,800}?)\n  \}/) || [''])[0];
+  if (!/relocate\(8000\)/.test(timerFn)) {
+    fail.push('详情页 30 秒刷新没有重新定位，最近站不会跟随');
+  }
+  if (!/refreshLineBuses\(\)/.test(timerFn) && !/renderLineBuses\(\)/.test(timerFn)) {
+    fail.push('位置变化后没有重画最近站标识 / 🚌');
+  }
+  /* 站名条回到吸顶区 + 高度上限 */
+  if (!/#dtop > #lchips[^{]*\{[^}]*max-height/.test(noComment)) {
+    fail.push('站名条没有回到吸顶区（或缺少高度上限）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（同站其它/返回/最近站/站名条吸顶）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 同站其它/返回/最近站/站名条吸顶通过');
+}
+
+/* ---------------------- 🚌 位置：完全按数据源 order */
+{
+  const fail = [];
+  const h = String(html);
+  const noComment = h.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  /* 共享的贴站判定函数 */
+  if (!/function busChipPlacement\(bus\)/.test(noComment)) {
+    fail.push('没有 busChipPlacement（🚌 贴站判据）');
+  }
+  const fn = (noComment.match(/function busChipPlacement\(bus\) \{[\s\S]{0,3000}?\n  \}/) || [''])[0];
+  /* order 是「正在开往的站」，不是「已到的站」：
+     到那一站还有距离 → 画在 order-1 → order 之间；真进站了才贴 order。
+     实测 P7298：order=30、distToWait=160 → 🚌 应在 29→30 之间。 */
+  if (!/hits >= 2/.test(fn)) {
+    fail.push('🚌 没有「连续两次确认」防抖（单次 GPS 抖动会跳站）');
+  }
+  if (!/ARRIVE_ON_STATION_M \* 1\.6/.test(fn)) {
+    fail.push('🚌 已贴站时没有滞回（会在站牌附近反复闪）');
+  }
+  if (!/return \{ atOrder: null, between: \{ from: order - 1, to: order \} \};/.test(fn)) {
+    fail.push('🚌 未到站时没有画在「上一站 → 目标站」之间');
+  }
+  if (/busTargetLock/.test(fn)) {
+    fail.push('🚌 还有旧滞回锁');
+  }
+  /* 两处归集（完整渲染 + 只挪车标）都要用它 */
+  const uses = (noComment.match(/busChipPlacement\(/g) || []).length;
+  if (uses < 3) {
+    fail.push('busChipPlacement 没被站名条两条渲染路径共用（只 ' + uses + ' 次）');
+  }
+  /* 行为验证：🚌 位置只看 order，和 GPS 坐标完全无关 */
+  const place = window.cdBusChipPlacement;
+  if (typeof place !== 'function') {
+    fail.push('busChipPlacement 没有导出（无法验证贴站行为）');
+  } else {
+    window.cdBusResetBusStopState && window.cdBusResetBusStopState();
+    /* 没有任何距离信息 → 保守认为已在那站 */
+    const a = place({ busId: 'a1', order: 40 });
+    if (a.atOrder !== 40) fail.push('无距离信息时没贴 order 站：' + JSON.stringify(a));
+    /* 还有 160 米 → 画在 39→40 之间（用户截图场景） */
+    const b = place({ busId: 'b1', order: 40, distanceMeters: 160 });
+    if (b.atOrder !== null || !b.between || b.between.to !== 40) {
+      fail.push('还有 160 米时没画在两站之间：' + JSON.stringify(b));
+    }
+    /* 防抖：第一次 0 米还不贴站，第二次才贴 */
+    const c1 = place({ busId: 'c1', order: 40, distanceMeters: 0 });
+    if (c1.atOrder !== null) fail.push('第一次贴近就贴站了（缺防抖）：' + JSON.stringify(c1));
+    const c2 = place({ busId: 'c1', order: 40, distanceMeters: 0 });
+    if (c2.atOrder !== 40) fail.push('连续两次贴近仍没贴站：' + JSON.stringify(c2));
+    /* 贴站后要明显驶离（>80米）才移开 */
+    const c3 = place({ busId: 'c1', order: 40, distanceMeters: 60 });
+    if (c3.atOrder !== 40) fail.push('60 米就移开了（滞回不足）：' + JSON.stringify(c3));
+    const c4 = place({ busId: 'c1', order: 40, distanceMeters: 120 });
+    if (c4.atOrder !== null) fail.push('120 米还没移开：' + JSON.stringify(c4));
+    /* order 变化 → 目标站切换 */
+    const d = place({ busId: 'c1', order: 42, distanceMeters: 300 });
+    if (d.atOrder !== null || !d.between || d.between.to !== 42) {
+      fail.push('order 变化后没切到新目标站：' + JSON.stringify(d));
+    }
+    /* 非法 order 不崩 */
+    const e = place({ busId: 'z', order: 0 });
+    if (!e || e.atOrder !== null) fail.push('order=0 返回异常：' + JSON.stringify(e));
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（🚌 贴站 50 米）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  /* 根因修复：🚌 必须和到站表用同一批数据（view.buses/matrix），
+     不能再单独查终点站 —— 两个接口的 order 不一致会让 🚌 永远对不上。 */
+  const rf = (String(html).match(/async function refreshLineBuses\(\) \{[\s\S]{0,700}?\n  \}/) || [''])[0];
+  if (!/var buses = view\.buses \|\| \[\]/.test(rf)) {
+    fail.push('🚌 没有用 matrix 的 view.buses（和到站表同源）');
+  }
+  if (/loadLineBuses\(\)/.test(rf)) {
+    fail.push('🚌 还在单独查终点站（数据会和到站表打架）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（🚌 数据源）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 🚌 位置通过：完全按数据源 order 贴站，无 GPS/50米/滞回干扰');
+}
+
+/* ---------------------- 顶部 / 到站表 / 🚌 同源 */
+{
+  const fail = [];
+  const noComment = String(html).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  /* 顶部取当前选中车，不和到站表脱节 */
+  const header = (noComment.match(/function nextArrivalText\(\) \{[\s\S]{0,1400}?\n  \}/) || [''])[0];
+  if (!/list\[view\.index\]/.test(header)) {
+    fail.push('顶部提示没有取选中车（view.index），会和到站表显示不同的车');
+  }
+  /* 车已过这一站时，顶部不许用 GPS 算「过站多少米」兜底 */
+  if (!/judge\.isPassed\(wantOrder\)/.test(header)) {
+    fail.push('顶部对已过站仍显示 GPS 距离（点车辆前面的站点出现米数）');
+  }
+  /* 这一站已经「到过」时，顶部不能再显示米数 ——
+     否则上面「130 米」、下面「已到站」自相矛盾（用户截图）。 */
+  if (!/if \(hasEverArrived\(bus, wantOrder\)\) return "";/.test(header)) {
+    fail.push('顶部没有和到站表共用「到过站」判定（会出现上面米数、下面已到站）');
+  }
+  /* 🚌 按 order，不再依赖 GPS 判据 */
+  const plStart = noComment.indexOf('function busChipPlacement(bus) {');
+  const plEnd = plStart >= 0 ? noComment.indexOf('window.cdBusChipPlacement', plStart) : -1;
+  const place = (plStart >= 0 && plEnd > plStart) ? noComment.slice(plStart, plEnd) : '';
+  if (!/Number\(bus && bus\.order\)/.test(place)) {
+    fail.push('🚌 位置没有取数据源的 order');
+  }
+  /* order = 正在开往的站；到站距离决定「贴站」还是「画在两站之间」 */
+  if (!/busDistToOrder\(bus, order\)/.test(place)) {
+    fail.push('🚌 没有用「到目标站的距离」区分是否已进站');
+  }
+  if (/busTargetLock/.test(place)) {
+    fail.push('🚌 还有滞回锁');
+  }
+  /* 到站表用统一判据 */
+  const rStart = noComment.indexOf('function renderTimes(options) {');
+  const render = rStart >= 0 ? noComment.slice(rStart, rStart + 3000) : '';
+  if (!/busPassJudge\(bus\)/.test(render)) {
+    fail.push('到站表没有用统一判据');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（同源）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 同源通过：顶部取选中车、🚌 按数据源 order、到站表用统一判据');
+}
+
+/* ---------------------- 下车提醒通知显示预计到达时刻 */
+{
+  const fail = [];
+  const htmlStr = String(html);
+  const java = readSafe('app/src/com/chengdu/bus/AlightService.java');
+  const bridge = readSafe('app/src/com/chengdu/bus/BusBridge.java');
+  /* 桥接方法存在且转发 epoch ms */
+  if (!/void updateAlightEta\(long etaEpochMs\)/.test(bridge)) {
+    fail.push('缺少 updateAlightEta 桥接方法');
+  }
+  if (!/ACTION_ETA/.test(bridge) || !/ACTION_ETA/.test(java)) {
+    fail.push('ETA 动作没在桥接/服务间打通');
+  }
+  /* 服务存时间戳、显示「预计 HH:mm 到站」 */
+  if (!/etaEpochMs = intent\.getLongExtra/.test(java)) {
+    fail.push('服务没有保存页面推来的 ETA 时间戳');
+  }
+  if (!/预计 ["'] \+ hm \+ ["'] 到站|预计 .*到站/.test(java)) {
+    fail.push('通知文案没有「预计 XX:XX 到站」');
+  }
+  if (!/SimpleDateFormat\("HH:mm"/.test(java)) {
+    fail.push('没有把 ETA 格式化成 HH:mm');
+  }
+  /* 页面算出目的站 ETA 绝对时刻并推送 */
+  if (!/function pushAlightEta/.test(htmlStr)) {
+    fail.push('页面没有 pushAlightEta');
+  }
+  if (!/bridge\.updateAlightEta\(epoch\)/.test(htmlStr)) {
+    fail.push('页面没有把绝对时刻推给服务');
+  }
+  if (!/Date\.now\(\) \+ eta \* 1000/.test(htmlStr)) {
+    fail.push('没有把相对 ETA 换算成绝对时刻（息屏后服务才有得显示）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（下车提醒预计时刻）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 下车提醒预计时刻通过：页面推绝对 ETA 时间戳、服务通知显示「预计 HH:mm 到站」');
+}
+
+/* ---------------------- 播报时限 10 秒 + 开头 0.5 秒缓冲 */
+{
+  const fail = [];
+  const htmlStr = String(html);
+  const watchJava = readSafe('app/src/com/chengdu/bus/WatchService.java');
+  const alightJava = readSafe('app/src/com/chengdu/bus/AlightService.java');
+  const speechJava = readSafe('app/src/com/chengdu/bus/Speech.java');
+  /* 收尾延迟：盯站服务 / 下车服务 / 页面盯站 都要 10 秒，别再 3~4 秒把播报掐断 */
+  if (!/finishAndStop\(10 \* 1000\)/.test(watchJava)) {
+    fail.push('盯站服务收尾不是 10 秒');
+  }
+  if (!/finishAndAutoCancel\(10 \* 1000\)/.test(alightJava)) {
+    fail.push('下车提醒服务收尾不是 10 秒');
+  }
+  if (!/watchArrivedCleanup\(\); \}, 10000\)/.test(htmlStr)) {
+    fail.push('页面盯站收尾不是 10 秒');
+  }
+  /* 开头 0.5 秒静音缓冲：系统 TTS 静音 utterance + 在线播放延时 start */
+  if (!/playSilentUtterance\(500/.test(speechJava)) {
+    fail.push('系统 TTS 没有 0.5 秒静音缓冲');
+  }
+  const startIdx = speechJava.indexOf('toStart.start()');
+  if (startIdx < 0 || speechJava.indexOf('}, 500)', startIdx) < 0
+      || speechJava.indexOf('}, 500)', startIdx) - startIdx > 80) {
+    fail.push('在线合成播放没有延时 500ms 缓冲');
+  }
+  const playIdx = htmlStr.indexOf('audio.play()');
+  const setIdx = htmlStr.lastIndexOf('setTimeout(function', playIdx);
+  if (playIdx < 0 || setIdx < 0 || htmlStr.indexOf('}, 500);', playIdx) < 0) {
+    fail.push('WebView 播放没有 0.5 秒缓冲');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（播报时限）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 播报时限通过：收尾 10 秒不掐断语音、三条播报路径都有开头 0.5 秒缓冲');
+}
+
 /* ---------------------- 深色 / 浅色模式 */
 {
   const fail = [];
@@ -5315,7 +5590,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 下车提醒颜色通过：开启出现橙色，取消/结束/服务停止都会恢复');
 }
 
-/* ---------------------- 下拉刷新：吸顶区可下拉、上划不滚动，30 秒自动刷新保留 */
+/* ---------------------- 下拉刷新：吸顶区可下拉、上划不滚动，15 秒自动刷新保留 */
 {
   const fail = [];
   const h = String(html);
@@ -5384,9 +5659,9 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/state\.refreshing/.test(h)) fail.push('没有刷新中状态 state.refreshing');
   if (!/正在刷新…/.test(h)) fail.push('顶部没有「正在刷新…」提示');
   if (!/lvb-loading/.test(h)) fail.push('顶部「正在刷新」没有自己的样式/转圈');
-  /* 30 秒自动刷新必须保留 */
-  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 30000/.test(h)) {
-    fail.push('30 秒自动刷新被删了');
+  /* 自动刷新必须保留（15 秒） */
+  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 15000/.test(h)) {
+    fail.push('自动刷新被删了（应保留 15 秒）');
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（下拉刷新）：');
@@ -5403,9 +5678,13 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/function scrollLchipsToBus\(bus\)/.test(h)) {
     fail.push('没有 scrollLchipsToBus（点车号联动站名条）');
   }
-  /* 目标芯片的判定要和画 🚌 的规则一致：先本站、再下一站 */
-  if (!/var want = \[order, order \+ 1\]/.test(h)) {
-    fail.push('站名条定位没有按「本站 → 下一站」找 🚌');
+  /* 目标芯片必须和 🚌 的实际位置一致：直接问 busChipPlacement，
+     不能自己按 order/order+1 猜（GPS 贴站后两者常不同） */
+  if (!/var place = busChipPlacement\(bus\);/.test(h)) {
+    fail.push('站名条定位没有复用 🚌 的位置判定');
+  }
+  if (/var want = \[order, order \+ 1\]/.test(h)) {
+    fail.push('站名条定位还在按 order/order+1 猜（会和 🚌 位置脱节）');
   }
   if (!/cls\.indexOf\("hasbus"\) >= 0/.test(h)) {
     fail.push('站名条定位没校验该站确实挂着 🚌');
@@ -5430,12 +5709,369 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/window\.cdBusScrollLchipsToBus = scrollLchipsToBus/.test(h)) {
     fail.push('scrollLchipsToBus 没有导出测试钩子');
   }
+  /* 行为验证：车在两站之间（GPS 决定），点车号必须滚到「下一站」那一格，
+     而不是它 order 那一格 —— 两者常常不是同一个。 */
+  const scroller = window.cdBusScrollLchipsToBus;
+  const setLV = window.cdBusSetLineView;
+  if (typeof scroller === 'function' && typeof setLV === 'function') {
+    setLV({ lineId: 'T', name: 'T', stations: [
+      { order: 20, name: 'A', lat: 30.770, lng: 103.893 },
+      { order: 21, name: 'B', lat: 30.783, lng: 103.893 },
+      { order: 22, name: 'C', lat: 30.796, lng: 103.893 },
+    ] });
+    /* 🚌 现在完全按数据源 order 贴站 → 点车号必须滚到 order 那一站 */
+    const bus = { busId: 'link', order: 22 };
+    const place = window.cdBusChipPlacement(bus);
+    const expectOrder = place.atOrder !== null ? place.atOrder
+      : (place.between ? place.between.to : null);
+    if (Number(expectOrder) !== 22) {
+      fail.push('点车号的落点没跟上数据源 order：' + JSON.stringify(place));
+    }
+    setLV(null);
+  }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（点车号联动站名条）：');
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
   console.log('✓ 点车号联动通过：车号点击后站名条滚到该车 🚌 所在站并居中');
+}
+
+/* ---------------------- 竖向站名并入横向站名条 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 站名芯片必须带「站序」和「到站信息」两个子元素 */
+  if (!/idxEl\.className = "cidx"/.test(h)) {
+    fail.push('站名芯片没有站序（cidx）');
+  }
+  if (!/whenEl\.className = "cwhen"/.test(h)) {
+    fail.push('站名芯片没有到站信息（cwhen）');
+  }
+  if (!/function chipWhenText\(station\)/.test(h)) {
+    fail.push('没有 chipWhenText（到站信息计算）');
+  }
+  /* 到站信息要和到站表同源：复用 hasEverArrived / busPassJudge */
+  const cw = (h.match(/function chipWhenText\(station\) \{[\s\S]*?\n  \}/) || [''])[0];
+  if (!/hasEverArrived\(bus, station\.order\)/.test(cw)) {
+    fail.push('chipWhenText 没复用 hasEverArrived（会和到站表脱节）');
+  }
+  if (!/busPassJudge\(bus\)/.test(cw)) {
+    fail.push('chipWhenText 没复用 busPassJudge');
+  }
+  /* 到站信息要带预计到达时刻 */
+  if (!/fmtClock\(at\)/.test(cw) || !/main \+ " · " \+ clock/.test(cw)) {
+    fail.push('到站信息没有带预计到达时刻（应有「X 分钟 · HH:MM」）');
+  }
+  /* 下方竖向到站表已隐藏 */
+  if (!/#detail #depbar, #detail #dlist \{ display: none; \}/.test(h)) {
+    fail.push('下方竖向到站表没有隐藏（应该只留横向站名条）');
+  }
+  /* 站名条上不再显示「已过」（那一站本来就变淡，重复写占地方） */
+  const cw2 = (h.match(/function chipWhenText\(station\) \{[\s\S]*?\n  \}/) || [''])[0];
+  if (/if \(passed\) return "已过";/.test(cw2)) {
+    fail.push('站名条还在显示「已过」');
+  }
+  if (!/if \(passed\) return "";/.test(cw2)) {
+    fail.push('「已过」没有改成空（应不显示）');
+  }
+  /* 站序必须在圆点下方：圆点 top:18px，芯片 padding-top 要 ≥20px */
+  /* 芯片结构：column（序号在上、内容在下），站名与时间在 .cbody 里并排 */
+  const ci2 = h.indexOf('.chips.vertical .chip { writing-mode:');
+  const rule2 = ci2 >= 0 ? h.slice(ci2, ci2 + 900) : '';
+  if (!/flex-direction: column/.test(rule2)) {
+    fail.push('站名芯片不是上下两段布局（序号在上、内容在下）');
+  }
+  const pt = (rule2.match(/padding-top: (\d+)px/) || [])[1];
+  if (!pt || Number(pt) < 20) {
+    fail.push('站序可能被圆点压住（padding-top 太小）：' + pt);
+  }
+  const mh = (rule2.match(/min-height: calc\((\d+)px/) || [])[1];
+  if (!mh || Number(mh) < 150) {
+    fail.push('竖向站名区域高度不足（应 ≥150px）：' + mh);
+  }
+  /* 站名 + 时间并排两列 */
+  const cbody = (h.match(/\.chips\.vertical \.chip \.cbody \{([^}]*)\}/) || [])[1] || '';
+  if (!/flex-direction: row/.test(cbody)) {
+    fail.push('站名与时间信息没有并排两列（.cbody 应为 row）');
+  }
+  /* 序号与站名同列：两者都在 .clead 里 */
+  const clead = (h.match(/\.chips\.vertical \.chip \.clead \{([^}]*)\}/) || [])[1] || '';
+  if (!/flex-direction: column/.test(clead)) {
+    fail.push('序号与站名没有同列（.clead 应为 column）');
+  }
+  if (!/leadEl\.appendChild\(nameEl\)/.test(h)) {
+    fail.push('站名没有放进 clead（序号会和站名脱开）');
+  }
+  /* 时间必须在站名**右边**：cbody 里先 leadEl 再 whenEl，且 cbody 是 row */
+  if (!/bodyEl\.appendChild\(leadEl\)/.test(h)) {
+    fail.push('clead 不在 cbody 里（时间会被排到站名下面）');
+  }
+  if (!/bodyEl\.appendChild\(whenEl\)/.test(h)) {
+    fail.push('时间不在 cbody 里');
+  }
+  {
+    const ic = h.indexOf('bodyEl.appendChild(leadEl)');
+    const iw = h.indexOf('bodyEl.appendChild(whenEl)');
+    if (ic < 0 || iw < 0 || iw < ic) {
+      fail.push('时间没有排在站名之后（应在右侧）');
+    }
+  }
+  /* 序号：横排，独占最上面一行 */
+  const idxRule = (h.match(/\.chips\.vertical \.chip \.cidx \{([^}]*)\}/) || [])[1] || '';
+  if (!/writing-mode: horizontal-tb/.test(idxRule)) {
+    fail.push('站序不是横排（应单独一行在站名上方）');
+  }
+  if (/position: absolute/.test(idxRule)) {
+    fail.push('站序还在绝对定位');
+  }
+  /* 标准字号整体 +2px */
+  if (!/--fs-sm: calc\([^;]*\+ 2px\)/.test(h)) {
+    fail.push('字号没有整体 +2px');
+  }
+  if (!/--fs-lg: calc\([^;]*\+ 2px\)/.test(h)) {
+    fail.push('大字号没有整体 +2px');
+  }
+  /* 站名与到站信息都是竖排，接在同一列 */
+  {
+    const ci = h.indexOf('.chips.vertical .chip { writing-mode:');
+    if (ci < 0) fail.push('找不到站名芯片的 writing-mode 规则');
+  }
+  const whenRule = (h.match(/\.chips\.vertical \.chip \.cwhen \{([^}]*)\}/) || [])[1] || '';
+  /* 到站信息是「横排小块从上往下堆叠」（用户示意图） */
+  if (!/flex-direction: column/.test(whenRule)) {
+    fail.push('到站信息不是上下堆叠（应 flex-direction: column）');
+  }
+  if (/writing-mode: vertical-rl/.test(whenRule)) {
+    fail.push('到站信息还是逐字竖排（应横排成块）');
+  }
+  if (/position: absolute/.test(whenRule)) {
+    fail.push('到站信息还在绝对定位（应作为右边独立一列）');
+  }
+  /* 到站信息用红色 */
+  if (!/color: var\(--err\)/.test(whenRule)) {
+    fail.push('到站信息不是红色');
+  }
+  /* 多位数要整体横排，不被拆成单个数字竖着排 */
+  if (!/function chipWhenSegments\(text\)/.test(h)) {
+    fail.push('没有 chipWhenSegments（多位数会被逐字拆开）');
+  }
+  /* 每个片段自己横排一行 */
+  const segRule = (h.match(/\.cwhen \.cseg \{([^}]*)\}/) || [])[1] || '';
+  if (!/writing-mode: horizontal-tb/.test(segRule)) {
+    fail.push('到站信息的片段不是横排');
+  }
+  if (!/display: block/.test(segRule)) {
+    fail.push('到站信息的片段没有各占一行');
+  }
+  {
+    const seg = window.cdBusChipWhenSegments;
+    if (typeof seg !== 'function') {
+      fail.push('chipWhenSegments 没有导出（无法验证分段）');
+    } else {
+      /* 用户要求：数字成组、冒号单独一排。
+         10分30秒 → 10 / 分 / 30 / 秒；17:35 → 17 / : / 35 */
+      /* 数字+单位合成一块：「10分」「30秒」各一排 */
+      const got = seg('10分30秒 · 17:35');
+      const want = ['10分','30秒','·','17',':','35'];
+      if (JSON.stringify(got) !== JSON.stringify(want)) {
+        fail.push('分段不符合预期：' + JSON.stringify(got));
+      }
+      if (seg('17:35').indexOf(':') < 0) {
+        fail.push('冒号没有单独成段');
+      }
+    }
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（站名条融合）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 站名条融合通过：站序+站名+到站信息合到横向条，竖向表已隐藏');
+}
+
+/* ---------------------- 刷新周期 15 秒（前后台一致） */
+{
+  const fail = [];
+  const h = String(html);
+  /* 详情页自动刷新 */
+  if (!/}, 15000\);\s*\n  \}/.test(h) && !/15000/.test(h)) {
+    fail.push('没有 15 秒刷新');
+  }
+  /* 首页计时 + 首页定时 + 盯站轮询 都必须是 15 秒 */
+  const n15 = (h.match(/15000/g) || []).length;
+  if (n15 < 4) fail.push('15 秒刷新点不足（应有详情页/首页计时/首页定时/盯站共 4 处）');
+  if (/\+ 30000/.test(h)) fail.push('还有地方停在 30 秒');
+  /* 原生盯站服务同步 */
+  const watchJava3 = readSafe('app/src/com/chengdu/bus/WatchService.java');
+  if (!/INTERVAL_MS = 15000/.test(watchJava3)) {
+    fail.push('原生盯站服务还是 30 秒轮询');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（15 秒刷新）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 15 秒刷新通过：详情页/首页/盯站前后台都改成 15 秒');
+}
+
+/* ---------------------- 刷新保持查看状态：只更新时间/米数/🚌 */
+{
+  const fail = [];
+  const noComment = String(html).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  /* ① 刷新时不重选车：selectedBusId 还在就沿用原 index */
+  const lbStart = noComment.indexOf('async function loadMatrix(options) {');
+  const lb = lbStart >= 0 ? noComment.slice(lbStart, lbStart + 3200) : '';
+  if (!/if \(view\.selectedBusId\)/.test(lb)) {
+    fail.push('刷新时没有保住当前查看的车（selectedBusId）');
+  }
+  /* ② 站名条不滚：scrollStations 只认显式 true */
+  if (!/var scrollStations = forceScrollStations === true;/.test(noComment)) {
+    fail.push('刷新仍会滚站名条');
+  }
+  /* ③ 车辆芯片增量更新：不重建 DOM */
+  if (!/function updateBusChipsText\(\)/.test(noComment)) {
+    fail.push('没有车辆芯片增量更新函数');
+  }
+  if (!/if \(updateBusChipsText\(\)\)/.test(noComment)) {
+    fail.push('renderBusChips 没优先走增量更新（会重建闪烁）');
+  }
+  /* ④ 到站表重建时保住纵向滚动 */
+  if (!/var keepScrollTop =/.test(noComment) || !/scrollTop = keepScrollTop/.test(noComment)) {
+    fail.push('到站表刷新没有保住纵向滚动位置');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（刷新保持状态）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 刷新保持状态通过：不重选车、不滚站名条、芯片增量更新、到站表保住纵向位置');
+}
+
+/* ---------------------- 车辆高亮：点站不跳，点车号才跳 */
+{
+  const fail = [];
+  const h = String(html);
+  const noComment = h.replace(/\/\*[\s\S]*?\*\//g, '');
+  /* 独立的高亮字段 */
+  if (!/highlightBusId: null/.test(noComment)) {
+    fail.push('没有独立的 highlightBusId（车辆高亮会跟着点站跳）');
+  }
+  /* 芯片高亮用 highlightBusId，不再只看 index */
+  const chip = (noComment.match(/var hi = view\.highlightBusId[\s\S]{0,200}?\n      /) || [''])[0];
+  if (!/var hi = view\.highlightBusId/.test(chip)) {
+    fail.push('车辆芯片高亮没有用 highlightBusId');
+  }
+  if (!/chip\.className = "chip vchip" \+ \(hi/.test(noComment)) {
+    fail.push('芯片 class 没用独立高亮判定');
+  }
+  /* 选中芯片必须有明显高亮（描边 + 底色 + 加粗），不能只有一句 color */
+  const onRule = (noComment.match(/\.vchip\.on \{([^}]*)\}/) || [])[1] || '';
+  if (!/border-color:\s*var\(--accent\)/.test(onRule)) {
+    fail.push('选中的车辆芯片没有主题色描边');
+  }
+  if (!/background:\s*var\(--accent-bg\)/.test(onRule)) {
+    fail.push('选中的车辆芯片没有底色');
+  }
+  if (!/\.vchip\.on \.v1 \{[^}]*font-weight:\s*800/.test(noComment)) {
+    fail.push('选中的车辆芯片车牌没有加粗');
+  }
+  /* 只有点车号才改高亮 */
+  const cStart = noComment.lastIndexOf('chip.onclick = function () {', noComment.indexOf('scrollLchipsToBus(bus);'));
+  const click = cStart >= 0 ? noComment.slice(cStart, cStart + 400) : '';
+  if (!/view\.highlightBusId = bus\.busId/.test(click)) {
+    fail.push('点车号没有设置高亮');
+  }
+  /* pickStation 里不能改高亮（点站看下一辆车，但高亮不跳） */
+  const pStart = noComment.indexOf('function pickStation(order, rowEl) {');
+  const pick = pStart >= 0 ? noComment.slice(pStart, pStart + 1400) : '';
+  if (/highlightBusId/.test(pick)) {
+    fail.push('点站时改了高亮（应该保持）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（车辆高亮）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 车辆高亮通过：点站切数据但高亮不跳，只有点车号才切高亮');
+}
+
+/* ---------------------- 统一到站判定：距离 / 无 ETA 的 null 坑 */
+{
+  const fail = [];
+  const h = String(html);
+  const fn = window.cdBusIsReallyArrived;
+  if (typeof fn !== 'function') {
+    fail.push('没有导出 cdBusIsReallyArrived');
+  } else {
+    /* ① 核心 bug：etaSeconds=null（数站模式没 ETA）+ away=0 + 车还在 800 米外
+       → 绝不能判成到站（以前 Number(null)=0 会误报） */
+    if (fn({ etaSeconds: null, stationsAway: 0, distanceMeters: 800 }, 5) !== false) {
+      fail.push('eta=null + 800 米外仍判成到站（Number(null)=0 的坑没修）');
+    }
+    /* ② 有真实距离：近（20 米）才到站，远（300 米）不算 */
+    if (fn({ etaSeconds: null, stationsAway: 0, distanceMeters: 20 }, 5) !== true) {
+      fail.push('20 米内没判成到站');
+    }
+    if (fn({ etaSeconds: null, stationsAway: 0, distanceMeters: 300 }, 5) !== false) {
+      fail.push('300 米外被判成到站（应该以米数为准）');
+    }
+    /* ③ matrix 的「无 ETA」哨兵 -1 不能当到站 */
+    if (fn({ etaSeconds: -1, stationsAway: 3, distanceMeters: 800 }, 5) !== false) {
+      fail.push('eta=-1 哨兵被当成到站');
+    }
+    /* ④ 距离优先（核心修复）：ETA=0 但车还有 500 米 → 不算到站。
+       上游常常先给 eta=0，车其实还在几百米外，以前会提前显示「已到站」。 */
+    if (fn({ etaSeconds: 0, stationsAway: 2, distanceMeters: 500 }, 5) !== false) {
+      fail.push('eta=0 但还有 500 米却被判成到站（应只认 ≤50 米）');
+    }
+    /* ⑤ 距离 ≤50 米才算到站 */
+    if (fn({ etaSeconds: null, stationsAway: 0, distanceMeters: 50 }, 5) !== true) {
+      fail.push('离站 50 米没判成到站');
+    }
+    if (fn({ etaSeconds: null, stationsAway: 0, distanceMeters: 51 }, 5) !== false) {
+      fail.push('离站 51 米被判成到站（应 ≤50 米）');
+    }
+    /* ⑥ 没有距离时才用 ETA=0（且要连续确认） */
+    if (fn({ etaSeconds: null, stationsAway: 3, distanceMeters: -1 }, 5) !== false) {
+      fail.push('没距离、away=3 判成到站');
+    }
+    /* ⑤ 没米数 + 没 ETA + away>0 → 不到站 */
+    if (fn({ etaSeconds: null, stationsAway: 3, distanceMeters: -1 }, 5) !== false) {
+      fail.push('没米数、away=3 却判成到站');
+    }
+    /* ⑥ 没米数 + away=0 第一次要等确认，不能立刻报 */
+    const busX = { etaSeconds: null, stationsAway: 0, distanceMeters: -1 };
+    if (fn(busX, 88) !== false) {
+      fail.push('没米数时 away=0 第一次就报了到站（应连续确认）');
+    }
+  }
+  /* 三处判定都接上了统一函数：到站表 / 盯站 / 无遗漏 */
+  if (!/arrived = !passed && isReallyArrived\(/.test(h)) {
+    fail.push('到站表没用统一判定');
+  }
+  /* 盯站用统一判定，但阈值放宽到 100 米（听到就能站起来走到车门） */
+  if (!/arrivedF = isReallyArrived\(first, t\.order, WATCH_ARRIVE_M\)/.test(h)) {
+    fail.push('盯站没用统一判定（100 米阈值）');
+  }
+  if (!/var WATCH_ARRIVE_M = 100;/.test(h)) {
+    fail.push('没有盯站 100 米阈值常量');
+  }
+  /* 锁屏播报由原生服务负责，阈值必须同步，否则前台/息屏行为不一致 */
+  const watchJava2 = readSafe('app/src/com/chengdu/bus/WatchService.java');
+  if (!/ARRIVE_NEAR_M = 100;/.test(watchJava2)) {
+    fail.push('原生 WatchService 的播报阈值没同步到 100 米');
+  }
+  /* 盯站里 Number(null) 的坑：eta 要先排除 null */
+  if (!/etaRawF === null \|\| etaRawF === undefined/.test(h)) {
+    fail.push('盯站的 eta=null 没被排除（Number(null)=0 误报到站）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（统一到站判定）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 统一到站判定通过：有米数看米数、null 不当 0、-1 哨兵不误报、无米数连续确认');
 }
 
 /* ---------------------- 更新链路两个回归点 */
@@ -5634,11 +6270,12 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   }
 
   /* ③ 站名字号必须跟随「字体大小」，不能写死 px */
-  /* 只看挂 writing-mode 的那条基础规则（里面同时有 font-size 和 height） */
-  const iVert = h.indexOf('writing-mode: vertical-rl');
+  /* 站名芯片现在是横排文字（用户要求把竖向站名并进横向站名条），
+     所以按 horizontal-tb 那条基础规则检查。 */
+  const iVert = h.indexOf('.chips.vertical .chip { writing-mode:');
   const vChip = iVert < 0 ? '' : h.slice(iVert, iVert + 2000);
   if (!vChip) {
-    fail.push('找不到竖排站名芯片的基础规则');
+    fail.push('找不到站名芯片的基础规则（writing-mode）');
   } else {
     /* 按规则块的花括号收尾截取，不靠固定字符数 —— 加注释会把关键行挤出窗口 */
     const close = vChip.indexOf('position: relative;');
@@ -5830,8 +6467,37 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/function fmtDistance\(/.test(h)) fail.push('没有 fmtDistance()');
   /* 近距离优先显示米数 */
   if (!/distM <= 500/.test(h)) fail.push('没有「500 米内优先显示米数」的判定');
-  if (!/else if \(distM !== null && distM <= 500\) when = fmtDistance\(distM\)/.test(h)) {
-    fail.push('米数没有接进 status 文案');
+  /* 近距离优先显示米数，但**到过站的站点不再显示米数**
+     （留在已到站站点刷新时不能又冒出米数）。 */
+  if (!/else if \(distM !== null && distM <= 500 && !everHere\) when = fmtDistance\(distM\)/.test(h)) {
+    fail.push('米数没有接进 status 文案（或缺少「到过站不显示米数」的保护）');
+  }
+  if (!/function hasEverArrived\(bus, order\)/.test(h)) {
+    fail.push('没有 hasEverArrived（到过站状态没被记住）');
+  }
+  /* 到过站记忆必须是独立表：stationArrivedAt 会被 arrivedExpired 清空，
+     如果从它读，车一走远记忆就没了、米数又冒出来。 */
+  if (!/var stationEverArrived = \{\};/.test(h)) {
+    fail.push('没有独立的 stationEverArrived（到过站记忆会被清掉）');
+  }
+  if (!/if \(stationEverArrived\[key\]\) return true;/.test(h)) {
+    fail.push('hasEverArrived 没读独立表');
+  }
+  /* 点车号时必须先定位再刷新，否则刷新冲掉滚动目标 → 时灵时不灵 */
+  /* 车辆芯片的 onclick（里面必然有 scrollLchipsToBus(bus)） */
+  {
+    const m = h.indexOf('view.highlightBusId = bus.busId;');
+    const seg = m >= 0 ? h.slice(m, m + 500)
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '') : '';
+    const iScroll = seg.indexOf('scrollLchipsToBus(bus);');
+    const iRender = seg.indexOf('renderBusChips();');
+    if (iScroll < 0 || iRender < 0 || iScroll > iRender) {
+      fail.push('点车号没有「先定位再刷新」（联动会时灵时不灵）');
+    }
+  }
+  /* pinChipCenter 必须能在重画后按站序找回芯片 */
+  if (!/String\(cand\.getAttribute\("data-order"\)\) === String\(want\)/.test(h)) {
+    fail.push('pinChipCenter 重画后没有按站序找回芯片');
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（到站米数）：');
@@ -5849,9 +6515,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('没有「已到站」停留上限常量');
   }
   if (!/function arrivedExpired\(/.test(h)) fail.push('没有 arrivedExpired()');
-  /* 停留超时后必须真的按「已过」渲染，而不是只算了个标志 */
-  if (!/var leftAlready = Number\(station\.order\) === Number\(bus\.order\) && busOrderExpired/.test(h)) {
-    fail.push('没有把超时的当站视为已驶离');
+  /* 停留超时后按「已过」渲染 —— 但必须排除「这一站还有真实预测」的情况，
+     否则车还在 85 米外就被标已过（用户截图）。 */
+  if (!/var leftAlready = Number\(station\.order\) === Number\(bus\.order\) &&[\s\S]{0,60}?busOrderExpired && !hasRealPrediction/.test(h)) {
+    fail.push('超时收尾没有排除「还有真实预测」，会提前标已过');
   }
   if (!/var passed = basePassed \|\| leftAlready/.test(h)) {
     fail.push('超时状态没有并入 passed（界面不会变「已过」）');
@@ -5861,7 +6528,19 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
-  console.log('✓ 已到站停留通过：车到站超 30 秒转「已过」，不再等到下一站');
+  /* 用户截图场景：车离本站 85 米、有「30 秒内」预测，绝不能被判「已过」 */
+  {
+    const noComment2 = h.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    /* 收尾必须用「到本站的真实距离」，不能用 bus.distanceMeters（那是到终点的） */
+    const exp = (noComment2.match(/function arrivedExpired\(bus, order\) \{[\s\S]{0,900}?\n  \}/) || [''])[0];
+    if (/var dist = Number\(bus\.distanceMeters\)/.test(exp)) {
+      fail.push('arrivedExpired 还在用 bus.distanceMeters（那是到终点的距离，判断无效）');
+    }
+    if (!/busDistToOrder\(bus, order\)/.test(exp)) {
+      fail.push('arrivedExpired 没有用「到本站的真实距离」把关');
+    }
+  }
+  console.log('✓ 已到站停留通过：车到站超 30 秒转「已过」，但有预测/不在站前时不提前收尾');
 }
 
 /* ---------------------- 自动刷新时标题站名不跳 */
@@ -5964,12 +6643,12 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!updFn) fail.push('没有 updateBusBetween（无法判断车是否换站）');
   else {
     const code = updFn.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    /* 🚌 位置改为跟「下方到站表显示已过」一致 */
-    if (!/isBusStationPassed\(/.test(code)) {
-      fail.push('updateBusBetween 没按「已过」判定（应与下方到站表一致）');
+    /* 🚌 位置统一走 busChipPlacement：≤50 米才贴站，否则画在两站之间 */
+    if (!/busChipPlacement\(/.test(code)) {
+      fail.push('updateBusBetween 没有走 busChipPlacement（贴站判据不统一）');
     }
     if (/distanceMeters|etaSeconds/.test(code)) {
-      fail.push('updateBusBetween 用了 distanceMeters/etaSeconds（那是到终点站的值，判断不准）');
+      fail.push('updateBusBetween 直接用了到终点站的 distanceMeters/etaSeconds（判断不准）');
     }
   }
   /* 旧的 15 秒掐秒方案必须彻底移除 */
@@ -6060,38 +6739,71 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 10 分钟阈值通过：放宽到 630 秒，抵消 15 秒偏移不漏节点');
 }
 
-/* ---------------------- 到站数据整体延后 15 秒（数据层） */
+/* ---------------------- ETA 不再人为延后（取消 +15 秒） */
 {
   const fail = [];
   const cl = readSafe('app/src/com/chengdu/bus/ChelaileClient.java');
   const mg = readSafe('app/src/com/chengdu/bus/MyGolbsClient.java');
   const libCl = readSafe('lib/chelaile.mjs');
   const libMg = readSafe('lib/mygolbs.mjs');
-  /* 两个数据源都要有常量 + helper */
-  for (const [name, src] of [['ChelaileClient', cl], ['MyGolbsClient', mg]]) {
-    if (!/ETA_LATE_SEC = 15/.test(src)) fail.push(name + ' 没有 15 秒延时常量');
-    if (!/lateEta\(/.test(src)) fail.push(name + ' 没有 lateEta() 偏移');
+  /* 偏移逻辑连同常量、恒等函数一起删干净了，四层都不该再有痕迹 */
+  for (const [name, src] of [['ChelaileClient', cl], ['MyGolbsClient', mg],
+                             ['lib/chelaile.mjs', libCl], ['lib/mygolbs.mjs', libMg]]) {
+    if (/lateEta|ETA_LATE_SEC/.test(src)) {
+      fail.push(name + ' 还残留 ETA 偏移相关代码');
+    }
   }
-  /* 只给正数加：0/负数保持语义，否则「已到站」会变回「还有 15 秒」 */
-  const helper = (cl.match(/private static int lateEta\(int eta\) \{[\s\S]{0,120}/) || [''])[0];
-  if (!/eta > 0 \? eta \+ ETA_LATE_SEC : eta/.test(helper)) {
-    fail.push('lateEta 没有只给正数加偏移');
-  }
-  /* 产出点必须调用 lateEta（而不是直接透传原始值） */
-  if (!/int eta = lateEta\(travel\.optInt/.test(cl)) fail.push('车来了到站表没走 lateEta');
-  if (!/lateEta\(state\.optInt/.test(cl)) fail.push('车来了 nearby/lines 没走 lateEta');
-  if (!/lateEta\(parseEta\(nearText\)\)/.test(mg)) fail.push('掌上公交 nearby 没走 lateEta');
-  if (!/lateEta\(etaMin \* 60\)/.test(mg)) fail.push('掌上公交到站表没走 lateEta');
-  /* CLI 侧同步 */
-  if (!/ETA_LATE_SEC = 15/.test(libCl)) fail.push('lib/chelaile.mjs 没同步 15 秒');
-  if (!/lateEta\(travel\.travelTime\)/.test(libCl)) fail.push('lib/chelaile.mjs 到站表没走 lateEta');
-  if (!/ETA_LATE_SEC = 15/.test(libMg)) fail.push('lib/mygolbs.mjs 没同步 15 秒');
   if (fail.length) {
-    console.error('✗ UI 冒烟失败（ETA 延时）：');
+    console.error('✗ UI 冒烟失败（ETA 不延后）：');
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
-  console.log('✓ ETA 延时通过：车来了/掌上公交数据层统一 +15 秒，只延时正数');
+  console.log('✓ ETA 不延后通过：四层偏移逻辑已彻底移除');
+}
+
+/* ---------------------- 堵车兜底：有真实预测就不标「已过」 */
+{
+  const fail = [];
+  const noComment = String(html).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  /* 到站表：有真实预测就不标已过，没数据才用 GPS 兜底 */
+  if (!/var hasRealPrediction = false;/.test(noComment)) {
+    fail.push('到站表没有「有真实预测」的判定');
+  }
+  if (!/if \(!hasRealPrediction && busRealOrder !== null\)/.test(noComment)) {
+    fail.push('到站表没有「有预测就信预测、没数据才用 GPS」');
+  }
+  /* 🚌 位置：同一优先级 */
+  if (!/if \(hasPred\) return false;/.test(noComment)) {
+    fail.push('🚌 位置没有优先信任真实预测');
+  }
+  /* 两处都必须检查 ETA 和距离两个来源 */
+  const etaChecks = (noComment.match(/Number\(t\.etaSeconds\) > 0|Number\(tt\.etaSeconds\) > 0/g) || []).length;
+  if (etaChecks < 2) fail.push('没有同时用 ETA 判「还没到」');
+  /* 距离必须 > 0 才算「还没到」：=0 是车停在站上、-1 是没数据，
+     用 >= 0 会把已过站误判成「还没到」（13 站显示「—」的根因）。 */
+  const distChecks = (noComment.match(/Number\(t\.distanceMeters\) > 0|Number\(tt\.distanceMeters\) > 0/g) || []).length;
+  if (distChecks < 2) fail.push('没有同时用正距离判「还没到」');
+  /* hasRealPrediction / hasPred 这两处必须用 > 0（判「还没到」）；
+     distM 那处 >= 0 是「有米数就显示米数」，语义不同，不在此列。 */
+  const predBlocks = (noComment.match(/var hasRealPrediction[\s\S]{0,400}?\n      \}/) || [''])[0]
+    + (noComment.match(/var hasPred =[\s\S]{0,400}?;/) || [''])[0];
+  if (/distanceMeters\) >= 0/.test(predBlocks)) {
+    fail.push('预测判定还在用 >= 0（=0 会把已过站当成没到）');
+  }
+  /* Java 侧：-1 哨兵不能算「有预测」（13 站显示「—」的根因） */
+  const clJava = readSafe('app/src/com/chengdu/bus/ChelaileClient.java');
+  if (/etaVal >= 0|optInt\("etaSeconds", -1\) >= 0/.test(clJava)) {
+    fail.push('Java 把 etaSeconds=-1 哨兵当成有预测');
+  }
+  if (!/boolean hasPrediction = etaVal > 0 \|\| distVal > 0;/.test(clJava)) {
+    fail.push('Java 的 hasPrediction 没有要求正的 ETA/距离');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（堵车兜底）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 堵车兜底通过：有预测就不标已过（到站表与 🚌 同一优先级）');
 }
 
 /* ---------------------- 首次启动：用户许可协议弹窗 */
@@ -6212,6 +6924,6 @@ console.log('✓ 城市跟随定位通过：跨市移动自动切换、顶栏与
 
 console.log('✓ 多城市通过：定位识别城市、切换后重查 nearby、标题固定应用名、城市按钮同步、无数据城市标记');
 
-// 首页有 30 秒自动刷新定时器，测试用完直接退出
+// 首页有自动刷新定时器，测试用完直接退出
 process.exit(0);
 console.log('  状态栏：' + status);

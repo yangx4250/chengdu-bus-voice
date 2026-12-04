@@ -179,7 +179,10 @@
   .chips.vertical .chip { --beat-top: 18px; }
   .chips.vertical .chip::before {
     content: "";
-    position: absolute; top: var(--beat-top); left: 50%;
+    /* --beat-x：站点圆点的横坐标 = **站名列的中心**（由 layoutLchipsTrack 量出来）。
+       以前这里是 50%（芯片正中），而芯片里「站名列 + 时间列」并排时，
+       正中正好落在两列之间 → 圆点看着没对准站名。没量到（0 站/隐藏）时退回 50%。 */
+    position: absolute; top: var(--beat-top); left: var(--beat-x, 50%);
     width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
     background: var(--line2); box-shadow: 0 0 0 2px var(--card);
     z-index: 2; pointer-events: none;
@@ -190,8 +193,9 @@
      = 芯片宽 + 间距（两个芯片等宽）。这样两端正好落在两个圆点的圆心。 */
   .chips.vertical .chip::after {
     content: "";
-    position: absolute; top: calc(var(--beat-top) + 3px); left: 50%;
-    width: calc(100% + var(--beat-gap)); height: 1px;
+    /* 连线起点也跟圆点走；--beat-len = 本站圆点到下一站圆点的实际距离 */
+    position: absolute; top: calc(var(--beat-top) + 3px); left: var(--beat-x, 50%);
+    width: var(--beat-len, calc(100% + var(--beat-gap))); height: 1px;
     background: var(--line2); z-index: 1; pointer-events: none;
   }
   .chips.vertical .chip:last-child::after { display: none; }
@@ -206,7 +210,7 @@
      🚌 会退回文档流、跑到站名下面 —— 截图里的错位就是这个原因。 */
   .chip .busmark {
     writing-mode: horizontal-tb; text-orientation: mixed;
-    position: absolute; top: 0; left: 50%;
+    position: absolute; top: 0; left: var(--beat-x, 50%);
     transform: translateX(-50%);
     font-size: 14px; line-height: 1; margin: 0; letter-spacing: 0;
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8));
@@ -224,7 +228,8 @@
      再往左 gap/2 处。所以 left 只减半个间距，再靠 translateX(-50%) 居中。
      （以前多减了一个 50%，整块跑到了上一站的站名底下 —— 截图里的错位就是这个。） */
   .chips.vertical .chip.hasbus-between .busmark {
-    left: calc(var(--beat-gap) / -2);
+    /* 车在两站之间：落在「上一站圆点 ↔ 本站圆点」的正中（layoutLchipsTrack 算的 --bus-x） */
+    left: var(--bus-x, calc(var(--beat-gap) / -2));
     top: 0;
     font-size: 13px;
   }
@@ -242,6 +247,11 @@
   /* 「末班在途」：比「N 辆在途」更醒目一点，提示这是当天最后一班 */
   .lvbuses .lvb-last { color: var(--warn-soft); font-weight: 600; }
   .lvbuses .lvb-upd { margin-left: auto; opacity: .7; }
+  /* 无在途车辆时的说明文字（不在运营时段 / 还没发车） */
+  .lvbuses .lvb-empty { color: var(--muted); font-weight: 500; }
+  .lvbuses .lvb-empty.ended { color: var(--warn-soft); }
+  /* 「下一辆 X 分钟 · XXX 米」：跟车来了顶部同样的重点信息 */
+  .lvbuses .lvb-next { color: var(--accent); font-weight: 600; }
   /* 刷新中：这条变成「正在刷新…」，前面那个小圆环自己转（不要 emoji 图标） */
   .lvbuses .lvb-loading { color: var(--accent); font-weight: 600;
     display: inline-flex; align-items: center; gap: 6px; }
@@ -260,7 +270,12 @@
   .vchip .v1 { font-size: var(--fs); font-weight: 600; white-space: nowrap;
     display: inline-flex; align-items: center; gap: 6px; }
   .vchip .v2 { font-size: var(--fs-sm); color: var(--text2); white-space: nowrap; }
-  .vchip.on .v2 { color: var(--text2); }
+  /* 选中的车辆芯片要一眼看出：主题色描边 + 浅底 + 车牌加粗变主题色。
+     以前只有一句 color，等于没有高亮。 */
+  .vchip.on { border-color: var(--accent); background: var(--accent-bg);
+    box-shadow: 0 0 0 2px var(--accent-bg); }
+  .vchip.on .v1 { color: var(--accent-soft); font-weight: 800; }
+  .vchip.on .v2 { color: var(--accent-soft); font-weight: 600; }
   #history { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   #history .chip { font-size: var(--fs-sm); padding: 6px 10px; }
   #history .hclear { color: var(--muted); border-style: dashed; }
@@ -327,32 +342,70 @@
   .chips.vertical .chip.watched .cname { color: var(--err); font-weight: 700; }
   .chips.vertical .chip.watched::before { background: var(--err); }
 
-  .chips.vertical .chip { writing-mode: vertical-rl; text-orientation: upright;
-    display: inline-flex; align-items: center; justify-content: flex-start;
-    /* 顶部的圆点占位由各状态规则给（基础 18px / 有车 34px），
-       这里只写左右和底部，不用简写，否则会盖掉后面的 padding-top。 */
-    padding-left: 7px; padding-right: 7px; padding-bottom: 10px; padding-top: 30px;
-    /* 高度不再写死：竖排站名有几个字、字号多大，芯片就该多高。
-       以前固定 150px/120px，遇到「郫花路花样广场」这种 7 字长站名，
-       调到特大/超大后末字会被裁掉。
-       现在 height:auto 让高度由内容决定，再给一个随字号缩放的 min-height
-       保证短站名也有一致的高度；容器是 align-items:stretch，
-       所以整排芯片仍会拉齐到最高的那一块，视觉上依然整齐。 */
+  /* 站名芯片：站名**竖排逐字**（和车来了一样的读法），
+     右侧再补一列到站信息（已到站 / X 分 / XXX 米）。 */
+  .chips.vertical .chip { writing-mode: horizontal-tb; text-orientation: mixed;
+    display: inline-flex; flex-direction: column; align-items: center;
+    justify-content: flex-start; gap: 2px;
+    /* padding-top 32px：圆点在 top:18px、直径 7px（下沿约 25px），
+       内容必须从圆点下方开始，否则序号会被圆点压住。再留 6px 余量 → 32px。 */
+    padding-left: 8px; padding-right: 8px; padding-bottom: 6px; padding-top: 32px;
     height: auto;
-    min-height: calc(120px * var(--font-scale));
+    /* 竖向站名 + 到站信息要占更多纵向空间 */
+    min-height: calc(165px * var(--font-scale));
     max-height: none;
-    /* 不能再 overflow:hidden —— 🚌 画在圆点上方（负偏移），
-       设置裁剪会把它切掉，连线跨到下一站也会被切。 */
+    /* 不能 overflow:hidden —— 🚌 画在圆点上方（负偏移）会被切掉 */
     overflow: visible;
     line-height: 1.15; letter-spacing: 1px;
-    /* 站名字号必须跟着「字体大小」走：写死 13px 时，把字号调到特大/超大
-       这一排站名是唯一不变的地方，看起来像没生效。 */
     font-size: var(--fs-sm);
     position: relative; }
-  /* 竖排时徽标不能横在字中间：挪到顶部，独立一行小字。
-     去掉气泡后不需要再为它留 18px 内边距，稍微留一点避免和圆点叠。 */
-  /* 以下规则必须排在基础 chip 规则之后才能覆盖 padding-top：
-     🚌 占顶部一行时，正文往下让。 */
+  /* 站名：竖排逐字 */
+  .chips.vertical .chip .cname { display: block;
+    writing-mode: vertical-rl; text-orientation: upright;
+    white-space: nowrap; word-break: normal; line-height: 1.15; }
+  /* 换乘标签：地铁/有轨线路，底色用官方线路色，站名下面一列 */
+  .chips.vertical .chip .mlines { display: flex; flex-direction: column;
+    align-items: center; gap: 2px; margin-top: 4px; }
+  .chips.vertical .chip .mtag { font-style: normal; font-weight: 700;
+    font-size: calc(var(--fs-sm) * .68); line-height: 1.55; padding: 0 4px;
+    border-radius: 4px; letter-spacing: 0; white-space: nowrap;
+    background: var(--muted2); color: #fff; }
+  /* cbody 是普通的横排容器：左列（序号+站名）、右列（时间）并排 */
+  .chips.vertical .chip .cbody { display: flex; flex-direction: row;
+    align-items: flex-start; justify-content: center; gap: 5px;
+    writing-mode: horizontal-tb; text-orientation: mixed;
+    max-height: none; }
+  /* 下方竖向到站表（发车预测 + 站点行）**整块不显示**：
+     每站的「已到站 / X 分 / XXX 米」已经写在站名条右侧那一列里。
+     DOM 保留（下车提醒、ETA 推送等逻辑还在用里面的数据），只是视觉隐藏。 */
+  #detail #depbar, #detail #dlist { display: none; }
+  /* 站序：横排小字，在站名正上方 */
+  .chips.vertical .chip .cidx {
+    writing-mode: horizontal-tb; text-orientation: mixed;
+    display: block; margin: 0 0 3px 0; text-align: center;
+    font-size: calc(var(--fs-sm) * .85);
+    font-style: normal; color: var(--muted2); line-height: 1;
+    letter-spacing: 0; white-space: nowrap; }
+  .chips.vertical .chip.on .cidx { color: var(--accent); font-weight: 700; }
+  /* 站序 + 站名合成一列（序在上、名在下，居中对齐） */
+  .chips.vertical .chip .clead { display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start;
+    writing-mode: horizontal-tb; text-orientation: mixed; }
+  /* 时间信息：横排小块从上往下堆叠 */
+  .chips.vertical .chip .cwhen {
+    writing-mode: horizontal-tb; text-orientation: mixed;
+    display: flex; flex-direction: column; align-items: center;
+    margin: 0; flex: 0 0 auto;
+    font-size: calc(var(--fs-sm) * .85); font-style: normal;
+    color: var(--err); line-height: 1.2;
+    letter-spacing: 0; font-weight: 600; max-height: none; }
+  .chips.vertical .chip .cwhen .cseg {
+    writing-mode: horizontal-tb; text-orientation: mixed;
+    display: block; font-style: normal; white-space: nowrap;
+    line-height: 1.2; letter-spacing: 0; }
+  .chips.vertical .chip.on .cwhen { color: var(--err); font-weight: 700; }
+  .chips.vertical .chip.passed .cwhen { color: var(--muted2); font-weight: 400; }
+  /* 🚌 占顶部一行时，正文往下让 */
   .chips.vertical .chip.hasbus { padding-top: 30px; }
   .chips.vertical .chip.hasbus.nearest { padding-top: 30px; }
 
@@ -754,6 +807,9 @@
        所以横向只放 pan-x。 */
     touch-action: pan-x; }
   #dscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    /* **只允许上下滚**：内容一旦比屏幕宽（长站名芯片、车辆卡），
+       整页就会被拖着左右晃。这里禁掉横向滚动，横向手势只留给站名条自己。 */
+    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     /* 到顶后继续往下拉不要再触发浏览器自带的橡皮筋/整页回弹，
        统一交给页面的下拉刷新处理。 */
@@ -846,12 +902,17 @@
     flex-wrap: wrap; }
   .navrow .navlabel { flex: 0 0 auto; font-size: var(--fs-sm); color: var(--muted);
     white-space: nowrap; }
-  .navrow .navbtns { display: flex; gap: 8px; flex-wrap: wrap;
+  /* 四个按钮**一行排开**（导航 / 收藏站点 / 盯站 / 下车提醒）：
+     以前每个都是 7px 13px 的胖胶囊，四个挤不进一行，最后那个孤零零
+     掉到第二行。现在等分宽度、内边距和字号各收一档。 */
+  .navrow .navbtns { display: flex; gap: 6px; flex-wrap: wrap;
     flex: 1 1 auto; min-width: 0; padding-bottom: 2px; }
-  .navrow .navbtn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  .navrow .navbtn { flex: 1 1 0; justify-content: center; min-width: 0;
+    display: inline-flex; align-items: center; gap: 3px;
     background: var(--accent-bg); border: 1px solid var(--accent); color: var(--text2);
-    border-radius: 999px; padding: 7px 13px; font-size: var(--fs-sm); line-height: 1.2;
-    white-space: nowrap; max-width: 100%; }
+    border-radius: 999px; padding: 5px 7px; font-size: calc(var(--fs-sm) * .92);
+    line-height: 1.15; white-space: nowrap; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; }
   .navrow .navbtn:active { background: var(--press); }
   /* 已收藏的站点按钮：高亮 */
   .navrow .navbtn.stationfav.on { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
@@ -899,7 +960,7 @@
   .gdemo { margin-top: 8px; background: var(--bg2); border: 1px dashed var(--line2);
     border-radius: 10px; padding: 9px 11px; font-size: var(--fs-sm); color: var(--text2);
     line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
-  .navrow .navbtn .navico { font-size: 13px; }
+  .navrow .navbtn .navico { font-size: 12px; }
 
   /* 设置页：分类入口 + 二级面板（仿系统设置） */
   #diag { position: fixed; inset: 0; background: var(--bg); z-index: 50;
@@ -980,10 +1041,13 @@
      rem 基准固定为 WebView 默认值，所以系统字体变化不再影响界面。 */
   :root {
     --font-scale: 1;
-    --fs-sm: calc(clamp(0.75rem, 3vw, 1rem) * var(--font-scale));
-    --fs: calc(clamp(0.9rem, 3.6vw, 1.25rem) * var(--font-scale));
-    --fs-lg: calc(clamp(1.05rem, 4.4vw, 1.6rem) * var(--font-scale));
-    --fs-xl: calc(clamp(1.25rem, 5.6vw, 2rem) * var(--font-scale));
+    /* 「标准」字号在原来基础上再 +2px（用户要求）：
+       用 +2px 叠加而不是改 rem 值，这样各档字号一起抬 2px，
+       并且仍随 --font-scale 缩放（特大/超大不会失效）。 */
+    --fs-sm: calc(clamp(0.75rem, 3vw, 1rem) * var(--font-scale) + 2px);
+    --fs: calc(clamp(0.9rem, 3.6vw, 1.25rem) * var(--font-scale) + 2px);
+    --fs-lg: calc(clamp(1.05rem, 4.4vw, 1.6rem) * var(--font-scale) + 2px);
+    --fs-xl: calc(clamp(1.25rem, 5.6vw, 2rem) * var(--font-scale) + 2px);
     --pad: clamp(10px, 3.2vw, 18px);
     --radius: clamp(10px, 3vw, 16px);
   }
@@ -1025,7 +1089,7 @@
   .chip { white-space: normal; word-break: break-word; }
   .chips.vertical { flex-wrap: nowrap; }
   .chips.vertical .chip { white-space: nowrap; word-break: normal;
-    /* 小屏同样按内容自适应，min-height 与基础规则一致（跟着字号缩放） */
+    /* 竖排：小屏也按内容自适应，最低高度跟着字号缩放 */
     height: auto; min-height: calc(120px * var(--font-scale)); max-height: none; }
 
   .fav { min-width: clamp(150px, 44vw, 200px); padding: 12px 44px 12px var(--pad); }
@@ -1037,11 +1101,25 @@
 
   #dtop { margin: 0 calc(-1 * var(--pad)); padding: 2px var(--pad) 6px; }
   #dtop #ddirs { margin-bottom: 5px; }
-  /* 车辆卡片：字号大时两颗芯片并排放不下。允许换行，别横向溢出屏幕。 */
-  #dbuses { flex-wrap: wrap; overflow-x: visible; }
-  #dbuses .chip { flex: 0 1 auto; max-width: 100%; }
+  /* 车辆卡片：**两列网格**，一屏固定放两辆（用户要求紧凑）。
+     以前是 flex 自动换行，长文案的芯片一个人占一整行，
+     5 辆车要滚两屏才看完。 */
+  #dbuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px; overflow: visible; align-items: stretch; }
+  #dbuses .chip { min-width: 0; width: 100%; max-width: none; }
+  /* 芯片内部再收紧一圈：字号降一档、内边距和圆角都小一点，
+     第二行允许折行，宁可两行也别用省略号把「终点几站」切掉。 */
+  #dbuses .vchip { padding: 7px 10px; border-radius: 14px; gap: 1px; }
+  #dbuses .vchip .v1 { font-size: var(--fs-sm); gap: 4px; }
+  #dbuses .vchip .v2 { font-size: calc(var(--fs-sm) * .92); line-height: 1.25;
+    white-space: normal; word-break: normal; overflow-wrap: anywhere; }
   /* 这些块现在都在 #dscroll 里，需要自己带上下留白（以前靠 #dtop 的内边距） */
-  #dscroll > #lchips { margin-top: 2px; }
+  /* 站名条在吸顶区：跟手横滑（pan-x），纵向仍不滚。
+     高度要封顶——之前 120px × 1.6≈192px 加上标题方向会把吸顶区顶到一屏以上，
+     到站表整个被挤出屏幕。现在上限按字号缩放但设天花板。 */
+  /* 站名条在滚动区里：宽度就是内容宽度，不用负边距撑出去，
+     否则整块比容器宽十几像素，页面会被带着左右晃。 */
+  #dscroll > #lchips { margin: 0 0 6px; }
   #dscroll > #lnav { margin-bottom: 6px; }
   #dscroll > #dbuses { margin-bottom: 5px; }
   #dscroll > #dothers { margin-bottom: 6px; }
@@ -1510,10 +1588,10 @@
     <div id="ddirs" class="chips"></div>
     <div id="lvbuses" class="lvbuses hidden"></div>
   </div>
-  <!-- 只有「标题 + 方向 + 车辆数」固定在顶部。
-       站名条 / 导航按钮 / 车牌 / 车辆卡 / 同站其它全部放进滚动区 ——
-       字号调成特大/超大时它们会把吸顶区撑到一屏以上，到站表整个被挤出屏幕。 -->
+  <!-- 吸顶区到这里结束：标题 + 方向 + 车辆数（用户画的「红线上部分」）。
+       下面全部跟着页面滚：站名条 → 导航按钮 → 车牌 → 车辆卡 → 同站其它。 -->
   <div id="dscroll">
+    <!-- 横向滑动的竖排站名条：放在滚动区最上面，往上滑就跟着走 -->
     <div id="lchips" class="chips vertical"></div>
     <div id="lnav" class="navrow hidden"></div>
     <div id="dbusinfo" class="dhead" style="display:none"></div>
@@ -1647,7 +1725,8 @@
     fromOrder: 0,
     directions: [],
     data: null,
-    index: 0
+    index: 0,
+    highlightBusId: null  /* 用户主动点选的车（车辆芯片高亮），与到站表显示的车(index)分开 */
   };
 
   function $(id) { return document.getElementById(id); }
@@ -1722,14 +1801,17 @@
 
   /* ------------------------------------------------------------ 文案 */
 
-  /* 预估时间按 30 秒粒度显示：90 秒 →「1 分 30 秒」，600 秒 →「10 分钟」 */
+  /* 预估时间按 30 秒粒度显示：90 秒 →「1分30秒」，600 秒 →「10分」。
+     不再写「分钟」——站名条那一列里「钟」是多余的一个字（用户要求取消），
+     而且中间不加空格，整段才能作为一个竖排小块显示，
+     不会散成 5/分/30/秒 四行。 */
   function fmtEta(seconds) {
     if (seconds === null || seconds === undefined || !(seconds > 0)) return "暂无预测";
     var half = Math.round(seconds / 30);
-    if (half <= 1) return "30 秒内";
+    if (half <= 1) return "30秒内";
     var m = Math.floor(half / 2);
     var r = half % 2;
-    return r ? m + " 分 30 秒" : m + " 分钟";
+    return m + "分" + (r ? "30秒" : "");
   }
 
   function fmtClock(ms) {
@@ -1888,16 +1970,21 @@
     };
 
     audio.src = url;
-    var p = audio.play();
-    if (p && p.catch) {
-      p.catch(function (reason) { fail("play() " + (reason && reason.name ? reason.name : reason)); });
-    }
+    /* 开头 0.5 秒静音缓冲：延时再调用播放，让 WebView 音频通道先准备好，
+       正文不会一上来就被截断（和用户要求的系统 TTS 缓冲保持一致）。 */
+    setTimeout(function () {
+      if (currentAudio !== audio || failed) return;
+      var p = audio.play();
+      if (p && p.catch) {
+        p.catch(function (reason) { fail("play() " + (reason && reason.name ? reason.name : reason)); });
+      }
+    }, 500);
     setStatus("播报中…");
 
     setTimeout(function () {
       if (currentAudio !== audio || failed) return;
-      if (audio.paused) fail("1.5 秒后仍暂停(readyState=" + audio.readyState + ")");
-    }, 1500);
+      if (audio.paused) fail("2 秒后仍暂停(readyState=" + audio.readyState + ")");
+    }, 2000);
   }
 
   /* MP3 播不出来（WebView 缺解码器）时自动转 WAV 再播 */
@@ -2224,7 +2311,11 @@
     var cr = chip.getBoundingClientRect();
     var br = box.getBoundingClientRect();
     if (!cr || !br || !cr.width) return false;
-    var target = box.scrollLeft + (cr.left - br.left) - ((br.width || bw) - cr.width) / 2;
+    /* 竖排站名条对中要按「圆点」算，不能按芯片正中：有时间列时芯片正中
+       落在两列之间，站名会偏在左边。--beat-x 没量到（其它横条）再用正中。 */
+    var beat = chipBeatX(chip);
+    var anchor = beat !== null ? beat : cr.width / 2;
+    var target = box.scrollLeft + (cr.left - br.left) + anchor - (br.width || bw) / 2;
     if (target < 0) target = 0;
     var max = Math.max(0, (box.scrollWidth || 0) - bw);
     if (target > max) target = max;
@@ -2255,8 +2346,31 @@
       box.addEventListener("mousedown", onUser, { passive: true });
     }
     function step(i) {
-      if (touched || !chip.parentNode) { off(); return; }
-      if (centerChipNow(box, chip)) { off(); return; }
+      if (touched) { off(); return; }
+      /* 关键：不能因为 chip.parentNode 为空就放弃 —— 站名条随时可能被重画
+         （点车号时会触发 renderBusTimes/renderLineStations），旧 chip 被换掉后
+         parentNode 就是 null，以前这里直接 return，于是「点了没反应/时好时坏」。
+         现在按 data-order 重新找同序号的芯片再居中。 */
+      var useChip = chip;
+      if (!useChip.parentNode) {
+        var want = chip.getAttribute ? chip.getAttribute("data-order") : null;
+        var found = null;
+        if (want !== null && box.children) {
+          for (var q = 0; q < box.children.length; q++) {
+            var cand = box.children[q];
+            if (cand && cand.getAttribute &&
+                String(cand.getAttribute("data-order")) === String(want)) { found = cand; break; }
+          }
+        }
+        if (!found) {
+          /* 还没重画好，继续等下一轮 */
+          if (i + 1 >= delays.length) { off(); return; }
+          setTimeout(function () { step(i + 1); }, delays[i + 1] - delays[i]);
+          return;
+        }
+        useChip = found;
+      }
+      if (centerChipNow(box, useChip)) { off(); return; }
       if (i + 1 >= delays.length) { off(); return; }
       setTimeout(function () { step(i + 1); }, delays[i + 1] - delays[i]);
     }
@@ -2283,18 +2397,30 @@
   function scrollLchipsToBus(bus) {
     var box = $("lchips");
     if (!box || !bus || !box.children) return false;
-    var order = Number(bus.order);
-    if (!isFinite(order)) return false;
-    var want = [order, order + 1];
+    /* 目标芯片必须和 🚌 的实际位置一致：直接问 busChipPlacement，
+       不要自己按 order / order+1 猜 —— 🚌 现在贴的站由 GPS 决定，
+       和 bus.order 常常不是同一个，猜就会滚到空站上（用户反馈的「不联动」）。
+       贴站时目标是那一站；在站间时 🚌 画在「下一站」芯片上。 */
+    var place = busChipPlacement(bus);
+    var targetOrder = place.atOrder !== null ? place.atOrder
+      : (place.between ? place.between.to : null);
+    if (targetOrder === null) return false;
     var chip = null;
-    for (var w = 0; w < want.length && !chip; w++) {
-      for (var i = 0; i < box.children.length; i++) {
-        var el = box.children[i];
-        if (!el || !el.getAttribute) continue;
-        if (Number(el.getAttribute("data-order")) !== want[w]) continue;
-        var cls = String(el.className || "");
-        /* 只认真的挂着 🚌 的那块，避免车已驶离时滚到空站上 */
-        if (cls.indexOf("hasbus") >= 0) { chip = el; break; }
+    for (var i = 0; i < box.children.length; i++) {
+      var el = box.children[i];
+      if (!el || !el.getAttribute) continue;
+      if (Number(el.getAttribute("data-order")) !== Number(targetOrder)) continue;
+      var cls = String(el.className || "");
+      /* 只认真的挂着 🚌 的那块，避免车已驶离时滚到空站上 */
+      if (cls.indexOf("hasbus") >= 0) { chip = el; break; }
+    }
+    /* 万一那一格还没画上 🚌（渲染时序），也接受「就是这一站」的位置，
+       否则点了车号完全没反应，比滚得略偏更糟。 */
+    if (!chip) {
+      for (var j = 0; j < box.children.length; j++) {
+        var el2 = box.children[j];
+        if (el2 && el2.getAttribute &&
+            Number(el2.getAttribute("data-order")) === Number(targetOrder)) { chip = el2; break; }
       }
     }
     if (!chip) return false;
@@ -2314,7 +2440,9 @@
     if (rect && boxRect) {
       /* 已经在可视范围内就别滚 */
       if (rect.left >= boxRect.left && rect.right <= boxRect.right) return;
-      var target = box.scrollLeft + (rect.left - boxRect.left) - (boxRect.width - rect.width) / 2;
+      var cbeat = chipBeatX(active);
+      var canchor = cbeat !== null ? cbeat : rect.width / 2;
+      var target = box.scrollLeft + (rect.left - boxRect.left) + canchor - boxRect.width / 2;
       if (target < 0) target = 0;
       try {
         if (typeof box.scrollTo === "function") box.scrollTo({ left: target, behavior: "smooth" });
@@ -2409,7 +2537,7 @@
        换 key 让老缓存自动失效，否则用户升级后仍然看到旧结果。 */
     /* 缓存必须带城市：同一个「2路」在成都和德阳是完全不同的线路。
        切城市时虽然会 clearCityCaches，但带上 cityId 才不会在清理漏掉时串城市。 */
-    var cacheKey = "cdbus.lines4." + cityId() + "." + key;
+    var cacheKey = "cdbus.lines5." + cityId() + "." + key;   /* v5：中文多轮补全后换 key，旧缓存作废 */
     var hit = cacheGet(cacheKey);
     var pool;
 
@@ -2425,6 +2553,14 @@
              搜「36」时接口不会返回，必须显式带前缀才查得到）
          只有纯数字（1~3 位）才展开，避免「K1」「T36」这类前缀线路号炸出无数请求。 */
       var queries = [key];
+      /* 中文关键词同样会被服务端截断：搜「夜间」只回 5 条
+         （772A 夜间 + 夜间1~4），而实际有 夜间1~10、夜间定制、机场夜间专线。
+         这里把关键词后面接 0~9 再各查一次，再补几个常见后缀。 */
+      var cjkExpand = !/^\d{1,3}$/.test(key) && /[\u4e00-\u9fff]/.test(key);
+      if (cjkExpand) {
+        for (var ce = 0; ce <= 9; ce++) queries.push(key + ce);
+        ["定制", "专线", "快线", "区间", "支线"].forEach(function (suf) { queries.push(key + suf); });
+      }
       if (/^\d{1,3}$/.test(key)) {
         for (var i = 0; i <= 9; i++) queries.push(key + i);
         /* 尾缀只在短号时展开：3 位数字再拼尾缀意义不大，且请求数会翻倍 */
@@ -2474,6 +2610,20 @@
         lists = await Promise.all(queries.map(function (q) {
           return rpc("lines", { key: q }).catch(function () { return []; });
         }));
+        /* 某一支返回「满 8 条」说明被截断了，再往后补一位数字钻一层
+           （夜间1 → 夜间10~19）。最多补 30 次，避免关键词太泛时打太多请求。 */
+        var drill = [];
+        lists.forEach(function (list, idx) {
+          if ((list || []).length >= 8 && String(queries[idx]).length <= 4) {
+            for (var dz = 0; dz <= 9 && drill.length < 30; dz++) drill.push(queries[idx] + dz);
+          }
+        });
+        if (drill.length) {
+          var deep = await Promise.all(drill.map(function (q) {
+            return rpc("lines", { key: q }).catch(function () { return []; });
+          }));
+          lists = lists.concat(deep);
+        }
       }
 
       var seen = {};
@@ -3131,7 +3281,9 @@
       if (el) el.classList.toggle("hidden", v !== name);
     });
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
-    // 详情页一份 30 秒刷新（到站表 + 车辆位置），其它页面停掉
+    /* 详情页刚从 display:none 变成可见：之前量不到宽度，这里补量圆点位置 */
+    if (name === "detail") scheduleTrackLayout();
+    // 详情页一份 15 秒刷新（到站数据 + 车辆位置），其它页面停掉
     if (name !== "detail") stopDetailAutoRefresh();
     if (name !== "detail") stopLineBusTimer();
     view.name = name;
@@ -3184,6 +3336,12 @@
     /* 首次说明弹窗只能点「知道了 / 稍后再说」关：返回键和点空白都不生效 */
     var gm = $("guideModal");
     if (gm && !/\bhidden\b/.test(gm.className)) return true;
+    /* 详情页里从「同站其它」等入口进了另一条线：返回键先回上一页详情，
+       而不是直接回首页。走 closeDetail 让它弹 detailHistory。 */
+    if (view.name === "detail" && typeof detailHistory !== "undefined" && detailHistory.length) {
+      closeDetail();
+      return true;
+    }
     /* 地图选择弹层开着时先关掉它 */
     if (navPickOpen) { closeNavPick(); return true; }
     /* 城市选择页是独立覆盖层，不在 viewStack 里：它开着时返回应该是关掉它、
@@ -3250,6 +3408,7 @@
        否则正看着后面几站时会被反复拽回去。 */
     renderLineStations({
       scroll: Boolean(opts && opts.scroll),
+      nearestFirst: Boolean(opts && opts.nearestFirst),
       busesOnly: Boolean(opts && opts.busesOnly)
     });
     renderLineNav();
@@ -3342,7 +3501,8 @@
 
     var btn = document.createElement("span");
     btn.className = "navbtn stationfav" + (isFav ? " on" : "");
-    btn.textContent = isFav ? "★ 已收藏站点" : "☆ 收藏站点";
+    btn.textContent = isFav ? "★已收藏" : "☆收藏";
+    btn.title = isFav ? "取消收藏这个站点" : "收藏这个站点";
     btn.onclick = function () {
       /* 记住「我是从哪条线的哪个方向收藏的」，收藏卡点进来才能回到这条线 */
       toggleStationFav({
@@ -3378,7 +3538,7 @@
       Number(alightDest.order) === Number(target.order) &&
       String(alightDest.name) === String(target.name));
     btn.className = "navbtn alightbtn" + (on ? " on" : "");
-    btn.textContent = on ? "🔔 已开提醒" : "🔔 下车提醒";
+    btn.textContent = on ? "🔔已开" : "🔔提醒";
     btn.title = on ? "点击关闭下车提醒" : "到「" + target.name + "」提醒我下车";
     btn.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -3395,7 +3555,7 @@
       String(watch.target.stationId) === String(target.stationId) &&
       Number(watch.target.order) === Number(target.order));
     btn.className = "navbtn stationwatch" + (on ? " on" : "");
-    btn.textContent = on ? "📌 已盯站" : "📌 盯站";
+    btn.textContent = on ? "📌已盯" : "📌盯站";
     btn.onclick = function () {
       if (on) {
         stopWatch();
@@ -3570,7 +3730,12 @@
         plate: String(b.plate || ""),
         order: Number(b.order),
         distanceMeters: Number(b.distanceMeters),
-        etaSeconds: b.etaSeconds === null || b.etaSeconds === undefined ? null : Number(b.etaSeconds)
+        etaSeconds: b.etaSeconds === null || b.etaSeconds === undefined ? null : Number(b.etaSeconds),
+        /* 车的真实 GPS 坐标：🚌 贴站判据（≤50 米才贴站头）必需。
+           以前没带出来，busChipPlacement 拿不到坐标就退回旧逻辑，
+           于是车离站 610 米时 🚌 也已经贴在站头上了。 */
+        lat: Number(b.lat),
+        lng: Number(b.lng)
       };
     }).filter(function (b) {
       if (!isFinite(b.order) || b.order <= 0) return false;
@@ -3585,32 +3750,28 @@
   async function refreshLineBuses() {
     if (!state.lineView) return;
     var lv = state.lineView;
-    try {
-      var buses = await loadLineBuses();
-      /* 期间可能已经切了线路/方向，旧结果丢掉 */
-      if (state.lineView !== lv) return;
-      lv.buses = buses;
-      lv.busesAt = Date.now();
-      /* 用新一批 order 判断「谁刚从上一站开到了下一站」，
-         决定这一轮哪些 🚌 要画在两站之间 */
-      updateBusBetween(buses);
-      renderLineBuses();
-      /* 只挪动站名条上的 🚌：不重建芯片，选中站与滚动位置都不动 */
-      renderLineStations({ busesOnly: true });
-    } catch (e) {
-      /* 静默失败，保留上一次的图标 */
-    }
+    /* 🚌 直接画 **matrix 的车辆数据**（view.buses），不再单独查终点站。
+       两个接口对同一辆车的 order 不一致（实测 P1041：matrix=34、查终点站=35），
+       以前 🚌 用后者、到站表用前者，永远对不上 —— 用户反复看到的
+       「已到站但 🚌 卡在上一站 / 🚌 乱跳」根源就在这。
+       现在三处（到站表 / 顶部 / 🚌）全部基于同一批 view.buses。 */
+    var buses = view.buses || [];
+    /* 没有在途车辆时**不要清空站名条**：站名条是整条线的站点表，
+       和「现在有没有车」无关。以前这里直接 innerHTML=""，
+       夜里没车进详情页就只剩标题，得切一次方向才重新画出来（用户截图）。
+       现在只把 🚌 摘掉、到站时间留空。 */
+    lv.buses = buses;
+    lv.busesAt = Date.now();
+    updateBusBetween(buses);
+    renderLineBuses();
+    /* 只挪动站名条上的 🚌：不重建芯片，选中站与滚动位置都不动 */
+    renderLineStations({ busesOnly: true });
   }
 
-  function startLineBusTimer() {
-    stopLineBusTimer();
-    lineBusTimer = setInterval(function () {
-      if (document.hidden) return;
-      if (view.name !== "detail") return;
-      if (state.busy) return;
-      refreshLineBuses();
-    }, 30000);
-  }
+  /* 🚌 已改用 matrix 的 view.buses（和到站表同源），30 秒刷新统一由
+     startDetailAutoRefresh 驱动（它拉完 matrix 会自己更新 🚌）。
+     这里保留空实现，避免别处调用报错；不再单独起一个定时器重复拉数据。 */
+  function startLineBusTimer() { stopLineBusTimer(); }
 
   /**
    * 这一方向的最后一辆车是不是「末班车」。
@@ -3665,8 +3826,44 @@
       return;
     }
     if (!lv || !lv.buses || !lv.buses.length) {
-      box.classList.add("hidden");
+      /* 没有在途车辆时不要直接留空：这里要告诉用户为什么空。
+         末班已过 → 「不在运营时段（首班 … · 末班 …）」；
+         首班还没到 → 「首班 … 还没发车」；其余时段 → 暂无在途车辆。 */
+      box.classList.remove("hidden");
       box.innerHTML = "";
+      if (!lv) { box.classList.add("hidden"); return; }
+      var tip = document.createElement("span");
+      tip.className = "lvb-empty";
+      var nowMin = (function () {
+        var d = new Date();
+        return d.getHours() * 60 + d.getMinutes();
+      })();
+      var firstMin = minutesOf(lv.firstTime);
+      if (pastLastTime(lv.firstTime, lv.lastTime)) {
+        tip.textContent = endedText(lv.firstTime, lv.lastTime);
+        tip.className = "lvb-empty ended";
+      } else if (isFinite(firstMin) && nowMin < firstMin) {
+        tip.textContent = "首班 " + lv.firstTime + " 还没发车";
+      } else {
+        tip.textContent = "本时段暂无在途车辆";
+      }
+      box.appendChild(tip);
+      return;
+    }
+    /* 末班车已经开过「所选站」：虽然它还在往终点跑（所以列表里还有车），
+       但对在那一站等车的人来说已经是「不在运营时段」了。 */
+    var selOrder = Number(state.station && state.station.order !== undefined
+      ? state.station.order : view.fromOrder);
+    var allPassed = isFinite(selOrder) && lv.buses.every(function (b) {
+      return Number(b.order) > selOrder;
+    });
+    if (allPassed && pastLastTime(lv.firstTime, lv.lastTime)) {
+      box.classList.remove("hidden");
+      box.innerHTML = "";
+      var tipEnded = document.createElement("span");
+      tipEnded.className = "lvb-empty ended";
+      tipEnded.textContent = endedText(lv.firstTime, lv.lastTime);
+      box.appendChild(tipEnded);
       return;
     }
     box.classList.remove("hidden");
@@ -3683,12 +3880,70 @@
       label.appendChild(tail);
     }
     box.appendChild(label);
+    /* 和车来了一样的「X 分钟 · XXX 米」：当前站下一辆车的预测。
+       车来了顶部那行就是这个意思（它会一直显示车到站的倒计时），
+       本 APP 以前只有「N 辆在途」，看不出下一辆还有多久。 */
+    var nextInfo = nextArrivalText();
+    if (nextInfo) {
+      var nx = document.createElement("span");
+      nx.className = "lvb-next";
+      nx.textContent = nextInfo;
+      box.appendChild(nx);
+    }
     var upd = document.createElement("span");
     upd.className = "lvb-upd";
     upd.textContent = lv.busesAt
       ? new Date(lv.busesAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 更新"
       : "";
     box.appendChild(upd);
+  }
+
+  /**
+   * 「当前站下一辆车还有多久/多远」，格式跟车来了顶部一致：`1 分钟 · 415 米`。
+   * 数据来自 matrix 的逐站预测（view.buses[].times[]）：
+   * 找当前站（state.station.order）这一站、ETA 最小的那辆车。
+   * 没有预测就返回空串（不显示这一截）。
+   */
+  function nextArrivalText() {
+    /* 顶部提示必须和到站表**同一辆车**（当前选中车），
+       以前扫所有车取最小 ETA，出现「顶部说 15 分钟、点开站却显示 310 米」
+       这种两辆车数据打架的情况。 */
+    var st = state.station;
+    if (!st || st.order === undefined || st.order === null) return "";
+    var wantOrder = Number(st.order);
+    var list = view.buses || (view.data && view.data.buses) || [];
+    var bus = list[view.index] || list[0];
+    if (!bus) return "";
+    var times = bus.times || [];
+    var eta = -1, dist = -1;
+    for (var k = 0; k < times.length; k++) {
+      if (Number(times[k].order) !== wantOrder) continue;
+      var t = times[k];
+      eta = (t.etaSeconds === null || t.etaSeconds === undefined) ? -1 : Number(t.etaSeconds);
+      dist = (t.distanceMeters === null || t.distanceMeters === undefined) ? -1 : Number(t.distanceMeters);
+      break;
+    }
+    /* 这一站已经「到过」了（车已进站，到站表那边显示「已到站」）：
+       顶部就不要再显示「还有 XXX 米」—— 用户看到的是上面 130 米、
+       下面写着「已到站」，自相矛盾。
+       和到站表用同一个 hasEverArrived 判定，两处始终一致。 */
+    if (hasEverArrived(bus, wantOrder)) return "";
+    /* 选中车这一站没给数据：只有当这辆车**还没开过这一站**时，
+       才用 GPS 距离兜底（显示「还有 XXX 米」）。
+       如果这一站在车后面（车已开过去了），就不要拿 GPS 算「过站多少米」
+       ——用户点车辆前面的站点时，顶部不该出现这种数字。 */
+    if (eta < 0 && dist < 0) {
+      var judge = busPassJudge(bus);
+      if (!judge.isPassed(wantOrder)) {
+        var gd = busDistToOrder(bus, wantOrder);
+        if (gd !== null && gd >= 0) dist = gd;
+      }
+    }
+    if (eta <= 0 && dist < 0) return "";
+    var out = "";
+    if (eta > 0) out = fmtEta(eta);
+    if (dist >= 0) out += (out ? " · " : "") + fmtDistance(dist);
+    return out;
   }
 
   /* 某站上有几辆车、是否有车还没到站（给 renderLineStations 用）。
@@ -3719,21 +3974,28 @@
    */
   function isBusStationPassed(bus, order) {
     var o = Number(order);
-    /* ① 逐站 passed：在 matrix 的车辆里按 busId 找这一站的时间片 */
-    var busKey = String(bus.busId || bus.plate || "");
-    var list = (view.data && view.data.buses) || [];
-    for (var i = 0; i < list.length; i++) {
-      var mb = list[i];
-      if (String(mb.busId || mb.plate || "") !== busKey) continue;
-      var times = mb.times || [];
-      for (var k = 0; k < times.length; k++) {
-        if (Number(times[k].order) !== o) continue;
-        if (times[k].passed) return true;
-        break;
-      }
+    /* 完全按数据源的口径判「这一站过了没」：
+       1) 这一站还有正 ETA / 正距离 → 车一定会到，没到过；
+       2) 否则看源站给的 passed 标记（车来了/掌上公交/月城公交都带）；
+       3) 车就停在本站且「已到站」挂太久 → 当它已驶离。
+       不再用 GPS 反推（会和源站 App 显示不一致）。 */
+    var times0 = (bus && bus.times) || [];
+    for (var ti = 0; ti < times0.length; ti++) {
+      if (Number(times0[ti].order) !== o) continue;
+      var tt = times0[ti];
+      var hasPred = (tt.etaSeconds !== null && tt.etaSeconds !== undefined &&
+                     Number.isFinite(Number(tt.etaSeconds)) && Number(tt.etaSeconds) > 0) ||
+                    (tt.distanceMeters !== null && tt.distanceMeters !== undefined &&
+                     Number.isFinite(Number(tt.distanceMeters)) && Number(tt.distanceMeters) > 0);
+      if (hasPred) return false;          /* 有预测 → 还没过 */
+      if (tt.passed) return true;         /* 源站说过了 */
       break;
     }
-    /* ② 到站表里「已到站」挂太久了（车其实早就走了），也按已过处理 */
+    /* 没有这一站的切片数据：用「到这一站的距离」判断到底进站没有。
+       注意 bus.order 是「正在开往的站」，它自己不一定是已过；只有在
+       这一站真的到了（距离≈0）且停留超时，才算驶离。 */
+    var toHere = busDistToOrder(bus, o);
+    if (toHere !== null && toHere > ARRIVE_ON_STATION_M) return false;
     if (o === Number(bus.order) && arrivedExpired(bus, o)) return true;
     return false;
   }
@@ -3743,23 +4005,170 @@
     var nowBetween = {};
     for (var i = 0; i < (buses || []).length; i++) {
       var b = buses[i];
-      var order = Number(b.order);
-      if (!isFinite(order) || order <= 0) continue;
       var key = String(b.busId || b.plate || "?");
-      /* 该站已过 → 画在这一站与下一站之间。
-         已经是最后一站（没有下一站）时留在原地，否则 🚌 会消失。 */
-      if (isBusStationPassed(b, order)) {
-        var lvNow = state.lineView;
-        var hasNext = false;
-        var sts = (lvNow && lvNow.stations) || [];
-        for (var si = 0; si < sts.length; si++) {
-          if (Number(sts[si].order) === order + 1) { hasNext = true; break; }
-        }
-        if (hasNext) nowBetween[key] = { from: order, to: order + 1 };
-      }
+      /* 统一交给 busChipPlacement：离站 >50 米就画在两站之间，
+         ≤50 米才贴到站头上（用户要求）。 */
+      var place = busChipPlacement(b);
+      if (place.between) nowBetween[key] = place.between;
     }
     busBetween = nowBetween;
   }
+
+  /**
+   * 车当前该贴在哪一站头上。
+   * 用户要求：**只有离站 ≤50 米**（真的到站了）才把 🚌 贴到那一站；
+   * 还在路上就画在「上一站 → 这一站」之间，不要提前跑到站头上。
+   * @returns {{atOrder:number|null, between:{from:number,to:number}|null}}
+   */
+  /* ============================================================
+     统一的「车到站」判据 —— 顶部提示 / 到站表 / 🚌 三处共用这一套，
+     彻底消除三套逻辑互相打架（用户反复反馈的「已过乱标 / 🚌 乱跳 /
+     点击站显示另一辆车距离」都源于此）。
+
+     核心事实：车来了的 order 是「车正在开往的下一站」，不是车真实所在的站；
+     堵车时车还在一站前几百米，order 却已经记成那一站了。
+     所以唯一可靠的是**车的 GPS 坐标到每个站的真实距离**。
+     ============================================================ */
+
+  /** 车的 GPS 坐标（没有有效坐标返回 null）——所有判据的统一入口 */
+  function busGps(bus) {
+    var lat = Number(bus && bus.lat), lng = Number(bus && bus.lng);
+    if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) return null;
+    return { lat: lat, lng: lng };
+  }
+
+  /**
+   * 车到某个站的真实距离（米），没有 GPS 返回 null。
+   * @param bus     车对象（含 lat/lng）
+   * @param order   站序
+   */
+  function busDistToOrder(bus, order) {
+    var g = busGps(bus);
+    if (!g) return null;
+    var sts = (state.lineView && state.lineView.stations)
+      || (view.data && view.data.stations) || [];
+    for (var i = 0; i < sts.length; i++) {
+      if (Number(sts[i].order) !== Number(order)) continue;
+      var sLat = Number(sts[i].lat), sLng = Number(sts[i].lng);
+      if (!isFinite(sLat) || !isFinite(sLng) || (sLat === 0 && sLng === 0)) return null;
+      return geoDistanceMeters(g.lat, g.lng, sLat, sLng);
+    }
+    return null;
+  }
+
+  /**
+   * 车「开过了哪些站」——统一判据（有 GPS 时按真实距离，没有才退回 order）。
+   * 车正在开往的那一站（最近的站）**不算已过**，它之前的才算。
+   * @returns {{realOrder:number|null, isPassed:function(number):boolean}}
+   */
+  function busPassJudge(bus) {
+    var g = busGps(bus);
+    var sts = (state.lineView && state.lineView.stations)
+      || (view.data && view.data.stations) || [];
+    var realOrder = null;
+    if (g && sts.length) {
+      var bestD = Infinity;
+      for (var i = 0; i < sts.length; i++) {
+        var sLat = Number(sts[i].lat), sLng = Number(sts[i].lng);
+        if (!isFinite(sLat) || !isFinite(sLng) || (sLat === 0 && sLng === 0)) continue;
+        var d = geoDistanceMeters(g.lat, g.lng, sLat, sLng);
+        if (d < bestD) { bestD = d; realOrder = Number(sts[i].order); }
+      }
+    }
+    var fallbackOrder = Number(bus && bus.order);
+    return {
+      realOrder: realOrder,
+      isPassed: function (order) {
+        /* 源站自己给的 order 是「车正在开往/所在的站」，它后面的站一定是过了。
+           **先按源站 order 判**：GPS 常常滞后，车已经开到 37 站了，
+           GPS 最近点还挂在 36 站，只按 realOrder 判会让 36 站一直不过站，
+           配合下面「到过就永久记住」的逻辑，那一格就永远显示「已到站」（用户截图）。
+           源站 order 也不能用就退回 GPS，再不行不算过站。 */
+        if (isFinite(fallbackOrder) && Number(order) < fallbackOrder) return true;
+        if (realOrder !== null) return Number(order) < realOrder;   /* 正在开往的站未过 */
+        return false;
+      }
+    };
+  }
+  window.cdBusPassJudge = busPassJudge;
+
+  /**
+   * 🚌 该画在哪一格 —— **完全按数据源给的 order**（车来了 / 掌上公交 / 月城公交）。
+   *
+   * 三个数据源都在 order 里给出了「车当前在第几站」，这是源站自己的口径，
+   * 和它们 App 上显示的完全一致。之前用 GPS 反推「最近的那一站」，站点间距
+   * 几百米、坐标精度有限，反而算出和源站不同的站，🚌 就和它们对不上。
+   *
+   * 规则极简：
+   *   - 车就在 order 那一站 → 🚌 贴那一站头上
+   *   - 数据源认为它已经过了那一站 → 画在 order 与 order+1 之间
+   */
+  /* 每辆车的贴站状态：{ order, hits } —— 记录「当前目标站」和连续贴近次数。
+     hits 用来做防抖：GPS 单次抖动不能让它一下子跳到站头上。 */
+  var busStopState = {};
+
+  function busChipPlacement(bus) {
+    var order = Number(bus && bus.order);
+    if (!isFinite(order) || order <= 0) return { atOrder: null, between: null };
+
+    /* 语义：order 是「车正在开往的那一站」，不是「已经在的那一站」。
+       实测 P7298：order=30、dist=160 → 车还在 29 站前 160 米，正开往 30 站。
+       这时 🚌 应画在 29→30 之间，不能贴到 30 站头上。
+
+       贴站判定用三重防抖（对标车载报站器的做法）：
+         ① 到目标站 ≤50 米 —— 和「已到站」用同一阈值；
+         ② 连续 2 次刷新都满足才贴 —— 单次 GPS 抖动不算进站；
+         ③ 已在站上时，要 >80 米才移开 —— 避免在站牌附近反复闪。
+       没有距离数据时退回「源站 distanceToWaitStn」，再没有就保守算已到。 */
+    var key = String(bus.busId || bus.plate || "?");
+    var toTarget = busDistToOrder(bus, order);
+    var hasDist = true;
+    if (toTarget === null) {
+      var d = Number(bus.distanceMeters);
+      if (isFinite(d) && d >= 0) toTarget = d;
+      else { toTarget = null; hasDist = false; }
+    }
+
+    var st = busStopState[key];
+    /* 目标站变了（数据源说车开往下一站了）→ 计数清零重新确认 */
+    if (!st || Number(st.order) !== order) {
+      st = { order: order, hits: 0, onStop: false };
+      busStopState[key] = st;
+    }
+
+    if (!hasDist) {
+      /* 完全没距离信息：保守认为已经在目标站（避免把车画丢） */
+      st.onStop = true;
+      st.hits = 2;
+      return { atOrder: order, between: null };
+    }
+
+    if (st.onStop) {
+      /* 已经在站上：要明显驶离（>80 米）才移开，防止站牌附近反复闪 */
+      if (toTarget > ARRIVE_ON_STATION_M * 1.6) {
+        st.onStop = false;
+        st.hits = 0;
+      } else {
+        return { atOrder: order, between: null };
+      }
+    }
+
+    if (toTarget <= ARRIVE_ON_STATION_M) {
+      st.hits++;
+      if (st.hits >= 2) {          /* 连续两次都贴近 → 认定进站 */
+        st.onStop = true;
+        return { atOrder: order, between: null };
+      }
+      /* 第一次贴近：还画在两站之间，等下一次确认 */
+    } else {
+      st.hits = 0;
+    }
+    return { atOrder: null, between: { from: order - 1, to: order } };
+  }
+  /* 换线路时清状态 */
+  function resetBusStopState() { busStopState = {}; }
+  window.cdBusResetBusStopState = resetBusStopState;
+  window.cdBusChipPlacement = busChipPlacement;
 
   function busInfoAt(order) {
     var lv = state.lineView;
@@ -3861,18 +4270,16 @@
     }
     if (!known) return false;
 
-    /* 与完整渲染用同一套归集逻辑 */
+    /* 与完整渲染用同一套归集逻辑：统一走 busChipPlacement（≤50 米才贴站） */
     var busesAtStop = {};
     var busesBetween = {};
     for (var bi = 0; bi < (lv.buses || []).length; bi++) {
       var bb = lv.buses[bi];
-      var bkey = String(bb.busId || bb.plate || "?");
-      var bOrder = Number(bb.order);
-      /* 该站已过 → 画在「这一站与下一站」之间：挂到下一站芯片的左侧间隙 */
-      if (busBetween[bkey]) {
-        (busesBetween[bOrder + 1] = busesBetween[bOrder + 1] || []).push(bb);
-      } else {
-        (busesAtStop[bOrder] = busesAtStop[bOrder] || []).push(bb);
+      var place = busChipPlacement(bb);
+      if (place.atOrder !== null) {
+        (busesAtStop[place.atOrder] = busesAtStop[place.atOrder] || []).push(bb);
+      } else if (place.between) {
+        (busesBetween[place.between.to] = busesBetween[place.between.to] || []).push(bb);
       }
     }
 
@@ -3889,13 +4296,27 @@
       dropBusMark(chip);
       chip.classList.remove("hasbus", "hasbus-between", "moving");
 
+      /* 同步这一站的到站文案（和到站表同一套判定）。
+         **必须放在「这一站没车就 continue」之前**：换车之后每一站的时间都
+         换成新选那辆车的预测，跟这一站有没有 🚌 无关；以前放在后面，
+         结果只有带车标的站会更新，其余站一直显示上一辆车的时间。
+         注意时间列在 .cbody 里面，不能只翻 chip.children。 */
+      var whenNode = whenOf(chip);
+      if (whenNode) {
+        var stForChip = null;
+        var allSts = (lv.stations || []);
+        for (var sj = 0; sj < allSts.length; sj++) {
+          if (Number(allSts[sj].order) === ord) { stForChip = allSts[sj]; break; }
+        }
+        if (stForChip) fillWhenNode(whenNode, chipWhenText(stForChip));
+      }
+
       if (!here.length && !between.length) continue;
       if (here.length) {
         chip.classList.add("hasbus");
         if (busHere.moving) chip.classList.add("moving");
       }
       if (between.length) chip.classList.add("hasbus-between");
-
       var bm = document.createElement("i");
       bm.className = "busmark";
       var total = here.length + between.length;
@@ -3910,13 +4331,281 @@
     return true;
   }
 
+  /**
+   * 站名条上某站的到站文案 —— 和下方到站表用同一套判定，只是搬到这里显示。
+   * 优先级：已过 > 已到站 > 米数（≤500m）> 分钟 > 「—」
+   */
+  /**
+   * 把到站文案拆成若干「不可拆」的片段，供竖排显示用。
+   *
+   * 竖排（writing-mode: vertical-rl）会把每个字符单独转正排列，
+   * 「16:10」会变成 1/6/:/1/0 竖着五格，很难读。
+   * 这里把 **连续数字（含单位）** 各自成段，渲染时给每段套一个
+   * horizontal-tb 的小盒子 —— 多位数就整体横排、再整体换到下一行。
+   */
+  function chipWhenSegments(text) {
+    var out = [];
+    var str = String(text || "");
+    /* 没有数字的短文案（「已到站」这种）：**逐字竖排**，一个字一排。 */
+    if (!/[0-9]/.test(str)) {
+      for (var ci = 0; ci < str.length; ci++) {
+        var cc = str.charAt(ci);
+        if (/\s/.test(cc)) continue;
+        out.push(cc);
+      }
+      return out;
+    }
+    var buf = "";
+    function flush() { if (buf) { out.push(buf); buf = ""; } }
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (/\s/.test(ch)) { flush(); continue; }
+      /* 冒号/点/横杠这类分隔符**单独成段**（「17:30」的「:」自己一排） */
+      if (/[:：.．\-]/.test(ch)) { flush(); out.push(ch); continue; }
+      var isDigit = /[0-9]/.test(ch);
+      if (buf) {
+        var bufEndsWithDigit = /[0-9]$/.test(buf);
+        if (isDigit && !bufEndsWithDigit) { flush(); }
+      }
+      buf += ch;
+    }
+    flush();
+    return out;
+  }
+  window.cdBusChipWhenSegments = chipWhenSegments;
+
+  function chipWhenText(station) {
+    var lv = state.lineView;
+    if (!lv) return "";
+    var bus = (view.buses || [])[view.index] || (lv.buses || [])[0];
+    if (!bus) return "";
+    var t = null;
+    var times = bus.times || [];
+    for (var i = 0; i < times.length; i++) {
+      if (Number(times[i].order) === Number(station.order)) { t = times[i]; break; }
+    }
+    /* 已过：源站说过了，且这一站没有真实预测 */
+    var hasPred = false;
+    if (t) {
+      if (t.etaSeconds !== null && t.etaSeconds !== undefined && Number(t.etaSeconds) > 0) hasPred = true;
+      if (t.distanceMeters !== null && t.distanceMeters !== undefined && Number(t.distanceMeters) > 0) hasPred = true;
+    }
+    var passJudge = busPassJudge(bus);
+    var passed = (t ? t.passed : false) && !hasPred;
+    if (!passed && !hasPred) passed = passJudge.isPassed(station.order);
+    /* 已过的站不在站名条上写「已过」（文字和圆点本来就会变淡，
+       详细状态看下方到站表）。 */
+    if (passed) return "";
+    var everHere = hasEverArrived(bus, station.order);
+    var arrivedSlice = t || { etaSeconds: null, stationsAway: 1, distanceMeters: -1 };
+    if (!everHere && isReallyArrived(arrivedSlice, station.order)) return "已到站";
+    if (everHere) return "已到站";
+    var dist = (t && t.distanceMeters !== null && t.distanceMeters !== undefined &&
+      Number(t.distanceMeters) >= 0) ? Number(t.distanceMeters) : null;
+    /* 预计到达时刻：源站给了 arrivalAt 就直接用；只给了 ETA 就用「现在 + ETA」算。 */
+    var clock = "";
+    if (t) {
+      var at = Number(t.arrivalAt);
+      if (isFinite(at) && at > 0) clock = fmtClock(at);
+      else if (t.etaSeconds > 0) clock = fmtClock(Date.now() + Number(t.etaSeconds) * 1000);
+    }
+    var main = "";
+    if (dist !== null && dist <= 500) main = fmtDistance(dist);
+    else if (t && t.etaSeconds > 0) main = fmtEta(t.etaSeconds);
+    /* 没有预测（已过站、或这条线还没给这站数据）就留空：
+       以前这里填一个「—」，站名条那一列孤零零一个短横线，
+       看着跟分隔符一样，容易误读。 */
+    if (!main) return clock || "";
+    /* 秒数与钟点之间用一条短横线分隔（原来是「·」圆点，用户要求换掉） */
+    return clock ? (main + " — " + clock) : main;
+  }
+
+  /* ------------------------------------------------------ 站名条节拍线对齐
+     每个站名芯片里是「左列(序号+站名) + 右列(时间)」并排。圆点、连线、🚌
+     以前一律按芯片正中(50%)画，一旦这一站有时间信息，芯片正中就落在两列
+     之间 —— 圆点看起来没对准站名（用户截图）。
+     这里把每站「站名列」的中心量出来写进 --beat-x，连线长度按相邻两个圆点
+     实算(--beat-len)，车在两站之间时按两个圆点的中点定位(--bus-x)。
+     纯测量：不改 DOM、不改列结构，字号/转屏/文案变化后重新调一次即可。 */
+
+  /** 芯片里站名列（.cbody > .clead）的中心相对芯片的 x；量不到返回 null。 */
+  function chipLeadCenter(chip) {
+    var kids = chip && chip.children ? chip.children : null;
+    if (!kids) return null;
+    for (var i = 0; i < kids.length; i++) {
+      var body = kids[i];
+      if (!body || !body.children) continue;
+      if (String(body.className || "").indexOf("cbody") < 0) continue;
+      for (var j = 0; j < body.children.length; j++) {
+        var lead = body.children[j];
+        if (!lead || String(lead.className || "").indexOf("clead") < 0) continue;
+        var w = lead.offsetWidth || 0;
+        if (!w) return null;                 // 页面还藏着，没布局
+        var x = 0, node = lead;
+        while (node && node !== chip) { x += node.offsetLeft || 0; node = node.offsetParent; }
+        if (node !== chip) return null;      // 定位链断了，别瞎算
+        return x + w / 2;
+      }
+    }
+    return null;
+  }
+
+  /** 站名条的两个圆点间距（= CSS 的 gap / --beat-gap）。 */
+  function chipsGap(box) {
+    var g = NaN;
+    try {
+      var cs = window.getComputedStyle ? window.getComputedStyle(box) : null;
+      if (cs) {
+        if (cs.columnGap) g = parseFloat(cs.columnGap);
+        if (!isFinite(g) && cs.gap) g = parseFloat(cs.gap);
+        if (!isFinite(g) && cs.getPropertyValue) g = parseFloat(cs.getPropertyValue("--beat-gap"));
+      }
+    } catch (e) {}
+    if (!isFinite(g) || g < 0) g = 0;
+    return g;
+  }
+
+  /** 量一遍整条站名条，把圆点/连线/站间车标的位置写进每个芯片。 */
+  function layoutLchipsTrack() {
+    var box = $("lchips");
+    if (!box || !box.children || !box.clientWidth) return false;   // 还没显示，下一轮再量
+    var chips = [], i, el;
+    for (i = 0; i < box.children.length; i++) {
+      el = box.children[i];
+      if (el && String(el.className || "").indexOf("chip") >= 0) chips.push(el);
+    }
+    if (!chips.length) return false;
+    var gap = chipsGap(box);
+    var xs = [], bws = [];
+    for (i = 0; i < chips.length; i++) {
+      /* 圆点对准「站名列」的中心（不是芯片正中：右边还有时间列） */
+      var x = chipLeadCenter(chips[i]);
+      if (x === null || !isFinite(x)) x = (chips[i].clientWidth || 0) / 2;
+      xs.push(x);
+      /* 左右边框合计（芯片是 1px 透明边框）：计算连线长度时要把它算进去，
+         否则两段连线之间会留 2px 小豁口。 */
+      bws.push(Math.max(0, (chips[i].offsetWidth || 0) - (chips[i].clientWidth || 0)));
+      try { chips[i].style.setProperty("--beat-x", x.toFixed(1) + "px"); } catch (e) {}
+    }
+    for (i = 0; i < chips.length; i++) {
+      var chip = chips[i];
+      if (i + 1 < chips.length) {
+        /* 圆点到下一站圆点：本站剩下一半 + 本站右边框 + 站间距
+           + 下一站左边框 + 下一站的圆点位置 */
+        var len = ((chip.clientWidth || 0) - xs[i]) + bws[i] / 2 + gap + bws[i + 1] / 2 + xs[i + 1];
+        if (len < 0) len = 0;
+        try { chip.style.setProperty("--beat-len", len.toFixed(1) + "px"); } catch (e) {}
+      }
+      if (i > 0 && String(chip.className || "").indexOf("hasbus-between") >= 0) {
+        /* 上一站圆点在本芯片坐标系里的位置：
+           -上一站右边框 - 站间距 - 本站左边框 - 上一站宽 + 它的圆点 x */
+        var prevDot = xs[i - 1] - (bws[i - 1] / 2 + gap + bws[i] / 2 + (chips[i - 1].clientWidth || 0));
+        try {
+          chip.style.setProperty("--bus-x", ((prevDot + xs[i]) / 2).toFixed(1) + "px");
+        } catch (e) {}
+      }
+    }
+    fitStripHeight(box);
+    return true;
+  }
+
+  /* 站名条随时可能重建（刷新/换方向/切字号），量不到就先等一帧再补，最多 6 次；
+     新请求会顶掉还在等的旧请求，避免几次刷新叠一堆定时器。 */
+  var trackLayoutSeq = 0;
+  function scheduleTrackLayout() {
+    var my = ++trackLayoutSeq;
+    var delays = [0, 16, 60, 160, 360, 700];
+    function step(i) {
+      if (my !== trackLayoutSeq) return;
+      if (layoutLchipsTrack()) return;
+      if (i + 1 >= delays.length) return;
+      setTimeout(function () { step(i + 1); }, delays[i + 1]);
+    }
+    setTimeout(function () { step(0); }, 0);
+  }
+  window.cdBusLayoutTrack = layoutLchipsTrack;      // 测试钩子
+
+  /* 站名条高度自适应：竖排站名有多长，那一格就有多高（12 个字约 200px）。
+     按「最高的一站」给高度，同时保证下面的内容还剩至少 120px；
+     屏幕实在放不下时（超大字号 + 超长站名）才退回裁剪。 */
+  function fitStripHeight(box) {
+    if (!box || !box.children) return;
+    /* 先放开上限再量「自然高度」：芯片是 stretch 拉伸的，容器被封顶之后
+       每一格都会被拉到旧高度，直接量会把上一次的高度当成这一次的需求。 */
+    var prevMax = box.style.maxHeight;
+    box.style.maxHeight = "none";
+    var need = 0;
+    for (var i = 0; i < box.children.length; i++) {
+      var c = box.children[i];
+      if (!c) continue;
+      var h = c.scrollHeight || c.offsetHeight || 0;   /* scrollHeight 含溢出的站名 */
+      if (h > need) need = h;
+    }
+    if (!need) { box.style.maxHeight = prevMax || ""; return; }
+    need += 8;                                  /* 上下各留 4px，圆点/字不贴边 */
+    var dt = $("dtop");
+    /* 站名条已经移到滚动区：#dtop 就是吸顶区本身的高度，
+       只有它还在 #dtop 里时才要减掉站名条自己。 */
+    var other = dt ? (dt.offsetHeight - (box.parentNode === dt ? box.offsetHeight : 0)) : 0;
+    var vh = window.innerHeight || 640;
+    /* 三重上限：内容需要多少就给多少，但不超过屏幕的 55%，
+       也不把下面的内容压到 120px 以下。 */
+    var room = Math.min(vh * 0.55, vh - other - 120);
+    var cap = Math.min(need, Math.max(140, room));
+    box.style.maxHeight = cap + "px";
+    box.style.overflowY = cap + 0.5 < need ? "auto" : "hidden";
+  }
+
+
+
+  /** 取芯片上量好的圆点 x（没有就是 null）。 */
+  function chipBeatX(chip) {
+    if (!chip || !chip.style || !chip.style.getPropertyValue) return null;
+    var v = parseFloat(chip.style.getPropertyValue("--beat-x"));
+    return isFinite(v) ? v : null;
+  }
+
+  /** 芯片里的时间列（.cwhen）。它在 .cbody 里面，不是 chip 的直接子节点。 */
+  function whenOf(chip) {
+    var kids = chip && chip.children ? chip.children : [];
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      if (!el) continue;
+      var cls = String(el.className || "");
+      if (cls.indexOf("cwhen") >= 0) return el;
+      if (cls.indexOf("cbody") < 0 || !el.children) continue;
+      for (var j = 0; j < el.children.length; j++) {
+        var sub = el.children[j];
+        if (sub && String(sub.className || "").indexOf("cwhen") >= 0) return sub;
+      }
+    }
+    return null;
+  }
+
+  /** 把到站文案按「不可拆片段」填进时间列（整条重画和轻量刷新共用一套结构）。 */
+  function fillWhenNode(node, text) {
+    if (!node) return;
+    var segs = chipWhenSegments(text);
+    try {
+      while (node.firstChild) node.removeChild(node.firstChild);
+      for (var i = 0; i < segs.length; i++) {
+        var seg = document.createElement("i");
+        seg.className = "cseg";
+        seg.textContent = segs[i];
+        node.appendChild(seg);
+      }
+    } catch (e) {
+      node.textContent = text || "";
+    }
+  }
+
   function renderLineStations(opts) {
     var box = $("lchips");
     if (!box) return;
     /* 只更新 🚌 的模式：不重建芯片，滚动位置与选中站都原样保留。
        自动刷新（30 秒）走这条路，用户正看着的站不会再被拉回去。 */
     if (opts && opts.busesOnly) {
-      if (updateBusMarksOnly(box)) return;
+      if (updateBusMarksOnly(box)) { scheduleTrackLayout(); return; }
       /* 结构对不上（首次渲染前）就退回完整重建，别让车标丢失 */
     }
     /* 30 秒自动刷新会重画这一排。必须先把横向滚动位置记下来、画完还原，
@@ -3940,7 +4629,7 @@
       nearestRetrying = true;
       relocate(6000).then(function () {
         nearestRetrying = false;
-        if (state.lineView === lv) renderLineStations({ scroll: true });
+        if (state.lineView === lv) renderLineStations({ scroll: true, nearestFirst: true });
       }).catch(function () { nearestRetrying = false; });
     }
     /* 站名条默认只画前 60 站；当前站 / 最近站在更后面就把上限撑到它，
@@ -3961,17 +4650,18 @@
          order 没变 → 挂在自己那一站；
          order 刚变大（这一轮刚看到它开到下一站）→ 画在「从哪站→到哪站」之间。
        判定完全来自真实 order，不再掐秒。 */
+    /* 归集到「应画在哪一格」：和 updateBusMarksOnly 用同一个 busChipPlacement，
+       不要读全局 busBetween 缓存 —— 缓存只在 refreshLineBuses 后更新，
+       30 秒窗口里会和现算结果不一致，🚌 就会在两套判据之间来回跳。 */
     var busesAtStop = {};      /* order -> [bus] 画在本站上 */
     var busesBetween = {};     /* toOrder -> [bus] 画在 fromOrder 与 toOrder 之间 */
     for (var bi2 = 0; bi2 < (lv.buses || []).length; bi2++) {
       var bb = lv.buses[bi2];
-      var bkey = String(bb.busId || bb.plate || "?");
-      var bOrder = Number(bb.order);
-      /* 该站已过 → 画在「这一站与下一站」之间：挂到下一站芯片的左侧间隙 */
-      if (busBetween[bkey]) {
-        (busesBetween[bOrder + 1] = busesBetween[bOrder + 1] || []).push(bb);
-      } else {
-        (busesAtStop[bOrder] = busesAtStop[bOrder] || []).push(bb);
+      var bplace = busChipPlacement(bb);
+      if (bplace.atOrder !== null) {
+        (busesAtStop[bplace.atOrder] = busesAtStop[bplace.atOrder] || []).push(bb);
+      } else if (bplace.between) {
+        (busesBetween[bplace.between.to] = busesBetween[bplace.between.to] || []).push(bb);
       }
     }
 
@@ -4011,11 +4701,51 @@
       chip.className = classes;
       /* 记下站序：自动刷新只更新 🚌 时，靠它找到对应芯片 */
       chip.setAttribute("data-order", String(station.order));
+      /* 站序：放在站名上方（一行小字），方便和到站表对照 */
+      var idxEl = document.createElement("em");
+      idxEl.className = "cidx";
+      idxEl.textContent = String(station.order);
+      /* 序号 + 站名合成一列：序号在站名正上方，居中对齐 */
+      var leadEl = document.createElement("span");
+      leadEl.className = "clead";
+      leadEl.appendChild(idxEl);
       /* 站名单独一个 span：徽标是绝对定位的，不能被当成正文挤在一起 */
       var nameEl = document.createElement("span");
       nameEl.className = "cname";
       nameEl.textContent = station.name;
-      chip.appendChild(nameEl);
+      /* 站名 + 时间信息包进 .cbody：两者并排两列（各自竖排） */
+      leadEl.appendChild(nameEl);       /* 站名在 clead 里，与序号同列 */
+      /* 能换乘地铁/有轨电车的站：站名下面挂线路标签，底色用官方线路色 */
+      var mTags = metroTagsFor(station.name);
+      if (mTags.length) {
+        var tagsEl = document.createElement("span");
+        tagsEl.className = "mlines";
+        mTags.forEach(function (t) {
+          var tag = document.createElement("i");
+          tag.className = "mtag";
+          tag.textContent = t.label;
+          if (t.colour) tag.style.background = t.colour;
+          tag.style.color = t.text || "#fff";
+          tagsEl.appendChild(tag);
+        });
+        leadEl.appendChild(tagsEl);
+      }
+      /* cbody 是「左列(序号+站名) + 右列(时间)」的横向容器。
+         以前 clead 和 cbody 是兄弟节点、chip 又是 column，
+         结果时间被排到站名下面去了（用户截图）。 */
+      var bodyEl = document.createElement("span");
+      bodyEl.className = "cbody";
+      bodyEl.appendChild(leadEl);
+      chip.appendChild(bodyEl);
+      /* 到站信息：原来在下方竖向到站表里的「还有几分钟 / 米数 / 已过」，
+         现在合并到站名右侧，一眼就能看到这一站的到站情况。
+         判定与到站表完全一致（hasEverArrived / isReallyArrived / passed）。 */
+      var whenEl = document.createElement("em");
+      whenEl.className = "cwhen";
+      whenEl.setAttribute("data-when", "1");
+      /* 按片段填装：多位数（16:10、3分30秒里的 30）整体横排，不逐字拆开 */
+      fillWhenNode(whenEl, chipWhenText(station));
+      bodyEl.appendChild(whenEl);
       if (station.suspended) {
         var sus = document.createElement("i");
         sus.className = "sustag";
@@ -4059,6 +4789,8 @@
       };
       box.appendChild(chip);
     });
+    /* 芯片都进 DOM 了，量一遍圆点/连线位置；页面还没显示时 schedule 会补几帧 */
+    scheduleTrackLayout();
     /* 刷新后对准「离我最近」那一站。
        规则分两种，避免打架：
          - 用户自己选过站（.chip.on 存在）→ 以他选的为准，只保证它在可视区
@@ -4078,6 +4810,16 @@
        点某个站进来却滚到另一个定位算出来的最近站，用户会找不到自己那一站。
        当前站不在列表里时退回最近站，再退回选中态。 */
     if (opts && opts.scroll) {
+      /* 刚进详情页：优先把「离我最近」那一站滚到中间。
+         用户要的是自己所在的位置，而不是站序 1。 */
+      if (opts.nearestFirst) {
+        /* 先同步量一遍（圆点位置写进 --beat-x），再按圆点居中，避免刚渲染时偏几像素 */
+        layoutLchipsTrack();
+        var nearChip = nearestId && box.querySelector ? box.querySelector(".chip.nearest") : null;
+        if (nearChip) { pinChipCenter(box, nearChip); return; }
+        /* 还没定位到：先别退回站序 1，等下面的补定位拿到坐标后重新居中 */
+        return;
+      }
       var curOrder = state.station && state.station.order !== undefined
         ? Number(state.station.order) : null;
       var curChip = null;
@@ -4216,7 +4958,44 @@
   /* 唯一的车辆/到站详情页。所有入口（搜索、线路页、首页、收藏）都走这里。
      opts.busId  —— 指定选中哪一辆（点车辆时传）
      opts.scroll —— 进来后自动滚到离我最近的那一站并标注 */
+  /* 详情页历史栈：从详情页里再点进另一条线（如同站其它），
+     返回时要回到原来那条线，而不是直接回首页。
+     只存「进新详情之前的那一页」的状态，一层足够（同站其它 → 详情 → 返回）。 */
+  var detailHistory = [];
+  function snapshotDetail() {
+    if (view.name !== "detail") return null;
+    return {
+      opts: {
+        lineId: view.lineId, routeDirId: view.routeDirId, lineName: view.lineName,
+        stationId: view.stationId, stationName: view.stationName, fromOrder: view.fromOrder,
+        fromFavorite: view.fromFavorite, busId: view.selectedBusId,
+        title: $("dtitle") && $("dtitle").textContent
+      },
+      index: view.index,
+      station: state.station,
+      dscrollTop: $("dscroll") ? $("dscroll").scrollTop : 0
+    };
+  }
+  function restoreDetail(snap) {
+    if (!snap) { closeDetail(); return; }
+    openDetail(Object.assign({}, snap.opts, { scroll: false, restore: snap })).then(function () {
+      /* 恢复滚动位置（到站表和站名条横向） */
+      if ($("dscroll")) $("dscroll").scrollTop = snap.dscrollTop || 0;
+    }).catch(function () {});
+  }
+
   async function openDetail(opts) {
+    /* 只有从「同站其它」点进另一条线时才记住当前详情，返回好回到原页。
+       不能用「当前在不在详情页」判断 —— 同页重新载入（切方向、测试重进）
+       也会命中，导致返回栈越压越深、回不到首页。
+       opts.fromOthers 由同站其它 chip 的点击显式传入。 */
+    if (opts && opts.fromOthers) {
+      var prev = snapshotDetail();
+      if (prev) detailHistory.push(prev);
+    } else if (!(opts && opts.restore)) {
+      /* 从首页/搜索等同页之外正常进详情：历史栈作废，返回就是回首页 */
+      detailHistory.length = 0;
+    }
     view.lineId = opts.lineId;
     view.routeDirId = opts.routeDirId || "";
     /* 方向是不是数据源（matrix）自己给的。西昌没有 lines 接口，
@@ -4230,15 +5009,21 @@
     view.data = null;
     view.index = 0;
     view.selectedBusId = opts.busId || null;
+    view.highlightBusId = opts.busId || null;   /* 进页面时高亮和显示同一辆 */
+    if (!view.highlightBusId) view.highlightBusId = undefined;
     /* 进页时把到站表滚到「当前站」：从首页车辆点进来时 scroll 为 true，
        其它入口（站名芯片、收藏卡）也都希望直接看到自己那一站。 */
     view.scrollOnLoad = opts.scroll === undefined ? true : Boolean(opts.scroll);
+    /* 恢复历史详情时不滚到站表，保持离开时的位置 */
+    if (opts && opts.restore) view.scrollOnLoad = false;
     view.directions = [];
     state.lineView = null;
     /* 进新线路必须清掉上一条线残留的选中站，否则 loadMatrix 的
        「保留用户当前选中的站」会把上一站的残留当成用户选择，
        导致收藏/搜索进详情时选错站。 */
-    state.station = null;
+    /* 恢复历史详情时要保住离开时的选中站，否则 loadMatrix 会按进页站重建，
+       用户选的那一站又丢了。 */
+    state.station = (opts && opts.restore && opts.restore.station) || null;
     $("dtitle").textContent = opts.title || "线路详情";
     $("dsub").textContent = "正在算这辆车到沿途各站的时间…";
     $("dbuses").innerHTML = "";
@@ -4249,13 +5034,17 @@
     $("dlist").innerHTML = '<div class="empty">加载中…</div>';
     /* 每次进详情页都让「同站其它」回到折叠态，不继承上次的展开 */
     resetOthersFold();
+    /* 进新线路：清空上一条线的「到过站」记忆（站序不同，不能混用） */
+    resetEverArrived();
+    resetBusStopState();
     showView("detail");
     updateWatchUI();
     updateAlightUI();
     setTimeout(syncTopOffset, 30);
     startDetailAutoRefresh();
     startLineBusTimer();
-    await Promise.all([loadMatrix(), loadDetailDirections()]);
+    /* scrollStations: true → 首次渲染时站名条要对准（配合 nearestFirst 就近居中） */
+    await Promise.all([loadMatrix({ scrollStations: true }), loadDetailDirections()]);
     /* 合并页进来看一次全线在途车辆，把 🚌 挂到站名芯片上（之后每 30 秒刷） */
     refreshLineBuses();
     loadStationOthers();
@@ -4436,7 +5225,13 @@
         return !isFinite(fromOrd) || Number(b.order) <= fromOrd;
       }).map(function (b) { return b.busId; });
 
-      if (auto && view.selectedBusId) {
+      /* view.index = 到站表当前显示的车：点站后会按「离所选站最近」重选，
+         这是对的（用户要看这一站的下一辆车）。但车辆高亮另有一个独立的
+         view.highlightBusId —— 只有用户**主动点车号**才改，点站不跳。 */
+      /* 刷新（自动 / 手动）都保住用户当前查看的车，不重选、不跳。
+         selectedBusId 还在列表里就沿用原 index；只有车跑没了、或首次进页
+         （没有 selectedBusId）才退回最近车。 */
+      if (view.selectedBusId) {
         var keep = -1;
         for (var bi = 0; bi < buses.length; bi++) {
           if (buses[bi].busId === view.selectedBusId) { keep = bi; break; }
@@ -4499,21 +5294,24 @@
            - 30 秒自动刷新（auto=true）→ 不动，保持用户正在看的位置
            - 手动刷新 / 首次进页      → 回到最近站
          到站表的纵向滚动仍只在首次进页时做。 */
-      var scrollStations = forceScrollStations !== undefined
-        ? Boolean(forceScrollStations)
-        : ((!auto && !keepView) || view.scrollOnLoad);
+      /* 刷新（自动 / 手动下拉 / 点刷新按钮）都不滚站名条，
+         保住用户正在看的横向位置。只有首次进页 / 切方向显式
+         传 scrollStations:true 时才对准。 */
+      var scrollStations = forceScrollStations === true;
       /* 站名条只更新 🚌、芯片不重建 —— 用户选中的站和滚动位置都不跳。
          自动刷新和手动刷新都走这条路；首次进页 / 切方向才完整重建并对齐。 */
       /* 新数据到了：先按最新「已过」状态重算 🚌 该贴站还是画在中间 */
       if (lv.buses && lv.buses.length) updateBusBetween(lv.buses);
+      /* 首次进详情页：站名条要滚到「离我最近」那一站（用户要的是自己
+         所在的位置），不是停在站序 1 或进入时点的那一站。 */
+      var enterNearest = Boolean(view.scrollOnLoad);
       renderLineView({
         scroll: scrollStations,
+        nearestFirst: enterNearest,
         busesOnly: (auto || keepView) && !view.scrollOnLoad
       });
-      /* 进详情页只让「上方站名条」横向对准当前站；
-         下面的到站表**保持停在顶部**，不自动滚。
-         原来这里会滚到车所在那一站，用户一进页面就看到列表中段，
-         反而分不清自己在哪。 */
+      /* 进详情页只让「上方站名条」横向对准最近站；
+         下面的到站表（现在已并进站名条，DOM 保留但隐藏）保持不动。 */
       view.scrollOnLoad = false;
       renderTimes({ scroll: false, nearest: false });
     } catch (err) {
@@ -4523,15 +5321,81 @@
     }
   }
 
+  /**
+   * 只更新车辆芯片上的文字/高亮，不重建 DOM、不动横向滚动位置。
+   * 自动刷新 / 手动刷新都走这条，用户正在看的车辆列表不会闪、不会跳。
+   * 返回 true 表示结构对得上、增量更新成功。
+   */
+  function updateBusChipsText() {
+    var box = $("dbuses");
+    var ordered = view.buses || [];
+    if (!box) return false;
+    if (!ordered.length) { box.innerHTML = ""; return true; }
+    /* 数量对不上（换线/切方向）就没法增量，退回完整重建 */
+    if (box.children.length !== ordered.length) return false;
+    for (var i = 0; i < ordered.length; i++) {
+      var bus = ordered[i];
+      var chip = box.children[i];
+      if (!chip || !chip.children || chip.children.length < 2) return false;
+      var hi = view.highlightBusId
+        ? String(bus.busId) === String(view.highlightBusId)
+        : i === view.index;
+      chip.className = "chip vchip" + (hi ? " on" : "");
+      var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
+        ? bus.stationsAway : bus.stationsToEnd;
+      var selectedLabel = view.fromFavorite ? "收藏站" : "本站";
+      var passedHere = Number(bus.order) > Number(view.fromOrder);
+      var cands = view.nearestBusCandidates;
+      var isNearest = !passedHere && bus.busId === view.nearestBusId &&
+        (!cands || cands.indexOf(bus.busId) >= 0);
+      var v1 = chip.children[0], v2 = chip.children[1];
+      if (v1) {
+        v1.textContent = bus.plate || String(bus.busId).slice(-4);
+        var oldBadge = null;
+        for (var b = v1.children.length - 1; b >= 0; b--) {
+          if (v1.children[b] && String(v1.children[b].className).indexOf("vbadge") >= 0) {
+            oldBadge = v1.children[b];
+          }
+        }
+        if (isNearest && !oldBadge) {
+          var badge = document.createElement("i");
+          badge.className = "vbadge"; badge.textContent = "最近";
+          v1.appendChild(badge);
+        } else if (!isNearest && oldBadge && oldBadge.parentNode) {
+          oldBadge.parentNode.removeChild(oldBadge);
+        }
+      }
+      if (v2) {
+        var part;
+        if (bus.passedSelected) part = "已过" + selectedLabel;
+        else if (bus.stationsAway === 0) part = "即将到" + selectedLabel;
+        else part = "距" + selectedLabel + " " + bus.stationsAway + " 站";
+        v2.textContent = part + " · 距终点 " + toEnd + " 站";
+      }
+    }
+    return true;
+  }
+  window.cdBusUpdateBusChipsText = updateBusChipsText;
+
   function renderBusChips() {
     var box = $("dbuses");
+    /* 刷新时优先增量更新文字，不重建 DOM、不重置横向滚动 */
+    if (updateBusChipsText()) {
+      centerActiveChip(box);
+      return;
+    }
     box.innerHTML = "";
     var ordered = view.buses || [];
     if (!ordered.length) return;
 
     ordered.forEach(function (bus, i) {
       var chip = document.createElement("div");
-      chip.className = "chip vchip" + (i === view.index ? " on" : "");
+      /* 高亮 = 用户主动点选的那辆车；没点过时跟随到站表显示的车。
+         点站（看这一站的下一辆车）不会改变这个高亮。 */
+      var hi = view.highlightBusId
+        ? String(bus.busId) === String(view.highlightBusId)
+        : i === view.index;
+      chip.className = "chip vchip" + (hi ? " on" : "");
 
       var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
         ? bus.stationsAway : bus.stationsToEnd;
@@ -4571,8 +5435,16 @@
       chip.onclick = function () {
         view.index = i;
         view.selectedBusId = bus.busId;
+        view.highlightBusId = bus.busId;   /* 只有主动点车号才切高亮 */
+        /* 换车后站名条那一列的「几分几秒」是这辆车自己的预测，必须立刻重算：
+           走轻量路径（只换文字和 🚌，不重建 DOM、不动横向滚动）。
+           以前这里只重画车辆芯片和到站表，站名条要等下一次 30 秒刷新
+           才变 —— 用户看到的就是「切换车辆不刷新到站信息」。 */
+        renderLineStations({ busesOnly: true });
+        layoutLchipsTrack();               /* 文字宽度变了，圆点/连线先摆正 */
         renderBusChips();
         renderTimes({ scroll: false });
+        /* 最后再把这一站滚到中间：先滚会被上面的重画冲掉 */
         scrollLchipsToBus(bus);
       };
       box.appendChild(chip);
@@ -4891,16 +5763,9 @@
       others.forEach(function (item) {
         var chip = document.createElement("div");
         chip.className = "chip otherline";
+        /* 只显示线路名，与 renderOthersBox 保持一致 */
+        chip.textContent = item.label || item.name || "";
         var a = item.arrival;
-        var text = item.label + " ";
-        if (!a) {
-          text += "暂无实时";
-        } else {
-          var ended = outsideService(a.firstTime, a.lastTime, a);
-          text += ended ? ("不在运营 " + (a.lastTime ? "末班" + a.lastTime : ""))
-            : (a.etaSeconds !== null ? describe(a) : (a.preStartTime ? "待发车" : "暂无实时"));
-        }
-        chip.textContent = text;
         /* 有实时数据直接进；没有实时数据（不在运营时段 / 当前无车）也要能进，
            按线路名反查线路和站点后再打开详情。 */
         if (a) {
@@ -4940,6 +5805,7 @@
    * 找到就把 (lineId, stationId, order) 补全后照常进详情；真查不到才提示。
    */
   async function openOtherLineWithoutRealtime(item, stop) {
+    item = Object.assign({}, item, { fromOthers: true });
     var rawName = String(item.label || item.name || "");
     var bare = rawName.replace(/路$/, "");
     var stationName = (stop && stop.name) || "";
@@ -4979,6 +5845,7 @@
       /* 站点对不上也仍然进详情，用第一条线路的第一个站 */
       var first = candidates[0];
       openDetail({
+        fromOthers: true,
         lineId: first.lineId,
         lineName: bare,
         stationId: "",
@@ -4990,6 +5857,7 @@
     }
 
     openDetail({
+        fromOthers: true,
       lineId: picked.line.lineId,
       lineName: bare,
       stationId: pickedStation.stationId,
@@ -5031,16 +5899,11 @@
     others.forEach(function (item) {
       var chip = document.createElement("div");
       chip.className = "chip otherline";
-      var a = item.arrival;
-      var text = item.label + " ";
-      if (!a) {
-        text += "暂无实时";
-      } else {
-        var ended = outsideService(a.firstTime, a.lastTime, a);
-        text += ended ? ("不在运营 " + (a.lastTime ? "末班" + a.lastTime : ""))
-          : (a.etaSeconds !== null ? describe(a) : (a.preStartTime ? "待发车" : "暂无实时"));
-      }
-      chip.textContent = text;
+      /* 只显示线路名。以前后面还拼「暂无实时 / 不在运营 / 待发车 / 到站时间」，
+         字号一大就撑得每张卡很宽、换行难看，而且这些状态点进去看更准。
+         这里只留线路名，详情进去了自然有实时信息。 */
+      chip.textContent = item.label || item.name || "";
+      var a = item.arrival;   /* 点击仍要用它决定进哪条线路，别跟显示文案一起删掉 */
       if (a) {
         chip.onclick = function () {
           openDetail({
@@ -5050,7 +5913,8 @@
             stationId: a.stationId,
             stationName: station.name,
             fromOrder: a.stationOrder,
-            title: (a.lineName || "") + " · " + station.name
+            title: (a.lineName || "") + " · " + station.name,
+            fromOthers: true
           });
         };
       } else {
@@ -5149,34 +6013,181 @@
      现在给「已到站」加一个停留上限：超过 ARRIVED_HOLD_MS 就当已经驶离，
      直接显示「已过」。车真的换了 order 时也会立刻变「已过」（不受这个上限影响）。 */
   var ARRIVED_HOLD_MS = 30 * 1000;
-  /* key = 车牌@站序 → 首次看到「车在这一站」的时间戳 */
+  /* key = 车牌@站序 → 首次确认「车就在这一站」(≤50米) 的时间戳。
+     这个表会被 arrivedExpired 在车离开时清掉（只用于算停留时长）。 */
   var stationArrivedAt = {};
+  /* key = 车牌@站序 → 车「到过这一站」的永久标记（本轮盯线期间不清）。
+     用途：到过的站不再显示「还有 XXX 米」，避免状态在米数/已到站之间来回跳。 */
+  var stationEverArrived = {};
 
   function arrivedHoldKey(bus, order) {
     return String(bus.busId || bus.plate || "?") + "@" + Number(order);
   }
 
-  /** 这一站的「已到站」是不是该收尾了（停留超过上限）。 */
+  /**
+   * 这一站的「已到站」是不是该收尾了（停留超过上限）。
+   *
+   * 关键：必须**先确认车真的在这一站**再计时。
+   * 上游常把 order 提前记成下一站（车还在 540 米外），如果只看「车 order 停在这一站
+   * 超过 30 秒」就判驶离，车还没到就被标成「已过」——用户截图里 30 站就是这样。
+   * 现在要求：车到这一站的真实距离 ≤50 米（或没有坐标时按 order 算），才算它到过站。
+   */
   function arrivedExpired(bus, order) {
+    /* 车离**这一站**还远 → 根本没到过，不能按「停留超时」判已过。
+       注意：bus.distanceMeters 是「到终点站」的距离（几公里），
+       拿它做判断永远 >50、等于没判断 —— 必须用 GPS 算到本站的真实距离。
+       没有 GPS 时退一步：只有源站明确说 passed 才交给调用方处理。 */
+    var toStation = busDistToOrder(bus, order);
+    if (toStation !== null) {
+      if (toStation > ARRIVE_ON_STATION_M) {
+        /* 还在路上：清掉计时，等真到了再重新数 */
+        delete stationArrivedAt[arrivedHoldKey(bus, order)];
+        return false;
+      }
+    } else {
+      /* 没有坐标：不确定是否到过站，就不要用「停留超时」提前判已过 */
+      var hasPredNow = false;
+      var ts = bus.times || [];
+      for (var q = 0; q < ts.length; q++) {
+        if (Number(ts[q].order) !== Number(order)) continue;
+        var e = ts[q].etaSeconds, d = ts[q].distanceMeters;
+        if ((e !== null && e !== undefined && Number(e) > 0) ||
+            (d !== null && d !== undefined && Number(d) > 0)) hasPredNow = true;
+        break;
+      }
+      if (hasPredNow) return false;
+    }
     var key = arrivedHoldKey(bus, order);
     var now = Date.now();
     if (!stationArrivedAt[key]) {
-      /* 第一次看到车在这一站：从现在开始计时 */
+      /* 第一次确认车就在这一站（≤50 米）：从现在开始计时 */
       stationArrivedAt[key] = now;
       return false;
     }
     return (now - stationArrivedAt[key]) >= ARRIVED_HOLD_MS;
   }
 
-  /** 车换站后清掉旧记录，避免反复上下车时越攒越多。 */
+  /**
+   * 车是否**已经到过**这一站（进站过一次就记住，不再退回「还有 XXX 米」）。
+   * 用户要求：留在已到站的站点持续刷新，不要又冒出米数。
+   * 判定：确认过车到这一站 ≤50 米（stationArrivedAt 已登记）。
+   */
+  function hasEverArrived(bus, order) {
+    var key = arrivedHoldKey(bus, order);
+    /* 已经记过「到过」→ 永远保持（这是关键：stationArrivedAt 会被清，
+       以前就是从它读，结果车一走远记忆就没了、米数又冒出来）。 */
+    if (stationEverArrived[key]) return true;
+    /* 现在就在站上（≤50 米）→ 永久记一笔 */
+    var toStation = busDistToOrder(bus, order);
+    if (toStation !== null && toStation <= ARRIVE_ON_STATION_M) {
+      stationEverArrived[key] = 1;
+      return true;
+    }
+    return false;
+  }
+
+  /** 车换站后清掉旧记录，避免反复上下车时越攒越多。
+      以前只清理「同一辆车」的旧记录，别的车的记录永远留着 ——
+      跑一天下来能攒几千条。现在按时间整体过期（超过 5 分钟就删）。 */
+  /** 换线路/切方向时清空「到过站」记忆（那是上一条线的站序）。 */
+  function resetEverArrived() {
+    stationEverArrived = {};
+  }
+  window.cdBusResetEverArrived = resetEverArrived;
+
   function pruneArrivedHold(bus) {
     var alive = String(bus.busId || bus.plate || "?") + "@" + Number(bus.order);
+    var now = Date.now();
     for (var k in stationArrivedAt) {
-      if (k !== alive && k.indexOf(String(bus.busId || bus.plate || "?") + "@") === 0) {
+      if (k === alive) continue;
+      /* 同一辆车的其他站记录、以及所有过期记录 */
+      if (k.indexOf(String(bus.busId || bus.plate || "?") + "@") === 0 ||
+          (now - stationArrivedAt[k]) > 300000) {
         delete stationArrivedAt[k];
       }
     }
   }
+
+  /* ---------------------------------------------------- 统一的「到站」判定
+     三个地方要判到站：到站表、页面盯站播报、原生锁屏服务（Java 另有一份等价逻辑）。
+     以前各自写 `away == 0 || eta == 0`，两个坑：
+       ① `Number(null) === 0` —— 掌上公交/西昌数站模式没有 ETA，
+          etaSeconds 是 null，被算成 0 → 车还在几站外就报「已到站」；
+       ② away==0 是离散站序跳变，上游把 order 记成本站时车可能还在几百米外。
+     统一规则（方案 D）：
+       - 有真实距离（distanceMeters >= 0）：以米数为准，<= 30 米才算到站；
+       - 没距离（西昌等 -1）：用连续确认 —— 第一次 away==0 记时间，
+         连续 N 秒（ARRIVE_CONFIRM_MS）都还是 0 才确认，挡住站序提前跳变。
+       - eta 为 null 一律当「没有 ETA」，绝不当成 0。 */
+  var ARRIVE_ON_STATION_M = 50;           /* ≤50 米：界面直接显示「已到站」 */
+  var WATCH_ARRIVE_M = 100;               /* 盯站：提前到 100 米就播「已到站，请上车」 */
+  var ARRIVE_NEAR_M = 30;                 /* 有米数时：这么多米内算到站 */
+  var ARRIVE_CONFIRM_MS = 45 * 1000;      /* 没米数时：连续 0 站持续这么久才确认 */
+  /* key = 车牌@站序 → 首次看到 away==0 的时间戳（连续确认用） */
+  var arriveZeroAt = {};
+
+  function arriveKey(bus, order) {
+    return String(bus && (bus.busId || bus.plate) || "?") + "@" + Number(order);
+  }
+  /**
+   * 这辆车到「目标站」是否已经真的到站。
+   * @param bus     到站数据（etaSeconds / stationsAway / distanceMeters）
+   * @param order   目标站序
+   * @returns {boolean}
+   */
+  function isReallyArrived(bus, order, nearMeters) {
+    if (!bus) return false;
+    var near = (nearMeters === undefined || nearMeters === null)
+      ? ARRIVE_ON_STATION_M : Number(nearMeters);
+    /* 判定顺序（用户要求：**离站 ≤50 米才算已到站**）：
+       ① 有真实距离 → 只认距离，≤50 米才到站。
+          这一条必须排最前：ETA 在上游常常先变 0（车还有几百米），
+          以前先看 ETA=0 就直接报「已到站」，车还在 350 米外就显示到站了。
+       ② 没有距离但有 ETA：ETA=0 且能确认（下面那条连续确认）才算；
+          matrix 的「无 ETA」哨兵 -1 / null 一律不当 0。
+       ③ 都没有：away==0 连续确认。 */
+    var dRaw = bus.distanceMeters;
+    if (dRaw !== null && dRaw !== undefined && dRaw !== "" &&
+        Number.isFinite(Number(dRaw)) && Number(dRaw) >= 0) {
+      /* 距离说了算：超过阈值一律不算到站，哪怕 ETA 已经是 0 */
+      return Number(dRaw) <= near;
+    }
+    /* ②③ 没有真实距离：ETA 明确为 0，或 away <= 0，都算「疑似到站」，
+       但必须连续确认 ARRIVE_CONFIRM_MS 才认 —— 挡住上游抖动。 */
+    var etaRaw = bus.etaSeconds;
+    var etaZero = etaRaw !== null && etaRaw !== undefined && etaRaw !== "" &&
+      Number.isFinite(Number(etaRaw)) && Number(etaRaw) === 0;
+    var awayRaw = bus.stationsAway;
+    var awayZero = awayRaw !== null && awayRaw !== undefined && awayRaw !== "" &&
+      Number.isFinite(Number(awayRaw)) && Number(awayRaw) <= 0;
+    return confirmArrive(bus, order, etaZero || awayZero);
+  }
+
+  /** 连续确认：第一次看到「疑似到站」只记时间，持续够久才认。 */
+  function confirmArrive(bus, order, suspected) {
+    if (!suspected) {
+      /* 不再是「疑似到站」：把这一站的计时清掉，下次重新开始算。
+         不清理的话 arriveZeroAt 只增不减，跑一天下来能攒几千条。 */
+      delete arriveZeroAt[arriveKey(bus, order)];
+      return false;
+    }
+    var key = arriveKey(bus, order);
+    var now = Date.now();
+    if (!arriveZeroAt[key]) { arriveZeroAt[key] = now; return false; }
+    return (now - arriveZeroAt[key]) >= ARRIVE_CONFIRM_MS;
+  }
+  /* 顺带定期扫一遍：确认记录最多留 5 分钟，防止长时间运行越攒越多 */
+  var arrivePruneAt = 0;
+  function pruneArriveConfirmAll() {
+    var now = Date.now();
+    if (now - arrivePruneAt < 60000) return;
+    arrivePruneAt = now;
+    for (var k in arriveZeroAt) {
+      if (now - arriveZeroAt[k] > 300000) delete arriveZeroAt[k];
+    }
+  }
+  /* 测试钩子 */
+  window.cdBusIsReallyArrived = isReallyArrived;
 
   /**
    * 把「还差多少米」说成人话。
@@ -5186,13 +6197,16 @@
   function fmtDistance(meters) {
     var m = Math.max(0, Math.round(Number(meters)));
     if (!isFinite(m)) return "—";
-    if (m <= 30) return "即将到站";
+    /* ≤50 米就当已到站（用户要求）：再显示「即将到站」等于没到，
+       50 米已经是司机踩一脚刹车就到站牌的距离了。 */
+    if (m <= ARRIVE_ON_STATION_M) return "已到站";
     if (m <= 100) return m + " 米";
     /* 取整到 10 米，避免「347 米」这种抖动不好读 */
     return (Math.round(m / 10) * 10) + " 米";
   }
 
   function renderTimes(options) {
+    pruneArriveConfirmAll();
     var doScroll = !options || options.scroll !== false;
     /* 「离我最近」的站一直标着；滚到哪儿由 options.nearest 决定：
        刚进来滚到最近站，之后定时刷新滚到车当前所在站，不再抢焦点。 */
@@ -5245,6 +6259,10 @@
       }
     }
 
+    /* 统一判据：车到各站的真实位置，🚌 / 到站表 / 顶部提示共用同一套 */
+    var passJudge = busPassJudge(bus);
+    var busRealOrder = passJudge.realOrder;
+    var busLatLng = busGps(bus);
     /* 车当前所在站：如果已经到了停留上限，就当它已经开走，按「已过」显示 */
     pruneArrivedHold(bus);
     var busOrderExpired = arrivedExpired(bus, bus.order);
@@ -5252,24 +6270,75 @@
     stations.forEach(function (station) {
       var t = timesByOrder[station.order];
       var basePassed = t ? t.passed : (station.order < queriedFrom);
-      /* 车所在那一站、且停留超时 → 视为已驶离 */
-      var leftAlready = Number(station.order) === Number(bus.order) && busOrderExpired;
+      /* 判「已过」的优先级（关键，别再改回去）：
+           ① 这一站**有真实预测**（ETA > 0 或 还有正的距离）→ 车一定会到，
+              就是没到，**绝不能标已过**。车来了顶部那条「1 分钟 · 350 米」
+              就是这种数据，以前被 GPS 无条件覆盖，于是 350 米外就变灰了。
+           ② 有明确 passed 标记且没有预测 → 已过；
+           ③ 这一站完全没有数据（查询窗口里没这辆车）→ 才用 GPS 兜底：
+              车真实所在站之前的站算已过。 */
+      var hasRealPrediction = false;
+      if (t) {
+        if (t.etaSeconds !== null && t.etaSeconds !== undefined &&
+            Number.isFinite(Number(t.etaSeconds)) && Number(t.etaSeconds) > 0) {
+          hasRealPrediction = true;
+        }
+        if (t.distanceMeters !== null && t.distanceMeters !== undefined &&
+            Number.isFinite(Number(t.distanceMeters)) && Number(t.distanceMeters) > 0) {
+          hasRealPrediction = true;    /* 正距离 = 车还在这一站之前 */
+        }
+      }
+      if (!hasRealPrediction && busRealOrder !== null) {
+        /* 没数据才用统一判据：车正在开往的站之前的才算已过 */
+        basePassed = passJudge.isPassed(station.order);
+      }
+      /* 车所在那一站、且停留超时 → 视为已驶离。
+         但**这一站还有真实预测时绝不强制已过** —— 用户看到「30 秒内·85 米」
+         却被标「已过」，就是这里提前收尾了。 */
+      var leftAlready = Number(station.order) === Number(bus.order) &&
+        busOrderExpired && !hasRealPrediction;
       var passed = basePassed || leftAlready;
       var hot = t && !passed && t.etaSeconds >= 0 && t.etaSeconds <= 150;
-      var arrived = !passed && (
-        (Number(station.order) === Number(bus.order)) ||
-        (t && t.etaSeconds !== null && t.etaSeconds !== undefined && Number(t.etaSeconds) <= 0)
-      );
+      /* 用统一判定：有米数看米数，没米数连续确认；eta=null 绝不当成 0。
+         t 里带的是「这辆车到本站」的切片（含 distanceMeters/etaSeconds），
+         传它而不是 bus 本身，才能拿到本站的距离。 */
+      var arrivedSlice = t || {
+        etaSeconds: null, stationsAway: (Number(station.order) === Number(bus.order) ? 0 : 1),
+        distanceMeters: (Number(station.order) === Number(bus.order)
+          ? (bus.distanceMeters === undefined ? -1 : bus.distanceMeters) : -1)
+      };
+      var arrived = !passed && isReallyArrived(arrivedSlice, station.order);
       /* 车到本站还有多少米（车来了的 distanceToWaitStn，matrix 里带出来的）。
          近距离时米数比分钟更直观，所以 ≤ 500 米就优先显示米数。 */
       var distM = (t && t.distanceMeters !== null && t.distanceMeters !== undefined
         && Number(t.distanceMeters) >= 0) ? Number(t.distanceMeters) : null;
+      /* 兜底：这一站上游没给这辆车的预测（同站只返回了别的车）时，
+         用车的真实 GPS 位置算「到本站还有多少米」，总比显示「—」有用。
+         车到不了 3 公里以外的站时不给，免得数字吓人。 */
+      var geoDist = null;
+      if (distM === null && busLatLng) {
+        var gLat = Number(station.lat), gLng = Number(station.lng);
+        if (isFinite(gLat) && isFinite(gLng) && !(gLat === 0 && gLng === 0)) {
+          geoDist = geoDistanceMeters(busLatLng.lat, busLatLng.lng, gLat, gLng);
+          if (geoDist > 3000) geoDist = null;
+        }
+      }
+      /* 车到过这一站就别再显示「还有 XXX 米」——
+         用户留在已到站的站点上刷新，米数不该又冒出来。 */
+      var everHere = hasEverArrived(bus, station.order);
       var when;
       if (passed) when = "已过";
-      else if (arrived) when = "已到站";
-      else if (distM !== null && distM <= 500) when = fmtDistance(distM);
-      else if (t && t.etaSeconds >= 0) when = fmtEta(t.etaSeconds);
-      else if (t) when = "暂无";
+      else if (arrived || (everHere && distM === null)) when = "已到站";
+      else if (distM !== null && distM <= 500 && !everHere) when = fmtDistance(distM);
+      else if (distM === null && geoDist !== null && geoDist <= 500) when = fmtDistance(geoDist);
+      /* etaSeconds 必须 > 0 才走 fmtEta：等于 0 是「已到站」的意思，
+         传进 fmtEta 会显示成「暂无预测」，前后矛盾。
+         真正的 0 交给上面的 arrived 分支处理。 */
+      else if (t && t.etaSeconds > 0) when = fmtEta(t.etaSeconds);
+      else if (t && t.etaSeconds === 0) when = "即将到站";
+      /* 这一站上游偶尔不给这辆车的预测（同站只返回了别的车）。
+         不是没数据，只是这一轮缺一条 —— 显示「—」比「暂无预测」诚实，
+         也别让人以为整条线都没预测。 */
       else when = "—";
       var clock = (t && !passed && t.arrivalAt) ? " · " + fmtClock(t.arrivalAt) : "";
       var isCurrent = station.order === currentOrder;
@@ -5284,7 +6353,12 @@
         '<span class="swhen">' + when + clock + "</span></div>";
     });
     html += '<div class="dhead" style="margin-top:4px">点任一站名看该站其它线路；时间为预测，仅供参考</div>';
+    /* 刷新只改时间/米数，不该动用户正在看的纵向位置。
+       重建前记下 #dscroll.scrollTop，重建后原样恢复。 */
+    var keepScrollTop = (typeof doScroll !== "undefined" && !doScroll && $("dscroll"))
+      ? $("dscroll").scrollTop : null;
     list.innerHTML = html;
+    if (keepScrollTop !== null && $("dscroll")) $("dscroll").scrollTop = keepScrollTop;
     if (busInfo) busInfo.style.display = "";
 
     var rows = list.children;
@@ -5321,6 +6395,20 @@
     if (doScroll && scrollRow) {
       scrollElementIntoView(scrollRow, 60);
     }
+    /* 下车提醒开着时，把目的站的预计到达时刻推给原生服务显示到通知里。
+       用「当前选中车到目的站的 ETA」+ 当前时刻算绝对时间戳；没有 ETA 就推 0。
+       这样息屏后 JS 挂起了，服务手里仍有绝对时刻可显示。 */
+    pushAlightEta(timesByOrder);
+  }
+
+  /** 把下车提醒目的站的预计到达时刻（epoch ms）推给服务。 */
+  function pushAlightEta(timesByOrder) {
+    if (!alightRunning || !alightDest || !bridge || !bridge.updateAlightEta) return;
+    var t = timesByOrder && timesByOrder[Number(alightDest.order)];
+    var eta = t && t.etaSeconds !== null && t.etaSeconds !== undefined
+      ? Number(t.etaSeconds) : -1;
+    var epoch = (isFinite(eta) && eta > 0) ? Date.now() + eta * 1000 : 0;
+    try { bridge.updateAlightEta(epoch); } catch (e) {}
   }
 
   /* 从二级页面回来：没过期就继续用剩下的倒计时，过期了才补一次刷新 */
@@ -5336,6 +6424,12 @@
 
   function closeDetail() {
     stopDetailAutoRefresh();
+    /* 有详情页历史（从同站其它点进来的）：返回到上一页详情，不回首页 */
+    if (detailHistory.length) {
+      var prev = detailHistory.pop();
+      restoreDetail(prev);
+      return;
+    }
     showView("home");
     updateWatchUI();
   }
@@ -5868,10 +6962,20 @@
     stopDetailAutoRefresh();
     detailTimer = setInterval(function () {
       if (document.hidden) return;          // 后台不刷
-      if (!view.open) return;               // 已离开详情
+      if (view.name !== "detail") return;   // 已离开详情
       if (state.busy) return;               // 正在查询
-      loadMatrix({ auto: true }).catch(function () {});
-    }, 30000);
+      /* 详情页的「最近站」标识由定位算出来（nearestStation 读 state.fix）。
+         以前详情页 15 秒刷新只拉数据、不重新定位，人坐着车走很远，
+         「离我最近」那站还停在刚进页时的位置。现在每轮先静默重定位，
+         位置变了就同步更新站名条 / 到站表上的最近标识。 */
+      relocate(8000).then(function (moved) {
+        return loadMatrix({ auto: true, locate: moved }).then(function () { return moved; });
+      }).then(function () {
+        /* matrix 拉完后同步 🚌 位置：和 loadMatrix 的刷新路径一致，
+           15 秒自动刷新后 🚌 也会跟着移动到正确位置。 */
+        if (state.lineView && view.name === "detail") refreshLineBuses();
+      }).catch(function () {});
+    }, 15000);
   }
 
   function shouldAutoRefreshHome() {
@@ -5884,7 +6988,7 @@
   }
 
   function resetCountdown() {
-    state.nextRefreshAt = Date.now() + 30000;
+    state.nextRefreshAt = Date.now() + 15000;
   }
 
   /* 首页数据是否已过期（离开过首页时计时继续走，回来只补一次） */
@@ -5899,7 +7003,7 @@
       if (!shouldAutoRefreshHome()) return;
       /* v1.0.16：定时刷新时重新定位，人走了位置变了，附近站点要跟着变 */
       refreshHome({ budget: 8, locate: true }).catch(function () {});
-    }, 30000);
+    }, 15000);
   }
 
   /**
@@ -5961,7 +7065,7 @@
       var drop = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && (k.indexOf("cdbus.lines4.") === 0 || k.indexOf("cdbus.stns1.") === 0 || k.indexOf("cdbus.ld.") === 0)) {
+        if (k && (k.indexOf("cdbus.lines5.") === 0 || k.indexOf("cdbus.lines4.") === 0 || k.indexOf("cdbus.stns1.") === 0 || k.indexOf("cdbus.ld.") === 0)) {
           drop.push(k);
         }
       }
@@ -6201,7 +7305,7 @@
     sub.className = "wc-sub";
     sub.textContent = watch.target.stationName +
       (watch.target.toward ? " · 往 " + watch.target.toward : "") +
-      (watch.liveText ? " · " + watch.liveText : " · 每 30 秒刷新");
+      (watch.liveText ? " · " + watch.liveText : " · 每 15 秒刷新");
 
     main.appendChild(title);
     main.appendChild(sub);
@@ -6279,10 +7383,10 @@
     watch.timer = setInterval(function () {
       if (document.hidden) return;
       watchTick().catch(function () {});
-    }, 30000);
+    }, 15000);
     /* 先刷 UI 再调原生服务：startWatchService 是跨 JNI 的同步调用，
        放在前面会让图标「点了过一会儿才变灰」。 */
-    setStatus("盯站中 · " + watchLabel(target) + " · 每 30 秒");
+    setStatus("盯站中 · " + watchLabel(target) + " · 每 15 秒");
     repaintWatchState();      // 站名高亮、「📌 已盯站」按钮立即更新，不等轮询
     startBackgroundWatch();   // 交给前台服务，后台也能播
   }
@@ -6402,8 +7506,14 @@
       if (String(first.busId || "") !== watchMarks.busId) {
         watchMarks = { busId: String(first.busId || ""), ten: false, five: false, two: false, arrived: false, depart: false };
       }
-      var etaF = Number(first.etaSeconds);
-      var awayF = Number(first.stationsAway);
+      /* etaSeconds 可能是 null（数站模式没有 ETA）—— Number(null)===0，
+         直接判 etaF===0 会误报「已到站」。保留原始 null，交给统一判定处理。 */
+      var etaRawF = first.etaSeconds;
+      var etaF = (etaRawF === null || etaRawF === undefined || etaRawF === "")
+        ? -1 : Number(etaRawF);
+      var awayRawF = first.stationsAway;
+      var awayF = (awayRawF === null || awayRawF === undefined || awayRawF === "")
+        ? -1 : Number(awayRawF);
       var headF = lineSpeech(t.lineName) + "，" + stationLabel(t.stationName) + "，";
       /* 播报规则（v9.26 重置，与服务端一致）：只有四个节点，各播一次
            ① 10 分钟：0 < eta <= 630
@@ -6411,7 +7521,10 @@
            ③ 2 站   ：0 < away <= 2（不含 0，避免和「已到站」连播）
            ④ 已到站 ：away == 0 或 eta == 0
          阈值只决定「什么时候播」，文案用实际 ETA。 */
-      var arrivedF = (awayF === 0) || (etaF === 0);
+      /* 盯站提前到 100 米就播「已到站，请上车」——
+         人听到语音后还要站起来、走到车门，50 米常常来不及。
+         界面上的「已到站」仍是 50 米，两者互不影响。 */
+      var arrivedF = isReallyArrived(first, t.order, WATCH_ARRIVE_M);
 
       /* 起始站发车播报（v1.0.13）：盯的站离起点只有 1~3 站时，
          终点站一有车发出就立刻提醒一次 —— 让用户知道「车刚发车了，可以准备」。
@@ -6435,23 +7548,28 @@
           watchMarks.two = true;
           speak(headF + "已到站，请上车。", true);
           /* 车到了就结束盯站：不再盯下一辆。
-             延迟 4 秒让语音播完，再收掉页面状态和服务。 */
-          setTimeout(function () { watchArrivedCleanup(); }, 4000);
+             延迟 10 秒让语音播完（含开头 0.5 秒缓冲），再收掉页面状态和服务。 */
+          setTimeout(function () { watchArrivedCleanup(); }, 10000);
         }
       } else {
-        /* 10 分钟节点上限 630（不是 600）：数据层已加 15 秒偏移，
-           阈值同步放宽，原始 600~630 秒这一段也能进这个节点。 */
-        if (etaF > 0 && etaF <= 630 && !watchMarks.ten) {
-          watchMarks.ten = true;
-          speak(headF + etaWords(etaF) + "到站。", true);
-        }
-        if (etaF > 0 && etaF <= 300 && !watchMarks.five) {
-          watchMarks.five = true;
-          speak(headF + etaWords(etaF) + "到站。", true);
-        }
+        /* 播报规则：按「最紧急的那一档」只播一次，用当前实际 ETA。
+           以前是按 10→5→2 站的顺序各判一次：如果一次刷新时 ETA 从 700 秒
+           直接跳到 200 秒，会**连播两次**（10 分钟那句已经过时了）；
+           而如果连 5 分钟都跳过了，10 分钟那档又永远补不上。
+           现在只挑当前最紧急的一档播，播过的档标记为已播，
+           不会倒着补播更宽松的档（那没有信息量）。 */
         if (awayF > 0 && awayF <= 2 && !watchMarks.two) {
           watchMarks.two = true;
+          watchMarks.ten = true;      /* 更宽松的档不再播 */
+          watchMarks.five = true;
           speak(headF + "还有 " + awayF + " 站到站。", true);
+        } else if (etaF > 0 && etaF <= 300 && !watchMarks.five) {
+          watchMarks.five = true;
+          watchMarks.ten = true;
+          speak(headF + etaWords(etaF) + "到站。", true);
+        } else if (etaF > 0 && etaF <= 630 && !watchMarks.ten) {
+          watchMarks.ten = true;
+          speak(headF + etaWords(etaF) + "到站。", true);
         }
       }
     }
@@ -7039,13 +8157,13 @@
   var GUIDE_FULL = [
     { title: "首页", items: [
       { icon: "↻", name: "下拉刷新",
-        desc: "在首页，把吸顶区下面那一整块（站名条、站点列表）往下拉，整块跟手下滑，上面露出一圈跟着转的圆环：没过阈值写「下拉刷新」，过了写「松开刷新」，松手就刷新，转圈时显示「正在刷新…」。吸顶区往上划不会滚动。平时每 30 秒也会自动刷新一次。",
+        desc: "在首页，把吸顶区下面那一整块（站名条、站点列表）往下拉，整块跟手下滑，上面露出一圈跟着转的圆环：没过阈值写「下拉刷新」，过了写「松开刷新」，松手就刷新，转圈时显示「正在刷新…」。吸顶区往上划不会滚动。平时每 15 秒也会自动刷新一次。",
         demo: "列表整体下滑 ↓  圆环跟手转\n下拉刷新 → 松开刷新 → 正在刷新…" },
       { icon: "⚙", name: "设置",
         desc: "右上角齿轮进设置：使用说明、当前城市、字体大小、浅色模式、后台诊断、关于。",
         demo: "公交来了                 ⚙" },
       { icon: "🔍", name: "搜索",
-        desc: "输线路号（如 16）或站名，回车即可。只输数字会把 16、P36、T36 都列出来。",
+        desc: "输线路号（如 16）或站名，回车即可。只输数字会把 16、P36、T36 都列出来；中文词会多轮补全，搜「夜间」能把 夜间1~10、夜间定制、机场夜间专线一起列出来。",
         demo: "[16              ] [🔍]" },
       { icon: "▦", name: "站点卡片",
         desc: "每站一张卡，格子里只列线路名，一屏就能看全这一站所有线路。点格子进详情。",
@@ -7062,39 +8180,51 @@
         desc: "顶部两颗芯片是上下行，各写自己的首末班时间，点一下换方向。",
         demo: "[往 A 首班 06:30 · 末班 19:30]\n[往 B 首班 06:00 · 末班 21:50]" },
       { icon: "🚏", name: "站名条",
-        desc: "竖排站名，上方一条线贯穿全程，每站一个圆点。点站名切换查看这一站。",
-        demo: "●────●────●────●\n中信   区政   有轨   电车" },
+        desc: "竖排站名 + 右侧一列到站时间，整条横向滑动。上面一条节拍线，每站一个圆点，圆点对准站名那一列。长站名会把那一格自动撑高，不会截字。",
+        demo: "●────●────●────●\n中 区 有 电\n信 政 轨 车\n路 中 站 站" },
+      { icon: "🕐", name: "右侧时间列",
+        desc: "站名右边竖着排：7 分 30 秒 → 一条短横线 → 18:10（预计到达时刻）。500 米以内改显示米数，更直观。已经过的站这一列是空的。",
+        demo: "7分\n30秒\n—\n18\n:\n10" },
+      { icon: "✅", name: "已到站",
+        desc: "车正好在那一站时，时间列显示竖排的「已到站」。车一开过这一站，下一次刷新（15 秒内）就消失——按数据源给的站序判定，不会一直挂着。",
+        demo: "已\n到\n站" },
+      { icon: "🚇", name: "换乘标签",
+        desc: "能换地铁/有轨电车的站，站名下面会挂线路标签，底色就是官方线路色（3号线洋红、7号线青色、蓉2号线橄榄绿…），一眼看出这站能换哪几条线。",
+        demo: "驷马桥\n[3号线] [7号线]" },
       { icon: "🎨", name: "站名颜色",
         desc: "绿＝离你最近，蓝＝你正在看的站，红＝盯站中，橙＝下车提醒的目的站。",
         demo: "绿 最近   蓝 选中   红 盯站   橙 下车" },
       { icon: "🚌", name: "车在哪",
-        desc: "🚌 停在车当前所在站的上方；一旦下方到站表把这一站标成「已过」，🚌 就移到这一站与下一站之间。",
+        desc: "🚌 停在车所在那一站的圆点上方；车正处在两站之间时，🚌 画在两个圆点中间。几辆车就叠几个图标。",
         demo: "      🚌\n●─────●─────●\n已过        下一站" },
+      { icon: "📍", name: "自动对准最近站",
+        desc: "刚进详情页时，站名条会自动横向滚到「离我最近」那一站并居中；定位还没回来会等一两秒再归位。之后自动刷新不会再抢你的位置。",
+        demo: "进详情页 → 站名条居中在最近站" },
+      { icon: "↔", name: "只有站名条能横滑",
+        desc: "页面只能上下滚，不会左右晃；左右滑动只作用在站名条上。",
+        demo: "上下滑 = 滚页面   左右滑 = 只动站名条" },
+      { icon: "📌", name: "吸顶区",
+        desc: "详情页只有顶部「返回/刷新/收藏 + 线路名 + 方向 + N 辆在途·更新时间」固定不动；站名条及以下内容跟着页面一起上下滚。",
+        demo: "固定：线路 · 方向 · N 辆在途\n其余内容一起上下滑 ↕" },
       { icon: "🔄", name: "刷新按钮",
         desc: "右上角 ☆ 左边的圆形箭头就是刷新。点一下图标开始转圈，顶部「N 辆在途 · 更新时间」那一条也会变成「正在刷新…」；刷完自动停下并恢复。网络不好最多转 8 秒就收。",
         demo: "↻ 刷新中…  🚌 2 辆在途 → 正在刷新…" },
-      { icon: "📍", name: "刷新不跳",
-        desc: "自动刷新、下拉刷新都不会改变你正在看的站和横向位置，只有 🚌 会动。",
-        demo: "下拉刷新 → 只挪 🚌，视野不动" },
-      { icon: "📌", name: "吸顶区固定",
-        desc: "详情页只有顶部「线路名 + 方向 + 车辆数」固定不动，往上划也不会带动页面。站名条、导航按钮、车牌、同站其它跟着下面一起滚动 —— 这样把字号调到特大/超大时，到站表也不会被挤出屏幕。",
-        demo: "顶部只钉：线路 · 方向 · N 辆在途\n其余内容一起上下滑 ↕" },
-      { icon: "🚌", name: "点车号看位置",
-        desc: "点下面任意一个车号，上方站名条会横向滚到这辆车 🚌 所在的那一站并居中，一眼看出它开到哪了；下方到站表也会换成这辆车的数据。",
-        demo: "点 P1130 → 站名条滚到 🚌 所在站" },
+      { icon: "📌", name: "刷新不跳",
+        desc: "自动刷新、下拉刷新都不会改变你正在看的站和站名条的横向位置，只有时间和 🚌 会更新。",
+        demo: "刷新 → 只更新数字，视野不动" }
     ]},
     { title: "详情页 · 下半部分", items: [
-      { icon: "⏱", name: "到站表",
-        desc: "逐站列出还有几站、几分钟到；500 米内改显示米数，比时间更直观。已过的站变淡。进详情页会自动停到「车当前所在那一站」，一眼就知道车开到哪了。",
-        demo: "花园场口    350 米 · 10:42\n大红牌楼    3 分钟 · 10:45" },
-      { icon: "🕐", name: "到站状态",
-        desc: "「已到站」只停留约 30 秒，车开走后自动变「已过」，不会一直挂着等下一站。",
-        demo: "清溪   已到站 · 21:28\n皇庄   1 分 30 秒 · 21:29" },
-      { icon: "🧭", name: "导航",
-        desc: "调起地图 App 步行导航到当前站，只传坐标不传站名。",
-        demo: "导航到  [🧭 高德] [🗺 百度] …" },
+      { icon: "🚌", name: "车辆卡片",
+        desc: "一行两辆，写车牌、「距本站几站 · 距终点几站」或「已过本站」。蓝色描边的是正在看的那辆，带「最近」角标的是下一辆到你这站的。",
+        demo: "[P1046 最近]  [P1048]\n距本站6站·终点8站  已过本站" },
+      { icon: "👆", name: "点车号看位置",
+        desc: "点任意一辆车：站名条立刻滚到它 🚌 所在的那一站并居中，右侧时间列当场换成这辆车的预测，不用等下一次刷新。",
+        demo: "点 P1130 → 站名条滚到 🚌 所在站" },
+      { icon: "🧭", name: "导航 · 收藏 · 盯站 · 提醒",
+        desc: "顶部一排四个按钮，作用对象都是当前选中的那一站：导航（选地图 App）、收藏、盯站、下车提醒。开启后按钮会变色。",
+        demo: "[🧭导航] [☆收藏] [📌盯站] [🔔提醒]" },
       { icon: "🚏", name: "同站其它",
-        desc: "这一站还有哪些别的线路，默认收起，点标题展开。",
+        desc: "这一站还有哪些别的线路，默认收起，点「展开」看全部。",
         demo: "同站其它 · 花园场口（12 条）  展开 ▾" },
       { icon: "🔊", name: "播报",
         desc: "左下角喇叭念当前这一站的到站信息。进页面不会自动念，想听就点它。",
@@ -7102,28 +8232,28 @@
     ]},
     { title: "盯站与提醒", items: [
       { icon: "📌", name: "盯站",
-        desc: "导航行里的「盯站」，盯当前这一站的车。分四次播报：约 10 分钟、约 5 分钟、还有 2 站、已到站。",
-        demo: "📌 盯站 → 站名变红" },
+        desc: "顶部按钮排里的「盯站」，盯当前这一站的车。分四次播报：约 10 分钟、约 5 分钟、还有 2 站、已到站。",
+        demo: "📌盯站 → 站名变红" },
       { icon: "✅", name: "盯站自动结束",
         desc: "车到站、播完「请上车」就自动取消，不会接着盯下一辆，也不用你手动关。",
         demo: "已到站，请上车 → 盯站结束" },
       { icon: "🔔", name: "下车提醒",
-        desc: "导航行里的「下车提醒」，把当前这一站设成目的地，快到站时提醒你下车。",
-        demo: "🔔 下车提醒 → 站名变橙" },
+        desc: "顶部按钮排里的「提醒」，把当前这一站设成目的地，快到站时提醒你下车。",
+        demo: "🔔提醒 → 站名变橙" },
       { icon: "🔒", name: "锁屏与后台",
         desc: "盯站和下车提醒在息屏、锁屏时也会播报，并在通知栏显示到站进度，结束后自动收起。",
         demo: "P36 · 花园场口\n已到站，请上车" },
       { icon: "🔇", name: "怎么取消",
         desc: "盯站、下车提醒都是再点一次同一个按钮；车到了也会自己停。",
-        demo: "📌 已盯站 → 再点一次取消" },
+        demo: "📌已盯 → 再点一次取消" },
       { icon: "★", name: "按方向收藏",
         desc: "同一个站的两个方向可以分开收藏，首页收藏卡会写清往哪个方向。",
-        demo: "★ 收藏站点\nP36路 · 往 花园公交站" }
+        demo: "★已收藏\nP36路 · 往 花园公交站" }
     ]},
     { title: "设置", items: [
       { icon: "🔤", name: "字体大小",
-        desc: "六档字号（85%～140%），只影响本 App，改完立即生效。首次启动同意条款后会先让你选一次。",
-        demo: "特小 85% … 标准 100% … 超大 140%" },
+        desc: "六档字号（85%～160%），只影响本 App，改完立即生效；站名条、车辆卡片会跟着重新排。首次启动同意条款后会先让你选一次。",
+        demo: "特小 85% … 标准 100% … 超大 160%" },
       { icon: "📍", name: "当前城市",
         desc: "定位到哪就查哪，也可以手动选城市（覆盖四川全省）。",
         demo: "当前城市   成都   ›" },
@@ -7135,7 +8265,7 @@
         demo: "后台诊断   ›" },
       { icon: "ℹ️", name: "关于",
         desc: "版本号、运行环境，以及手动检查更新。",
-        demo: "关于 · 版本 v2.1.0   ›" }
+        demo: "关于 · 版本 v2.1.25   ›" }
     ]}
   ];
 
@@ -7161,7 +8291,9 @@
     if (el) el.classList.add("hidden");
   }
 
-  var GUIDE_SEEN_KEY = "cdbus.guide.seen";
+  /* 说明内容改动后把 key 升一版：老用户升级后会自动再看到一次新说明，
+     看过之后才写新 key（旧 key 不再读）。 */
+  var GUIDE_SEEN_KEY = "cdbus.guide.seen.v3";
 
   function guideSeen() {
     try { return localStorage.getItem(GUIDE_SEEN_KEY) === "1"; } catch (e) { return false; }
@@ -7270,6 +8402,8 @@
     } catch (e) {}
     var sub = $("setFontSub");
     if (sub) sub.textContent = fontOptionName(v) + "（" + Math.round(v * 100) + "%）";
+    /* 字号一变，站名列宽度就变了：圆点/连线要重新量一次 */
+    scheduleTrackLayout();
     return v;
   }
 
@@ -7473,6 +8607,110 @@
   var metroData = null;
   var metroLine = null;
 
+
+
+  /* ---------------------------------------------- 站名条上的换乘标签
+     公交站名（「地铁昭觉寺南路站」）和地铁站名（「昭觉寺南路」）写法不同，
+     这里统一去掉「地铁」前缀、末尾「站」、括号注释和间隔号再做匹配。
+     数据来自 metroData：lines[].stations 是全部地铁站，
+     transfers 只收录换乘站（用来补那些没进 lines 的线路号）。 */
+  var metroStationIdx = null;
+  var metroLineIdx = null;
+
+  function normalizeMetroName(name) {
+    var v = String(name || "").trim();
+    v = v.replace(/^地铁/, "").replace(/^轨道/, "");
+    v = v.replace(/[（(][^）)]*[）)]\s*$/, "");
+    v = v.replace(/站$/, "");
+    v = v.replace(/[·•.\s]/g, "");
+    return v;
+  }
+
+  function metroLinesById() {
+    if (metroLineIdx) return metroLineIdx;
+    var d = loadMetroData();
+    var map = {};
+    (d.lines || []).forEach(function (l) { map[String(l.id)] = l; });
+    if (!Object.keys(map).length) return map;   /* 空表不缓存 */
+    metroLineIdx = map;
+    return map;
+  }
+
+  function metroStationIndex() {
+    if (metroStationIdx) return metroStationIdx;
+    var d = loadMetroData();
+    var idx = {};
+    function add(name, id) {
+      var key = normalizeMetroName(name);
+      if (!key || !id) return;
+      idx[key] = idx[key] || [];
+      if (idx[key].indexOf(String(id)) < 0) idx[key].push(String(id));
+    }
+    (d.lines || []).forEach(function (l) {
+      (l.stations || []).forEach(function (st) { add(st.name, l.id); });
+    });
+    Object.keys(d.transfers || {}).forEach(function (name) {
+      (d.transfers[name] || []).forEach(function (id) { add(name, id); });
+    });
+    if (!(d.lines || []).length) return idx;   /* 空表不缓存 */
+    metroStationIdx = idx;
+    return idx;
+  }
+
+  function metroLineLabel(id, line) {
+    var lid = String(id);
+    if (lid === "T2") return "蓉2号线";
+    if (lid === "T2B") return "蓉2支线";
+    if (/^\d+$/.test(lid)) return lid + "号线";
+    if (lid === "S3") return "S3线";
+    return (line && line.kind === "tram") ? "有轨电车" : lid + "线";
+  }
+
+  /* 白字/黑字按底色亮度选，浅色线路（17号线那种）也能看清 */
+  function contrastOn(hex) {
+    var h = String(hex || "").replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length !== 6) return "#fff";
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    if (!isFinite(r) || !isFinite(g) || !isFinite(b)) return "#fff";
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? "#10141c" : "#fff";
+  }
+
+  /** 这一站能换乘哪些地铁/有轨线路；没有就返回空数组。 */
+  function metroTagsFor(stationName) {
+    var idx = metroStationIndex();
+    var base = normalizeMetroName(stationName);
+    var ids = idx[base];
+    if (!ids) {
+      var t = base.replace(/[东南西北]$/, "");
+      if (t !== base) ids = idx[t];
+    }
+    if (!ids) {
+      var t2 = base.replace(/口$/, "");
+      if (t2 !== base) ids = idx[t2];
+    }
+    if (!ids || !ids.length) return [];
+    var lm = metroLinesById();
+    var tags = ids.map(function (id) {
+      var line = lm[String(id)] || {};
+      return {
+        id: id,
+        label: metroLineLabel(id, line),
+        colour: line.colour || "",
+        text: contrastOn(line.colour)
+      };
+    });
+    tags.sort(function (a, b) {
+      var na = parseInt(a.id, 10), nb = parseInt(b.id, 10);
+      if (isFinite(na) && isFinite(nb)) return na - nb;
+      if (isFinite(na)) return -1;
+      if (isFinite(nb)) return 1;
+      return String(a.id).localeCompare(String(b.id));
+    });
+    return tags;
+  }
+  window.cdBusMetroTagsFor = metroTagsFor;   /* 测试钩子 */
+
   function loadMetroData() {
     if (metroData) return metroData;
     try {
@@ -7484,6 +8722,13 @@
     if (!metroData.lines) metroData.lines = [];
     if (!metroData.transfers) metroData.transfers = {};
     if (!metroData.exits) metroData.exits = {};
+    /* 解析失败/空表**不缓存**：站名条的换乘标签会提前触发一次解析，
+       如果那时候 #metroData 还没就绪，缓存住空表会让地铁页永远空白。 */
+    if (!metroData.lines.length) {
+      var empty = metroData;
+      metroData = null;
+      return empty;
+    }
     return metroData;
   }
 
@@ -8649,7 +9894,7 @@
       ? "关闭盯站诊断（当前：每轮都出声）"
       : "盯站诊断模式（每轮都出声）";
     setStatus(on
-      ? "诊断已开：盯站每 30 秒会念「第 N 次轮询」，能听到说明服务在跑"
+      ? "诊断已开：盯站每 15 秒会念「第 N 次轮询」，能听到说明服务在跑"
       : "诊断已关", false);
   };
 
@@ -9140,8 +10385,6 @@
         setTimeout(function () { homeBody.classList.remove("releasing"); }, 220);
       }
     }
-    window.cdBusStopPullRefresh = stopRefreshAnim;
-
     function endPull() {
       var wasPulling = pulling;
       if (pulling && dist >= THRESHOLD) doRefresh();
@@ -9182,6 +10425,27 @@
       endPull();
     });
   })();
+
+  /* 转屏 / 窗口尺寸变化：站名条宽度变了，圆点与连线要重新量 */
+  window.addEventListener("resize", function () { scheduleTrackLayout(); });
+  window.addEventListener("orientationchange", function () { setTimeout(scheduleTrackLayout, 150); });
+
+  /* 说明内容升版（GUIDE_SEEN_KEY 变了）后，已经同意过协议的老用户
+     也要看到一次新说明；同意协议的用户由 eulaAgree 那条路负责弹。 */
+  if (eulaSeen() && !guideSeen()) {
+    setTimeout(function () { if (!view.open) openGuideModal(); }, 700);
+  }
+
+  /* 线路搜索缓存的旧版本（lines1~lines4）直接清掉：
+     它们是「单次查询」时代的产物，里面只有被服务端截断的几条。 */
+  try {
+    var stale = [];
+    for (var li = 0; li < localStorage.length; li++) {
+      var lk = localStorage.key(li);
+      if (lk && /^cdbus\.lines[1-4]\./.test(lk)) stale.push(lk);
+    }
+    stale.forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) {}
 
   setStatus(bridge ? "语音：" + bridge.backend() : "仅支持 App 内使用");
   renderFavs();
