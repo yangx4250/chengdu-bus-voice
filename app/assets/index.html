@@ -5123,6 +5123,12 @@
                detail.stations[0];
       view.lineId = lineId;
       view.routeDirId = routeDirId || "";
+      /* 换向就是换了一整批车：旧的「选中车 / 高亮车」都作废，
+         否则 highlightBusId 指向上一方向的车，新方向的芯片一个都匹配不上，
+         表现就是换向后蓝色描边消失（用户截图）。
+         清空后 loadMatrix 会按「最近车」重选一辆并高亮。 */
+      view.selectedBusId = null;
+      view.highlightBusId = undefined;
       view.fromOrder = st ? st.order : 1;
       if (st) { view.stationName = st.name; view.stationId = st.stationId; }
       $("dtitle").textContent = detail.name + "路 · " + (view.stationName || "");
