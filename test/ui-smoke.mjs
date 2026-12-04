@@ -4680,16 +4680,21 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
 
   /* 进详情页那一屏必须用 pinChipCenter 钉住「当前站」（用户点进来的那站）；
      当前站找不到时才退回最近站。 */
-  const block = (html.match(/if \(opts && opts\.scroll\) \{[\s\S]{0,1200}?\n    \}/) || [''])[0];
+  const block = (html.match(/if \(opts && opts\.scroll\) \{[\s\S]{0,2400}?\n    \}/) || [''])[0];
+  /* 首次进详情页：优先对准「离我最近」那一站（nearestFirst），
+     拿不到再退回当前站，最后退回最近站兜底。 */
+  if (!/pinChipCenter\(box, nearChip\)/.test(block)) {
+    fail.push('opts.scroll 分支没有对准最近站');
+  }
   if (!/pinChipCenter\(box, curChip\)/.test(block)) {
-    fail.push('opts.scroll 分支没有用 pinChipCenter 对准当前站');
+    fail.push('opts.scroll 分支没有保留「当前站」兜底');
   }
   if (!/pinChipCenter\(box, target\)/.test(block)) {
     fail.push('opts.scroll 分支没有保留「退回最近站」的兜底');
   }
-  /* 当前站这一路必须排在最近站前面 */
-  if (block.indexOf('pinChipCenter(box, curChip)') > block.indexOf('pinChipCenter(box, target)')) {
-    fail.push('当前站应优先于最近站');
+  /* 最近站这一路必须排在最前面 */
+  if (block.indexOf('pinChipCenter(box, nearChip)') > block.indexOf('pinChipCenter(box, curChip)')) {
+    fail.push('最近站应优先于当前站');
   }
   if (!/delays = \[0, 50, 150, 350, 700\]/.test(html)) fail.push('pinChipCenter 没有重试时间表');
   if (!/touchstart/.test(html) || !/touched/.test(html)) fail.push('用户自己滑动时没有停手');
@@ -4744,7 +4749,9 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   if (/overflow-x:\s*auto/.test(nav)) fail.push('导航按钮条还在横向滚动（会裁掉按钮）');
   /* 车辆芯片条：同理 */
   const buses = (noComment.match(/#dbuses \{([^}]*)\}/) || [])[1] || '';
-  if (!/flex-wrap:\s*wrap/.test(buses)) fail.push('车辆芯片条没换行（大字号会溢出屏幕）');
+  if (!/display:\s*grid/.test(buses) || !/grid-template-columns:\s*repeat\(2/.test(buses)) {
+    fail.push('车辆芯片条不是两列网格（大字号/长文案会溢出屏幕）');
+  }
   /* 大返回按钮行也要能折 */
   if (!/flex-wrap:\s*wrap/.test((noComment.match(/\.navrow \{([^}]*)\}/) || [])[1] || '')) {
     fail.push('.navrow 没放开换行');
@@ -4850,9 +4857,12 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   if (!/refreshLineBuses\(\)/.test(timerFn) && !/renderLineBuses\(\)/.test(timerFn)) {
     fail.push('位置变化后没有重画最近站标识 / 🚌');
   }
-  /* 站名条回到吸顶区 + 高度上限 */
-  if (!/#dtop > #lchips[^{]*\{[^}]*max-height/.test(noComment)) {
-    fail.push('站名条没有回到吸顶区（或缺少高度上限）');
+  /* 站名条：现在在滚动区最上面（吸顶区只到「在途」那一行），不再固定 */
+  {
+    const scrollIdx2 = noComment.indexOf('id="dscroll"');
+    if (scrollIdx2 < 0 || !/id="lchips"/.test(noComment.slice(scrollIdx2, scrollIdx2 + 2500))) {
+      fail.push('站名条没有放在滚动区 #dscroll 里');
+    }
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（同站其它/返回/最近站/站名条吸顶）：');
@@ -5690,7 +5700,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('站名条定位没校验该站确实挂着 🚌');
   }
   /* 车辆芯片 onclick 必须调用它 */
-  const busClick = (h.match(/chip\.onclick = function \(\) \{\s*view\.index = i;[\s\S]{0,400}?\};/) || [''])[0];
+  const busClick = (h.match(/chip\.onclick = function \(\) \{\s*view\.index = i;[\s\S]{0,1600}?\};/) || [''])[0];
   if (!busClick) fail.push('找不到车辆芯片的点击处理');
   else {
     if (!/scrollLchipsToBus\(bus\)/.test(busClick)) {
@@ -5760,8 +5770,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('chipWhenText 没复用 busPassJudge');
   }
   /* 到站信息要带预计到达时刻 */
-  if (!/fmtClock\(at\)/.test(cw) || !/main \+ " · " \+ clock/.test(cw)) {
-    fail.push('到站信息没有带预计到达时刻（应有「X 分钟 · HH:MM」）');
+  if (!/fmtClock\(at\)/.test(cw) || !/main \+ " — " \+ clock/.test(cw)) {
+    fail.push('到站信息没有带预计到达时刻（应有「X分 — HH:MM」）');
   }
   /* 下方竖向到站表已隐藏 */
   if (!/#detail #depbar, #detail #dlist \{ display: none; \}/.test(h)) {
@@ -6483,16 +6493,16 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/if \(stationEverArrived\[key\]\) return true;/.test(h)) {
     fail.push('hasEverArrived 没读独立表');
   }
-  /* 点车号时必须先定位再刷新，否则刷新冲掉滚动目标 → 时灵时不灵 */
-  /* 车辆芯片的 onclick（里面必然有 scrollLchipsToBus(bus)） */
+  /* 点车号：先按新车重画（站名条/车辆/到站信息），最后再滚动定位。
+     反过来（先滚后画）会被重画冲掉滚动目标，联动时灵时不灵。 */
   {
     const m = h.indexOf('view.highlightBusId = bus.busId;');
-    const seg = m >= 0 ? h.slice(m, m + 500)
+    const seg = m >= 0 ? h.slice(m, m + 1200)
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '') : '';
     const iScroll = seg.indexOf('scrollLchipsToBus(bus);');
     const iRender = seg.indexOf('renderBusChips();');
-    if (iScroll < 0 || iRender < 0 || iScroll > iRender) {
-      fail.push('点车号没有「先定位再刷新」（联动会时灵时不灵）');
+    if (iScroll < 0 || iRender < 0 || iScroll < iRender) {
+      fail.push('点车号没有「先重画、最后滚动」（会把滚动目标冲掉）');
     }
   }
   /* pinChipCenter 必须能在重画后按站序找回芯片 */
@@ -6614,9 +6624,13 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
 {
   const fail = [];
   const h = String(html);
-  /* ① 连线宽度必须带上站间距，否则站与站之间断开 */
-  if (!/width:\s*calc\(100% \+ var\(--beat-gap\)\)/.test(h)) {
-    fail.push('节拍连线没算上站间距（线会在站与站之间断开）');
+  /* ① 连线长度按「本站圆点 → 下一站圆点」实算（含站间距和边框），
+     已经不写死 calc(100% + gap) 了 */
+  if (!/width:\s*var\(--beat-len/.test(h)) {
+    fail.push('节拍连线没有用 --beat-len（按两圆点实算）');
+  }
+  if (!/bws\[i\] \/ 2 \+ gap \+ bws\[i \+ 1\] \/ 2 \+ xs\[i \+ 1\]/.test(h)) {
+    fail.push('节拍连线长度没算上站间距');
   }
   const vRule = (h.match(/\.chips\.vertical \{[^}]*\}/) || [''])[0].replace(/\s+/g, ' ');
   if (!/--beat-gap:\s*14px/.test(vRule) || !/gap:\s*var\(--beat-gap\)/.test(vRule)) {
@@ -6695,10 +6709,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const fail = [];
   const h = String(html);
   /* ① 节拍点与连线：每个芯片顶部一个圆点，与下一站之间一条连线 */
-  if (!/\.chips\.vertical \.chip::before[\s\S]{0,200}border-radius:\s*50%/.test(h)) {
+  if (!/\.chips\.vertical \.chip::before[\s\S]{0,600}border-radius:\s*50%/.test(h)) {
     fail.push('站名条没有节拍点（chip::before 圆点）');
   }
-  if (!/\.chips\.vertical \.chip::after[\s\S]{0,260}height:\s*1px/.test(h)) {
+  if (!/\.chips\.vertical \.chip::after[\s\S]{0,600}height:\s*1px/.test(h)) {
     fail.push('站名条没有站与站之间的连线（chip::after）');
   }
   if (!/chip:last-child::after\s*\{\s*display:\s*none/.test(h)) {
@@ -6843,7 +6857,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
 {
   const fail = [];
   const needKeys = [
-    ['cdbus.lines4.', '线路搜索'],
+    ['cdbus.lines5.', '线路搜索'],
     ['cdbus.stns1.', '站名搜索'],
     ['cdbus.ld.', '线路详情'],
     ['cdbus.pois1.', '地点搜索'],
