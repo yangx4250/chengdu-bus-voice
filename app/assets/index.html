@@ -2433,11 +2433,12 @@
     var now = Date.now();
     var left = Number(line.departLeft) || 0;
     if (left > now && left < now + 12 * 3600 * 1000) {
-      var d = new Date(left);
-      var hh = String(d.getHours()).padStart(2, "0");
-      var mm = String(d.getMinutes()).padStart(2, "0");
-      var interval = Number(line.depIntervalM) > 0 ? "，发车间隔约 " + line.depIntervalM + " 分钟" : "";
-      return { text: "预计 " + hh + ":" + mm + " 发车" + interval };
+      /* 车来了 APP 是「预计 02:08~02:18 发车」的**区间**写法：发车时刻本身有波动。
+         起点 = departLeft，区间宽度 = 发车间隔（depIntervalM），
+         没有间隔数据就用 10 分钟——宁可给个范围，也别让用户以为车是几点整发。 */
+      var depInt = Number(line.intervalLeft) > 0 ? Number(line.intervalLeft) : Number(line.depIntervalM);
+      var span = (depInt > 0 && depInt <= 60) ? depInt : 10;
+      return { text: "预计 " + fmtClock(left) + "~" + fmtClock(left + span * 60000) + " 发车" };
     }
     var pre = String(line.preArrivalTime || "").trim();
     if (pre) {
@@ -3813,7 +3814,16 @@
         tip.textContent = endedText(lv.firstTime, lv.lastTime);
         tip.className = "lvb-empty ended";
       } else {
-        tip.textContent = "本时段暂无在途车辆";
+        /* 运营时段内但暂时没车：直接把发车预测摆在这，比「暂无在途车辆」
+           有信息量（用户要的就是「下一班什么时候来」）。
+           没有预测数据才退回「本时段暂无在途车辆」。 */
+        var depNow = departureText((view.data && view.data.line) || lv);
+        if (depNow && depNow.text) {
+          tip.textContent = depNow.text;
+          tip.className = "lvb-empty lvb-next";
+        } else {
+          tip.textContent = "本时段暂无在途车辆";
+        }
       }
       box.appendChild(tip);
       return;
@@ -5626,9 +5636,15 @@
     return null;
   }
 
+  /* 同站其它：每次点击都会重新请求 nearby，慢的那个回来得晚就会**把已经画好的再追加一遍**
+     （用户连点几次出现 3 条「同站其它」）。用序号保证只有最后一次请求能写 DOM。 */
+  var othersSeq = 0;
+
   async function loadStationOthers(target) {
     var box = $("dothers");
     if (!box || !view.data) return;
+    var mySeq = ++othersSeq;
+    function alive() { return mySeq === othersSeq; }
     box.innerHTML = "";
     box.className = "chips hidden";
 
@@ -5637,12 +5653,14 @@
     /* 没有坐标就退回用站名去附近站里找（个别线路详情缺经纬度） */
     if (!station.lat) {
       var near = await findStationCoord(station);
+      if (!alive()) return;
       if (near) station = { stationId: station.stationId, order: station.order, name: station.name, lat: near.lat, lng: near.lng };
     }
     if (!station.lat) return;
 
     try {
       var data = await rpc("nearby", { lat: station.lat, lng: station.lng, limit: 6 });
+      if (!alive()) return;      /* 期间又点了别的站：这次结果作废，别往 DOM 上追加 */
       var stops = data.stops || [];
       var stop = null;
       for (var k = 0; k < stops.length; k++) {
@@ -5724,6 +5742,11 @@
       });
 
       if (!others.length) return;
+
+      /* 真正写 DOM 之前再确认一次：期间可能又点了别的站 */
+      if (!alive()) return;
+      box.innerHTML = "";
+      box.className = "chips";
 
       var label = document.createElement("span");
       label.className = "others-label";

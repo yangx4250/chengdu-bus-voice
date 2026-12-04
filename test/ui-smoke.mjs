@@ -2510,8 +2510,10 @@ if (!/clamp\(/.test(html)) stage5.push('没有自适应字号（clamp）');
 if (!/flex-wrap:\s*wrap/.test(html)) stage5.push('窄屏没有放开换行');
 if (!/@media \(max-width: 360px\)/.test(html)) stage5.push('缺少窄屏适配');
   const depText = String(document.getElementById('deptext').textContent || '');
-  if (!/发车预测：预计 \d{2}:\d{2} 发车/.test(depText)) stage5.push('没有显示发车预测：' + depText);
-  if (!/发车间隔约 12 分钟/.test(depText)) stage5.push('没有显示发车间隔：' + depText);
+  /* 发车预测改成区间写法：预计 HH:MM~HH:MM 发车（宽度=发车间隔） */
+  if (!/发车预测：预计 \d{2}:\d{2}~\d{2}:\d{2} 发车/.test(depText)) {
+    stage5.push('没有显示发车预测（区间）：' + depText);
+  }
   /* 没有实时数据的线路（45路）也必须能点开 —— 以前点了只弹一句提示，是死路。
      放在发车预测断言之后：这段会把页面切到 45 路，会影响 P02 的断言。 */
   if (typeof window.cdBusOpenOtherNoRealtime === 'function') {
