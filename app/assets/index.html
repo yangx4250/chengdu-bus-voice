@@ -5120,6 +5120,16 @@
     $("dlist").innerHTML = '<div class="empty">切换方向…</div>';
     try {
       var detail = await rpc("detail", { lineId: routeDirId || lineId });
+      /* 换向 = 换了一整批车：旧方向的车辆/贴站状态全部作废，
+         否则站名条会先按旧站序画一遍 🚌（新方向站序不同），
+         或者一直等下一次刷新才出现 —— 用户看到的「换向后 🚌 不及时出现」。
+         清掉后由下面的 loadMatrix 用新方向的 matrix 数据重画。 */
+      view.buses = [];
+      state.lineView = state.lineView || {};
+      state.lineView.buses = [];
+      state.lineView.busesAt = 0;
+      busBetween = {};
+      busStopState = {};
       var st = detail.stations.find(function (x) { return x.stationId === view.stationId; }) ||
                detail.stations.find(function (x) { return x.name === view.stationName; }) ||
                detail.stations[0];
@@ -5136,6 +5146,9 @@
       $("dtitle").textContent = detail.name + "路 · " + (view.stationName || "");
       renderDetailDirections();
       await loadMatrix();
+      /* loadMatrix 只更新 chips 上的 🚌（busesOnly 路径依赖已有车标），
+         换向后的第一批车辆数据要在这里主动挂一次，否则要等 15 秒下一轮刷新。 */
+      refreshLineBuses();
       loadStationOthers();
     } catch (err) {
       $("dlist").innerHTML = '<div class="empty">' + (err.message || "切换失败") + "</div>";
@@ -5298,8 +5311,11 @@
       lv.routeDirId = view.routeDirId || lv.routeDirId || "";
       renderLineDirections();
       renderDetailDirections();
-      if (!lv.buses) lv.buses = [];
-      if (!lv.busesAt) lv.busesAt = 0;
+      /* 先把新方向的车辆挂到 lineView 上，再重建站名条 ——
+         这样重建时一次就能把 🚌 画到正确的站序上，
+         不用等后面 refreshLineBuses 的第二遍（用户看到的「换向后 🚌 慢半拍」）。 */
+      lv.buses = view.buses || [];
+      lv.busesAt = Date.now();
       state.lineView = lv;
       /* 站名条是否回到「离我最近」：
            - 30 秒自动刷新（auto=true）→ 不动，保持用户正在看的位置
