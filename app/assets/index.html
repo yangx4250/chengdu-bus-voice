@@ -5416,6 +5416,8 @@
       if (!chip || !chip.children || chip.children.length < 2) return false;
       var hi = busIsHighlighted(bus, i);
       chip.className = "chip vchip" + (hi ? " on" : "");
+      /* 车辆顺序可能变了（息屏恢复/重新拉数据）：把这格改绑到当前这辆车 */
+      try { chip.setAttribute("data-bus-id", String(bus.busId || bus.plate || "")); } catch (e) {}
       var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
         ? bus.stationsAway : bus.stationsToEnd;
       var selectedLabel = view.fromFavorite ? "收藏站" : "本站";
@@ -5501,14 +5503,30 @@
 
       chip.appendChild(line1);
       chip.appendChild(line2);
+      /* 记下这格属于哪辆车：增量刷新只改文字不重绑 onclick，
+         闭包里的 i/bus 会过期 —— 息屏恢复后车辆顺序变了，
+         点第一格却高亮第二格（用户反馈）。点击时按 busId 现查，永远对得上。 */
+      chip.setAttribute("data-bus-id", String(bus.busId || bus.plate || ""));
       /* 点车辆芯片：只切换选中车辆并原地刷新下方到站表，不跳车辆二级页。
          v2.1.29：下方到站表**不再跟着滚**（scroll:false）——
          用户点的只是换一辆车看，页面不该跳走；
          真正要联动的只有上方站名条：横向滑到这辆车 🚌 所在的那一站。 */
       chip.onclick = function () {
-        view.index = i;
-        view.selectedBusId = bus.busId;
-        view.highlightBusId = bus.busId;   /* 只有主动点车号才切高亮 */
+        /* 不信闭包里的 i / bus（增量刷新后会过期），按 data-bus-id 现查。
+           this 正常就是芯片元素；DOM 桩里可能是 window，退回闭包里的 chip。 */
+        var self = (this && this.getAttribute) ? this : chip;
+        var wantId = self.getAttribute ? (self.getAttribute("data-bus-id") || "") : "";
+        var list = view.buses || [];
+        var hitIdx = -1, hitBus = null;
+        for (var bi2 = 0; bi2 < list.length; bi2++) {
+          if (String(list[bi2].busId || list[bi2].plate || "") === String(wantId)) {
+            hitIdx = bi2; hitBus = list[bi2]; break;
+          }
+        }
+        if (!hitBus) { hitIdx = i; hitBus = bus; }   /* 兜底：退回闭包值 */
+        view.index = hitIdx;
+        view.selectedBusId = hitBus.busId;
+        view.highlightBusId = hitBus.busId;   /* 只有主动点车号才切高亮 */
         /* 换车后站名条那一列的「几分几秒」是这辆车自己的预测，必须立刻重算：
            走轻量路径（只换文字和 🚌，不重建 DOM、不动横向滚动）。
            以前这里只重画车辆芯片和到站表，站名条要等下一次 30 秒刷新
@@ -5518,7 +5536,7 @@
         renderBusChips();
         renderTimes({ scroll: false });
         /* 最后再把这一站滚到中间：先滚会被上面的重画冲掉 */
-        scrollLchipsToBus(bus);
+        scrollLchipsToBus(hitBus);
       };
       box.appendChild(chip);
     });

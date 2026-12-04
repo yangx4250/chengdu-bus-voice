@@ -5718,10 +5718,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('站名条定位没有按 busId 精确匹配（多车同格时会滚错）');
   }
   /* 车辆芯片 onclick 必须调用它 */
-  const busClick = (h.match(/chip\.onclick = function \(\) \{\s*view\.index = i;[\s\S]{0,1600}?\};/) || [''])[0];
+  const busClick = (h.match(/chip\.onclick = function \(\) \{[\s\S]{0,2200}?scrollLchipsToBus\(hitBus\);[\s\S]{0,200}?\};/) || [''])[0];
   if (!busClick) fail.push('找不到车辆芯片的点击处理');
   else {
-    if (!/scrollLchipsToBus\(bus\)/.test(busClick)) {
+    if (!/scrollLchipsToBus\(hitBus\)/.test(busClick)) {
       fail.push('点车号没有联动站名条横向滚动');
     }
     /* 点车号只滚横向，下方到站表不许跟着滚 */
@@ -6022,9 +6022,9 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('选中的车辆芯片车牌没有加粗');
   }
   /* 只有点车号才改高亮 */
-  const cStart = noComment.lastIndexOf('chip.onclick = function () {', noComment.indexOf('scrollLchipsToBus(bus);'));
-  const click = cStart >= 0 ? noComment.slice(cStart, cStart + 400) : '';
-  if (!/view\.highlightBusId = bus\.busId/.test(click)) {
+  const cStart = noComment.lastIndexOf('chip.onclick = function () {', noComment.indexOf('scrollLchipsToBus(hitBus);'));
+  const click = cStart >= 0 ? noComment.slice(cStart, cStart + 1400) : '';
+  if (!/view\.highlightBusId = hitBus\.busId/.test(click)) {
     fail.push('点车号没有设置高亮');
   }
   /* pickStation 里不能改高亮（点站看下一辆车，但高亮不跳） */
@@ -6531,10 +6531,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* 点车号：先按新车重画（站名条/车辆/到站信息），最后再滚动定位。
      反过来（先滚后画）会被重画冲掉滚动目标，联动时灵时不灵。 */
   {
-    const m = h.indexOf('view.highlightBusId = bus.busId;');
+    const m = h.indexOf('view.highlightBusId = hitBus.busId;');
     const seg = m >= 0 ? h.slice(m, m + 1200)
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '') : '';
-    const iScroll = seg.indexOf('scrollLchipsToBus(bus);');
+    const iScroll = seg.indexOf('scrollLchipsToBus(hitBus);');
     const iRender = seg.indexOf('renderBusChips();');
     if (iScroll < 0 || iRender < 0 || iScroll < iRender) {
       fail.push('点车号没有「先重画、最后滚动」（会把滚动目标冲掉）');
