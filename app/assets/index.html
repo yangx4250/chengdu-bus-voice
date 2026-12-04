@@ -2414,13 +2414,15 @@
       /* 只认真的挂着 🚌 的那块，避免车已驶离时滚到空站上 */
       if (cls.indexOf("hasbus") >= 0) { chip = el; break; }
     }
-    /* 万一那一格还没画上 🚌（渲染时序），也接受「就是这一站」的位置，
-       否则点了车号完全没反应，比滚得略偏更糟。 */
+    /* 目标站没有 🚌（车已驶离这一站、或渲染时序还没挂上）：
+       **绝不退回「就是这一站」** —— 那样会滚到一个空站，用户看到的是
+       「点了车号跳到没车的地方」（用户反馈）。改成找页面上真正带 🚌 的那一格；
+       一格里都没有就干脆不滚，保持原位比乱跳好。 */
     if (!chip) {
-      for (var j = 0; j < box.children.length; j++) {
-        var el2 = box.children[j];
-        if (el2 && el2.getAttribute &&
-            Number(el2.getAttribute("data-order")) === Number(targetOrder)) { chip = el2; break; }
+      for (var k = 0; k < box.children.length; k++) {
+        var el3 = box.children[k];
+        if (!el3) continue;
+        if (busMarkOf(el3)) { chip = el3; break; }
       }
     }
     if (!chip) return false;
@@ -5335,6 +5337,30 @@
    * 自动刷新 / 手动刷新都走这条，用户正在看的车辆列表不会闪、不会跳。
    * 返回 true 表示结构对得上、增量更新成功。
    */
+  /* 高亮判定：用户点过车号就高亮那辆；那辆车已经不在列表里（换了方向、
+     跑完全程下线）就退回「到站表当前显示的车」，**永远保证有一辆是高亮的**。
+     以前直接 `highlightBusId ? 比较 : i === index`，一旦 highlightBusId 指向
+     已不存在的车，所有芯片都不高亮 —— 用户看到的就是「换向后高亮消失」。 */
+  function highlightBusIdx() {
+    var hs = view.highlightBusId;
+    var list = view.buses || [];
+    if (!hs) return -1;
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].busId) === String(hs)) return i;
+    }
+    view.highlightBusId = undefined;   /* 指向的车没了，清掉，别留着坑下次 */
+    return -1;
+  }
+  function busIsHighlighted(bus, i) {
+    var idx = highlightBusIdx();
+    if (idx >= 0) return i === idx;
+    var list = view.buses || [];
+    var mi = Number(view.index);
+    /* view.index 也可能失效（换向、车下线）：夹回合法范围，保证必有且仅有一辆高亮 */
+    if (!isFinite(mi) || mi < 0 || mi >= list.length) mi = 0;
+    return i === mi;
+  }
+
   function updateBusChipsText() {
     var box = $("dbuses");
     var ordered = view.buses || [];
@@ -5346,9 +5372,7 @@
       var bus = ordered[i];
       var chip = box.children[i];
       if (!chip || !chip.children || chip.children.length < 2) return false;
-      var hi = view.highlightBusId
-        ? String(bus.busId) === String(view.highlightBusId)
-        : i === view.index;
+      var hi = busIsHighlighted(bus, i);
       chip.className = "chip vchip" + (hi ? " on" : "");
       var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
         ? bus.stationsAway : bus.stationsToEnd;
@@ -5401,9 +5425,7 @@
       var chip = document.createElement("div");
       /* 高亮 = 用户主动点选的那辆车；没点过时跟随到站表显示的车。
          点站（看这一站的下一辆车）不会改变这个高亮。 */
-      var hi = view.highlightBusId
-        ? String(bus.busId) === String(view.highlightBusId)
-        : i === view.index;
+      var hi = busIsHighlighted(bus, i);
       chip.className = "chip vchip" + (hi ? " on" : "");
 
       var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)

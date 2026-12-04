@@ -5981,10 +5981,16 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/highlightBusId: null/.test(noComment)) {
     fail.push('没有独立的 highlightBusId（车辆高亮会跟着点站跳）');
   }
-  /* 芯片高亮用 highlightBusId，不再只看 index */
-  const chip = (noComment.match(/var hi = view\.highlightBusId[\s\S]{0,200}?\n      /) || [''])[0];
-  if (!/var hi = view\.highlightBusId/.test(chip)) {
-    fail.push('车辆芯片高亮没有用 highlightBusId');
+  /* 芯片高亮走统一判定 busIsHighlighted：优先 highlightBusId，
+     失效时退回 view.index 并夹回合法范围 —— 保证永远有一辆高亮 */
+  if (!/function busIsHighlighted\(bus, i\)/.test(noComment)) {
+    fail.push('没有统一的高亮判定 busIsHighlighted');
+  }
+  if (!/String\(list\[i\]\.busId\) === String\(hs\)/.test(noComment)) {
+    fail.push('高亮判定没有按 busId 比对');
+  }
+  if (!/var hi = busIsHighlighted\(bus, i\);/.test(noComment)) {
+    fail.push('车辆芯片高亮没有走统一判定');
   }
   if (!/chip\.className = "chip vchip" \+ \(hi/.test(noComment)) {
     fail.push('芯片 class 没用独立高亮判定');
