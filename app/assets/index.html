@@ -3794,11 +3794,24 @@
         return d.getHours() * 60 + d.getMinutes();
       })();
       var firstMin = minutesOf(lv.firstTime);
-      if (pastLastTime(lv.firstTime, lv.lastTime)) {
+      var lastMin = minutesOf(lv.lastTime);
+      /* 跨夜线路（末班在首班之前，如 21:00—04:30）：运营时段是
+         21:00→24:00 和 00:00→04:30。这时「nowMin < firstMin」表示**正在运营**
+         （凌晨），不是「还没发车」——以前直接按 nowMin < firstMin 判，
+         01:41 会显示「首班 21:00 还没发车」（用户截图）。
+         跨夜线路只有白天那段（lastMin..firstMin 之间）才是没发车/已收班。 */
+      var overMidnight = isFinite(firstMin) && isFinite(lastMin) && lastMin < firstMin;
+      var running = isFinite(firstMin) && isFinite(lastMin) &&
+        (overMidnight ? (nowMin >= firstMin || nowMin <= lastMin)
+                      : (nowMin >= firstMin && nowMin <= lastMin));
+      if (pastLastTime(lv.firstTime, lv.lastTime) && !running) {
         tip.textContent = endedText(lv.firstTime, lv.lastTime);
         tip.className = "lvb-empty ended";
-      } else if (isFinite(firstMin) && nowMin < firstMin) {
+      } else if (!overMidnight && isFinite(firstMin) && nowMin < firstMin) {
         tip.textContent = "首班 " + lv.firstTime + " 还没发车";
+      } else if (overMidnight && !running) {
+        tip.textContent = endedText(lv.firstTime, lv.lastTime);
+        tip.className = "lvb-empty ended";
       } else {
         tip.textContent = "本时段暂无在途车辆";
       }
