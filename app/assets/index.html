@@ -3868,20 +3868,23 @@
     }
     /* 当前站上一辆车开走多久：让用户知道「刚走一班」还是「等了很久」。
        超过 2 小时就不写了（那多半是上一轮的记录，没参考价值）。 */
-    var lastMin = minutesSinceLastDeparture(state.station && state.station.order);
-    /* 还没有任何「离开」记录（刚进页面、车早就过了这一站）时：
-       用当前选中车到本站的预测反推——它已经过了这一站多久看不出来，
-       但至少能给出「已开走」，而不是一片空白。 */
-    if (lastMin === null) {
-      var curBus = (view.buses || [])[view.index] || (view.buses || [])[0];
-      if (curBus && Number(curBus.order) > Number(state.station && state.station.order)) {
-        lastMin = null;   /* 仍然不知道具体分钟，保持不显示，别瞎写 */
+    /* 当前站「上一班开走」——放在「N 辆在途」后面（用户要求）。
+       优先用车来了的 depDesc 原话（「上一班20分钟前过站」），
+       没有才退回本地观察到的离开时刻。 */
+    var leftTxt = "";
+    var depDesc = stationDepDesc(state.station && state.station.order);
+    if (depDesc) {
+      leftTxt = depDesc;
+    } else {
+      var lastMin = minutesSinceLastDeparture(state.station && state.station.order);
+      if (lastMin !== null && lastMin <= 120) {
+        leftTxt = lastMin < 1 ? "刚开走" : lastMin + "分钟前开走";
       }
     }
-    if (lastMin !== null && lastMin <= 120) {
+    if (leftTxt) {
       var left = document.createElement("span");
       left.className = "lvb-left";
-      left.textContent = " · 上一辆 " + (lastMin < 1 ? "刚开走" : lastMin + "分钟前");
+      left.textContent = " · 上一班 " + leftTxt;
       label.appendChild(left);
     }
     box.appendChild(label);
@@ -4391,27 +4394,10 @@
     if (!passed && !hasPred) passed = passJudge.isPassed(station.order);
     /* 已过的站：显示「N分钟前开走」，让用户知道上一班走了多久。
        刚开走（<1 分钟）显示「刚开走」；没有离开时刻就留空（点开才是精确的）。 */
-    if (passed) {
-      /* 已过的站要回答「上一辆什么时候开走的」。三个来源，按可靠度排序：
-         ① 源站给了这一站的**过去**时刻（arrivalAt < 现在）→ 直接算，最准；
-         ② App 观察到车开过这一站的时刻（stationLeftAt，跨重启持久化）；
-         ③ 都没有（刚打开 App、车早就过去了）→ **显示后车还有多久**，
-            这也是用户真正关心的「下一班什么时候来」。 */
-      /* ⓪ 车来了在站点数据里直接给了这句话（「上一班20分钟前过站」），
-         比自己推的最准 —— 它知道上一班具体几点过站。 */
-      var dep = stationDepDesc(station.order);
-      if (dep) return dep;
-      var atMs = t ? Number(t.arrivalAt) : 0;
-      if (isFinite(atMs) && atMs > 0 && atMs <= Date.now()) {
-        var mm = Math.floor((Date.now() - atMs) / 60000);
-        if (mm >= 0 && mm <= 180) return mm < 1 ? "刚开走" : (mm + "分钟前开走");
-      }
-      var leftMin = minutesSinceLeft(bus, station.order);
-      if (leftMin !== null) return leftMin < 1 ? "刚开走" : (leftMin + "分钟前开走");
-      var nextTxt = nextBusToOrder(station.order);
-      if (nextTxt) return nextTxt;
-      return "";
-    }
+    /* 已过的站：站名条这一列**留空**。
+       上一班开走多久现在显示在顶部「N 辆在途」后面（用户要求），
+       不再占用每站的时间列。 */
+    if (passed) return "";
     var everHere = hasEverArrived(bus, station.order);
     var arrivedSlice = t || { etaSeconds: null, stationsAway: 1, distanceMeters: -1 };
     if (!everHere && isReallyArrived(arrivedSlice, station.order)) return "已到站";
@@ -6221,36 +6207,6 @@
   window.cdBusStationDepDesc = stationDepDesc;
   window.cdBusRefreshStationStatus = refreshStationStatus;
 
-  /** 这一站后面还有哪辆车会来：返回「下一班 3分」这类文案；没有返回 ""。
-      用于已过站且拿不到离开时刻时，至少告诉用户下一班还有多久。 */
-  function nextBusToOrder(order) {
-    if (order === null || order === undefined) return "";
-    var want = Number(order);
-    var list = view.buses || [];
-    var bestEta = -1;
-    for (var i = 0; i < list.length; i++) {
-      var b = list[i];
-      /* 只看还没开过这一站的车 */
-      if (!(Number(b.order) <= want)) continue;
-      var ts = b.times || [];
-      for (var j = 0; j < ts.length; j++) {
-        if (Number(ts[j].order) !== want) continue;
-        var e = Number(ts[j].etaSeconds);
-        var d = Number(ts[j].distanceMeters);
-        if (isFinite(e) && e > 0 && (bestEta < 0 || e < bestEta)) bestEta = e;
-        else if (isFinite(d) && d > 0) {
-          /* 只有米数：把它折算成一个粗略时间（按 15km/h 市区车速） */
-          var est = Math.round(d / 250);   /* 秒 */
-          if (bestEta < 0 || est < bestEta) bestEta = est;
-        }
-        break;
-      }
-    }
-    if (bestEta <= 0) return "";
-    return "下一班 " + fmtEta(bestEta);
-  }
-  window.cdBusNextBusToOrder = nextBusToOrder;
-
   /** 当前选中站「上一辆车开走多久」（分钟）。
       遍历所有车的离开记录（key = 车牌@站序），取这一站最近的一次离开。
       返回 null 表示这一站还没有车开走的记录。 */
@@ -6296,15 +6252,6 @@
     }
   }
   window.cdBusTrackBusOrderMoves = trackBusOrderMoves;
-
-  /** 这一站上一辆车开走多久了（分钟）；没有记录返回 null。 */
-  function minutesSinceLeft(bus, order) {
-    var at = stationLeftAt[arrivedHoldKey(bus, order)];
-    if (!at) return null;
-    var m = Math.floor((Date.now() - at) / 60000);
-    return m >= 0 ? m : null;
-  }
-
   /** 车换站后清掉旧记录，避免反复上下车时越攒越多。
       以前只清理「同一辆车」的旧记录，别的车的记录永远留着 ——
       跑一天下来能攒几千条。现在按时间整体过期（超过 5 分钟就删）。 */

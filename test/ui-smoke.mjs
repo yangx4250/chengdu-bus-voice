@@ -5806,12 +5806,12 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (/if \(passed\) return "已过";/.test(cw2)) {
     fail.push('站名条还在显示「已过」');
   }
-  /* 已过的站现在显示「N分钟前开走」（用户要求），不是空、也不是「已过」 */
-  if (!/分钟前开走/.test(cw2)) {
-    fail.push('已过的站没有显示「N分钟前开走」');
+  /* 已过的站：站名条这一列留空；离站时间改到顶部「N 辆在途」后面 */
+  if (!/if \(passed\) return "";/.test(cw2)) {
+    fail.push('已过的站没有留空（离站时间应移到顶部）');
   }
-  if (!/function minutesSinceLeft/.test(h)) {
-    fail.push('没有 minutesSinceLeft（离开时刻）');
+  if (!/上一班/.test(h) || !/stationDepDesc/.test(h)) {
+    fail.push('顶部没有「上一班…」离站文案（stationDepDesc）');
   }
   /* 站序必须在圆点下方：圆点 top:18px，芯片 padding-top 要 ≥20px */
   /* 芯片结构：column（序号在上、内容在下），站名与时间在 .cbody 里并排 */
