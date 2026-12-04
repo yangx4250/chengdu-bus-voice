@@ -532,12 +532,8 @@ public final class ChelaileClient {
      * <p>只给**正数** ETA 加偏移：{@code eta <= 0} 表示已经到站/无预测，
      * 加了会把「已到站」变成「还有 15 秒」，反而错。</p>
      */
-    static final int ETA_LATE_SEC = 15;
 
     /** ETA 加偏移（正数才加，0 和负数原样保留语义）。 */
-    private static int lateEta(int eta) {
-        return eta > 0 ? eta + ETA_LATE_SEC : eta;
-    }
 
     public JSONArray arrivals(String lineId, JSONObject station) throws Exception {
         int order = station.getInt("order");
@@ -587,9 +583,13 @@ public final class ChelaileClient {
             item.put("busId", bus.optString("busId"));
             item.put("plate", bus.optString("licence"));
             item.put("order", busOrder);
+            /* 车的真实 GPS 位置：前端用它算「车到每一站还有多少米」，
+               不再只靠离散 order 判「已过」——堵车时 order 会先跳。 */
+            item.put("lat", bus.optDouble("lat", 0));
+            item.put("lng", bus.optDouble("lng", 0));
             item.put("stationsAway", Math.max(0, order - busOrder));
             item.put("distanceMeters", Math.round(distance));
-            int eta = lateEta(travel.optInt("travelTime", -1));
+            int eta = travel.optInt("travelTime", -1);
             item.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
             item.put("arrivalAt", travel.has("arrivalTime") ? travel.optLong("arrivalTime") : JSONObject.NULL);
             list.add(item);
@@ -667,7 +667,7 @@ public final class ChelaileClient {
                 item.put("preArrivalTime", entry.optString("preArrivalTime", ""));
                 item.put("toward", line == null ? "" : line.optString("endSn"));
                 item.put("stationsAway", stationsAway);
-                int eta = lateEta(state.optInt("travelTime", -1));
+                int eta = state.optInt("travelTime", -1);
                 item.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
                 item.put("arrived", stationsAway == 0);
                 arrivals.put(item);
@@ -785,6 +785,8 @@ public final class ChelaileClient {
                     meta.put("busId", key);
                     meta.put("plate", bus.optString("plate"));
                     meta.put("order", bus.optInt("order"));
+                    meta.put("lat", bus.optDouble("lat", 0));
+                    meta.put("lng", bus.optDouble("lng", 0));
                     buses.put(key, meta);
                     times.put(key, new TreeMap<Integer, JSONObject>());
                 }
@@ -855,7 +857,24 @@ public final class ChelaileClient {
                             .put("etaSeconds", JSONObject.NULL)
                             .put("arrivalAt", JSONObject.NULL);
                 }
-                slice.put("passed", order < busOrder);
+                /* 「已过」不能只看 order < busOrder：车来了对「还没到的站」才给
+                   travels（travelTime/arrivalTime），对已过站返回空的 travels。
+                   所以判据是「这一站有没有真实预测」：
+                     - travels 有数据（etaSeconds >= 0）→ 车会到，没到过
+                     - distanceToWaitStn >= 0（车还在这一站或之前）→ 没到过
+                     - 两者都没有、且 order 比车序小 → 才真的已过。
+                   以前只看 order，车堵在路上时 order 被上游记大了就误标「已过」，
+                   本 APP 显示已过、车来了却还显示「1 分钟」，两边对不上。 */
+                /* etaSeconds = -1 是「这一轮没给预测」的哨兵，不是有效预测。
+                   以前写成 >= 0 把 -1 也算成有预测，于是已过站被标成「没预测」
+                   而不是「已过」（用户截图里 13 站显示「—」就是这个）。 */
+                int etaVal = slice.optInt("etaSeconds", -1);
+                int distVal = slice.optInt("distanceMeters", -1);
+                /* 有预测 = 还给了正 ETA，或距离是正数（车还在这一站之前）。
+                   dist == 0 时车就停在站上，算「到了」不算「还没到」；
+                   对已过的站上游给的是 -1，不会误判。 */
+                boolean hasPrediction = etaVal > 0 || distVal > 0;
+                slice.put("passed", (order < busOrder) && !hasPrediction);
                 slices.put(slice);
             }
             item.put("times", slices);

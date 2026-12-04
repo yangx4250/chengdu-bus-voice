@@ -570,6 +570,21 @@ public final class BusBridge {
         return AlightService.statusJson();
     }
 
+    /** 把目的站的「预计到达时刻」（毫秒时间戳）推给下车提醒服务，通知里显示。
+        0 或负数表示暂时没有 ETA，服务会显示「预计时间待更新」。 */
+    @JavascriptInterface
+    public void updateAlightEta(long etaEpochMs) {
+        try {
+            android.content.Intent intent = new android.content.Intent(activity, AlightService.class);
+            intent.setAction(AlightService.ACTION_ETA);
+            intent.putExtra("etaEpochMs", etaEpochMs);
+            if (android.os.Build.VERSION.SDK_INT >= 26) activity.startForegroundService(intent);
+            else activity.startService(intent);
+        } catch (Exception e) {
+            Log.w(TAG, "推送下车提醒 ETA 失败", e);
+        }
+    }
+
     /**
      * 页面视图栈已经到底了：退回桌面，但不结束进程。
      * 用 moveTaskToBack 而不是 finish()，这样从桌面点图标回来时页面状态还在，

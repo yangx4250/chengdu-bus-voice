@@ -21,6 +21,10 @@ import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
+import java.util.Locale;
+import java.util.Date;
+
 /**
  * 下车提醒前台服务：持续拿手机定位，算出离终点站还剩几站。
  * 到站前两站播一次、到站再播一次；界面可见时交给页面播，避免同一句念两遍。
@@ -44,6 +48,8 @@ public final class AlightService extends Service implements LocationListener {
 
     public static final String ACTION_START = "com.chengdu.bus.ALIGHT_START";
     public static final String ACTION_STOP = "com.chengdu.bus.ALIGHT_STOP";
+    /** 页面把目的站预计到达时刻（毫秒时间戳）推过来，更新通知显示。 */
+    public static final String ACTION_ETA = "com.chengdu.bus.ALIGHT_ETA";
     /** 首次授权后预热：只建渠道+发常驻通知，不做定位/播报，几秒后自停。 */
     public static final String ACTION_PRIME = "com.chengdu.bus.ALIGHT_PRIME";
 
@@ -72,6 +78,8 @@ public final class AlightService extends Service implements LocationListener {
     private double lastDistance = -1;
     private int lastRemaining = -1;
     private long lastFixAt = 0;
+    /** 目的站预计到达时刻（epoch ms），由页面推送；<=0 表示暂无 ETA。 */
+    private long etaEpochMs = 0;
     private String lastMessage = "正在获取定位…";
     private boolean listening = false;
 
@@ -119,6 +127,13 @@ public final class AlightService extends Service implements LocationListener {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (intent != null && ACTION_ETA.equals(intent.getAction())) {
+            /* 页面推来的预计到达时刻：只更新通知，不重启定位/播报流程 */
+            etaEpochMs = intent.getLongExtra("etaEpochMs", 0);
+            publishStatus();
+            updateNotification(lastMessage);
+            return START_STICKY;
+        }
         if (intent == null || intent.getStringExtra("destName") == null) {
             loadTarget();
         } else {
@@ -142,6 +157,7 @@ public final class AlightService extends Service implements LocationListener {
         lastDistance = -1;
         lastRemaining = -1;
         lastFixAt = 0;
+        etaEpochMs = 0;              // 新一轮提醒：清掉上一条的预计时刻
         lastMessage = "前往 " + destName + "，正在获取定位…";
 
         startForeground(NOTIFICATION_ID, buildNotification(lastMessage));
@@ -291,6 +307,11 @@ public final class AlightService extends Service implements LocationListener {
             lastMessage = "正在定位…";
         }
 
+        /* 通知文案末尾追加「预计 HH:MM 到站」——页面推送的 ETA 是绝对时刻，
+           息屏后 JS 挂起也不影响（时间戳已落地在服务里）。 */
+        String etaTail = etaText();
+        if (!etaTail.isEmpty()) lastMessage += etaTail;
+
         if (!spokeTwo && remaining > 0 && remaining <= 2) {
             spokeTwo = true;
             fire(remaining >= 2 ? "还有两站就下车，请提前准备" : "下一站就下车，请提前准备");
@@ -311,7 +332,7 @@ public final class AlightService extends Service implements LocationListener {
             lastMessage = "已到 " + destName + "，提醒结束";
             updateNotification(lastMessage);
             publishStatus();
-            finishAndAutoCancel(3 * 1000);
+            finishAndAutoCancel(10 * 1000);
             return;
         }
 
@@ -372,6 +393,17 @@ public final class AlightService extends Service implements LocationListener {
         }
     }
 
+    /** 预计到达时刻的通知尾巴：「 · 预计 11:08 到站」；没有 ETA 就空串。 */
+    private String etaText() {
+        if (etaEpochMs <= 0) return "";
+        try {
+            String hm = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(etaEpochMs));
+            return " · 预计 " + hm + " 到站";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     private void publishStatus() {
         JSONObject out = new JSONObject();
         try {
@@ -385,6 +417,7 @@ public final class AlightService extends Service implements LocationListener {
             out.put("event", event);
             out.put("eventText", eventText);
             out.put("message", lastMessage);
+            out.put("etaEpochMs", etaEpochMs > 0 ? etaEpochMs : JSONObject.NULL);
             out.put("fresh", lastFixAt > 0 && System.currentTimeMillis() - lastFixAt < 120000);
         } catch (Exception e) {
             Log.w(TAG, "状态序列化失败", e);

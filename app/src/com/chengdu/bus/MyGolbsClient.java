@@ -218,11 +218,6 @@ public final class MyGolbsClient {
      * 先用 CMD=106 按坐标拿附近站点，再对每个站点用 CMD=105 拿经过的线路与到站文本。
      */
     /** 到站时间整体延后 15 秒（与 ChelaileClient 一致，只给正数加）。 */
-    static final int ETA_LATE_SEC = 15;
-
-    private static int lateEta(int eta) {
-        return eta > 0 ? eta + ETA_LATE_SEC : eta;
-    }
 
     public JSONObject nearby(double lat, double lng, int limit) throws Exception {
         JSONObject p = base("106");
@@ -275,7 +270,7 @@ public final class MyGolbsClient {
                         arr.put("toward", line.optString("to", ""));
                         /* neartext 形如「即将到站 [开往 xxx]」/「3站 5分钟」 */
                         String nearText = line.optString("neartext", "");
-                        int eta = lateEta(parseEta(nearText));
+                        int eta = parseEta(nearText);
                         int away = parseAway(nearText);
                         arr.put("stationsAway", away);
                         arr.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
@@ -410,7 +405,7 @@ public final class MyGolbsClient {
                 item.put("stationsAway", Math.max(0, order - curOrder));
                 item.put("distanceMeters", f.optInt("busToStationDistance", -1));
                 /* 分钟级数据先换秒，再统一加 15 秒偏移 */
-                item.put("etaSeconds", etaMin > 0 ? lateEta(etaMin * 60) : JSONObject.NULL);
+                item.put("etaSeconds", etaMin > 0 ? (etaMin * 60) : JSONObject.NULL);
                 item.put("arrivalAt", JSONObject.NULL);
                 list.add(item);
             }

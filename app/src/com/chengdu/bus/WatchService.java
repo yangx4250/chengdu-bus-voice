@@ -28,7 +28,7 @@ public final class WatchService extends Service {
     private static final String CHANNEL_ID = "cdbus_watch_v3";
     private static final String CHANNEL_NAME = "公交盯站（锁屏常驻）";
     private static final int NOTIFICATION_ID = 1001;
-    private static final long INTERVAL_MS = 30000;
+    private static final long INTERVAL_MS = 15000;
 
     public static final String ACTION_START = "com.chengdu.bus.WATCH_START";
     public static final String ACTION_STOP = "com.chengdu.bus.WATCH_STOP";
@@ -62,6 +62,13 @@ public final class WatchService extends Service {
     private int lastAway = -1;
     /** 连续几轮在列表里找不到盯的那辆车 / 列表为空 */
     private int missTicks = 0;
+    /** away==0 首次出现的时间戳（没有真实距离时，连续确认一段时间才算真到站）。
+        0 表示当前没在确认。 */
+    private long zeroAwaySince = 0;
+    private static final long ARRIVE_CONFIRM_MS = 45 * 1000;  /* 无米数时连续 0 站 45 秒 */
+    /* 盯站播报阈值：100 米。人听到「已到站，请上车」后要站起来、走到车门，
+       50 甚至 30 米常常来不及。界面上的「已到站」另有一套（50 米），互不影响。 */
+    private static final int ARRIVE_NEAR_M = 100;
     /* static：这些「已播节点」要暴露给页面 —— 后台/锁屏播过之后，
        页面接手前台时必须知道哪些节点已经念过，否则回到 App 会再念一遍。
        页面通过 watchStatus() 读走它们，与自己的 watchMarks 对齐。 */
@@ -387,7 +394,7 @@ public final class WatchService extends Service {
                         spoke2s = true;
                         updateNotification(stationName + " · 已到站，请上车");
                         announce("已到站，请上车");
-                        finishAndStop(5 * 1000);
+                        finishAndStop(10 * 1000);
                     }
                     return;
                 }
@@ -415,15 +422,31 @@ public final class WatchService extends Service {
             }
             updateNotification(detail.isEmpty() ? "等待车辆" : detail);
 
-            /* 播报规则（v9.26 重置）：**只有四个节点，各播一次，绝不重复**
-                 ① 10 分钟：0 < eta <= 630
-                 ② 5 分钟 ：0 < eta <= 300
-                 ③ 2 站   ：0 < away <= 2
-                 ④ 已到站 ：away == 0 或 eta == 0
-               注意 ③ 用 away > 0（不含 0），避免和 ④ 连播两句「马上进站」+「已到站」。
-               阈值只决定「什么时候播」，文案用实际 ETA。 */
-            /* 0 站 / 已驶过（负数，万一数据层以后保留负值）都算到站 */
-            boolean arrivedNow = (away <= 0) || (eta == 0);
+            /* 播报规则：四个节点各播一次，绝不重复
+                 ① 10 分钟 ② 5 分钟 ③ 2 站 ④ 已到站
+               到站判定（方案 D，与前端一致）：
+                 - eta 明确为 0（上游真给了 0，不是 -1）→ 到站；
+                 - 有真实距离（distanceMeters >= 0）→ 30 米内才算到站，远了不算；
+                 - 没距离 → away<=0 连续保持 ARRIVE_CONFIRM_MS 才确认，
+                   挡住上游把 order 提前记成本站导致的误报。 */
+            boolean arrivedNow = false;
+            if (eta == 0) {
+                arrivedNow = true;                       /* 上游明确给了 0 */
+            } else {
+                int dist = bus.optInt("distanceMeters", -1);
+                if (dist >= 0) {
+                    arrivedNow = dist <= ARRIVE_NEAR_M;   /* 有米数：看距离 */
+                    zeroAwaySince = 0;
+                } else if (away <= 0) {
+                    /* 没米数：连续确认 */
+                    long now = System.currentTimeMillis();
+                    if (zeroAwaySince == 0) zeroAwaySince = now;
+                    arrivedNow = (now - zeroAwaySince) >= ARRIVE_CONFIRM_MS;
+                } else {
+                    zeroAwaySince = 0;                   /* 又离远了，重置 */
+                }
+            }
+            if (arrivedNow) zeroAwaySince = 0;
 
             /* 起点站发车提醒（v1.0.13）：盯的站离起点只有 1~3 站时，
                起点一有车发出就立刻播一次，让用户知道「车刚发车」。
@@ -448,22 +471,25 @@ public final class WatchService extends Service {
                     spoke2s = true;
                     updateNotification(stationName + " · 已到站，请上车");
                     announce("已到站，请上车");
-                    finishAndStop(4 * 1000);   // 留 4 秒让语音播完再停
+                    finishAndStop(10 * 1000);  // 留 10 秒让语音播完再停（含开头 0.5 秒缓冲）
                 }
             } else {
-                /* 上限 630：数据层已加 15 秒偏移，阈值同步放宽，
-                   原始 600~630 秒这一段也能进 10 分钟节点。 */
-                if (eta > 0 && eta <= 630 && !spoke10m) {
-                    spoke10m = true;
-                    announce(etaWords(eta));
-                }
-                if (eta > 0 && eta <= 300 && !spoke5m) {
-                    spoke5m = true;
-                    announce(etaWords(eta));
-                }
+                /* 播报规则：按「最紧急的那一档」只播一次，用当前实际 ETA。
+                   以前 10/5/2 站各判一次，ETA 从 700 秒直接跳到 200 秒时会
+                   连播两句（前一句已经过时）；跳过 5 分钟档时 10 分钟那档
+                   又永远补不上。现在只播当前最紧急的一档。 */
                 if (away > 0 && away <= 2 && !spoke2s) {
                     spoke2s = true;
+                    spoke10m = true;      /* 更宽松的档不再播 */
+                    spoke5m = true;
                     announce("还有 " + away + " 站到站");
+                } else if (eta > 0 && eta <= 300 && !spoke5m) {
+                    spoke5m = true;
+                    spoke10m = true;
+                    announce(etaWords(eta));
+                } else if (eta > 0 && eta <= 630 && !spoke10m) {
+                    spoke10m = true;
+                    announce(etaWords(eta));
                 }
             }
         } catch (Exception e) {

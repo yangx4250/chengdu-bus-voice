@@ -450,9 +450,21 @@ public final class Speech {
                 } catch (Throwable ignored) {
                     // 老版本 TTS 没有这个方法，忽略
                 }
-                int code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cdbus");
+                /* 开头 0.5 秒静音缓冲：让扬声器和音频通道先准备好，正文不会
+                   一上来就被"啪"地截断。用 TTS 自己的静音 utterance，和正文
+                   同一条队列，顺序最稳（postDelayed 切队列容易乱序）。 */
+                int code;
+                try {
+                    code = tts.playSilentUtterance(500, TextToSpeech.QUEUE_FLUSH, "cdbus_silence");
+                    if (code == TextToSpeech.SUCCESS) {
+                        code = tts.speak(text, TextToSpeech.QUEUE_ADD, null, "cdbus");
+                    }
+                } catch (Throwable e) {
+                    /* 老版本 TTS 没有 playSilentUtterance，退回直接念 */
+                    code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cdbus");
+                }
                 if (code == TextToSpeech.SUCCESS) {
-                    lastResult = "已交给系统 TTS" + (focused ? "" : "（未拿到音频焦点）");
+                    lastResult = "已交给系统 TTS（含 0.5 秒缓冲）" + (focused ? "" : "（未拿到音频焦点）");
                     callback.onResult(true, "系统 TTS");
                     /* 播报大约几秒，给它留够时间再放焦点，避免中途被打断 */
                     main.postDelayed(new Runnable() {
@@ -629,7 +641,15 @@ public final class Speech {
             });
             player.prepare();
             player.setVolume(1f, 1f);
-            player.start();
+            /* 开头 0.5 秒静音缓冲：先 prepare 好，延时 500ms 再 start，
+               让音频通道稳定。用 final 引用防止期间被新的播报替换掉。 */
+            final MediaPlayer toStart = player;
+            main.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try { toStart.start(); } catch (Throwable ignored) {}
+                }
+            }, 500);
 
             main.postDelayed(new Runnable() {
                 @Override
@@ -639,13 +659,13 @@ public final class Speech {
                     boolean playing = player != null && player.isPlaying();
                     int duration = -1;
                     try { duration = player == null ? -1 : player.getDuration(); } catch (Throwable ignored) {}
-                    lastResult = source + " 已启动（音量 " + volume + "，playing=" + playing +
-                            "，时长 " + duration + "ms）";
+                    lastResult = source + " 已启动（含 0.5 秒缓冲，音量 " + volume +
+                            "，playing=" + playing + "，时长 " + duration + "ms）";
                     if (volume == 0) lastResult += " ⚠ 媒体音量为 0，请按音量键调大";
                 }
-            }, 600);
+            }, 1100);
 
-            lastResult = source + " 开始播放";
+            lastResult = source + " 开始播放（0.5 秒缓冲）";
             callback.onResult(true, source);
         } catch (Exception e) {
             Log.w(TAG, "播放失败", e);
