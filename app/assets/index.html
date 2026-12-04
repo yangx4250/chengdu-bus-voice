@@ -8668,13 +8668,26 @@
   var metroStationIdx = null;
   var metroLineIdx = null;
 
+  var METRO_PREFIX_RE = /^(地铁|轨道|有轨电车|轻轨|蓉城|成都地铁|BRT|brt)/;
+
   function normalizeMetroName(name) {
     var v = String(name || "").trim();
-    v = v.replace(/^地铁/, "").replace(/^轨道/, "");
+    /* 公交站名常见前缀：地铁 / 轨道 / **有轨电车** / 轻轨（「有轨电车大禹东路站」）。
+       以前只去掉「地铁/轨道」，所以有轨电车的站一个都匹配不上（用户截图）。 */
+    v = v.replace(METRO_PREFIX_RE, "");
     v = v.replace(/[（(][^）)]*[）)]\s*$/, "");
     v = v.replace(/站$/, "");
     v = v.replace(/[·•.\s]/g, "");
     return v;
+  }
+
+  /* 去掉方位/出入口后缀：「天府广场东」「华西坝（A口）」「西门」→ 基础名。
+     只在精确匹配失败时才退到这一层，避免误并（东/西站台不是同一个站）。 */
+  function metroNameBase(v) {
+    return String(v || "")
+      .replace(/[（(][^）)]*[）)]\s*$/, "")
+      .replace(/(东南|西南|东北|西北|[东南西北])$/, "")
+      .replace(/[A-Z]?口$/, "");
   }
 
   function metroLinesById() {
@@ -8732,13 +8745,26 @@
     var idx = metroStationIndex();
     var base = normalizeMetroName(stationName);
     var ids = idx[base];
+    /* 退一步：去掉方位/出入口（天府广场东 → 天府广场、成都西站（A口）→ 成都西站） */
     if (!ids) {
-      var t = base.replace(/[东南西北]$/, "");
-      if (t !== base) ids = idx[t];
+      var t = metroNameBase(base);
+      if (t && t !== base) ids = idx[t];
     }
+    /* 公交站名前面的市名：「成都锦城学院」→ 锦城学院（有轨电车就有这一站） */
+    if (!ids && base.indexOf("成都") === 0) {
+      var noCity = base.slice(2);
+      if (noCity.length >= 2) ids = idx[noCity];
+    }
+    /* 再退一步：公交站名常带「校区/院区/大门」等修饰（电子科大清水河校区 → 电子科大）。
+       要求地铁站名 ≥4 字，避免「茶店子路 → 茶店子」「武侯祠大街 → 武侯祠」
+       这种把邻近地名当成换乘站的误标。 */
     if (!ids) {
-      var t2 = base.replace(/口$/, "");
-      if (t2 !== base) ids = idx[t2];
+      var best = "";
+      for (var k in idx) {
+        if (!idx.hasOwnProperty(k) || k.length < 4) continue;
+        if (base.indexOf(k) >= 0 && k.length > best.length) best = k;
+      }
+      if (best) ids = idx[best];
     }
     if (!ids || !ids.length) return [];
     var lm = metroLinesById();
