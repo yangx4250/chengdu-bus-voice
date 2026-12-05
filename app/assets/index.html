@@ -4824,6 +4824,9 @@
         view.pickedStation = { name: station.name, order: station.order, stationId: station.stationId, lat: station.lat, lng: station.lng };
         renderLineStations();
         renderLineView({ scroll: false });
+        /* 选站后车辆芯片立刻重画一次：芯片上的「距本站 N 站 / 已过本站」
+           是相对选中站算的，不马上刷要等下一次 30 秒定时器才变（用户要求）。 */
+        renderBusChips();
         loadStationOthers().catch(function () {});
         refreshStationStatus();
         /* 点站名 = 只刷数据、不出声（用户要求：从任何入口进详情、
