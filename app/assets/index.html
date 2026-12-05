@@ -6251,8 +6251,24 @@
     if (!c || Date.now() - c.at > 180000) return "";
     var pre = String(c.preArrivalTime || "").trim();
     if (!pre) return "";
-    return "预计 " + pre + " 发车";
+    /* preArrivalTime 是**这一站的车什么时候来**：
+       始发站才是「发车」，其它站都是「到站」（用户要求）。 */
+    return "预计 " + pre + (isOriginStation(order) ? " 发车" : " 到站");
   }
+
+  /** 这一站是不是线路的第一站（始发站）。 */
+  function isOriginStation(order) {
+    var lv = state.lineView;
+    if (!lv || !lv.stations || !lv.stations.length) return false;
+    var first = null;
+    for (var i = 0; i < lv.stations.length; i++) {
+      var o = Number(lv.stations[i].order);
+      if (!isFinite(o)) continue;
+      if (first === null || o < first) first = o;
+    }
+    return first !== null && Number(order) === first;
+  }
+  window.cdBusIsOriginStation = isOriginStation;
   window.cdBusStationDepartureText = stationDepartureText;
 
   /** 所选站还有没有车会来（还没开过本站的车）。
