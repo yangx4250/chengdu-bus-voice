@@ -5453,7 +5453,8 @@
       var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
         ? bus.stationsAway : bus.stationsToEnd;
       var selectedLabel = view.fromFavorite ? "收藏站" : "本站";
-      var passedHere = Number(bus.order) > Number(view.fromOrder);
+      var awayUpd = busAwayFromSelected(bus);
+      var passedHere = awayUpd.passed;
       var cands = view.nearestBusCandidates;
       var isNearest = !passedHere && bus.busId === view.nearestBusId &&
         (!cands || cands.indexOf(bus.busId) >= 0);
@@ -5476,15 +5477,28 @@
       }
       if (v2) {
         var part;
-        if (bus.passedSelected) part = "已过" + selectedLabel;
-        else if (bus.stationsAway === 0) part = "即将到" + selectedLabel;
-        else part = "距" + selectedLabel + " " + bus.stationsAway + " 站";
+        if (awayUpd.passed) part = "已过" + selectedLabel;
+        else if (awayUpd.away === 0) part = "即将到" + selectedLabel;
+        else part = "距" + selectedLabel + " " + awayUpd.away + " 站";
         v2.textContent = part + " · 距终点 " + toEnd + " 站";
       }
     }
     return true;
   }
   window.cdBusUpdateBusChipsText = updateBusChipsText;
+
+  /** 车辆相对**当前选中站**的站数（本地现算）。
+   *  不能直接用服务端的 bus.stationsAway / passedSelected —— 那是请求时的
+   *  fromOrder 算出来的固定值，用户换了站也不会变，看起来就是「没刷新」。 */
+  function busAwayFromSelected(bus) {
+    var f = Number(view.fromOrder);
+    var o = Number(bus.order);
+    if (!isFinite(f) || !isFinite(o)) {
+      return { passed: Boolean(bus.passedSelected), away: bus.stationsAway };
+    }
+    return { passed: o > f, away: f - o };
+  }
+  window.cdBusBusAwayFromSelected = busAwayFromSelected;
 
   function renderBusChips() {
     var box = $("dbuses");
@@ -5513,10 +5527,11 @@
       var isNearest = !passedHere && bus.busId === view.nearestBusId &&
         (!cands || cands.indexOf(bus.busId) >= 0);
 
+      var awayNow = busAwayFromSelected(bus);
       var selectedPart;
-      if (bus.passedSelected) selectedPart = "已过" + selectedLabel;
-      else if (bus.stationsAway === 0) selectedPart = "即将到" + selectedLabel;
-      else selectedPart = "距" + selectedLabel + " " + bus.stationsAway + " 站";
+      if (awayNow.passed) selectedPart = "已过" + selectedLabel;
+      else if (awayNow.away === 0) selectedPart = "即将到" + selectedLabel;
+      else selectedPart = "距" + selectedLabel + " " + awayNow.away + " 站";
 
       // 上排：车牌（+最近徽标）；下排：距离信息
       var line1 = document.createElement("span");
