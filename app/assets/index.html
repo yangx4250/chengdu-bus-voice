@@ -9755,10 +9755,10 @@
 
   async function chooseDestination(poi, item) {
     routeState.dest = poi;
-    if (routePickedEl) routePickedEl.classList.remove("on");
-    if (item) { item.classList.add("on"); routePickedEl = item; }
     if ($("rtitle")) $("rtitle").textContent = "去哪儿 · " + poi.name;
     if ($("destInput")) $("destInput").value = poi.name;
+    /* 选完目的地就直接规划，候选列表一并收起 */
+    hidePoiCandidates();
     await planRoute();
   }
 
@@ -9777,7 +9777,23 @@
   }
 
   /** 规划按钮：目的地空 → 搜 POI；起点空 → 用当前位置。 */
+  /** 收起待选地列表（点了规划就把候选藏起来，别占着屏幕）。 */
+  function hidePoiCandidates() {
+    var box = $("poiBox");
+    if (!box) return;
+    box.className = "hidden";
+    box.innerHTML = "";
+    routeState.pois = [];
+    routeState.startPois = [];
+    routePickedEl = null;
+    routePickedStartEl = null;
+  }
+  window.cdBusHidePoiCandidates = hidePoiCandidates;
+
   async function planFromInputs() {
+    /* 点「规划」先把待选地收起来（用户要求）：候选只在选地点时需要，
+       规划结果出来后它们就是干扰。起始地/目的地的输入值不受影响。 */
+    hidePoiCandidates();
     var destTxt = $("destInput") ? String($("destInput").value || "").trim() : "";
     if (!destTxt && routeState.dest) destTxt = routeState.dest.name;
     if (!destTxt) { setStatus("先填目的地", true); return; }
