@@ -468,6 +468,8 @@
   }
   .gcell {
     display: flex; flex-direction: column; gap: 2px;
+    /* 线路号在各自格子里居中（用户要求） */
+    align-items: center; justify-content: center; text-align: center;
     padding: 9px 10px; border-radius: 14px;
     background: var(--card2);
     border: 1px solid transparent;
@@ -477,7 +479,8 @@
   .gcell:active { background: var(--press); }
   .gcell.ended { opacity: .5; }
   .gcell .gname { font-size: var(--fs); font-weight: 600; color: var(--text);
-    word-break: break-all; line-height: 1.25; }
+    word-break: break-all; line-height: 1.25;
+    text-align: center; width: 100%; }
 
   .stop-title { font-size: 16px; font-weight: 600; margin: 4px 2px 8px; }
   .stop-title small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
