@@ -3282,6 +3282,11 @@
 
   function showView(name, opts) {
     if (VIEWS.indexOf(name) < 0) name = "home";
+    /* 从「去哪儿」离开（返回按钮、系统返回键、手势都走这里）：
+       清空这一页的输入/候选/已选地点/方案（用户要求「退出去哪儿就清空」）。 */
+    if (view.name === "route" && name !== "route" && typeof resetRouteState === "function") {
+      resetRouteState();
+    }
     VIEWS.forEach(function (v) {
       var el = $(v);
       if (el) el.classList.toggle("hidden", v !== name);
@@ -9580,19 +9585,41 @@
   window.cdBusRouteState = function () { return routeState; };
 
   function openRoutePlanner() {
+    resetRouteState();
     showView("route");
-    $("routeBox").innerHTML = '<div class="empty">输入目的地，点「规划」搜索地点</div>';
-    $("poiBox").className = "hidden";
-    $("poiBox").innerHTML = "";
+  }
+
+  /** 清空「去哪儿」这一页的全部状态：两个输入框、候选列表、已选地点、方案。
+   *  进页面清一次，**退出时也清一次**（用户要求：退出去哪儿就清空缓存），
+   *  否则下次进来还是上一次的起点/终点和结果。 */
+  function resetRouteState() {
+    if ($("routeBox")) $("routeBox").innerHTML = '<div class="empty">输入目的地，点「规划」搜索地点</div>';
+    if ($("poiBox")) { $("poiBox").className = "hidden"; $("poiBox").innerHTML = ""; }
     if ($("destInput")) $("destInput").value = "";
     if ($("startInput")) $("startInput").value = "";
+    if ($("rtitle")) $("rtitle").textContent = "去哪儿";
+    if ($("rsub")) $("rsub").textContent = "起始地不填就用当前位置";
     routeState.dest = null;
     routeState.start = null;
     routeState.pois = [];
     routeState.startPois = [];
     routePickedEl = null;
     routePickedStartEl = null;
+    /* 策略回到「推荐」，不然上次选的「少步行」会带到下一次 */
+    routeState.strategy = "0";
+    (function () {
+      var row = $("strategyRow");
+      if (!row || !row.children) return;
+      for (var i = 0; i < row.children.length; i++) {
+        var c = row.children[i];
+        if (!c || !c.getAttribute) continue;
+        var st = c.getAttribute("data-st");
+        if (st === null) continue;
+        c.className = "chip" + (String(st) === "0" ? " on" : "");
+      }
+    })();
   }
+  window.cdBusResetRouteState = resetRouteState;
 
   function fmtWalk(m) {
     if (!m || m <= 0) return "";
@@ -10776,7 +10803,11 @@
   $("exitSearch").onclick = exitSearchView;
 
   $("openRoute").onclick = function () { openRoutePlanner(); };
-  $("rback").onclick = function () { showView("home"); };
+  $("rback").onclick = function () {
+    /* 退出去哪儿 = 清空这一页的缓存（两个输入框、候选、已选地点、方案、策略） */
+    resetRouteState();
+    showView("home");
+  };
   /* 输入行里的「规划」：目的地已经选好就直接规划，
      否则先把目的地文字搜成 POI（用户可能改了关键词） */
   $("rplan").onclick = function () { run(planFromInputs); };
