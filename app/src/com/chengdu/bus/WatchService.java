@@ -416,7 +416,7 @@ public final class WatchService extends Service {
             int away = bus.optInt("stationsAway", -1);
             int eta = bus.isNull("etaSeconds") ? -1 : bus.optInt("etaSeconds", -1);
             lastAway = away;
-            String detail = away >= 0 ? ("还有 " + away + " 站") : "";
+            String detail = away >= 0 ? ("还有" + awayWords(away) + "站") : "";
             if (eta > 0) {
                 detail += (detail.isEmpty() ? "" : "，") + Math.max(1, Math.round(eta / 60f)) + " 分钟";
             }
@@ -456,7 +456,7 @@ public final class WatchService extends Service {
                 if (dep != null && dep.departed) {
                     spokeDepart = true;
                     announce("起点站已发车，" + (dep.away > 0
-                            ? "还有 " + dep.away + " 站到你这站" : "马上到你这站"));
+                            ? "还有" + awayWords(dep.away) + "站到你这站" : "马上到你这站"));
                 }
             }
 
@@ -482,7 +482,8 @@ public final class WatchService extends Service {
                     spoke2s = true;
                     spoke10m = true;      /* 更宽松的档不再播 */
                     spoke5m = true;
-                    announce("还有 " + away + " 站到站");
+                    /* 念汉字不念裸数字：TTS 里「2」又轻又短，夹在中文里听不清 */
+                    announce("还有 " + awayWords(away) + "站到站");
                 } else if (eta > 0 && eta <= 300 && !spoke5m) {
                     spoke5m = true;
                     spoke10m = true;
@@ -528,6 +529,24 @@ public final class WatchService extends Service {
     }
 
     /** 把秒数说成中文：「大约 6 分 30 秒」/「大约 10 分钟」/「30 秒内」。 */
+    /**
+     * 站数中文读法：1 → 一，2 → 两，3 → 三 …
+     *
+     * TTS 念裸数字「2」又轻又短，夹在中文句子里几乎听不见（用户反馈
+     * 「2 站那个播报里的 2 声音不明显」）。写成汉字后重音落在「两站」上。
+     */
+    private static String awayWords(int n) {
+        if (n < 0) return "";
+        /* 注意：只有个位用「两」（两站），十位及以上按普通话读「二十/二十四」 */
+        String[] ones = {"零", "一", "两", "三", "四", "五", "六", "七", "八", "九"};
+        String[] tensDigit = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        if (n <= 10) return n == 2 ? "两" : (n == 10 ? "十" : ones[n]);
+        if (n < 20) return "十" + tensDigit[n - 10];
+        if (n % 10 == 0 && n < 100) return tensDigit[n / 10] + "十";
+        if (n < 100) return tensDigit[n / 10] + "十" + tensDigit[n % 10];
+        return String.valueOf(n);
+    }
+
     private static String etaWords(int seconds) {
         if (seconds <= 0) return "即将到站";
         int half = Math.round(seconds / 30f);

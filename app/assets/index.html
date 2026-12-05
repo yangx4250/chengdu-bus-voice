@@ -2091,6 +2091,23 @@
     return /站$/.test(text) ? text : text + "站";
   }
 
+  /** 站数转成中文读法：1 → 一，2 → 两，3 → 三 …
+   *  TTS 念裸数字「2」又轻又短，混在中文句子里几乎听不见（用户反馈）。
+   *  写成汉字并和前后文连起来，重音落在「两站」上，听着才清楚。 */
+  function awayWords(n) {
+    var v = Math.round(Number(n));
+    if (!isFinite(v) || v < 0) return "";
+    /* 注意：只有个位用「两」（两站），十位及以上按普通话读「二十/二十四」 */
+    var ones = ["零", "一", "两", "三", "四", "五", "六", "七", "八", "九"];
+    var tensDigit = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    if (v <= 10) return v === 2 ? "两" : (v === 10 ? "十" : ones[v]);
+    if (v < 20) return "十" + tensDigit[v - 10];
+    if (v % 10 === 0 && v < 100) return tensDigit[v / 10] + "十";
+    if (v < 100) return tensDigit[Math.floor(v / 10)] + "十" + tensDigit[v % 10];
+    return String(v);
+  }
+  window.cdBusAwayWords = awayWords;
+
   function etaWords(seconds) {
     if (!(seconds > 0)) return "暂无预测";
     var half = Math.round(seconds / 30);
@@ -8034,7 +8051,7 @@
           var dep = await checkDeparture(t);
           if (dep && dep.departed) {
             watchMarks.depart = true;
-            speak(headF + "起点站已发车，" + (dep.away > 0 ? "还有 " + dep.away + " 站到你这站。" : "马上到你这站。"), true);
+            speak(headF + "起点站已发车，" + (dep.away > 0 ? "还有" + awayWords(dep.away) + "站到你这站。" : "马上到你这站。"), true);
           }
         }
       }
@@ -8061,7 +8078,8 @@
           watchMarks.two = true;
           watchMarks.ten = true;      /* 更宽松的档不再播 */
           watchMarks.five = true;
-          speak(headF + "还有 " + awayF + " 站到站。", true);
+          /* 念汉字不念数字：裸「2」在中文句子里又轻又短，听不清（用户反馈） */
+          speak(headF + "还有 " + awayWords(awayF) + "站到站。", true);
         } else if (etaF > 0 && etaF <= 300 && !watchMarks.five) {
           watchMarks.five = true;
           watchMarks.ten = true;
