@@ -3884,7 +3884,8 @@
     if (leftTxt) {
       var left = document.createElement("span");
       left.className = "lvb-left";
-      left.textContent = " · 这辆 " + leftTxt;
+      /* 形如「这辆 3分钟前开走」/「上一班 20分钟前开走」，主语由函数给出 */
+      left.textContent = " · " + leftTxt;
       label.appendChild(left);
     }
     box.appendChild(label);
@@ -6233,20 +6234,40 @@
     /* 这辆车到底过没过这一站：优先用源站的 passed 标记，其次比站序 */
     var passed = (t && t.passed === true) || (Number(bus.order) > order);
     if (!passed) return "";          /* 还没到站 → 不显示「开走」 */
+    /* 统一带主语：这辆 / 上一班（避免顶部只有「3分钟前开走」不知道说的是谁） */
+    function withWho(who, txt) {
+      return txt === "刚开走" ? (who + "刚开走") : (who + " " + txt);
+    }
     /* ① 源站给了这一站的到达时刻（已过站时是过去的时刻） */
     var at = t ? Number(t.arrivalAt) : 0;
     if (isFinite(at) && at > 0 && at < Date.now()) {
       var m = Math.floor((Date.now() - at) / 60000);
-      if (m >= 0 && m <= 240) return m < 1 ? "刚开走" : (m + "分钟前开走");
+      if (m >= 0 && m <= 240) return withWho("这辆", m < 1 ? "刚开走" : (m + "分钟前开走"));
     }
     /* ② 我们观察到的离开时刻（按 busId@站序 存的，天然分车） */
     var key = String(bus.busId || bus.plate || "?") + "@" + order;
     var seen = stationLeftAt[key];
     if (seen) {
       var m2 = Math.floor((Date.now() - seen) / 60000);
-      if (m2 >= 0) return m2 < 1 ? "刚开走" : (m2 + "分钟前开走");
+      if (m2 >= 0) return withWho("这辆", m2 < 1 ? "刚开走" : (m2 + "分钟前开走"));
     }
-    return "";
+    /* ③ 刚进页面没有任何观察记录：用车来了站点级的 depDesc 兜底。
+       只有「选中车正好是刚过站的那辆」才敢写成「这辆」；
+       否则如实写成「上一班」（站点级信息，别张冠李戴）。
+       判断「刚过站的那辆」：过站车里站序最小 = 离本站最近的那趟。 */
+    var dep = stationDepDesc(order);
+    /* ③-a 连 depDesc 都没有（车来了这会儿没给）：
+       至少明确告诉用户「这辆已经过站」，别整段消失。 */
+    if (!dep) return withWho("这辆", "已过站");
+    var minPassed = null;
+    for (var k = 0; k < list.length; k++) {
+      var b2 = list[k];
+      if (!(Number(b2.order) > order)) continue;
+      if (minPassed === null || Number(b2.order) < Number(minPassed.order)) minPassed = b2;
+    }
+    var isMine = minPassed && String(minPassed.busId || minPassed.plate || "") ===
+      String(bus.busId || bus.plate || "");
+    return withWho(isMine ? "这辆" : "上一班", dep);
   }
   window.cdBusSelectedBusLeftText = selectedBusLeftText;
 
