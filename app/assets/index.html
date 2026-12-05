@@ -425,10 +425,13 @@
   .pickgroup { font-size: var(--fs-sm); color: var(--muted); padding: 14px 4px 6px;
     letter-spacing: .04em; }
   .pickgroup:first-child { padding-top: 4px; }
-  /* 起始地 到 目的地 ｜ 规划 —— 一行两框一按钮 */
-  .routepair { display: flex; align-items: center; gap: 6px; }
-  .routepair input { flex: 1 1 0; min-width: 0; }
-  .routepair .routejoin { color: var(--muted); font-size: 13px; flex: 0 0 auto; }
+  /* 起始地（上）→ 到（中）→ 目的地 + 规划（下），竖排三段 */
+  .routepair { display: flex; flex-direction: column; gap: 6px; }
+  .routepair input { width: 100%; box-sizing: border-box; min-width: 0; }
+  .routepair .routejoin { color: var(--muted); font-size: 13px; line-height: 1;
+    padding-left: 10px; }
+  .routepair .routepair-bottom { display: flex; align-items: center; gap: 6px; }
+  .routepair .routepair-bottom input { flex: 1 1 0; width: auto; }
   .routepair .planbtn { flex: 0 0 auto; white-space: nowrap; }
 
   /* 去哪儿（路线规划）页 */
@@ -1544,12 +1547,14 @@
         <div id="rsub">起始地不填就用当前位置</div>
       </div>
     </div>
-    <!-- 起始地 到 目的地 → 规划（用户要求：和许多地图 App 一样的两个输入框） -->
+    <!-- 上：起始地 ｜ 中：「到」 ｜ 下：目的地 + 规划（用户要求竖排三段） -->
     <div class="routepair" style="margin-top:8px">
       <input id="startInput" placeholder="起始地（不填用当前位置）" autocomplete="off">
-      <span class="routejoin">到</span>
-      <input id="destInput" placeholder="目的地，如 武侯祠" autocomplete="off">
-      <button id="rplan" class="planbtn">规划</button>
+      <div class="routejoin">到</div>
+      <div class="routepair-bottom">
+        <input id="destInput" placeholder="目的地，如 武侯祠" autocomplete="off">
+        <button id="rplan" class="planbtn">规划</button>
+      </div>
     </div>
     <div id="strategyRow" class="chips" style="margin-top:8px">
       <span class="chip on" data-st="0">推荐</span>
@@ -9569,8 +9574,9 @@
 
   /* ------------------------------------------------------------ 去哪儿（路线规划） */
 
-  var routeState = { strategy: "0", pois: [], dest: null, start: null };
-  var routePickedEl = null;
+  var routeState = { strategy: "0", pois: [], startPois: [], dest: null, start: null };
+  var routePickedEl = null;        /* 目的地候选中被选中的那一项 */
+  var routePickedStartEl = null;   /* 起始地候选中被选中的那一项 */
   window.cdBusRouteState = function () { return routeState; };
 
   function openRoutePlanner() {
@@ -9582,6 +9588,10 @@
     if ($("startInput")) $("startInput").value = "";
     routeState.dest = null;
     routeState.start = null;
+    routeState.pois = [];
+    routeState.startPois = [];
+    routePickedEl = null;
+    routePickedStartEl = null;
   }
 
   function fmtWalk(m) {
@@ -9645,6 +9655,64 @@
     return matched;
   }
 
+  /** 把一组 POI 画成候选列表。
+   *  role = "start"（起始地）| "dest"（目的地）：点选后写回对应输入框。
+   *  起始地点选后**不立刻规划**（用户还要确认目的地）；
+   *  目的地点选后直接规划（和以前一致）。 */
+  function renderPoiCandidates(key, pois, role) {
+    var box = $("poiBox");
+    box.innerHTML = "";
+    if (!pois || !pois.length) {
+      box.innerHTML = '<div class="empty">没找到「' + key + '」相关地点，换个关键词试试</div>';
+      box.className = "";
+      return;
+    }
+    pois.forEach(function (poi) {
+      var item = document.createElement("div");
+      item.className = "poiitem";
+      var nm = document.createElement("span");
+      nm.className = "pname";
+      nm.textContent = poi.name;
+      var ad = document.createElement("span");
+      ad.className = "paddr";
+      ad.textContent = poi.address || "";
+      item.appendChild(nm);
+      item.appendChild(ad);
+      if (role === "start") {
+        item.onclick = function () { chooseStart(poi, item); };
+      } else {
+        item.onclick = function () { chooseDestination(poi, item); };
+      }
+      box.appendChild(item);
+    });
+    box.className = "";
+    setStatus("找到 " + pois.length + " 个地点，选一个");
+  }
+
+  /** 搜起始地：用户要求「起始站也出现待选地」，和目的地一样给候选列表。 */
+  async function searchStart() {
+    var key = $("startInput") ? String($("startInput").value || "").trim() : "";
+    if (!key) { setStatus("先输入起始地", true); return; }
+    setStatus("正在搜索「" + key + "」…");
+    try {
+      var pois = await searchPoisFuzzy(key);
+      routeState.startPois = pois || [];
+      renderPoiCandidates(key, routeState.startPois, "start");
+    } catch (e) {
+      setStatus("搜索失败：" + (e.message || "请重试"), true);
+    }
+  }
+
+  function chooseStart(poi, item) {
+    routeState.start = {
+      lat: Number(poi.lat), lng: Number(poi.lng), name: poi.name, current: false
+    };
+    if (routePickedStartEl) routePickedStartEl.classList.remove("on");
+    if (item) { item.classList.add("on"); routePickedStartEl = item; }
+    if ($("startInput")) $("startInput").value = poi.name;
+    setStatus("起始地：" + poi.name + "，再确认目的地后点规划");
+  }
+
   async function searchDestination() {
     var key = $("destInput") ? String($("destInput").value || "").trim() : "";
     if (!key) { setStatus("先输入目的地", true); return; }
@@ -9652,29 +9720,7 @@
     try {
       var pois = await searchPoisFuzzy(key);
       routeState.pois = pois || [];
-      var box = $("poiBox");
-      box.innerHTML = "";
-      if (!routeState.pois.length) {
-        box.innerHTML = '<div class="empty">没找到「' + key + '」相关地点，换个关键词试试</div>';
-        box.className = "";
-        return;
-      }
-      routeState.pois.forEach(function (poi, i) {
-        var item = document.createElement("div");
-        item.className = "poiitem";
-        var nm = document.createElement("span");
-        nm.className = "pname";
-        nm.textContent = poi.name;
-        var ad = document.createElement("span");
-        ad.className = "paddr";
-        ad.textContent = poi.address || "";
-        item.appendChild(nm);
-        item.appendChild(ad);
-        item.onclick = function () { chooseDestination(poi, item); };
-        box.appendChild(item);
-      });
-      box.className = "";
-      setStatus("找到 " + routeState.pois.length + " 个地点，选一个");
+      renderPoiCandidates(key, routeState.pois, "dest");
     } catch (e) {
       setStatus("搜索失败：" + (e.message || "请重试"), true);
     }
@@ -9722,8 +9768,17 @@
       if ($("destInput")) $("destInput").value = pois[0].name;
     }
 
-    var start = await resolveStart();
-    if (start.error) { setStatus(start.error, true); return; }
+    /* 起始地：已经在候选里点选过、且输入框文字没被改 → 直接用那个 POI；
+       否则按文字重新解析（空就用当前位置）。 */
+    var startTxt = $("startInput") ? String($("startInput").value || "").trim() : "";
+    var start = null;
+    if (routeState.start && !routeState.start.current &&
+        String(routeState.start.name || "") === startTxt) {
+      start = routeState.start;
+    } else {
+      start = await resolveStart();
+      if (start.error) { setStatus(start.error, true); return; }
+    }
     routeState.start = start;
     if ($("rtitle")) {
       $("rtitle").textContent = "去哪儿 · " + (routeState.dest.name || destTxt);
@@ -10739,6 +10794,28 @@
         ev.preventDefault && ev.preventDefault();
         run(planFromInputs);
       }
+    };
+    /* 起始地也出待选地：边打字边搜（350ms 防抖），选完不立刻规划 */
+    var startTimer = null;
+    $("startInput").oninput = function () {
+      if (startTimer) clearTimeout(startTimer);
+      startTimer = setTimeout(function () {
+        var v = String($("startInput").value || "").trim();
+        if (!v || v.length < 2) return;
+        searchStart().catch(function () {});
+      }, 350);
+    };
+  }
+  if ($("destInput")) {
+    /* 目的地同样边打字边出候选，跟起始地体验一致 */
+    var destTimer = null;
+    $("destInput").oninput = function () {
+      if (destTimer) clearTimeout(destTimer);
+      destTimer = setTimeout(function () {
+        var v = String($("destInput").value || "").trim();
+        if (!v || v.length < 2) return;
+        searchDestination().catch(function () {});
+      }, 350);
     };
   }
   if ($("destInput")) {
