@@ -3828,7 +3828,9 @@
         /* 运营时段内但暂时没车：直接把发车预测摆在这，比「暂无在途车辆」
            有信息量（用户要的就是「下一班什么时候来」）。
            没有预测数据才退回「本时段暂无在途车辆」。 */
-        var depNow = departureText((view.data && view.data.line) || lv);
+        var depNowTxt = stationDepartureText(state.station && state.station.order);
+        var depNow = depNowTxt ? { text: depNowTxt }
+          : departureText((view.data && view.data.line) || lv);
         var leftNo = minutesSinceLastDeparture(state.station && state.station.order);
         var leftTail = (leftNo !== null && leftNo <= 120)
           ? " · 上一辆 " + (leftNo < 1 ? "刚开走" : leftNo + "分钟前开走") : "";
@@ -3895,11 +3897,16 @@
     /* 这一站已经没有车会来了：在「上一辆…」后面补上**预测发车时间**，
        用户至少知道下一班什么时候从起点发出（用户要求）。 */
     if (!comingToStation) {
-      var depTail = departureText((view.data && view.data.line) || lv);
-      if (depTail && depTail.text) {
+      /* 优先用站点级的 preArrivalTime（车来了按站给），线路级字段经常没有 */
+      var depTxt = stationDepartureText(state.station && state.station.order);
+      if (!depTxt) {
+        var depTail = departureText((view.data && view.data.line) || lv);
+        depTxt = (depTail && depTail.text) || "";
+      }
+      if (depTxt) {
         var depEl = document.createElement("span");
         depEl.className = "lvb-next";
-        depEl.textContent = " · " + depTail.text;
+        depEl.textContent = " · " + depTxt;
         label.appendChild(depEl);
       }
     }
@@ -6226,6 +6233,18 @@
     t = t.replace(/前发车$/, "前开走");   /* 车来了也有「…前发车」的说法 */
     return t;
   }
+
+  /** 所选站的**预测发车时间**（车来了按站给的 preArrivalTime，如 08:26~08:36）。
+   *  比 line 上的字段更准：line 只有线路级信息，很多线根本不带。 */
+  function stationDepartureText(order) {
+    if (order === null || order === undefined) return "";
+    var c = stationStatusCache[Number(order)];
+    if (!c || Date.now() - c.at > 180000) return "";
+    var pre = String(c.preArrivalTime || "").trim();
+    if (!pre) return "";
+    return "预计 " + pre + " 发车";
+  }
+  window.cdBusStationDepartureText = stationDepartureText;
 
   /** 所选站还有没有车会来（还没开过本站的车）。
    *  有车要来时不显示「上一班开走」——用户关心的是「还有多久到」；
