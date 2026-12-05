@@ -2503,12 +2503,15 @@
   /* 成都只有这几个区县用「地名+数字」命名线路（郫都/双流/温江等都不带地名前缀） */
   var REGION_PREFIXES = ["都江堰", "简阳", "彭州", "崇州", "蒲江", "新津"];
 
-  async function searchLinesFuzzy(key) {
+  async function searchLinesFuzzy(rawKey) {
+    /* 入口统一大写：线路号里的字母不区分大小写（p36 ≡ P36） */
+    var key = String(rawKey == null ? "" : rawKey).toUpperCase();
     /* v3：v2 缓存是「只查前缀」时代的产物（缺尾缀/区县线路），
        换 key 让老缓存自动失效，否则用户升级后仍然看到旧结果。 */
     /* 缓存必须带城市：同一个「2路」在成都和德阳是完全不同的线路。
        切城市时虽然会 clearCityCaches，但带上 cityId 才不会在清理漏掉时串城市。 */
-    var cacheKey = "cdbus.lines5." + cityId() + "." + key;   /* v5：中文多轮补全后换 key，旧缓存作废 */
+    /* 缓存键统一大写：p36 与 P36 命中同一份缓存 */
+    var cacheKey = "cdbus.lines5." + cityId() + "." + String(key).toUpperCase();
     var hit = cacheGet(cacheKey);
     var pool;
 
@@ -2635,7 +2638,9 @@
      所以对同一个 key 做「逐字前缀」多轮查询来凑全：
        花园 → 花园桥/花园路/花园街
        再补 花园路 / 花园街 … 的下一层，能挖出 花园路中、下花园街 这些。 */
-  async function searchStationsFuzzy(key) {
+  async function searchStationsFuzzy(rawKey) {
+    /* 站名里也可能有字母（B口 / T2）：同样不区分大小写 */
+    var key = String(rawKey == null ? "" : rawKey).toUpperCase();
     var cacheKey = "cdbus.stns1." + cityId() + "." + key;
     var hit = cacheGet(cacheKey);
     if (hit && Date.now() - hit.at < 86400000 && Array.isArray(hit.list)) return hit.list;
@@ -7325,11 +7330,14 @@
   }
 
   async function queryLine(announce) {
-    var key = $("line").value.trim().replace(/路$/, "");
+    /* 搜索不区分大小写：p36 / P36 / p36路 都当同一个线路号。
+       统一转大写再查（接口与本地过滤都按大写比较），
+       免得「p36」查不到「P36路」（用户反馈）。 */
+    var key = $("line").value.trim().replace(/\s*路$/, "").toUpperCase();
     // 搜索框支持「16路 天府广场南」这种写法：空格后面当站名
     var stopName = "";
     var m = key.match(/^(\S+)\s+(.+)$/);
-    if (m) { key = m[1]; stopName = m[2].trim(); }
+    if (m) { key = m[1].toUpperCase(); stopName = m[2].trim(); }
     if (!key) throw new Error("请先填线路号");
 
     setStatus("搜索 " + key + " …");
