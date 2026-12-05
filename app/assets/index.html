@@ -763,6 +763,9 @@
   .fav .fl small { display: block; font-weight: 400; font-size: 11px; color: var(--muted);
     margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fav .fs { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  /* 线路收藏卡：只有线路号（用户要求不显示方向/首末班），卡片收窄成一格 */
+  .fav.lineonly { min-width: 96px; max-width: 46vw; padding: 10px 36px 10px 12px; }
+  .fav.lineonly .fl { font-size: 16px; }
   .fav .fe { font-size: 13px; font-weight: 600; color: var(--accent); margin-top: 6px; }
   .fav .fe.hot { color: var(--hot); }
   .fav .fe.off { color: var(--muted); font-weight: 400; }
@@ -6904,15 +6907,24 @@
       return String(a.stationId) === String(b.stationId)
         && String(a.lineId || "") === String(b.lineId || "");
     }
-    /* 线路收藏就是「这条线」，和当前站在哪一站无关：只按 lineId 比。
-       以前还比 stationId，于是换一站星标就灭、收藏列表里同一条线存好几份。 */
-    return String(a.lineId) === String(b.lineId);
+    /* 线路收藏是**双向**的：上下行是两个不同的 lineId
+       （028-p36-0 / 028-p36-1），但用户眼里都是「P36路」。
+       所以按线路名判等，收藏一次两个方向都点亮。 */
+    return lineFavKey(a) !== "" && lineFavKey(a) === lineFavKey(b);
   }
 
-  function isFav(lineId) {
-    if (!lineId) return false;
+  /** 线路收藏的比较键：线路名去掉「路」后缀（P36路 / P36 → P36）。 */
+  function lineFavKey(fav) {
+    if (!fav) return "";
+    return String(fav.lineName || "").replace(/路$/, "").trim();
+  }
+
+  /** 这条线是否已收藏（双向共用：只看线路名）。 */
+  function isFav(lineName) {
+    var key = String(lineName || "").replace(/路$/, "").trim();
+    if (!key) return false;
     return loadFavs().some(function (f) {
-      return favType(f) === "line" && String(f.lineId) === String(lineId);
+      return favType(f) === "line" && lineFavKey(f) === key;
     });
   }
 
@@ -6955,8 +6967,9 @@
   function updateFavStar() {
     var button = $("dfav");
     if (!button) return;
-    /* 顶栏这个星是「收藏这条线路」，换到哪个站都该保持点亮 */
-    var on = Boolean(view.lineId) && isFav(view.lineId);
+    /* 顶栏这个星是「收藏这条线路」：换站、换向都该保持点亮 */
+    var name = view.lineName || (view.data && view.data.line && view.data.line.name) || "";
+    var on = Boolean(name) && isFav(name);
     button.textContent = on ? "★" : "☆";
     button.style.color = on ? "#ffce4a" : "";
     button.title = on ? "取消收藏这条线路" : "收藏这条线路";
@@ -7150,9 +7163,7 @@
       var headText = document.createElement("span");
       headText.textContent = fav.lineName + "路";
       head.appendChild(headText);
-      var small = document.createElement("small");
-      small.textContent = "往 " + (fav.endSn || "");
-      head.appendChild(small);
+
 
       var stop = document.createElement("div");
       stop.className = "fs";
@@ -7191,10 +7202,10 @@
       };
 
       card.appendChild(head);
-      card.appendChild(stop);
-      card.appendChild(eta);
       if (pin) card.appendChild(pin);
       card.appendChild(del);
+      /* 卡片只剩线路号：加个 class 让样式按「一行一个线路号」排 */
+      card.className += " lineonly";
       card.onclick = function () {
         /* 纯线路收藏（没有 stationId）：进线路详情，让它按定位挑最近的那一站 */
         if (!fav.stationId) {
@@ -7220,46 +7231,7 @@
       };
 
       row.appendChild(card);
-      fillFavEta(fav, eta);
     });
-  }
-
-  async function fillFavEta(fav, el) {
-    /* 线路收藏没有站点，问不到「下一班到站」：显示首末班就够了 */
-    if (!fav.stationId) {
-      el.textContent = (fav.firstTime && fav.lastTime)
-        ? ("首班 " + fav.firstTime + " · 末班 " + fav.lastTime)
-        : "点开查看全线";
-      el.className = "fe off";
-      return;
-    }
-    if (outsideService(fav.firstTime, fav.lastTime, null)) {
-      el.textContent = endedText(fav.firstTime, fav.lastTime);
-      el.className = "fe off";
-      return;
-    }
-    try {
-      var buses = await rpc("arrivals", {
-        lineId: fav.lineId,
-        station: {
-          stationId: fav.stationId,
-          order: fav.order,
-          name: fav.stationName,
-          lat: fav.lat || 0,
-          lng: fav.lng || 0
-        }
-      });
-      if (!buses || !buses.length) {
-        el.textContent = "暂无实时车辆";
-        el.className = "fe off";
-        return;
-      }
-      el.textContent = describe(buses[0]);
-      el.className = "fe" + (isUrgent(buses[0]) ? " hot" : "");
-    } catch (e) {
-      el.textContent = "获取失败";
-      el.className = "fe off";
-    }
   }
 
   window.cdBusNearbyText = nearbyText;        // 供 ui-smoke 测试断言

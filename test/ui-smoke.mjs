@@ -1008,10 +1008,10 @@ if (missingFns.length) failures.push('调用了未定义的函数：' + missingF
 
 const favsHtml = String(document.getElementById('favs').innerHTML || '');
 if (!favsHtml.includes('16路')) failures.push('收藏区域没有渲染线路名');
-if (!/全线 · 往/.test(favsHtml)) failures.push('线路收藏卡没有显示「全线 · 往 …」：' + favsHtml.slice(0, 120));
+/* 线路收藏卡只显示线路号：不能出现方向/首末班 */
+if (/全线|往 火车南站/.test(favsHtml)) failures.push('线路收藏卡还在显示方向文字：' + favsHtml.slice(0, 120));
 if (!favsHtml.includes('花园永泉')) failures.push('收藏区域没有渲染站点收藏的站名');
-/* 线路收藏没站点，显示首末班；站点收藏卡不显示到站（它只负责跳转） */
-if (!/首班 .* 末班/.test(favsHtml)) failures.push('线路收藏卡没有显示首末班：' + favsHtml.slice(0, 160));
+if (/首班|末班/.test(favsHtml)) failures.push('线路收藏卡还在显示首末班：' + favsHtml.slice(0, 160));
 
 /* v1.0.29：站点收藏卡不再显示「xx路 还有 N 站」——只有线路收藏卡才显示到站 */
 {
