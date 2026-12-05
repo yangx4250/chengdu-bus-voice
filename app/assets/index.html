@@ -425,6 +425,12 @@
   .pickgroup { font-size: var(--fs-sm); color: var(--muted); padding: 14px 4px 6px;
     letter-spacing: .04em; }
   .pickgroup:first-child { padding-top: 4px; }
+  /* 起始地 到 目的地 ｜ 规划 —— 一行两框一按钮 */
+  .routepair { display: flex; align-items: center; gap: 6px; }
+  .routepair input { flex: 1 1 0; min-width: 0; }
+  .routepair .routejoin { color: var(--muted); font-size: 13px; flex: 0 0 auto; }
+  .routepair .planbtn { flex: 0 0 auto; white-space: nowrap; }
+
   /* 去哪儿（路线规划）页 */
   #rtop { position: sticky; top: 0; z-index: 15; background: var(--bg);
     margin: 0 -14px; padding: 2px 14px 8px; border-bottom: 1px solid var(--line); }
@@ -1531,17 +1537,19 @@
     <div class="detail-head">
       <div class="dh-row">
         <button id="rback">← 返回</button>
-        <div class="dh-actions">
-          <button id="rgo">规划</button>
-        </div>
+
       </div>
       <div class="titles">
         <div id="rtitle">去哪儿</div>
-        <div id="rsub">从我的位置出发，搜目的地规划路线</div>
+        <div id="rsub">起始地不填就用当前位置</div>
       </div>
     </div>
-    <div class="row searchrow" style="margin-top:8px">
-      <input id="destInput" placeholder="目的地，如 武侯祠 / 春熙路" autocomplete="off">
+    <!-- 起始地 到 目的地 → 规划（用户要求：和许多地图 App 一样的两个输入框） -->
+    <div class="routepair" style="margin-top:8px">
+      <input id="startInput" placeholder="起始地（不填用当前位置）" autocomplete="off">
+      <span class="routejoin">到</span>
+      <input id="destInput" placeholder="目的地，如 武侯祠" autocomplete="off">
+      <button id="rplan" class="planbtn">规划</button>
     </div>
     <div id="strategyRow" class="chips" style="margin-top:8px">
       <span class="chip on" data-st="0">推荐</span>
@@ -9561,7 +9569,7 @@
 
   /* ------------------------------------------------------------ 去哪儿（路线规划） */
 
-  var routeState = { strategy: "0", pois: [], dest: null };
+  var routeState = { strategy: "0", pois: [], dest: null, start: null };
   var routePickedEl = null;
   window.cdBusRouteState = function () { return routeState; };
 
@@ -9571,7 +9579,9 @@
     $("poiBox").className = "hidden";
     $("poiBox").innerHTML = "";
     if ($("destInput")) $("destInput").value = "";
+    if ($("startInput")) $("startInput").value = "";
     routeState.dest = null;
+    routeState.start = null;
   }
 
   function fmtWalk(m) {
@@ -9679,6 +9689,48 @@
     await planRoute();
   }
 
+  /** 起始地解析：填了就按地名搜第一个 POI，没填就用当前位置。
+   *  用户要求「如果起始地没填就用当前位置」。 */
+  async function resolveStart() {
+    var txt = $("startInput") ? String($("startInput").value || "").trim() : "";
+    if (!txt) return { lat: null, lng: null, name: "我的位置", current: true };
+    var list = await searchPoisFuzzy(txt).catch(function () { return []; });
+    if (!list || !list.length) return { error: "没找到起始地「" + txt + "」" };
+    var poi = list[0];
+    if (!isFinite(Number(poi.lat)) || !isFinite(Number(poi.lng))) {
+      return { error: "起始地「" + txt + "」没有坐标" };
+    }
+    return { lat: Number(poi.lat), lng: Number(poi.lng), name: poi.name, current: false };
+  }
+
+  /** 规划按钮：目的地空 → 搜 POI；起点空 → 用当前位置。 */
+  async function planFromInputs() {
+    var destTxt = $("destInput") ? String($("destInput").value || "").trim() : "";
+    if (!destTxt && routeState.dest) destTxt = routeState.dest.name;
+    if (!destTxt) { setStatus("先填目的地", true); return; }
+
+    /* 目的地变了（或还没选过）：按文字搜 POI，取最相关的一个直接规划 */
+    if (!routeState.dest || routeState.dest.name !== destTxt) {
+      setStatus("正在搜索「" + destTxt + "」…");
+      var pois = await searchPoisFuzzy(destTxt).catch(function () { return []; });
+      if (!pois || !pois.length) {
+        setStatus("没找到「" + destTxt + "」，换个关键词", true);
+        return;
+      }
+      routeState.dest = pois[0];
+      routeState.pois = pois;
+      if ($("destInput")) $("destInput").value = pois[0].name;
+    }
+
+    var start = await resolveStart();
+    if (start.error) { setStatus(start.error, true); return; }
+    routeState.start = start;
+    if ($("rtitle")) {
+      $("rtitle").textContent = "去哪儿 · " + (routeState.dest.name || destTxt);
+    }
+    await planRoute();
+  }
+
   /* 起点用当前定位（Java 侧内部做 WGS84→GCJ02），终点是选中的 POI（GCJ02） */
   /* 车来了的 strategy 只决定「挑哪些候选」，不保证第一条就最符合它
      （实测选「少步行」时第一条仍可能是走路最多的），所以前端按策略再排一次。
@@ -9710,16 +9762,26 @@
   async function planRoute() {
     var dest = routeState.dest;
     if (!dest) { setStatus("先选一个目的地", true); return; }
-    var fix = state.fix;
-    if (!fix || !isFinite(fix.lat) || !isFinite(fix.lng)) {
-      setStatus("没有定位，无法从当前位置规划", true);
-      return;
+    /* 起点：优先用用户填的起始地；没填才用当前定位（用户要求） */
+    var st = routeState.start;
+    var fromLat = st && isFinite(Number(st.lat)) && st.lat !== null ? Number(st.lat) : null;
+    var fromLng = st && isFinite(Number(st.lng)) && st.lng !== null ? Number(st.lng) : null;
+    var fromName = (st && st.name) || "我的位置";
+    if (fromLat === null || fromLng === null) {
+      var fix = state.fix;
+      if (!fix || !isFinite(fix.lat) || !isFinite(fix.lng)) {
+        setStatus("没填起始地，也拿不到当前位置", true);
+        return;
+      }
+      fromLat = fix.lat;
+      fromLng = fix.lng;
+      fromName = "我的位置";
     }
     var box = $("routeBox");
     box.innerHTML = '<div class="empty">正在规划路线…</div>';
     try {
       var data = await rpc("transit", {
-        from: { lat: fix.lat, lng: fix.lng, name: "我的位置" },
+        from: { lat: fromLat, lng: fromLng, name: fromName },
         dest: { lat: dest.lat, lng: dest.lng, name: dest.name },
         strategy: routeState.strategy
       });
@@ -10660,7 +10722,25 @@
 
   $("openRoute").onclick = function () { openRoutePlanner(); };
   $("rback").onclick = function () { showView("home"); };
-  $("rgo").onclick = function () { run(searchDestination); };
+  /* 输入行里的「规划」：目的地已经选好就直接规划，
+     否则先把目的地文字搜成 POI（用户可能改了关键词） */
+  $("rplan").onclick = function () { run(planFromInputs); };
+  if ($("destInput")) {
+    $("destInput").onkeydown = function (ev) {
+      if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {
+        ev.preventDefault && ev.preventDefault();
+        run(planFromInputs);
+      }
+    };
+  }
+  if ($("startInput")) {
+    $("startInput").onkeydown = function (ev) {
+      if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {
+        ev.preventDefault && ev.preventDefault();
+        run(planFromInputs);
+      }
+    };
+  }
   if ($("destInput")) {
     $("destInput").onkeydown = function (e) {
       if (e && (e.key === "Enter" || e.keyCode === 13)) { e.preventDefault(); run(searchDestination); }
