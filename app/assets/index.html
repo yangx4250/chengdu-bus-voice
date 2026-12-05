@@ -974,7 +974,19 @@
   /* 图解：模拟界面的小示意 */
   .gdemo { margin-top: 8px; background: var(--bg2); border: 1px dashed var(--line2);
     border-radius: 10px; padding: 9px 11px; font-size: var(--fs-sm); color: var(--text2);
-    line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    line-height: 1.5; white-space: pre; overflow-x: auto; }
+  /* 站名条示意图：每列宽相等，圆点固定在列中心，站名竖排在圆点正下方 */
+  .stripdemo { display: flex; white-space: normal; font-family: inherit; }
+  .stripdemo .sc { flex: 1 1 0; display: flex; flex-direction: column; align-items: center;
+    position: relative; padding-top: 10px; }
+  .stripdemo .sc::before { content: ""; position: absolute; top: 14px; left: 0; right: 0;
+    height: 1px; background: var(--line2); }
+  .stripdemo .sc:first-child::before { left: 50%; }
+  .stripdemo .sc:last-child::before { right: 50%; }
+  .stripdemo .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text2);
+    position: relative; z-index: 1; margin-bottom: 4px; }
+  .stripdemo .nm { font-size: 12px; line-height: 1.25; text-align: center; }
   .navrow .navbtn .navico { font-size: 12px; }
 
   /* 设置页：分类入口 + 二级面板（仿系统设置） */
@@ -8716,10 +8728,15 @@
         demo: "[往 A 首班 06:30 · 末班 19:30]\n[往 B 首班 06:00 · 末班 21:50]" },
       { icon: "🚏", name: "站名条",
         desc: "竖排站名 + 右侧一列到站时间，整条横向滑动。上面一条节拍线，每站一个圆点，圆点对准站名那一列。长站名会把那一格自动撑高，不会截字。",
-        demo: "●────●────●────●\n中 区 有 电\n信 政 轨 车\n路 中 站 站" },
+        demo: '<div class="stripdemo">'
+            + '<div class="sc"><i class="dot"></i><span class="nm">中<br>信<br>路</span></div>'
+            + '<div class="sc"><i class="dot"></i><span class="nm">区<br>政<br>中</span></div>'
+            + '<div class="sc"><i class="dot"></i><span class="nm">有<br>轨<br>站</span></div>'
+            + '<div class="sc"><i class="dot"></i><span class="nm">电<br>车<br>站</span></div>'
+            + '</div>' },
       { icon: "🕐", name: "右侧时间列",
         desc: "站名右边竖着排：7 分 30 秒 → 一条短横线 → 18:10（预计到达时刻）。500 米以内改显示米数，更直观。已经过的站这一列是空的。",
-        demo: "7分\n30秒\n—\n18\n:\n10" },
+        demo: "7分\n30秒\n——\n18\n:\n10" },
       { icon: "✅", name: "已到站",
         desc: "车正好在那一站时，时间列显示竖排的「已到站」。车一开过这一站，下一次刷新（15 秒内）就消失——按数据源给的站序判定，不会一直挂着。",
         demo: "已\n到\n站" },
