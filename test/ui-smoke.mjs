@@ -1404,9 +1404,10 @@ if (!stationChips.length) {
   const lvb = document.getElementById('lvbuses');
   const lvbText = textOf(lvb);
   if (!/在途/.test(lvbText)) stage2.push('线路页没有显示在途车辆数：' + lvbText.slice(0, 60));
-  /* 更新时间挪到了副标题 #dsub（用户要求），在途行只留车辆信息 */
-  if (!/更新/.test(textOf(document.getElementById('dsub')))) {
-    stage2.push('副标题没有显示更新时间：' + textOf(document.getElementById('dsub')).slice(0, 60));
+  /* 更新时间放在刷新按钮左边 #dupdate（用户要求） */
+  const updText = textOf(document.getElementById('dupdate'));
+  if (!/更新/.test(updText)) {
+    stage2.push('刷新按钮左边没有显示更新时间：' + updText.slice(0, 60));
   }
   // 下半页（选中站的到站卡）也由同一个 30 秒刷新驱动：
   // 模拟一次 refreshLineBuses，到站卡应跟着重画（桩里 P36 选中的站有车）
@@ -1451,8 +1452,8 @@ if (!stationChips.length) {
       stage2.push('回到前台后线路页没有重新拉取到站数据');
     }
     // 摘要条的更新时间应该被刷新（和当前时间一致，不是上次的）
-    const subText2 = textOf(document.getElementById('dsub'));
-    if (!/更新/.test(subText2)) stage2.push('回到前台后副标题更新时间没有刷新：' + subText2.slice(0, 60));
+    const updText2 = textOf(document.getElementById('dupdate'));
+    if (!/更新/.test(updText2)) stage2.push('回到前台后刷新时间没有更新：' + updText2.slice(0, 60));
   }
 }
 

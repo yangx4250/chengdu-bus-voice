@@ -822,6 +822,8 @@
   .detail-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
   .detail-head .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .detail-head .dh-actions { display: flex; gap: 8px; align-items: center; }
+  /* 刷新时间：放在刷新按钮**左边**（用户要求），副标题不再带时间 */
+  .detail-head .dh-update { font-size: 12px; color: var(--muted); white-space: nowrap; }
   /* 详情页刷新按钮：图标本身转起来表示正在刷新。
      用 animation 而不是 JS 改 transform，转一圈接一圈不会卡壳。 */
   #drefresh { display: flex; align-items: center; justify-content: center;
@@ -1570,6 +1572,7 @@
       <div class="dh-row">
         <button id="back">← 返回</button>
         <div class="dh-actions">
+          <span id="dupdate" class="dh-update"></span>
           <button id="drefresh" class="iconbtn" title="刷新" aria-label="刷新">
             <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
@@ -3356,10 +3359,11 @@
   function syncDsub(lv) {
     var subEl = $("dsub");
     if (!subEl || !lv) return;
-    var txt = (lv.startSn || "") + " → " + (lv.endSn || "") +
+    subEl.textContent = (lv.startSn || "") + " → " + (lv.endSn || "") +
       " · 全程 " + ((lv.stations && lv.stations.length) || 0) + " 站";
-    if (lv.busesAt) txt += " · " + fmtClock(lv.busesAt) + " 更新";
-    subEl.textContent = txt;
+    /* 更新时间在刷新按钮左边（用户要求），副标题保持一行不被挤换行 */
+    var upEl = $("dupdate");
+    if (upEl) upEl.textContent = lv.busesAt ? fmtClock(lv.busesAt) + " 更新" : "";
   }
 
   function renderLineView(opts) {
