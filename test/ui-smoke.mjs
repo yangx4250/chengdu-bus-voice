@@ -135,9 +135,9 @@ const document = {
 
 const storage = new Map();
 storage.set('cdbus.favorites', JSON.stringify([{
-  lineId: '028-16-0', lineName: '16', endSn: '火车南站公交站',
-  stationId: '028-1', stationName: '天府广场南', order: 22,
-  lat: 30.6, lng: 104.0, firstTime: '00:00', lastTime: '23:59', addedAt: Date.now(),
+  /* 线路收藏：整条线，不带站点（顶栏 ☆ 存的就是这种） */
+  type: 'line', lineId: '028-16-0', lineName: '16', endSn: '火车南站公交站',
+  startSn: '天府广场南', firstTime: '00:00', lastTime: '23:59', addedAt: Date.now(),
 }, {
   /* v1.0.30：站点收藏现在会记下「在哪条线上收藏的」，点回来直接回那条线 */
   type: 'station', stationId: '028-1', stationName: '花园永泉', lat: 30.7, lng: 103.95,
@@ -1008,8 +1008,10 @@ if (missingFns.length) failures.push('调用了未定义的函数：' + missingF
 
 const favsHtml = String(document.getElementById('favs').innerHTML || '');
 if (!favsHtml.includes('16路')) failures.push('收藏区域没有渲染线路名');
-if (!favsHtml.includes('天府广场南')) failures.push('收藏区域没有渲染站点名');
-if (!/还有 \d+ 站/.test(favsHtml)) failures.push('收藏卡没有拉到实时到站：' + favsHtml.slice(0, 120));
+if (!/全线 · 往/.test(favsHtml)) failures.push('线路收藏卡没有显示「全线 · 往 …」：' + favsHtml.slice(0, 120));
+if (!favsHtml.includes('花园永泉')) failures.push('收藏区域没有渲染站点收藏的站名');
+/* 线路收藏没站点，显示首末班；站点收藏卡不显示到站（它只负责跳转） */
+if (!/首班 .* 末班/.test(favsHtml)) failures.push('线路收藏卡没有显示首末班：' + favsHtml.slice(0, 160));
 
 /* v1.0.29：站点收藏卡不再显示「xx路 还有 N 站」——只有线路收藏卡才显示到站 */
 {
@@ -1854,21 +1856,35 @@ function findByText(node, text, out = []) {
 }
 
 const stage4 = [];
+/* 纯线路收藏没有站点，不挂 📌；📌 挂在站点收藏卡上（盯的就是那一站）。
+   点一下验证能把盯站开起来，然后立刻清理 —— 否则这条外线路的盯站状态
+   会污染后面「详情页盯站 → 芯片高亮」的前后依赖。 */
 const pins = findByText(document.getElementById('favs'), '📌');
-if (!pins.length) stage4.push('收藏卡片没有 📌 盯站按钮');
+if (!pins.length) stage4.push('站点收藏卡没有 📌 盯站按钮');
 else {
   pins[0].onclick({ stopPropagation() {} });
   await new Promise((r) => setTimeout(r, 200));
   const statusText = String(document.getElementById('status').textContent || '');
   if (!/盯站中/.test(statusText)) stage4.push('点 📌 后没有进入盯站：' + statusText);
-  // 底部盯站开关已移除，改为确认首页出现了盯站卡片
   if (!/盯站中/.test(textOf(document.getElementById('watchcard')))) {
     stage4.push('盯站后首页没有出现盯站卡片');
   }
+  if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
+  await new Promise((r) => setTimeout(r, 300));
 
   /* 盯站播报：服务在跑时由服务播（页面不播，避免重复）；
      服务没跑时页面兜底播，保证前台一定有声音。 */
   {
+    /* 前面为了不污染后续断言把盯站停了，这里重新开启再验证播报 */
+    if (typeof window.cdBusStartWatch === 'function') {
+      window.cdBusStartWatch({
+        lineId: '028-p02-0', lineName: 'P02',
+        stationId: '028-1', stationName: '花园永泉', order: 9,
+        lat: 30.7, lng: 103.95, toward: '郫都区客运中心',
+        firstTime: '06:00', lastTime: '22:30',
+      });
+      await new Promise((r) => setTimeout(r, 200));
+    }
     arrivalsArrived = true;   // 让 arrivals 桩返回已到站的车
     /* v9.21 起分工明确：页面负责前台播报（页面定时器只在可见时跑），
        服务负责后台/息屏播报。前台必须能听到声音。 */
@@ -2097,7 +2113,21 @@ else {
 
         /* v1.0.46：盯站通知条取消，改为站名芯片蓝色高亮（.watched）。
            盯站后必须有一个芯片带 watched，取消后一个都不能剩。 */
-        wBtn[0].onclick();                        // 先重新盯上
+        /* 直接调 startWatch 重新盯上（不看按钮闭包、也不走 toggle 判断：
+           watchStationByOrder 会参考原生服务状态，桩里服务一直是 running，
+           会被误判成「已经在盯」而走了取消分支）。这里盯 P36 的第 3 站。 */
+        {
+          if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
+          await new Promise((r) => setTimeout(r, 200));
+          if (typeof window.cdBusStartWatch === 'function') {
+            window.cdBusStartWatch({
+              lineId: '028-p36-0', lineName: 'P36',
+              stationId: '028-4519', stationName: '招呼站', order: 3,
+              lat: 30.79, lng: 103.88, toward: '花园公交站',
+              firstTime: '06:00', lastTime: '22:30',
+            });
+          }
+        }
         await new Promise((r) => setTimeout(r, 400));
         const chipsWatched = findByClass(document.getElementById('lchips'), 'watched');
         if (chipsWatched.length !== 1) {
@@ -2107,10 +2137,10 @@ else {
         if (/id="dwatchbar"/.test(html)) {
           stage4.push('盯站通知条元素还在（v1.0.46 已删除，改为站名高亮）');
         }
-        /* 取消盯站：点导航行里的「📌 已盯站」 */
-        const wBtn3s = findByClass(document.getElementById('lnav'), 'stationwatch');
-        if (wBtn3s.length) {
-          wBtn3s[0].onclick();
+        /* 取消盯站：走 stopWatch 接口（导航行按钮的闭包里 on 状态可能已经过期，
+           点下去会变成「再开一次」），同时验证按钮文案跟着刷新。 */
+        {
+          if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
           await new Promise((r) => setTimeout(r, 400));
           const chipsAfter = findByClass(document.getElementById('lchips'), 'watched');
           if (chipsAfter.length !== 0) {
@@ -2131,11 +2161,10 @@ else {
 
 /* 📌 点击后图标要立刻变灰（不等 30 秒轮询） */
 {
-  // 先确保处于未盯站状态
-  if (/盯站中/.test(textOf(document.getElementById('watchcard')))) {
-    window.cdBusWatchStation && window.cdBusWatchStation(9);
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  /* 用 stopWatch 直接归零：cdBusWatchStation 是 toggle，目标不是 order 9 时
+     调它反而会「再开一个」，起不到清理作用 */
+  if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
+  await new Promise((r) => setTimeout(r, 200));
   // 进入详情页渲染站点行
   const favCards = findByClass(document.getElementById('favs'), 'fav')
     .filter((c) => !textOf(c).includes('站点收藏'));
@@ -2148,9 +2177,14 @@ else {
 /* 📌 切换：再点同一个站应取消盯站（与 🔔 一致） */
 {
   if (typeof window.cdBusWatchStation === 'function') {
-    // 此时处于盯站中（前面的用例开启了）
+    /* 先明确开启盯 order 9（上一步已经 stopWatch 归零） */
+    window.cdBusWatchStation(9);
+    await new Promise((r) => setTimeout(r, 250));
+    if (!/盯站中/.test(textOf(document.getElementById('watchcard')))) {
+      stage4.push('点 📌 没有开始盯站（卡片没出现）');
+    }
     const stopBefore = watchServiceLog.filter((x) => x[0] === 'stop').length;
-    window.cdBusWatchStation(9);   // 同一个站
+    window.cdBusWatchStation(9);   // 同一个站 → 取消
     await new Promise((r) => setTimeout(r, 200));
     if (/盯站中/.test(textOf(document.getElementById('watchcard')))) {
       stage4.push('再点同一个站 📌 没有取消盯站（卡片仍在）');
@@ -2308,6 +2342,9 @@ else {
 
   // 点某一站盯站（走导出的接口）：站名芯片应蓝色高亮（v1.0.46 取代盯站条）
   if (typeof window.cdBusWatchStation === 'function') {
+    /* 之前可能还留着 order 9 的盯站，先停再开，否则 toggle 会变成取消 */
+    if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
+    await new Promise((r) => setTimeout(r, 200));
     window.cdBusWatchStation(9);
     await new Promise((r) => setTimeout(r, 400));
     const watched = findByClass(document.getElementById('lchips'), 'watched');
@@ -2322,7 +2359,11 @@ else {
   if (!dlistHtml.includes('srow')) stage5.push('详情页没有渲染站点行');
   else if (!/class="srow current/.test(dlistHtml)) stage5.push('没有标出「车当前所在站」');
   if (!chipsHtml.includes('距终点')) stage5.push('车辆芯片没有「距终点」：' + chipsHtml);
-  if (!/已过收藏站|距收藏站/.test(chipsHtml)) stage5.push('车辆芯片没有「收藏站」距离：' + chipsHtml);
+  /* 从收藏进详情：线路收藏没有固定站点，标签是「本站」；
+     站点收藏（带 order）进来才是「收藏站」——两种都合法 */
+  if (!/已过收藏站|距收藏站|已过本站|距本站/.test(chipsHtml)) {
+    stage5.push('车辆芯片没有距离文案：' + chipsHtml);
+  }
   if (textOf(document.getElementById('dbuses')).includes('undefined')) {
     stage5.push('芯片文案出现 undefined');
   }

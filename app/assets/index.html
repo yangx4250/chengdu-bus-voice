@@ -6112,10 +6112,10 @@
     if (!watching) {
       try {
         var st0 = bridge && bridge.watchStatus ? JSON.parse(bridge.watchStatus()) : null;
-        if (st0 && st0.running && !watch.target) {
-          // 服务在跑但页面没记住目标：直接按「取消」处理
-          watching = true;
-        }
+        /* 服务在跑、但页面已经丢了 target（进程被回收过）：用户点这一站
+           意思是「盯这一站」，不该理解成取消。startWatch 内部会先静默
+           清理旧服务，重复启动没有副作用。 */
+        if (st0 && st0.running && !watch.target) watching = false;
       } catch (e) {}
     }
     if (watching) {
@@ -6857,7 +6857,36 @@
     try {
       var raw = localStorage.getItem(FAV_KEY);
       var list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list : [];
+      if (!Array.isArray(list)) return [];
+      /* 老版本把「线路+站点」一起存成 type:"line"。现在线路收藏是整条线，
+         同一线路只该有一条：这里顺手归一，避免列表里同一条线重复出现。 */
+      var out = [];
+      var seenLine = {};
+      list.forEach(function (f) {
+        if (!f) return;
+        if (favType(f) === "line") {
+          var lid = String(f.lineId || "");
+          if (!lid || seenLine[lid]) return;
+          seenLine[lid] = 1;
+          if (f.stationId || f.stationName) {
+            /* 去掉站点相关字段，变成纯线路收藏（保留首末班等线路级信息） */
+            var copy = {};
+            for (var k in f) {
+              if (!f.hasOwnProperty(k)) continue;
+              if (k === "stationId" || k === "stationName" || k === "order" ||
+                  k === "lat" || k === "lng") continue;
+              copy[k] = f[k];
+            }
+            copy.type = "line";
+            out.push(copy);
+          } else {
+            out.push(f);
+          }
+          return;
+        }
+        out.push(f);
+      });
+      return out;
     } catch (e) { return []; }
   }
 
@@ -6870,16 +6899,21 @@
   function sameFav(a, b) {
     if (favType(a) !== favType(b)) return false;
     if (favType(a) === "station") {
-      /* 同一个站的不同方向要能分开收藏：lineId 就是方向标识。
+      /* 站点收藏：同一个站的不同方向要能分开收藏（lineId 就是方向标识）。
          老收藏没有 lineId（都是空串），仍然互相匹配，不会重复。 */
       return String(a.stationId) === String(b.stationId)
         && String(a.lineId || "") === String(b.lineId || "");
     }
-    return String(a.lineId) === String(b.lineId) && String(a.stationId) === String(b.stationId);
+    /* 线路收藏就是「这条线」，和当前站在哪一站无关：只按 lineId 比。
+       以前还比 stationId，于是换一站星标就灭、收藏列表里同一条线存好几份。 */
+    return String(a.lineId) === String(b.lineId);
   }
 
-  function isFav(lineId, stationId) {
-    return loadFavs().some(function (f) { return sameFav(f, { lineId: lineId, stationId: stationId }); });
+  function isFav(lineId) {
+    if (!lineId) return false;
+    return loadFavs().some(function (f) {
+      return favType(f) === "line" && String(f.lineId) === String(lineId);
+    });
   }
 
   /* 首页选中站点后，显示「当前线路·站点 + 收藏」条 */
@@ -6907,7 +6941,11 @@
     if (button) {
       button.style.display = state.station ? "" : "none";
       if (state.station) {
-        var on = isFav(state.detail.lineId, state.station.stationId);
+        var on = loadFavs().some(function (f) {
+          return favType(f) === "station"
+            && String(f.stationId) === String(state.station.stationId)
+            && String(f.lineId || "") === String(state.detail.lineId || "");
+        });
         button.textContent = on ? "★ 已收藏" : "☆ 收藏";
         button.style.color = on ? "#ffce4a" : "";
       }
@@ -6917,9 +6955,11 @@
   function updateFavStar() {
     var button = $("dfav");
     if (!button) return;
-    var on = view.lineId && view.stationId && isFav(view.lineId, view.stationId);
+    /* 顶栏这个星是「收藏这条线路」，换到哪个站都该保持点亮 */
+    var on = Boolean(view.lineId) && isFav(view.lineId);
     button.textContent = on ? "★" : "☆";
     button.style.color = on ? "#ffce4a" : "";
+    button.title = on ? "取消收藏这条线路" : "收藏这条线路";
   }
 
   function toggleFav(fav) {
@@ -6932,7 +6972,7 @@
     renderFavs();
     updateFavStar();
     updateSelbar();
-    setStatus(idx >= 0 ? "已取消收藏" : "已收藏 " + fav.lineName + "路 · " + fav.stationName);
+    setStatus(idx >= 0 ? "已取消收藏" : "已收藏 " + fav.lineName + "路");
   }
 
   function toggleStationFav(fav) {
@@ -7051,6 +7091,23 @@
 
     card.appendChild(head);
     card.appendChild(sub);
+    /* 盯站按钮挂在这张卡上：站点收藏本来就指定了「哪条线的哪一站」，
+       直接盯它最自然（纯线路收藏没有站点，所以那边不挂）。 */
+    if (fav.stationId && fav.lineId) {
+      var pinS = document.createElement("div");
+      pinS.className = "pin";
+      pinS.textContent = "📌";
+      pinS.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        startWatch({
+          lineId: fav.lineId, lineName: fav.lineName,
+          stationId: fav.stationId, stationName: fav.stationName, order: fav.order,
+          lat: fav.lat || 0, lng: fav.lng || 0, toward: fav.toward || "",
+          firstTime: fav.firstTime || "", lastTime: fav.lastTime || ""
+        });
+      };
+      card.appendChild(pinS);
+    }
     card.appendChild(del);
     card.onclick = function () { run(function () { return openStationView(fav); }); };
     row.appendChild(card);
@@ -7099,24 +7156,31 @@
 
       var stop = document.createElement("div");
       stop.className = "fs";
-      stop.textContent = fav.stationName || "";
+      /* 线路收藏没有具体站点：显示起终点，别再写一个空行 */
+      stop.textContent = fav.stationName
+        || ((fav.startSn || fav.endSn) ? ("全线 · 往 " + (fav.endSn || "")) : "全线");
 
       var eta = document.createElement("div");
       eta.className = "fe";
       eta.textContent = "刷新中…";
 
-      var pin = document.createElement("div");
-      pin.className = "pin";
-      pin.textContent = "📌";
-      pin.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        startWatch({
-          lineId: fav.lineId, lineName: fav.lineName,
-          stationId: fav.stationId, stationName: fav.stationName, order: fav.order,
-          lat: fav.lat || 0, lng: fav.lng || 0, toward: fav.endSn || "",
-          firstTime: fav.firstTime || "", lastTime: fav.lastTime || ""
-        });
-      };
+      /* 盯站必须针对「某一站」：纯线路收藏（没站点）不挂 📌，
+         否则点了只会弹「先选一个站点再盯站」。 */
+      var pin = null;
+      if (fav.stationId) {
+        pin = document.createElement("div");
+        pin.className = "pin";
+        pin.textContent = "📌";
+        pin.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          startWatch({
+            lineId: fav.lineId, lineName: fav.lineName,
+            stationId: fav.stationId, stationName: fav.stationName, order: fav.order,
+            lat: fav.lat || 0, lng: fav.lng || 0, toward: fav.endSn || "",
+            firstTime: fav.firstTime || "", lastTime: fav.lastTime || ""
+          });
+        };
+      }
 
       var del = document.createElement("div");
       del.className = "del";
@@ -7129,9 +7193,20 @@
       card.appendChild(head);
       card.appendChild(stop);
       card.appendChild(eta);
-      card.appendChild(pin);
+      if (pin) card.appendChild(pin);
       card.appendChild(del);
       card.onclick = function () {
+        /* 纯线路收藏（没有 stationId）：进线路详情，让它按定位挑最近的那一站 */
+        if (!fav.stationId) {
+          run(function () {
+            return openLineView({
+              lineId: fav.lineId,
+              lineName: fav.lineName,
+              announce: false
+            });
+          });
+          return;
+        }
         openDetail({
           lineId: fav.lineId,
           routeDirId: fav.routeDirId || "",
@@ -7150,6 +7225,14 @@
   }
 
   async function fillFavEta(fav, el) {
+    /* 线路收藏没有站点，问不到「下一班到站」：显示首末班就够了 */
+    if (!fav.stationId) {
+      el.textContent = (fav.firstTime && fav.lastTime)
+        ? ("首班 " + fav.firstTime + " · 末班 " + fav.lastTime)
+        : "点开查看全线";
+      el.className = "fe off";
+      return;
+    }
     if (outsideService(fav.firstTime, fav.lastTime, null)) {
       el.textContent = endedText(fav.firstTime, fav.lastTime);
       el.className = "fe off";
@@ -10609,25 +10692,19 @@
   };
 
   $("dfav").onclick = function () {
-    if (!view.lineId || !view.stationId || !view.stationName) {
-      setStatus("先选一个站点再收藏", true);
+    /* 顶栏这个星收藏的是**线路本身**（P36路 / 716路），不是某一站。
+       收藏站点请用导航行里的「☆收藏」（那是 stationfav）。 */
+    if (!view.lineId) {
+      setStatus("还没有打开线路", true);
       return;
     }
-    var station = null;
-    var list = (view.data && view.data.stations) || [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].order === view.fromOrder) { station = list[i]; break; }
-    }
     toggleFav({
+      type: "line",
       lineId: view.lineId,
       routeDirId: view.routeDirId || "",
-      lineName: view.lineName,
+      lineName: view.lineName || "",
       endSn: (view.data && view.data.line && view.data.line.endSn) || "",
-      stationId: view.stationId,
-      stationName: view.stationName,
-      order: view.fromOrder,
-      lat: station ? station.lat : 0,
-      lng: station ? station.lng : 0,
+      startSn: (view.data && view.data.line && view.data.line.startSn) || "",
       firstTime: view.firstTime || "",
       lastTime: view.lastTime || "",
       addedAt: Date.now()
