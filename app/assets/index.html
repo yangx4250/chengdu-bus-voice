@@ -5455,9 +5455,8 @@
       var selectedLabel = view.fromFavorite ? "收藏站" : "本站";
       var awayUpd = busAwayFromSelected(bus);
       var passedHere = awayUpd.passed;
-      var cands = view.nearestBusCandidates;
-      var isNearest = !passedHere && bus.busId === view.nearestBusId &&
-        (!cands || cands.indexOf(bus.busId) >= 0);
+      /* 「最近」按当前选中站现算，不沿用拉数据时的 nearestBusId */
+      var isNearest = !passedHere && bus.busId === nearestBusForSelected();
       var v1 = chip.children[0], v2 = chip.children[1];
       if (v1) {
         v1.textContent = bus.plate || String(bus.busId).slice(-4);
@@ -5486,6 +5485,26 @@
     return true;
   }
   window.cdBusUpdateBusChipsText = updateBusChipsText;
+
+  /** 当前选中站下应该标「最近」的那辆车（本地现算）。
+   *  view.nearestBusId 是拉数据时按当时 fromOrder 算的，换站不会变，
+   *  所以徽标一直挂在原来那辆车上（用户反馈「最近不会刷新」）。
+   *  规则：还没过本站、距本站站数最少的车；全过站就没人标。 */
+  function nearestBusForSelected() {
+    var f = Number(view.fromOrder);
+    var list = view.buses || [];
+    if (!isFinite(f)) return view.nearestBusId || null;
+    var bestId = null, bestAway = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var o = Number(list[i].order);
+      if (!isFinite(o)) continue;
+      var away = f - o;
+      if (away < 0) continue;                 /* 已过本站，不参与 */
+      if (away < bestAway) { bestAway = away; bestId = list[i].busId; }
+    }
+    return bestId;
+  }
+  window.cdBusNearestBusForSelected = nearestBusForSelected;
 
   /** 车辆相对**当前选中站**的站数（本地现算）。
    *  不能直接用服务端的 bus.stationsAway / passedSelected —— 那是请求时的
@@ -5522,10 +5541,8 @@
         ? bus.stationsAway : bus.stationsToEnd;
       var selectedLabel = view.fromFavorite ? "收藏站" : "本站";
       /* 已过本站的车不算「最近」—— order 比本站大就是开过去了，不画徽标 */
-      var cands = view.nearestBusCandidates;
       var passedHere = Number(bus.order) > Number(view.fromOrder);
-      var isNearest = !passedHere && bus.busId === view.nearestBusId &&
-        (!cands || cands.indexOf(bus.busId) >= 0);
+      var isNearest = !passedHere && bus.busId === nearestBusForSelected();
 
       var awayNow = busAwayFromSelected(bus);
       var selectedPart;
