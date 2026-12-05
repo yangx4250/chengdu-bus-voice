@@ -3831,9 +3831,10 @@
         var depNow = departureText((view.data && view.data.line) || lv);
         var leftNo = minutesSinceLastDeparture(state.station && state.station.order);
         var leftTail = (leftNo !== null && leftNo <= 120)
-          ? "（上一辆 " + (leftNo < 1 ? "刚开走" : leftNo + "分钟前") + "）" : "";
+          ? " · 上一辆 " + (leftNo < 1 ? "刚开走" : leftNo + "分钟前开走") : "";
         if (depNow && depNow.text) {
-          tip.textContent = depNow.text + leftTail;
+          /* 没车时把预测发车时间放在后面（用户要求） */
+          tip.textContent = "本时段暂无在途车辆" + leftTail + " · " + depNow.text;
           tip.className = "lvb-empty lvb-next";
         } else if (leftTail) {
           tip.textContent = "本时段暂无在途车辆" + leftTail;
@@ -3882,14 +3883,25 @@
        车还没到所选站就不显示 —— 不能拿站点级的 depDesc 顶上（那是别的车）。 */
     /* 有车还会来这一站 → 只关心「还有多久到」，不显示上一班开走；
        没车了才回头显示上一班走了多久（用户要求）。 */
-    var leftTxt = hasBusComingTo(state.station && state.station.order)
-      ? "" : selectedBusLeftText();
+    var comingToStation = hasBusComingTo(state.station && state.station.order);
+    var leftTxt = comingToStation ? "" : selectedBusLeftText();
     if (leftTxt) {
       var left = document.createElement("span");
       left.className = "lvb-left";
-      /* 形如「这辆 3分钟前开走」/「上一班 20分钟前开走」，主语由函数给出 */
+      /* 形如「上一辆 3分钟前开走」 */
       left.textContent = " · " + leftTxt;
       label.appendChild(left);
+    }
+    /* 这一站已经没有车会来了：在「上一辆…」后面补上**预测发车时间**，
+       用户至少知道下一班什么时候从起点发出（用户要求）。 */
+    if (!comingToStation) {
+      var depTail = departureText((view.data && view.data.line) || lv);
+      if (depTail && depTail.text) {
+        var depEl = document.createElement("span");
+        depEl.className = "lvb-next";
+        depEl.textContent = " · " + depTail.text;
+        label.appendChild(depEl);
+      }
     }
     box.appendChild(label);
     /* 和车来了一样的「X 分钟 · XXX 米」：当前站下一辆车的预测。
@@ -6211,6 +6223,7 @@
     var t = String(c.desc).replace(/^上一班/, "");
     if (/刚过站/.test(t)) return "刚开走";
     t = t.replace(/前过站$/, "前开走");
+    t = t.replace(/前发车$/, "前开走");   /* 车来了也有「…前发车」的说法 */
     return t;
   }
 
@@ -6261,14 +6274,14 @@
     var at = t ? Number(t.arrivalAt) : 0;
     if (isFinite(at) && at > 0 && at < Date.now()) {
       var m = Math.floor((Date.now() - at) / 60000);
-      if (m >= 0 && m <= 240) return withWho("这辆", m < 1 ? "刚开走" : (m + "分钟前开走"));
+      if (m >= 0 && m <= 240) return withWho("上一辆", m < 1 ? "刚开走" : (m + "分钟前开走"));
     }
     /* ② 我们观察到的离开时刻（按 busId@站序 存的，天然分车） */
     var key = String(bus.busId || bus.plate || "?") + "@" + order;
     var seen = stationLeftAt[key];
     if (seen) {
       var m2 = Math.floor((Date.now() - seen) / 60000);
-      if (m2 >= 0) return withWho("这辆", m2 < 1 ? "刚开走" : (m2 + "分钟前开走"));
+      if (m2 >= 0) return withWho("上一辆", m2 < 1 ? "刚开走" : (m2 + "分钟前开走"));
     }
     /* ③ 刚进页面没有任何观察记录：用车来了站点级的 depDesc 兜底。
        只有「选中车正好是刚过站的那辆」才敢写成「这辆」；
@@ -6277,7 +6290,7 @@
     var dep = stationDepDesc(order);
     /* ③-a 连 depDesc 都没有（车来了这会儿没给）：
        至少明确告诉用户「这辆已经过站」，别整段消失。 */
-    if (!dep) return withWho("这辆", "已过站");
+    if (!dep) return withWho("上一辆", "已过站");
     var minPassed = null;
     for (var k = 0; k < list.length; k++) {
       var b2 = list[k];
@@ -6286,7 +6299,7 @@
     }
     var isMine = minPassed && String(minPassed.busId || minPassed.plate || "") ===
       String(bus.busId || bus.plate || "");
-    return withWho(isMine ? "这辆" : "上一班", dep);
+    return withWho("上一辆", dep);
   }
   window.cdBusSelectedBusLeftText = selectedBusLeftText;
 
