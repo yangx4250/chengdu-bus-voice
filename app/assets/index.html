@@ -3880,7 +3880,10 @@
        没有才退回本地观察到的离开时刻。 */
     /* 「上一班开走」按**选中的那辆车**显示：换车各显示各的（用户要求）。
        车还没到所选站就不显示 —— 不能拿站点级的 depDesc 顶上（那是别的车）。 */
-    var leftTxt = selectedBusLeftText();
+    /* 有车还会来这一站 → 只关心「还有多久到」，不显示上一班开走；
+       没车了才回头显示上一班走了多久（用户要求）。 */
+    var leftTxt = hasBusComingTo(state.station && state.station.order)
+      ? "" : selectedBusLeftText();
     if (leftTxt) {
       var left = document.createElement("span");
       left.className = "lvb-left";
@@ -6210,6 +6213,22 @@
     t = t.replace(/前过站$/, "前开走");
     return t;
   }
+
+  /** 所选站还有没有车会来（还没开过本站的车）。
+   *  有车要来时不显示「上一班开走」——用户关心的是「还有多久到」；
+   *  只有这一段（起点→本站）已经没车了，才回头看上一班走了多久。 */
+  function hasBusComingTo(order) {
+    if (order === null || order === undefined) return false;
+    var want = Number(order);
+    var list = view.buses || [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      /* order 是「正在开往的站」，<= 本站 就是还没过本站 */
+      if (Number(b.order) <= want) return true;
+    }
+    return false;
+  }
+  window.cdBusHasBusComingTo = hasBusComingTo;
 
   /** 选中的这辆车在「当前所选站」开走多久；车还没到这一站返回 ""。
    *
