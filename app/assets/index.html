@@ -6252,6 +6252,17 @@
    */
   function hasEverArrived(bus, order) {
     var key = arrivedHoldKey(bus, order);
+    /* 车还没开到这一站（源站 order 小于本站）→ 「到过」记忆一律作废。
+       这条是必须的：同一辆车跑完一趟回车场、重新发车时，上一趟留在
+       stationEverArrived 里的记录还在，于是它才在第 2 站，第 23/24 站
+       就已经写着「已到站」（用户截图 P36 末两站）。
+       记忆只能证明「过去到过」，不能压过「现在还没到」。 */
+    var busOrderNow = Number(bus && bus.order);
+    if (isFinite(busOrderNow) && busOrderNow > 0 && Number(order) > busOrderNow) {
+      delete stationEverArrived[key];
+      delete stationLeftAt[key];
+      return false;
+    }
     var toStation = busDistToOrder(bus, order);
     /* 到过站、现在又离站了 → 记下离开时刻（只记第一次） */
     if (stationEverArrived[key] && !stationLeftAt[key] &&
@@ -6454,6 +6465,16 @@
       var prev = busOrderSeen[key];
       var cur = Number(b.order);
       if (!isFinite(cur)) continue;
+      /* order 明显回退 = 车回车场重新发了一趟：上一趟的到站/离开记忆全清，
+         否则新一趟还没到的站会提前显示「已到站」。 */
+      if (prev && isFinite(prev.order) && cur < Number(prev.order) - 2) {
+        for (var dk in stationEverArrived) {
+          if (dk.indexOf(key + "@") === 0) delete stationEverArrived[dk];
+        }
+        for (var lk2 in stationLeftAt) {
+          if (lk2.indexOf(key + "@") === 0) delete stationLeftAt[lk2];
+        }
+      }
       if (prev && isFinite(prev.order) && cur > Number(prev.order)) {
         /* 从 prev.order+1 到 cur 都被开过了：统一记为「现在」离开 */
         for (var o = Number(prev.order); o < cur; o++) {
