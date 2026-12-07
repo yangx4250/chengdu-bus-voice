@@ -229,30 +229,30 @@ def git_commit_push(version_name, gh_token, gt_token):
         run(["git", "tag", tag])
         ok(f"已打 tag {tag}")
 
-    # GitHub
-    gh_url = f"https://x-access-token:{gh_token}@github.com/{GH_OWNER_REPO}.git"
-    p = run(["git", "push", gh_url, "main", "--tags"], check=False)
-    if p.returncode != 0:
-        print(f"   ⚠ GitHub 推送失败：{(p.stderr or '')[-300:]}")
-    else:
-        ok("已推 GitHub")
-
-    # Gitee：先推分支（必须成功），tag 单独推（可能已由 Release 自动创建，不算失败）
-    gt_url = f"https://{GT_USER}:{gt_token}@gitee.com/{GT_OWNER_REPO}.git"
-    p = run(["git", "push", gt_url, "main"], check=False)
-    if p.returncode != 0:
-        print(f"   ⚠ Gitee 分支推送失败：{(p.stderr or '')[-300:]}")
-    else:
-        ok("已推 Gitee 分支")
-    p = run(["git", "push", gt_url, "tag", tag], check=False)
-    err = (p.stderr or "") + (p.stdout or "")
-    if p.returncode != 0:
-        if "already exists" in err or "已存在" in err:
-            ok(f"tag {tag} 在 Gitee 已存在（Release 自动创建）")
+    # 两个远程都只推 main + 当前这一个 tag。
+    # 曾经用 `git push --tags`，结果仓库里历史重名的旧 tag（v1.5.2 之类）
+    # 让整个 push 被拒，主分支也跟着推不上去；只推当前 tag 就没这问题。
+    remotes = [
+        ("GitHub", f"https://x-access-token:{gh_token}@github.com/{GH_OWNER_REPO}.git"),
+        ("Gitee", f"https://{GT_USER}:{gt_token}@gitee.com/{GT_OWNER_REPO}.git"),
+    ]
+    for name, url in remotes:
+        p = run(["git", "push", url, "main"], check=False)
+        if p.returncode != 0:
+            print(f"   ⚠ {name} 分支推送失败：{(p.stderr or '')[-300:]}")
         else:
-            print(f"   ⚠ Gitee tag 推送失败：{err[-200:]}")
-    else:
-        ok(f"已推 tag {tag} 到 Gitee")
+            ok(f"已推 {name} 分支")
+
+        p = run(["git", "push", url, "tag", tag], check=False)
+        err = (p.stderr or "") + (p.stdout or "")
+        if p.returncode != 0:
+            # Release API 会自己建 tag，重复推报 already exists 属正常
+            if "already exists" in err or "已存在" in err:
+                ok(f"tag {tag} 在 {name} 已存在（Release 自动创建）")
+            else:
+                print(f"   ⚠ {name} tag 推送失败：{err[-200:]}")
+        else:
+            ok(f"已推 tag {tag} 到 {name}")
 
 
 def release_github(version_name, title, notes, token):
