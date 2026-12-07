@@ -1569,7 +1569,7 @@
 </div>
 
 <div id="route" class="hidden">
-  <div id="rtop">
+  <div id="rtop" style="position:relative">
     <div class="detail-head">
       <div class="dh-row">
         <button id="rback">← 返回</button>
@@ -1595,8 +1595,9 @@
       <span class="chip" data-st="1">少步行</span>
       <span class="chip" data-st="3">公交优先</span>
     </div>
+    <!-- POI 候选悬浮层：放在 rtop 内，top:100% 锚定整个输入区下沿 -->
+    <div id="poiBox" class="hidden"></div>
   </div>
-  <div id="poiBox" class="hidden"></div>
   <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
 </div>
 
@@ -9763,17 +9764,23 @@
   }
 
   /** 搜起始地：用户要求「起始站也出现待选地」，和目的地一样给候选列表。 */
+  /* POI 候选两段式：轻量 rpc("pois") 一次先出，再 searchPoisFuzzy 补全到 20 条。
+     seq 保证只有最后一次输入的结果能上屏。 */
+  var poiSugSeq = 0;
+
   async function searchStart() {
     var key = $("startInput") ? String($("startInput").value || "").trim() : "";
     if (!key) { setStatus("先输入起始地", true); return; }
-    setStatus("正在搜索「" + key + "」…");
-    try {
-      var pois = await searchPoisFuzzy(key);
-      routeState.startPois = pois || [];
-      renderPoiCandidates(key, routeState.startPois, "start");
-    } catch (e) {
-      setStatus("搜索失败：" + (e.message || "请重试"), true);
-    }
+    var seq = ++poiSugSeq;
+    var alive = function () { return seq === poiSugSeq; };
+    var quick = await rpc("pois", { key: key }).catch(function () { return []; });
+    if (!alive()) return;
+    routeState.startPois = quick || [];
+    renderPoiCandidates(key, routeState.startPois, "start");
+    var full = await searchPoisFuzzy(key).catch(function () { return []; });
+    if (!alive() || (full || []).length <= (quick || []).length) return;
+    routeState.startPois = full;
+    renderPoiCandidates(key, routeState.startPois, "start");
   }
 
   function chooseStart(poi, item) {
@@ -9783,20 +9790,24 @@
     if (routePickedStartEl) routePickedStartEl.classList.remove("on");
     if (item) { item.classList.add("on"); routePickedStartEl = item; }
     if ($("startInput")) $("startInput").value = poi.name;
+    /* 选完起始地就收起候选（和目的地一致），别挡住下面的输入 */
+    hidePoiCandidates();
     setStatus("起始地：" + poi.name + "，再确认目的地后点规划");
   }
 
   async function searchDestination() {
     var key = $("destInput") ? String($("destInput").value || "").trim() : "";
     if (!key) { setStatus("先输入目的地", true); return; }
-    setStatus("正在搜索「" + key + "」…");
-    try {
-      var pois = await searchPoisFuzzy(key);
-      routeState.pois = pois || [];
-      renderPoiCandidates(key, routeState.pois, "dest");
-    } catch (e) {
-      setStatus("搜索失败：" + (e.message || "请重试"), true);
-    }
+    var seq = ++poiSugSeq;
+    var alive = function () { return seq === poiSugSeq; };
+    var quick = await rpc("pois", { key: key }).catch(function () { return []; });
+    if (!alive()) return;
+    routeState.pois = quick || [];
+    renderPoiCandidates(key, routeState.pois, "dest");
+    var full = await searchPoisFuzzy(key).catch(function () { return []; });
+    if (!alive() || (full || []).length <= (quick || []).length) return;
+    routeState.pois = full;
+    renderPoiCandidates(key, routeState.pois, "dest");
   }
 
   async function chooseDestination(poi, item) {
@@ -9825,6 +9836,8 @@
   /** 规划按钮：目的地空 → 搜 POI；起点空 → 用当前位置。 */
   /** 收起待选地列表（点了规划就把候选藏起来，别占着屏幕）。 */
   function hidePoiCandidates() {
+    /* 递增序号：让还在跑的两段式补全请求作废，收起后不会被后台结果重新画出来 */
+    poiSugSeq++;
     var box = $("poiBox");
     if (!box) return;
     box.className = "hidden";
@@ -10024,10 +10037,61 @@
     box.innerHTML = "";
   }
 
+  /** 把候选画进悬浮层（快速段 / 全量段共用）。返回是否画出了内容。 */
+  function renderSuggestRows(lines, stations) {
+    var box = $("lineSuggest");
+    if (!box) return false;
+    box.innerHTML = "";
+    var seen = {}, uniqLines = [];
+    (lines || []).forEach(function (l) {
+      var nm = String(l.name || "");
+      if (!nm || seen[nm]) return;        /* 上下行只显示一条 */
+      seen[nm] = 1;
+      uniqLines.push(l);
+    });
+    if (!uniqLines.length && !(stations || []).length) { hideSuggest(); return false; }
+
+    function addRow(name, sub, kind, onclick) {
+      var row = document.createElement("div");
+      row.className = "sug";
+      var n = document.createElement("span");
+      n.className = "sug-name"; n.textContent = name;
+      var d = document.createElement("span");
+      d.className = "sug-sub"; d.textContent = sub || "";
+      var kd = document.createElement("span");
+      kd.className = "sug-kind"; kd.textContent = kind;
+      row.appendChild(n); row.appendChild(d); row.appendChild(kd);
+      row.onclick = onclick;
+      box.appendChild(row);
+    }
+    uniqLines.forEach(function (line) {
+      addRow(String(line.name) + "路",
+        (line.startSn || "") + " → " + (line.endSn || ""),
+        "线路", function () {
+          hideSuggest();
+          if ($("line")) $("line").value = String(line.name);
+          runSearchFromInput();
+        });
+    });
+    (stations || []).forEach(function (st) {
+      var stName = st.name || "";
+      addRow(stName,
+        (Number(st.distance) > 0 ? (Number(st.distance) >= 1000
+          ? (Number(st.distance) / 1000).toFixed(1) + " 公里"
+          : Math.round(Number(st.distance)) + " 米") : ""),
+        "站点", function () {
+          hideSuggest();
+          if ($("line")) $("line").value = stName;
+          runSearchFromInput();
+        });
+    });
+    box.className = "suggest";
+    return true;
+  }
+
   async function updateSuggest() {
     var input = $("line");
-    var box = $("lineSuggest");
-    if (!input || !box) return;
+    if (!input) return;
     var raw = String(input.value || "").trim();
     /* 「16路 天府广场南」这种写法只拿前半段做候选 */
     var m = raw.match(/^(\S+)\s+/);
@@ -10039,70 +10103,39 @@
     /* 西昌只有实时数据，没有线路/站点搜索接口：不出候选，保持原行为 */
     if (cityTransitOnly()) { hideSuggest(); return; }
 
-    var res = await Promise.all([
+    var k = key.toUpperCase();
+    function filtLines(ls) {
+      return (ls || []).filter(function (l) {
+        return String(l.name || "").toUpperCase().indexOf(k) >= 0;
+      });
+    }
+    function filtStns(sts) {
+      return (sts || []).filter(function (st) {
+        return String(st.name || "").toUpperCase().indexOf(k) >= 0;
+      });
+    }
+
+    /* ── 第一段：轻量接口各 1 次请求，约一秒内有候选 ──
+       不再等 searchLinesFuzzy 的几十次补全请求。 */
+    var quick = await Promise.all([
+      rpc("lines", { key: key }).catch(function () { return []; }),
+      rpc("stations", { key: key }).catch(function () { return []; })
+    ]);
+    if (!alive()) return;
+    var qLines = filtLines(quick[0]), qStns = filtStns(quick[1]);
+    renderSuggestRows(qLines, qStns);
+
+    /* ── 第二段：后台多轮补全，回来替换成全量（用户要「列出所有线路」）──
+       命中缓存时几乎立刻返回；冷启动时慢慢补，不挡住第一段。 */
+    var full = await Promise.all([
       searchLinesFuzzy(key).catch(function () { return []; }),
       searchStationsFuzzy(key).catch(function () { return []; })
     ]);
-    if (!alive()) return;                 /* 输入已经变了，丢弃这次结果 */
-    var lines = res[0] || [], stations = res[1] || [];
-    /* 本地再按关键词过滤一次（接口可能给模糊结果） */
-    var k = key.toUpperCase();
-    lines = lines.filter(function (l) {
-      return String(l.name || "").toUpperCase().indexOf(k) >= 0;
-    });
-    stations = stations.filter(function (st) {
-      return String(st.sn || st.name || "").toUpperCase().indexOf(k) >= 0;
-    });
-    /* 线路按名字去重（上下行只显示一条） */
-    var seen = {}, uniqLines = [];
-    lines.forEach(function (l) {
-      var nm = String(l.name || "");
-      if (seen[nm]) return;
-      seen[nm] = 1;
-      uniqLines.push(l);
-    });
-    if (!uniqLines.length && !stations.length) { hideSuggest(); return; }
-
-    box.innerHTML = "";
-    function addRow(name, sub, kind, onclick) {
-      var row = document.createElement("div");
-      row.className = "sug";
-      var n = document.createElement("span");
-      n.className = "sug-name";
-      n.textContent = name;
-      var d = document.createElement("span");
-      d.className = "sug-sub";
-      d.textContent = sub || "";
-      var kd = document.createElement("span");
-      kd.className = "sug-kind";
-      kd.textContent = kind;
-      row.appendChild(n); row.appendChild(d); row.appendChild(kd);
-      row.onclick = onclick;
-      box.appendChild(row);
+    if (!alive()) return;
+    var fLines = filtLines(full[0]), fStns = filtStns(full[1]);
+    if (fLines.length > qLines.length || fStns.length > qStns.length) {
+      renderSuggestRows(fLines, fStns);
     }
-    /* 主搜索列全部线路（悬浮层里上下滚），不截断 */
-    uniqLines.forEach(function (line) {
-      addRow(String(line.name) + "路",
-        (line.startSn || "") + " → " + (line.endSn || ""),
-        "线路", function () {
-          hideSuggest();
-          if ($("line")) $("line").value = String(line.name);
-          runSearchFromInput();
-        });
-    });
-    stations.forEach(function (st) {
-      var stName = st.sn || st.name || "";
-      addRow(stName,
-        (st.distance > 0 ? (Number(st.distance) >= 1000
-          ? (Number(st.distance) / 1000).toFixed(1) + " 公里"
-          : Math.round(Number(st.distance)) + " 米") : ""),
-        "站点", function () {
-          hideSuggest();
-          if ($("line")) $("line").value = stName;
-          runSearchFromInput();
-        });
-    });
-    box.className = "suggest";
   }
 
   /* ------------------------------------------------------------ 交互 */
@@ -10162,7 +10195,7 @@
   };
   $("line").oninput = function () {
     if (sugTimer) clearTimeout(sugTimer);
-    sugTimer = setTimeout(function () { updateSuggest().catch(function () {}); }, 300);
+    sugTimer = setTimeout(function () { updateSuggest().catch(function () {}); }, 150);
   };
   $("settingsBtn").onclick = openDiag;
   $("dClose").onclick = function () { closeDiag(); };
@@ -10561,7 +10594,7 @@
     markFontPicked();
     closeFontPickModal();
     if (!guideSeen()) {
-      setTimeout(function () { if (!view.open) openGuideModal(); }, 350);
+      setTimeout(function () { if (!view.open) openGuideModal(); }, 150);
     }
   };
   $("eulaExit").onclick = function () {
@@ -10998,7 +11031,7 @@
         var v = String($("startInput").value || "").trim();
         if (!v || v.length < 2) return;
         searchStart().catch(function () {});
-      }, 350);
+      }, 150);
     };
   }
   if ($("destInput")) {
@@ -11010,7 +11043,7 @@
         var v = String($("destInput").value || "").trim();
         if (!v || v.length < 2) return;
         searchDestination().catch(function () {});
-      }, 350);
+      }, 150);
     };
   }
   if ($("destInput")) {
