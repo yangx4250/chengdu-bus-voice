@@ -685,6 +685,21 @@
     box-shadow: 0 10px 24px rgba(79,140,255,.6); }
   #fabSpeak.hidden { display: none; }
 
+  /* 乘车码按钮：固定左下角，圆形无白底，图标用 currentColor。
+     不需要时贴边隐藏（只露三分之一），点屏幕别处/滚动时自动收起。 */
+  #fabRide { position: fixed; left: 0; bottom: 96px; width: 52px; height: 52px;
+    border-radius: 0 26px 26px 0; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(79,140,255,.45); z-index: 44;
+    touch-action: manipulation; user-select: none; cursor: pointer;
+    transition: transform .22s ease, opacity .22s ease;
+    /* 默认贴边：往左移出 2/3，只露右侧 1/3 */
+    transform: translateX(-66%); }
+  #fabRide svg { width: 30px; height: 30px; display: block; }
+  #fabRide.show { transform: translateX(0); }
+  #fabRide.hidden { display: none; }
+  #fabRide:active { opacity: .85; }
+
   /* 下拉刷新：首页列表整体跟手下滑，露出上方一圈转动的箭头 + 一行提示文字。
      - 跟手阶段：圆环跟着下拉角度转（--pull-rot），文字「下拉刷新 → 松开刷新」；
      - 松手刷新：圆环进入无限旋转，文字「正在刷新…」，刷完再收起。
@@ -1279,6 +1294,22 @@
 </div>
 
 <div id="fabSpeak" class="hidden">🔊</div>
+
+<!-- 乘车码：固定左下角，贴边隐藏只露三分之一，点一下跳天府通乘车码 -->
+<div id="fabRide" class="hidden" title="乘车码">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <!-- 二维码取景框四角 -->
+    <path d="M6 14V9a3 3 0 0 1 3-3h5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M34 6h5a3 3 0 0 1 3 3v5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M42 34v5a3 3 0 0 1-3 3h-5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M14 42H9a3 3 0 0 1-3-3v-5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+    <!-- 中间乘车码竖条 -->
+    <rect x="15" y="17" width="3.6" height="14" rx="1.4" fill="currentColor"/>
+    <rect x="21" y="17" width="2.4" height="14" rx="1.2" fill="currentColor"/>
+    <rect x="26" y="17" width="4.4" height="14" rx="1.6" fill="currentColor"/>
+    <rect x="33" y="17" width="2.4" height="14" rx="1.2" fill="currentColor"/>
+  </svg>
+</div>
 
 <div id="home">
   <!-- 吸顶区：标题栏 + 搜索 + 去哪儿/地铁入口。
@@ -3330,6 +3361,8 @@
       if (el) el.classList.toggle("hidden", v !== name);
     });
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
+    /* 乘车码按钮：首页和详情页都显示（用户要求） */
+    if ($("fabRide")) $("fabRide").classList.toggle("hidden", name !== "home" && name !== "detail");
     /* 详情页刚从 display:none 变成可见：之前量不到宽度，这里补量圆点位置 */
     if (name === "detail") scheduleTrackLayout();
     // 详情页一份 15 秒刷新（到站数据 + 车辆位置），其它页面停掉
@@ -10950,6 +10983,68 @@
      用 pointer 事件统一处理鼠标/触摸；移动超过 6px 才算拖动，
      否则当点击（防止想拖却触发播报，或者轻微抖动就播）。
      拖动结果存 localStorage，下次进来还在用户放的位置。 */
+  /* 乘车码按钮：点一下展开 → 再点跳天府通乘车码；
+     贴边隐藏时点一下先展开（只露 1/3，防止误触）。
+     页面滚动/切换时自动收回贴边。 */
+  (function initFabRide() {
+    var fab = $("fabRide");
+    if (!fab) return;
+    var expanded = false;
+    var hideTimer = null;
+
+    function expand() {
+      expanded = true;
+      fab.classList.add("show");
+      if (hideTimer) clearTimeout(hideTimer);
+      /* 展开后 4 秒没操作自动收回贴边 */
+      hideTimer = setTimeout(collapse, 4000);
+    }
+    function collapse() {
+      expanded = false;
+      fab.classList.remove("show");
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    }
+
+    fab.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (!expanded) { expand(); return; }   /* 第一次点：先展开 */
+      collapse();
+      openTianfuRideCode();
+    };
+
+    /* 滚动就收回贴边（不需要时贴边隐藏） */
+    window.addEventListener("scroll", collapse, { passive: true });
+    /* 点页面别处也收回 */
+    document.addEventListener("touchstart", function (ev) {
+      if (ev && ev.target && fab.contains && fab.contains(ev.target)) return;
+      collapse();
+    }, { passive: true });
+  })();
+
+  /** 打开天府通 App 的乘车码界面。
+   *  优先直接拉起乘车码 Activity；拉不起来就退回启动 App 首页
+   *  （用户自己点「乘车码」），再不行提示去应用商店装。 */
+  function openTianfuRideCode() {
+    var pkg = "com.chinarainbow.tft";
+    if (!bridge || !bridge.openApp) {
+      setStatus("当前环境不支持跳转天府通", true);
+      return;
+    }
+    try {
+      var res = bridge.openApp(pkg);
+      var obj = null;
+      try { obj = JSON.parse(res); } catch (e) {}
+      if (obj && obj.ok) {
+        setStatus(obj.codepage ? "已打开天府通乘车码" : "已打开天府通，请点「乘车码」");
+      } else {
+        setStatus("没装天府通？可在应用商店搜索「天府通」安装", true);
+      }
+    } catch (e) {
+      setStatus("跳转天府通失败：" + (e.message || ""), true);
+    }
+  }
+  window.cdBusOpenTianfuRideCode = openTianfuRideCode;
+
   (function initFabDrag() {
     var fab = $("fabSpeak");
     if (!fab) return;
