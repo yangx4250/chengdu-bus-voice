@@ -387,6 +387,18 @@
     writing-mode: vertical-rl; text-orientation: upright;
     white-space: nowrap; word-break: normal; line-height: 1.15; }
   /* 换乘标签：地铁/有轨线路，底色用官方线路色，站名下面一列 */
+  /* 车站限流：地铁页顶部一条，平时隐藏；只有真的有限流才出现 */
+  #mlimit { margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px;
+    background: rgba(255,138,0,.12); border: 1px solid rgba(255,138,0,.35);
+    font-size: 13px; line-height: 1.45; color: var(--fg); }
+  #mlimit .mlimit-h { font-weight: 600; margin-bottom: 4px;
+    display: flex; align-items: center; gap: 6px; }
+  #mlimit .mlimit-h::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
+    background: #ff8a00; flex: 0 0 auto; }
+  #mlimit .mlimit-row { padding: 2px 0; }
+  #mlimit .mlimit-st { font-weight: 600; }
+  #mlimit .mlimit-meta { color: var(--muted); margin-left: 6px; font-size: 12px; }
+
   .chips.vertical .chip .mlines { display: flex; flex-direction: column;
     align-items: center; gap: 2px; margin-top: 4px; }
   .chips.vertical .chip .mtag { font-style: normal; font-weight: 700;
@@ -1599,6 +1611,8 @@
       </div>
     </div>
     <div id="mlines" class="chips"></div>
+    <!-- 车站限流：官方公开接口，数据是实时的，没有限流时整条隐藏 -->
+    <div id="mlimit" class="hidden"></div>
   </div>
   <div id="malight" class="selbar hidden">
     <span class="dot3"></span>
@@ -1875,7 +1889,8 @@
    */
   var CITY_FREE_METHODS = {
     synth: 1, synthwav: 1, location: 1, permissions: 1, city: 1,
-    citytable: 1, appInfo: 1, backend: 1, navApps: 1
+    citytable: 1, appInfo: 1, backend: 1, navApps: 1,
+    metroLimits: 1, metroNotices: 1
   };
 
   function rpc(method, payload) {
@@ -3374,6 +3389,14 @@
     // 详情页一份 15 秒刷新（到站数据 + 车辆位置），其它页面停掉
     if (name !== "detail") stopDetailAutoRefresh();
     if (name !== "detail") stopLineBusTimer();
+    /* 进地铁页拉一次车站限流；离开就停掉，别在别的页面后台空转 */
+    if (name === "metro") {
+      loadMetroLimits();
+      if (!metroLimitTimer) metroLimitTimer = setInterval(loadMetroLimits, 120000);
+    } else if (metroLimitTimer) {
+      clearInterval(metroLimitTimer);
+      metroLimitTimer = null;
+    }
     view.name = name;
     view.open = name !== "home";
     if (name !== "detail") view.pickedStation = null;
@@ -9531,6 +9554,93 @@
       $("mlist").innerHTML = '<div class="empty">暂无地铁站点数据</div>';
     }
     updateMetroAlightBar();
+  }
+
+  /* ------------------------------------------------------- 车站限流
+
+     数据来自成都地铁自己的公开接口 /op/urgent-limit-stations
+     （官方乘客端 H5 在用的那个，无需登录、无需签名）。
+     没限流时后端返回空数组，这里整条隐藏，不占地方。
+     字段名不确定，后端已在 MetroClient 里摊平成 station/line/time/desc。 */
+
+  var metroLimitTimer = null;
+
+  async function loadMetroLimits() {
+    var box = $("mlimit");
+    if (!box || !bridge) return;
+    var data;
+    try {
+      data = await rpc("metroLimits", {});
+    } catch (e) {
+      box.classList.add("hidden");       /* 拉不到就当没有，不能挡住地铁页 */
+      return;
+    }
+    var list = (data && data.stations) || [];
+    if (!list.length) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = "";
+    var head = document.createElement("div");
+    head.className = "mlimit-h";
+    head.textContent = "当前有 " + list.length + " 座车站限流";
+    box.appendChild(head);
+    list.slice(0, 6).forEach(function (it) {
+      var row = document.createElement("div");
+      row.className = "mlimit-row";
+      var st = document.createElement("span");
+      st.className = "mlimit-st";
+      st.textContent = it.station || "（未知名站点）";
+      row.appendChild(st);
+      var meta = [];
+      if (it.line) meta.push(it.line);
+      if (it.time) meta.push(it.time);
+      if (it.desc) meta.push(it.desc);
+      if (meta.length) {
+        var m = document.createElement("span");
+        m.className = "mlimit-meta";
+        m.textContent = meta.join(" · ");
+        row.appendChild(m);
+      }
+      /* 点一下直接跳到该站（站名能对上线路数据时才跳） */
+      if (it.station) {
+        row.style.cursor = "pointer";
+        row.onclick = function () { jumpToMetroStation(it.station); };
+      }
+      box.appendChild(row);
+    });
+    box.classList.remove("hidden");
+  }
+
+  /** 点限流车站：在已加载的线路数据里找到它，切过去并高亮。 */
+  function jumpToMetroStation(name) {
+    if (!name) return;
+    var lines = loadMetroData().lines || [];
+    for (var i = 0; i < lines.length; i++) {
+      var sts = lines[i].stations || [];
+      for (var j = 0; j < sts.length; j++) {
+        if (sts[j].name === name || (sts[j].name || "").indexOf(name) >= 0) {
+          selectMetroLine(lines[i]);
+          setTimeout(function () { scrollMetroToStation(name); }, 60);
+          return;
+        }
+      }
+    }
+    setStatus("没找到「" + name + "」所在线路", true);
+  }
+
+  /** 把该站在列表里滚到眼前。 */
+  function scrollMetroToStation(name) {
+    var list = $("mlist");
+    if (!list) return;
+    var nodes = list.querySelectorAll(".stop-row, .stop");
+    for (var i = 0; i < nodes.length; i++) {
+      if ((nodes[i].textContent || "").indexOf(name) >= 0) {
+        if (nodes[i].scrollIntoView) nodes[i].scrollIntoView({ block: "center", behavior: "smooth" });
+        return;
+      }
+    }
   }
 
   function renderMetroLines() {

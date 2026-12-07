@@ -6296,6 +6296,53 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 终点站剔除通过：车辆到终点后从车辆列表和站名条消失，环线除外');
 }
 
+/* ---------------------- 地铁车站限流 */
+{
+  const fail = [];
+  const h = String(html);
+  const bridge = readSafe('app/src/com/chengdu/bus/BusBridge.java');
+  const metro = readSafe('app/src/com/chengdu/bus/MetroClient.java');
+
+  /* 接口地址与路径必须是官方乘客端在用的那个 */
+  if (!/app\.cdmetro\.chengdurail\.cn/.test(metro)) {
+    fail.push('MetroClient 没打官方域名 app.cdmetro.chengdurail.cn');
+  }
+  if (!/\/op\/urgent-limit-stations/.test(metro)) {
+    fail.push('MetroClient 没请求 /op/urgent-limit-stations');
+  }
+  /* 限流字段名不确定，必须做多候选兜底，不能写死一个 key */
+  if (!/STATION_KEYS|stationName/.test(metro)) {
+    fail.push('限流车站字段没有兜底（上游换 key 就空）');
+  }
+
+  /* 桥接要暴露方法，前端 rpc 才调得到 */
+  if (!/case "metroLimits"/.test(bridge)) fail.push('BusBridge 没有 metroLimits 分支');
+  if (!/metroLimits: 1/.test(h)) fail.push('metroLimits 没加进 CITY_FREE_METHODS（会强行塞 cityId）');
+
+  /* 界面：容器 + 渲染函数 + 进页面时拉取 */
+  if (!/id="mlimit"/.test(h)) fail.push('地铁页没有 #mlimit 容器');
+  if (!/function loadMetroLimits/.test(h)) fail.push('没有 loadMetroLimits');
+  if (!/name === "metro"/.test(h) || !/loadMetroLimits\(\)/.test(h)) {
+    fail.push('进入地铁页时没有触发 loadMetroLimits');
+  }
+  /* 没有限流时必须整条隐藏，不能留个空框 */
+  const fn = (h.match(/async function loadMetroLimits\(\)[\s\S]{0,1800}/) || [''])[0];
+  if (!/list\.length[\s\S]{0,200}classList\.add\("hidden"\)/.test(fn)) {
+    fail.push('没有限流时没有隐藏 #mlimit（会留一个空框）');
+  }
+  /* 拉取失败不能挡住地铁页 */
+  if (!/catch[\s\S]{0,200}classList\.add\("hidden"\)/.test(fn)) {
+    fail.push('限流接口失败时没有静默隐藏');
+  }
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（车站限流）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 车站限流通过：官方接口 + 字段兜底 + 空态隐藏 + 失败不影响地铁页');
+}
+
 /* ---------------------- 播报按钮可拖动 + 详情页吸顶区压缩 */
 {
   const fail = [];

@@ -107,6 +107,9 @@ public final class BusBridge {
         volatile String error;
     }
 
+    /** 成都地铁公开接口（限流/公告）。不依赖城市表，固定打成都。 */
+    private final MetroClient metro = new MetroClient();
+
     BusBridge(MainActivity activity, Speech speech) {
         this.activity = activity;
         this.speech = speech;
@@ -1023,6 +1026,11 @@ public final class BusBridge {
                 }
                 return mg ? mgClientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5))
                           : clientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5));
+            case "metroLimits":
+                /* 车站限流：官方 H5 自己在用的公开接口，无需登录 */
+                return metro.limitStations();
+            case "metroNotices":
+                return metro.stationNotices();
             case "location": {
                 long timeout = args.optLong("timeout", 12000);
                 Locator.Fix fix = Locator.current(activity, timeout);
