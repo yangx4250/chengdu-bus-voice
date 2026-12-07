@@ -5666,7 +5666,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
 {
   const fail = [];
   const h = String(html);
-  const pull = (h.match(/function initPullRefresh\(\)[\s\S]{0,7000}/) || [''])[0];
+  const pull = (h.match(/function initPullRefresh\(\)[\s\S]{0,12000}/) || [''])[0];
   if (!pull) {
     fail.push('没有 initPullRefresh');
   } else {

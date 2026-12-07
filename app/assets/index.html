@@ -131,6 +131,9 @@
   /* 搜索实时候选：**悬浮层**，浮在内容上方不撑开页面；限高可上下滚动 */
   .suggest { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px;
     z-index: 30; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    /* 祖先 #homeTop 是 touch-action:pan-x，这里要显式放开纵向，
+       否则候选列表滑不动、手势穿透到下拉刷新 */
+    touch-action: pan-y;
     border: 1px solid var(--line); border-radius: 14px; background: var(--card);
     box-shadow: 0 12px 32px rgba(0,0,0,.18); }
   .suggest .sug { display: flex; align-items: center; gap: 10px; padding: 11px 13px;
@@ -145,6 +148,7 @@
   /* 去哪儿的悬浮候选：同样浮起、限高滚动（复用 .suggest 的条目样式） */
   #poiBox.suggestfloat { position: absolute; left: 12px; right: 12px; z-index: 30;
     top: 100%; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     background: var(--card); border: 1px solid var(--line); border-radius: 14px;
     box-shadow: 0 12px 32px rgba(0,0,0,.18); }
 
@@ -9699,16 +9703,41 @@
       });
     }
 
-    absorb(await rpc("pois", { key: key }).catch(function () { return []; }));
-
-    /* 第二轮：对已拿到的地点名（最多 8 个）再各查一次 */
-    var second = pool.slice(0, 8).map(function (p) { return String(p.name || ""); })
-      .filter(function (n) { return n && n !== key; });
-    if (second.length) {
-      var lists = await Promise.all(second.map(function (q) {
+    /* 多轮扩展：服务端单次只回 3 条，靠「已拿到的地点名 + 常见后缀」再查几轮，
+       尽量凑够 20 条。轮次之间去重，够 20 就提前停。 */
+    var probes = [key];
+    ["小区", "街", "路", "广场", "花园", "苑", "城", "站"].forEach(function (suf) {
+      probes.push(key + suf);
+    });
+    var round = 0;
+    while (round < 3 && probes.length) {
+      var batch = probes.slice(0, 12);
+      probes = probes.slice(12);
+      /* 每轮都把新拿到的地点名加进下一轮的探针 */
+      var lists = await Promise.all(batch.map(function (q) {
         return rpc("pois", { key: q }).catch(function () { return []; });
       }));
+      var before = pool.length;
       lists.forEach(absorb);
+      if (pool.length >= 20) break;
+      if (pool.length === before && !probes.length) {
+        var names = pool.slice(0, 12).map(function (p) { return String(p.name || ""); })
+          .filter(function (n) { return n && n !== key && probes.indexOf(n) < 0; });
+        probes = names;
+      } else {
+        var more = pool.slice(0, 12).map(function (p) { return String(p.name || ""); })
+          .filter(function (n) { return n && probes.indexOf(n) < 0; });
+        probes = probes.concat(more);
+      }
+      round++;
+    }
+    /* 再拿当前地点名补一轮，确保新结果也被展开 */
+    if (pool.length < 20) {
+      var names2 = pool.slice(0, 12).map(function (p) { return String(p.name || ""); });
+      var lists2 = await Promise.all(names2.map(function (q) {
+        return rpc("pois", { key: q }).catch(function () { return []; });
+      }));
+      lists2.forEach(absorb);
     }
 
     /* 相关性排序：名字包含原关键词的优先，再看地址/名字长度。
@@ -9735,6 +9764,15 @@
    *  目的地点选后直接规划（和以前一致）。 */
   function renderPoiCandidates(key, pois, role) {
     var box = $("poiBox");
+    /* 悬浮层锚定到**当前正在编辑的输入框**下方，不固定 rtop 底边 */
+    (function anchorPoiBox() {
+      var rtop = $("rtop");
+      var input = $(role === "start" ? "startInput" : "destInput");
+      if (!rtop || !input || !box.getBoundingClientRect) return;
+      var rr = rtop.getBoundingClientRect();
+      var ir = input.getBoundingClientRect();
+      box.style.top = Math.max(0, ir.bottom - rr.top + 4) + "px";
+    })();
     box.innerHTML = "";
     if (!pois || !pois.length) {
       box.innerHTML = '<div class="empty">没找到「' + key + '」相关地点，换个关键词试试</div>';
@@ -11289,6 +11327,20 @@
       var t = ev.target;
       /* 输入框/按钮上不启动下拉，避免影响输入和点击 */
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "BUTTON")) return false;
+      /* 候选悬浮层内滑动是「滚动候选」，绝不能触发下拉刷新（用户反馈：
+         主页候选往下滑会滑到下层、误触发刷新）。候选条目是 div，
+         不在上面的 INPUT/BUTTON 排除里，所以按祖先容器显式排除。 */
+      if (t && t.closest) {
+        if (t.closest("#lineSuggest") || t.closest("#poiBox")) return false;
+      } else if (t && t.parentNode) {
+        /* 兼容测试桩里没有 closest */
+        var node = t;
+        while (node && node !== document) {
+          var id = node.id || "";
+          if (id === "lineSuggest" || id === "poiBox") return false;
+          node = node.parentNode;
+        }
+      }
       var sticky = inStickyZone(ev);
       /* 吸顶区里随时能下拉；列表区要求已经滚到顶部，避免抢了正常滚动 */
       if (!sticky && !atTop()) return false;
