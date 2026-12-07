@@ -6253,21 +6253,39 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const h = String(html);
   const java = readSafe('app/src/com/chengdu/bus/ChelaileClient.java');
 
-  /* ① 数据层：matrix 里把「已到终点站」的车剔掉（环线除外） */
-  if (!/if \(!isLoopLine && busOrderPre >= terminusOrder\) continue;/.test(java)) {
-    fail.push('Java matrix 没剔除已到终点站的车');
+  /* ① 数据层：matrix 里把**真的跑完全程**的车剔掉（环线除外）。
+        不能再用 order >= 终点站序 —— 车刚过倒数第二站时 order 就撞上终点站序，
+        那样会让它在路上凭空消失（用户报的问题）。 */
+  if (!/if \(!isLoopLine && busFinishedLine\(busOrderPre, terminusOrder, map\)\) continue;/.test(java)) {
+    fail.push('Java matrix 没有用 busFinishedLine 判定跑完全程');
   }
   if (!/boolean isLoopLine = allStations\.length\(\) > 0/.test(java)) {
     fail.push('Java 没区分环线（环线到终点会绕回，不能剔）');
   }
+  /* 判定必须同时看站序和距离，缺一个就退化成旧的凭空消失 */
+  const javaFn = (java.match(/private static boolean busFinishedLine\([\s\S]{0,900}/) || [''])[0];
+  if (!/busOrder > terminusOrder/.test(javaFn) || !/busOrder < terminusOrder/.test(javaFn)) {
+    fail.push('Java busFinishedLine 没先按站序分情况');
+  }
+  if (!/distanceMeters/.test(javaFn) || !/TERMINUS_ARRIVE_M/.test(javaFn)) {
+    fail.push('Java busFinishedLine 没看离终点站的距离（会一过倒数第二站就消失）');
+  }
 
   /* ② 前端兜底：view.buses 过滤；站名条 🚌 同样过滤 */
-  if (!/buses = buses\.filter\(function \(b\) \{ return Number\(b\.order\) < termOrder; \}\)/.test(h)) {
+  if (!/buses = buses\.filter\(function \(b\) \{ return !busFinishedLine\(b, termOrder\); \}\)/.test(h)) {
     fail.push('前端没有兜底剔除已到终点的车');
   }
+  if (!/var termOrder = Math\.max\.apply/.test(h)) {
+    fail.push('前端取终点站序时假设了 stations 已排序（应该用 Math.max 兜底）');
+  }
   const strip = (h.match(/async function loadLineBuses\(\)[\s\S]{0,1600}/) || [''])[0];
-  if (!/if \(!isLoop && isFinite\(termOrder\) && b\.order >= termOrder\) return false;/.test(strip)) {
+  if (!/if \(!isLoop && busFinishedLine\(b, termOrder\)\) return false;/.test(strip)) {
     fail.push('站名条 🚌 没有剔除已到终点的车');
+  }
+  /* matrix 的车辆对象距离藏在 times[] 里，取不到就等于永远不剔 */
+  const distFn = (h.match(/function busDistanceToOrder\(bus, order\)[\s\S]{0,900}/) || [''])[0];
+  if (!/Array\.isArray\(times\)/.test(distFn)) {
+    fail.push('busDistanceToOrder 没从 times[] 里取距离（matrix 车辆对象没有顶层 distanceMeters）');
   }
 
   if (fail.length) {

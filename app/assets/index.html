@@ -3809,6 +3809,55 @@
     lineBusTimer = null;
   }
 
+  /* 车「跑完全程」的判定。
+     接口查的是**终点站**的 arrivals，所以 distanceMeters 就是「车离终点站还有多远」。
+     而 order 只表示车当前在第几站 —— 车一过倒数第二站，order 就会变成终点站序，
+     这时它明明还在路上跑（可能还有好几公里）。以前直接拿 order >= 终点站序 就剔除，
+     结果就是「过完倒数第二站，🚌 凭空消失」。
+     现在只有真的贴到终点站（距离 ≤ TERMINUS_ARRIVE_M）才算跑完。 */
+  var TERMINUS_ARRIVE_M = 80;
+  function busFinishedLine(bus, termOrder) {
+    var o = Number(bus && bus.order);
+    if (!isFinite(o) || !isFinite(termOrder)) return false;
+    if (o > termOrder) return true;      /* 越过终点：脏数据，剔掉 */
+    if (o < termOrder) return false;     /* 还没到终点 */
+    /* order 正好等于终点站序：看还差多远。
+       注意 Number(null)/Number(undefined) 会变成 0/NaN，前者会被误判成「已到站」，
+       所以先看原始值在不在，缺数据一律保守保留 —— 宁可多显示一辆车，
+       也不能让车凭空消失。 */
+    var raw = busDistanceToOrder(bus, termOrder);
+    if (raw === null) return false;
+    return raw <= TERMINUS_ARRIVE_M;
+  }
+
+  /**
+   * 这辆车到某个站还有多少米。
+   *
+   * 两条数据源字段位置不一样，都要认：
+   *   · matrix 的车辆对象（view.buses，到站表/🚌 用）把距离放在 times[] 的逐站切片里；
+   *   · loadLineBuses 直接查终点站，顶层就有 distanceMeters。
+   * 没数据返回 null（调用方保守处理）。
+   */
+  function busDistanceToOrder(bus, order) {
+    if (!bus) return null;
+    var times = bus.times;
+    if (Array.isArray(times)) {
+      for (var i = 0; i < times.length; i++) {
+        var sl = times[i];
+        if (!sl || Number(sl.order) !== Number(order)) continue;
+        var sv = sl.distanceMeters;
+        if (sv === null || sv === undefined) return null;
+        var sd = Number(sv);
+        return isFinite(sd) && sd >= 0 ? sd : null;
+      }
+    }
+    var raw = bus.distanceMeters;
+    if (raw === null || raw === undefined) return null;
+    var d = Number(raw);
+    return isFinite(d) && d >= 0 ? d : null;
+  }
+  window.cdBusFinishedLine = busFinishedLine;
+
   /* 按当前线路页拉一次车辆位置，返回 [{order, distanceMeters, etaSeconds}] */
   async function loadLineBuses() {
     var lv = state.lineView;
@@ -3839,7 +3888,7 @@
       if (!isFinite(b.order) || b.order <= 0) return false;
       /* 已到终点站的车不再挂 🚌：否则车跑完全程后图标还钉在末端不动，
          看起来像「半天不消失」。环线除外（会绕回来）。 */
-      if (!isLoop && isFinite(termOrder) && b.order >= termOrder) return false;
+      if (!isLoop && busFinishedLine(b, termOrder)) return false;
       return true;
     });
   }
@@ -5384,8 +5433,11 @@
       var staList = data.stations || [];
       var isLoop = staList.length > 0 && Boolean(staList[0].loop);
       if (!isLoop && staList.length) {
-        var termOrder = Number(staList[staList.length - 1].order);
-        buses = buses.filter(function (b) { return Number(b.order) < termOrder; });
+        /* 取最大站序，别假设 stations 已经按 order 排好 */
+        var termOrder = Math.max.apply(null, staList.map(function (st) {
+          return Number(st.order);
+        }));
+        buses = buses.filter(function (b) { return !busFinishedLine(b, termOrder); });
       }
       view.buses = buses;
       /* 新一批车辆数据 = 新一轮：清掉上一轮的贴站缓存，让状态机重新推进 */

@@ -78,10 +78,11 @@ for (const e of entries) {
   if (!visible) fail.push(`点 #${e.id}（${e.label}）没有切到 #${e.view}（class：${before} → ${after}）`);
 }
 
+const win = dom.window;
+
 /* 站名条居中算法（jsdom 没有布局，所以给元素喂假 rect 直接验算）：
    进详情页时「离我最近」那一站必须正好落在可视区中间，靠后的站也一样。 */
 {
-  const win = dom.window;
   const box = doc.createElement('div');
   Object.defineProperty(box, 'clientWidth', { value: 400, configurable: true });
   box.getBoundingClientRect = () => ({ left: 0, right: 400, width: 400, top: 0, bottom: 0 });
@@ -225,6 +226,35 @@ for (const e of entries) {
   if (!sub) fail.push('设置页找不到版本行 #setVersionSub');
   else if (!/^版本 v\d+\.\d+/.test(sub.textContent.trim())) {
     fail.push('「关于」下面的版本号没显示真实版本：' + JSON.stringify(sub.textContent.trim()));
+  }
+}
+
+/* 终点站剔除：车过了倒数第二站还在往终点开，不能凭空消失。
+   接口查的是终点站 arrivals，所以 distanceMeters 就是「离终点还有多远」，
+   order 撞上终点站序只说明「正在开往终点」。 */
+{
+  const done = win.cdBusFinishedLine;
+  if (typeof done !== 'function') {
+    fail.push('没有导出 cdBusFinishedLine，终点剔除逻辑没法验证');
+  } else {
+    const TERM = 20;
+    const cases = [
+      /* [说明, bus, 期望是否算跑完全程] */
+      ['起点站', { order: 1, distanceMeters: 30000 }, false],
+      ['倒数第二站，离终点 5 公里', { order: 19, distanceMeters: 5000 }, false],
+      ['刚到终点站序，离终点还有 3 公里（本次 bug）', { order: 20, distanceMeters: 3000 }, false],
+      ['终点站序，离终点 200 米', { order: 20, distanceMeters: 200 }, false],
+      ['终点站序，离终点 20 米', { order: 20, distanceMeters: 20 }, true],
+      ['终点站序，距离缺失', { order: 20, distanceMeters: null }, false],
+      ['终点站序，distanceMeters 是字符串', { order: 20, distanceMeters: '15' }, true],
+      ['越过终点（脏数据）', { order: 21, distanceMeters: 100 }, true],
+    ];
+    for (const [label, bus, want] of cases) {
+      const got = done(bus, TERM);
+      if (got !== want) {
+        fail.push(`终点剔除判断错：${label} → ${got}，应该是 ${want}`);
+      }
+    }
   }
 }
 

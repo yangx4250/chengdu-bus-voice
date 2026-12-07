@@ -102,6 +102,36 @@ public final class ChelaileClient {
     private String cityId = CITY_ID;
     private String cityName = CITY_NAME;
 
+    /** 离终点站多少米以内算「跑完全程」（米）。 */
+    private static final int TERMINUS_ARRIVE_M = 80;
+
+    /**
+     * 这辆车是不是已经跑完全程（该从在途列表里消失）。
+     *
+     * 上游只给「车在第几站（order）」+「离该站还有多少米」，而这里查的是
+     * 终点站的到站，所以 order 撞上终点站序只说明**车正开往终点**，它可能
+     * 还有好几公里。以前直接拿 order >= 终点站序 就剔除，用户看到的就是
+     * 「过了倒数第二站，车凭空消失」。现在必须再看离终点还有多远。
+     *
+     * @param busOrder      车辆站序
+     * @param terminusOrder 终点站站序
+     * @param busTimes      该车逐站切片（取终点站那一片的距离），可为 null
+     * @return true 表示这趟已经结束，不该再算在途
+     */
+    private static boolean busFinishedLine(int busOrder, int terminusOrder,
+                                           TreeMap<Integer, JSONObject> busTimes) {
+        if (busOrder > terminusOrder) return true;      /* 越过终点：脏数据 */
+        if (busOrder < terminusOrder) return false;     /* 还没到终点 */
+        /* order 正好等于终点站序：看还差多远。没数据就保守保留 —— 
+           宁可多显示一辆车，也不能让它凭空消失。 */
+        if (busTimes == null) return false;
+        JSONObject slice = busTimes.get(terminusOrder);
+        if (slice == null) return false;
+        int dist = slice.optInt("distanceMeters", -1);
+        if (dist < 0) return false;
+        return dist <= TERMINUS_ARRIVE_M;
+    }
+
     private static final String BASE = "https://web.chelaile.net.cn/api/bus/";
     /** 换乘规划在独立的 /api/transfer/ 路径下，签名协议相同但路径不同。 */
     private static final String TRANSIT_BASE = "https://web.chelaile.net.cn/api/transfer/";
@@ -884,16 +914,16 @@ public final class ChelaileClient {
         JSONArray busesOut = new JSONArray();
         for (JSONObject meta : busList) {
             int busOrderPre = meta.optInt("order");
-            /* 车已经开到终点站（或越过）就结束运营，不再算「在途车辆」。
-               不剔除的话，到终点后这辆车会一直挂在车辆列表和站名条上，
-               界面长时间不消失，看着像卡住了。
+            TreeMap<Integer, JSONObject> map = times.get(meta.getString("busId"));
+            /* 车真的跑完全程才结束运营，不再算「在途车辆」。
+               注意不能用 order >= 终点站序 —— 车刚过倒数第二站时 order 就已经
+               等于终点站序了，那样会让它在路上凭空消失（见 busFinishedLine）。
                环线例外：绕回去还会再开，保留。 */
-            if (!isLoopLine && busOrderPre >= terminusOrder) continue;
+            if (!isLoopLine && busFinishedLine(busOrderPre, terminusOrder, map)) continue;
 
             JSONObject item = new JSONObject(meta.toString());
             int busOrder = meta.optInt("order");
             JSONArray slices = new JSONArray();
-            TreeMap<Integer, JSONObject> map = times.get(meta.getString("busId"));
             for (JSONObject station : targets) {
                 int order = station.getInt("order");
                 JSONObject slice = map.get(order);
