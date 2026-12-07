@@ -128,10 +128,12 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; flex: 1; font-weight: 600; }
   button:disabled { opacity: .5; }
 
-  /* 搜索实时候选：贴在输入框下方的一组条目 */
-  .suggest { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px;
-    background: var(--card); overflow: hidden; }
-  .suggest .sug { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  /* 搜索实时候选：**悬浮层**，浮在内容上方不撑开页面；限高可上下滚动 */
+  .suggest { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px;
+    z-index: 30; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--card);
+    box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+  .suggest .sug { display: flex; align-items: center; gap: 10px; padding: 11px 13px;
     cursor: pointer; border-bottom: 1px solid var(--line); }
   .suggest .sug:last-child { border-bottom: none; }
   .suggest .sug:active { background: var(--card2); }
@@ -140,6 +142,11 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .suggest .sug-kind { color: var(--accent); font-size: 11px; flex: 0 0 auto;
     margin-left: auto; }
+  /* 去哪儿的悬浮候选：同样浮起、限高滚动（复用 .suggest 的条目样式） */
+  #poiBox.suggestfloat { position: absolute; left: 12px; right: 12px; z-index: 30;
+    top: 100%; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.18); }
 
   .chips { display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 12px;
     overflow-x: auto;
@@ -1301,7 +1308,7 @@
   </header>
 
 
-  <section class="card">
+  <section class="card" style="position:relative">
     <div class="row searchrow">
       <input id="line" placeholder="线路号，如 16 或 2" autocomplete="off">
       <button id="go" class="searchgo" title="查询" aria-label="查询">
@@ -9395,11 +9402,19 @@
   function openMetro() {
     loadMetroData();
     showView("metro");
-    metroLine = null;
     state.metroStationShown = null;
-    renderMetroLines();
-    $("mstation").innerHTML = "";
-    $("mlist").innerHTML = '<div class="empty">选一条线路查看站点</div>';
+    /* 进页面自动选中排序第一条线路（1号线），不用先点一下才出站点。
+       排序和 renderMetroLines 用同一套 metroOrder，保证选中的就是显示的第一个。 */
+    var lines = (loadMetroData().lines || []).slice().sort(function (a, b) {
+      return metroOrder(a.id) - metroOrder(b.id);
+    });
+    if (lines.length) {
+      selectMetroLine(lines[0]);
+    } else {
+      metroLine = null;
+      renderMetroLines();
+      $("mlist").innerHTML = '<div class="empty">暂无地铁站点数据</div>';
+    }
     updateMetroAlightBar();
   }
 
@@ -9996,9 +10011,9 @@
   }
 
   /* ------------------------------------------------------------ 搜索实时候选
-     边打字边出候选（线路 + 站点），点一条直接查；和「去哪儿」的候选体验一致。
-     用轻量 rpc("lines") / rpc("stations")，只取第一页（服务端一次约 8~10 条），
-     够候选列表用；完整的多轮补全留给真正点「查询」时的 searchLinesFuzzy。 */
+     边打字边出候选（线路 + 站点），点一条直接查。悬浮层、可上下滚动。
+     主搜索列**全部**结果：用带多轮补全的 searchLinesFuzzy / searchStationsFuzzy，
+     和真正点「查询」时拿到的一样多（去哪儿那边才限制 20 条）。 */
   var sugSeq = 0;          /* 竞态序号：只让最后一次输入的结果上屏 */
   var sugTimer = null;
 
@@ -10025,8 +10040,8 @@
     if (cityTransitOnly()) { hideSuggest(); return; }
 
     var res = await Promise.all([
-      rpc("lines", { key: key }).catch(function () { return []; }),
-      rpc("stations", { key: key }).catch(function () { return []; })
+      searchLinesFuzzy(key).catch(function () { return []; }),
+      searchStationsFuzzy(key).catch(function () { return []; })
     ]);
     if (!alive()) return;                 /* 输入已经变了，丢弃这次结果 */
     var lines = res[0] || [], stations = res[1] || [];
@@ -10065,7 +10080,8 @@
       row.onclick = onclick;
       box.appendChild(row);
     }
-    uniqLines.slice(0, 6).forEach(function (line) {
+    /* 主搜索列全部线路（悬浮层里上下滚），不截断 */
+    uniqLines.forEach(function (line) {
       addRow(String(line.name) + "路",
         (line.startSn || "") + " → " + (line.endSn || ""),
         "线路", function () {
@@ -10074,7 +10090,7 @@
           runSearchFromInput();
         });
     });
-    stations.slice(0, 4).forEach(function (st) {
+    stations.forEach(function (st) {
       var stName = st.sn || st.name || "";
       addRow(stName,
         (st.distance > 0 ? (Number(st.distance) >= 1000
