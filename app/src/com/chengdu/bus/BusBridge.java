@@ -677,9 +677,36 @@ public final class BusBridge {
      */
     private static final String TFT_QR =
             "com.chinarainbow.tft.mvp.ui.activity.TftQrcodeActivity";
+    /**
+     * 官方的乘车码路由深链 —— 这是不用 root 的正路。
+     *
+     * 出处：天府通 APK 里 assets/config/config_default_app_layout.json，
+     * 首页「乘车码」按钮的 action 就是 {@code cdtft://cdtft.cn/Tft/TFTQR}
+     * （actionType=route_path）。它由导出为 true 的 WakeUpActivity 接收
+     * （filter: scheme=cdtft, host=cdtft.cn，不限定 path），再在 App 内部
+     * 按 path 查路由表跳到 TftQrcodeActivity —— 内部跳转是同一个 uid，
+     * 不受 exported=false 的限制。
+     */
+    private static final String TFT_QR_ROUTE = "cdtft://cdtft.cn/Tft/TFTQR";
     /** 导出为 true 的备选入口：快捷乘车码（没开通支付方式时会显示支付方式列表）。 */
     private static final String TFT_QUICK =
             "com.chinarainbow.tft.mvp.ui.activity.QuickPaymentActivity";
+
+    /** 发一个 VIEW intent；带包名失败就退回不带包名（selector 兜底）。 */
+    private void viewUri(String uri, String pkg) {
+        android.net.Uri u = android.net.Uri.parse(uri);
+        try {
+            Intent it = new Intent(Intent.ACTION_VIEW, u);
+            if (pkg != null) it.setPackage(pkg);
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(it);
+        } catch (Exception e) {
+            Log.w(TAG, "深链打不开（带包名）：" + e.getMessage());
+            Intent it = new Intent(Intent.ACTION_VIEW, u);
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(it);
+        }
+    }
 
     /**
      * 用 root（KernelSU / Magisk 的 su）跑一条命令。
@@ -773,20 +800,32 @@ public final class BusBridge {
             android.content.pm.PackageManager pm = activity.getPackageManager();
             Intent home = pm.getLaunchIntentForPackage(target);
 
-            /* ---------- 天府通：目标页面没导出，必须借 root 的 am start ---------- */
+            /* ---------- 天府通 ---------- */
             if (TFT_PKG.equals(target)) {
+                /* ① 先用官方路由深链。WakeUpActivity 是导出的，App 自己再按
+                      path 跳 TftQrcodeActivity，所以这条完全不需要 root、也不需要无障碍。 */
+                try {
+                    viewUri(TFT_QR_ROUTE, TFT_PKG);
+                    Log.i(TAG, "走深链：" + TFT_QR_ROUTE);
+                    return out.put("ok", true).put("codepage", true)
+                            .put("via", "route").put("uri", TFT_QR_ROUTE).toString();
+                } catch (Exception e) {
+                    Log.w(TAG, "深链失败：" + e.getMessage());
+                }
+
+                /* ② 有 root 的话，直接 am start 更确定（可选增强，没有就跳过） */
                 final String[] verdict = new String[1];
                 Thread t = new Thread(new Runnable() {
                     @Override
                     public void run() {
                         Boolean ok = runAsRoot(
-                                "am start -n " + TFT_PKG + "/" + TFT_QR, 4000);
+                                "am start -n " + TFT_PKG + "/" + TFT_QR, 3500);
                         verdict[0] = ok == null ? "unknown" : (ok ? "ok" : "fail");
                     }
                 });
                 t.setDaemon(true);
                 t.start();
-                try { t.join(4500); } catch (InterruptedException ignored) {}
+                try { t.join(4000); } catch (InterruptedException ignored) {}
 
                 String v = verdict[0];
                 Log.i(TAG, "乘车码 root 直启结果：" + v);
@@ -795,7 +834,7 @@ public final class BusBridge {
                             .put("activity", TFT_QR).put("via", "root").toString();
                 }
 
-                /* ② 没有 root：走导出的快捷乘车码页 */
+                /* ③ 再退导出的快捷乘车码页 */
                 try {
                     Intent quick = new Intent(Intent.ACTION_MAIN);
                     quick.setClassName(TFT_PKG, TFT_QUICK);
@@ -809,7 +848,7 @@ public final class BusBridge {
                     Log.w(TAG, "快捷乘车码页打不开：" + e.getMessage());
                 }
 
-                /* ③ 最后退首页 */
+                /* ④ 最后退首页 */
                 if (home != null) {
                     home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     activity.startActivity(home);
