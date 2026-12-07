@@ -10989,6 +10989,10 @@
   (function initFabRide() {
     var fab = $("fabRide");
     if (!fab) return;
+    /* 首屏就是首页，启动时不会调用 showView（view.name 初始就是 home），
+       所以这里要主动显示一次，否则按钮一直带着 HTML 里的 hidden 类
+       —— 用户反馈「主页没有、详情页有」。 */
+    if (view.name === "home" || view.name === "detail") fab.classList.remove("hidden");
     var expanded = false;
     var hideTimer = null;
 
@@ -11035,7 +11039,7 @@
       var obj = null;
       try { obj = JSON.parse(res); } catch (e) {}
       if (obj && obj.ok) {
-        setStatus(obj.codepage ? "已打开天府通乘车码" : "已打开天府通，请点「乘车码」");
+        setStatus("已打开天府通乘车码");
       } else {
         setStatus("没装天府通？可在应用商店搜索「天府通」安装", true);
       }

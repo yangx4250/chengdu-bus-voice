@@ -684,31 +684,14 @@ public final class BusBridge {
             String target = pkg.trim();
             android.content.pm.PackageManager pm = activity.getPackageManager();
 
-            /* ① 已知的乘车码 Activity（不同版本可能不一样，逐个试） */
-            String[] codePages = {
-                "com.chinarainbow.tft.ui.ridecode.RideCodeActivity",
-                "com.chinarainbow.tft.ui.qrcode.RideCodeActivity",
-                "com.chinarainbow.tft.ui.ride.RideCodeActivity",
-                "com.chinarainbow.tft.ui.main.RideCodeActivity"
-            };
-            for (String cls : codePages) {
-                try {
-                    Intent it = new Intent(Intent.ACTION_MAIN);
-                    it.setClassName(target, cls);
-                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    activity.startActivity(it);
-                    return out.put("ok", true).put("codepage", true).toString();
-                } catch (Exception ignored) {
-                    // 这个 Activity 不存在，试下一个
-                }
-            }
-
-            /* ② 退回启动 App 首页 */
+            /* 天府通的主页**本身就是乘车码页**（打开即显示「天府通乘车码」+ 二维码），
+               所以直接启动首页即可，不需要猜内部 Activity 类名。 */
             Intent launch = pm.getLaunchIntentForPackage(target);
             if (launch != null) {
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                launch.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
                 activity.startActivity(launch);
-                return out.put("ok", true).put("codepage", false).toString();
+                return out.put("ok", true).put("codepage", true).toString();
             }
             return out.put("ok", false).put("error", "未安装该应用").toString();
         } catch (Exception e) {
