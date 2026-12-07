@@ -685,13 +685,26 @@ public final class BusBridge {
             android.content.pm.PackageManager pm = activity.getPackageManager();
 
             /* 天府通的主页**本身就是乘车码页**（打开即显示「天府通乘车码」+ 二维码），
-               所以直接启动首页即可，不需要猜内部 Activity 类名。 */
+               所以直接启动首页即可，不需要猜内部 Activity 类名。
+               注意 Android 11+ 包可见性：manifest 里没声明该包时
+               getLaunchIntentForPackage 会返回 null（不是没装）。这里两条路都试。 */
             Intent launch = pm.getLaunchIntentForPackage(target);
-            if (launch != null) {
+            if (launch == null) {
+                /* 兜底：显式构造 MAIN/LAUNCHER 意图，绕过 getLaunchIntentForPackage */
+                launch = new Intent(Intent.ACTION_MAIN);
+                launch.setPackage(target);
+                launch.addCategory(Intent.CATEGORY_LAUNCHER);
+            }
+            if (launch.resolveActivity(pm) != null || launch.getPackage() != null) {
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 launch.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                activity.startActivity(launch);
-                return out.put("ok", true).put("codepage", true).toString();
+                try {
+                    activity.startActivity(launch);
+                    return out.put("ok", true).put("codepage", true).toString();
+                } catch (Exception startErr) {
+                    return out.put("ok", false)
+                            .put("error", "启动失败：" + startErr.getMessage()).toString();
+                }
             }
             return out.put("ok", false).put("error", "未安装该应用").toString();
         } catch (Exception e) {

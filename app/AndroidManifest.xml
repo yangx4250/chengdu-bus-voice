@@ -42,6 +42,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
+
+        <!-- 天府通：乘车码按钮要跳过去。Android 11+ 不在这里声明的话，
+             getLaunchIntentForPackage 一律返回 null，看起来像「没装」。 -->
+        <package android:name="com.chinarainbow.tft" />
     </queries>
 
     <application
