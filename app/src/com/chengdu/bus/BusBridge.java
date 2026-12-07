@@ -665,14 +665,102 @@ public final class BusBridge {
         return speech.backendName();
     }
 
+    /** 天府通包名。 */
+    private static final String TFT_PKG = "com.chinarainbow.tft";
+    /**
+     * 天府通的乘车码页。
+     *
+     * 注意：这个 Activity 在它的 AndroidManifest 里是 exported=false
+     * （2026-12 抓的 9.7.0 包确认过），所以普通 App 调 startActivity 会被
+     * 系统直接拒绝（SecurityException: Permission Denial）。只有 shell/root
+     * 身份的 am start 才拉得起来 —— 路径见 {@link #runAsRoot}。
+     */
+    private static final String TFT_QR =
+            "com.chinarainbow.tft.mvp.ui.activity.TftQrcodeActivity";
+    /** 导出为 true 的备选入口：快捷乘车码（没开通支付方式时会显示支付方式列表）。 */
+    private static final String TFT_QUICK =
+            "com.chinarainbow.tft.mvp.ui.activity.QuickPaymentActivity";
+
+    /**
+     * 用 root（KernelSU / Magisk 的 su）跑一条命令。
+     *
+     * 只用来做一件事：am start 拉起 exported=false 的乘车码页。
+     * 拿不到 root、用户在 KernelSU 里点了拒绝、或者授权弹窗迟迟没人点，
+     * 都会在 timeoutMs 后返回 null —— 调用方必须能接受「不知道」。
+     *
+     * @return TRUE 命令成功、FALSE 明确失败、null 没有 root 或超时
+     */
+    private static Boolean runAsRoot(String cmd, int timeoutMs) {
+        Process proc = null;
+        try {
+            final Process p = new ProcessBuilder("su", "-c", cmd)
+                    .redirectErrorStream(true)
+                    .start();
+            proc = p;
+            final StringBuilder out = new StringBuilder();
+            Thread reader = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    java.io.BufferedReader r = null;
+                    try {
+                        r = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(p.getInputStream()));
+                        String line;
+                        while ((line = r.readLine()) != null) {
+                            out.append(line).append('\n');
+                        }
+                    } catch (Exception ignored) {
+                        // 进程被杀，读不到就算了
+                    } finally {
+                        if (r != null) {
+                            try { r.close(); } catch (Exception ignored) {}
+                        }
+                    }
+                }
+            });
+            reader.setDaemon(true);
+            reader.start();
+
+            long deadline = System.currentTimeMillis() + timeoutMs;
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    int code = p.exitValue();
+                    try { reader.join(200); } catch (InterruptedException ignored) {}
+                    String text = out.toString();
+                    /* am start 成功打 "Starting:"；失败打 "Error"/"denied"/"Exception"。 */
+                    boolean bad = text.contains("Error")
+                            || text.contains("denied")
+                            || text.contains("Exception")
+                            || text.contains("not found");
+                    return code == 0 && !bad;
+                } catch (IllegalThreadStateException stillRunning) {
+                    try { Thread.sleep(50); } catch (InterruptedException ie) { break; }
+                }
+            }
+            return null;   /* 超时：多半是 root 授权弹窗还挂着 */
+        } catch (Exception e) {
+            return null;   /* 没有 su：非 root 机 */
+        } finally {
+            if (proc != null) {
+                try { proc.destroy(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
     /**
      * 打开外部 App（当前用于「乘车码」跳天府通）。
      *
-     * 优先直接拉起目标 App 的乘车码界面；该 Activity 不存在或被禁用时
-     * 退回启动 App 首页（用户自己点乘车码）。两个都失败说明没装。
+     * 天府通三级降级：
+     * <ol>
+     *   <li>root 的 am start 直启乘车码页 TftQrcodeActivity（导出的才是关键，它没导出）；</li>
+     *   <li>没有 root 就用导出为 true 的 QuickPaymentActivity，落在「乘车码」页；</li>
+     *   <li>再不行才退首页，用户自己点「乘车码」。</li>
+     * </ol>
+     * 其他包一律按首页启动。
      *
      * @param pkg 目标包名
-     * @return {"ok":true,"codepage":true|false} 或 {"ok":false,"error":"..."}
+     * @return {"ok":true,"codepage":true|false,"via":"root|exported|home"}
+     *         或 {"ok":false,"error":"..."}
      */
     @JavascriptInterface
     public String openApp(String pkg) {
@@ -681,30 +769,61 @@ public final class BusBridge {
             if (pkg == null || pkg.trim().isEmpty()) {
                 return out.put("ok", false).put("error", "缺少包名").toString();
             }
-            String target = pkg.trim();
+            final String target = pkg.trim();
             android.content.pm.PackageManager pm = activity.getPackageManager();
+            Intent home = pm.getLaunchIntentForPackage(target);
 
-            /* 天府通的主页**本身就是乘车码页**（打开即显示「天府通乘车码」+ 二维码），
-               所以直接启动首页即可，不需要猜内部 Activity 类名。
-               注意 Android 11+ 包可见性：manifest 里没声明该包时
-               getLaunchIntentForPackage 会返回 null（不是没装）。这里两条路都试。 */
-            Intent launch = pm.getLaunchIntentForPackage(target);
-            if (launch == null) {
-                /* 兜底：显式构造 MAIN/LAUNCHER 意图，绕过 getLaunchIntentForPackage */
-                launch = new Intent(Intent.ACTION_MAIN);
-                launch.setPackage(target);
-                launch.addCategory(Intent.CATEGORY_LAUNCHER);
-            }
-            if (launch.resolveActivity(pm) != null || launch.getPackage() != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                launch.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                try {
-                    activity.startActivity(launch);
-                    return out.put("ok", true).put("codepage", true).toString();
-                } catch (Exception startErr) {
-                    return out.put("ok", false)
-                            .put("error", "启动失败：" + startErr.getMessage()).toString();
+            /* ---------- 天府通：目标页面没导出，必须借 root 的 am start ---------- */
+            if (TFT_PKG.equals(target)) {
+                final String[] verdict = new String[1];
+                Thread t = new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        Boolean ok = runAsRoot(
+                                "am start -n " + TFT_PKG + "/" + TFT_QR, 4000);
+                        verdict[0] = ok == null ? "unknown" : (ok ? "ok" : "fail");
+                    }
+                });
+                t.setDaemon(true);
+                t.start();
+                try { t.join(4500); } catch (InterruptedException ignored) {}
+
+                String v = verdict[0];
+                Log.i(TAG, "乘车码 root 直启结果：" + v);
+                if ("ok".equals(v)) {
+                    return out.put("ok", true).put("codepage", true)
+                            .put("activity", TFT_QR).put("via", "root").toString();
                 }
+
+                /* ② 没有 root：走导出的快捷乘车码页 */
+                try {
+                    Intent quick = new Intent(Intent.ACTION_MAIN);
+                    quick.setClassName(TFT_PKG, TFT_QUICK);
+                    quick.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    quick.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                    activity.startActivity(quick);
+                    return out.put("ok", true).put("codepage", false)
+                            .put("activity", TFT_QUICK).put("via", "exported")
+                            .put("root", v).toString();
+                } catch (Exception e) {
+                    Log.w(TAG, "快捷乘车码页打不开：" + e.getMessage());
+                }
+
+                /* ③ 最后退首页 */
+                if (home != null) {
+                    home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(home);
+                    return out.put("ok", true).put("codepage", false)
+                            .put("via", "home").toString();
+                }
+                return out.put("ok", false).put("error", "未安装该应用").toString();
+            }
+
+            /* ---------- 其他包：直接首页 ---------- */
+            if (home != null) {
+                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(home);
+                return out.put("ok", true).put("codepage", false).put("via", "home").toString();
             }
             return out.put("ok", false).put("error", "未安装该应用").toString();
         } catch (Exception e) {
