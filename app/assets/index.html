@@ -8097,6 +8097,25 @@
          人听到语音后还要站起来、走到车门，50 米常常来不及。
          界面上的「已到站」仍是 50 米，两者互不影响。 */
       var arrivedF = isReallyArrived(first, t.order, WATCH_ARRIVE_M);
+      /* 距离兜底：矩阵切片里这站显示 98 米（≤100 该播），但 arrivals 的
+         distanceMeters 可能是另一辆车的值。用车的 GPS 坐标直接算到本站的距离
+         （和界面 matrix 同源坐标），≤100 米就播。发车桩车在几百米外不会误判。 */
+      if (!arrivedF && first && isFinite(Number(first.lat)) && isFinite(Number(first.lng))) {
+        var gLat = Number(t.lat), gLng = Number(t.lng);
+        if (isFinite(gLat) && isFinite(gLng) && !(gLat === 0 && gLng === 0)) {
+          var watchDist = geoDistanceMeters(Number(first.lat), Number(first.lng), gLat, gLng);
+          if (isFinite(watchDist) && watchDist >= 0 && watchDist <= WATCH_ARRIVE_M) {
+            arrivedF = true;
+          }
+        }
+      }
+      /* ETA 兜底：距离确实在 50~150 临界区、ETA 很小（≤90 秒）也算到站。
+         发车桩距离 900 米、3000 米兜底不会命中。 */
+      var dfRaw = Number(first.distanceMeters);
+      if (!arrivedF && isFinite(dfRaw) && dfRaw > 0 && dfRaw <= 150 &&
+          isFinite(etaF) && etaF > 0 && etaF <= 90) {
+        arrivedF = true;
+      }
 
       /* 起始站发车播报（v1.0.13）：盯的站离起点只有 1~3 站时，
          终点站一有车发出就立刻提醒一次 —— 让用户知道「车刚发车了，可以准备」。

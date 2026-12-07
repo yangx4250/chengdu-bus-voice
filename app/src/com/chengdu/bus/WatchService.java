@@ -445,6 +445,21 @@ public final class WatchService extends Service {
                 } else {
                     zeroAwaySince = 0;                   /* 又离远了，重置 */
                 }
+                /* GPS 兜底：界面矩阵切片显示 98 米（≤100 该播），但 arrivals
+                   的 distanceMeters 可能是另一辆车的值。用车 GPS 坐标直接算到
+                   本站的距离（和界面同源），≤100 米就播。 */
+                if (!arrivedNow) {
+                    double bg = bus.optDouble("lat", 0), bl = bus.optDouble("lng", 0);
+                    if (bg != 0 && bl != 0 && lat != 0 && lng != 0) {
+                        double gm = geoMeters(bg, bl, lat, lng);
+                        if (gm >= 0 && gm <= ARRIVE_NEAR_M) arrivedNow = true;
+                    }
+                }
+                /* ETA 兜底：距离在 50~150 临界区、ETA ≤90 秒也算到站。
+                   发车桩距离几百米外不会误判。 */
+                if (!arrivedNow && dist > 0 && dist <= 150 && eta > 0 && eta <= 90) {
+                    arrivedNow = true;
+                }
             }
             if (arrivedNow) zeroAwaySince = 0;
 
@@ -529,6 +544,17 @@ public final class WatchService extends Service {
     }
 
     /** 把秒数说成中文：「大约 6 分 30 秒」/「大约 10 分钟」/「30 秒内」。 */
+    /** 两点球面距离（米），用于盯站 GPS 兜底：车 GPS 到本站坐标。 */
+    private static double geoMeters(double lat1, double lng1, double lat2, double lng2) {
+        if (lat1 == 0 && lng1 == 0) return -1;
+        final double R = 6371000.0;
+        double p1 = Math.toRadians(lat1), p2 = Math.toRadians(lat2);
+        double dp = Math.toRadians(lat2 - lat1), dl = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dp / 2) * Math.sin(dp / 2)
+                + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
     /**
      * 站数中文读法：1 → 一，2 → 两，3 → 三 …
      *
