@@ -1,17 +1,18 @@
 # 项目约定（给 AI 助手看）
 
-## 改完必须自动上传
+## 提交与推送
 
-这个项目的代码改动**不需要再问**，改完、编译通过后直接：
+**默认只提交到本地，不推送。** 要不要推、什么时候推，由用户明确说了才算。
 
 ```sh
 git add -A
 git commit -m "<类型>：<一句话说清改了什么>"
-git push origin HEAD      # GitHub：yangx4250/chengdu-bus-voice
-git push gitee HEAD       # Gitee：yangxiao436426/chengdu-bus-voice
+# 推送仅在用户明确要求时执行，两个远程都要推：
+#   git push origin HEAD    # GitHub：yangx4250/chengdu-bus-voice
+#   git push gitee HEAD     # Gitee：yangxiao436426/chengdu-bus-voice
 ```
 
-两个远程都要推。有多个逻辑改动就分多次提交，别攒成一个巨型 commit。
+有多个逻辑改动就分多次提交，别攒成一个巨型 commit。
 
 提交信息用中文，前缀照现有历史：`feat：` / `fix：` / `docs：` / `refactor：`。
 第一行写结论，正文写清**为什么改**（尤其是反直觉的发现，比如某个 Activity
