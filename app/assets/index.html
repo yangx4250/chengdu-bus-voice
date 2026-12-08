@@ -10112,14 +10112,15 @@
       layer.className = "mtrain-layer";
       box.appendChild(layer);
     }
-    layer.innerHTML = "";
-    Object.keys(metroTrainAnim).forEach(function (k) { delete metroTrainAnim[k]; });
+    /* 注意：这里**不能**清空 layer/anim —— 每 10 秒刷新一次，
+       清了就等于动画每 10 秒重头开始，车标永远刚出站。
+       下面按 trainNo 复用已有元素，只淘汰消失的车。 */
 
     var oldCar = box.querySelectorAll(".mtrail.has-car");
     for (var j = 0; j < oldCar.length; j++) oldCar[j].classList.remove("has-car");
 
     if (!metroTrains.length || !metroLine) {
-      if (metroTrainTick) { clearInterval(metroTrainTick); metroTrainTick = null; }
+      clearMetroTrainAnim(box);
       return;
     }
 
@@ -10134,6 +10135,7 @@
     var cache = metroStationNoCache[lineNo];
     var segs = metroSegCache[lineNo] || [];
     var now = Date.now();
+    var alive = {};
 
     /* 布局可能还没算完（刚从 hidden 变可见），拿不到尺寸就下一帧重试 */
     var boxRect = box.getBoundingClientRect();
@@ -10178,6 +10180,29 @@
       /* 有车的一侧圆点实心 */
       railA.classList.add("has-car");
 
+      var key = t.trainNo || (at + "|" + nx);
+      var prev = metroTrainAnim[key];
+      var d = segDistance(stationNoAt(cache, at), stationNoAt(cache, nx));
+      var travel = Math.max(45000, Math.min(130000, (d / METRO_CAR_SPEED) * 1000));
+
+      /* 同一辆车、同一区间 → 保留原进度继续跑，不要重置 since，
+         否则每 10 秒刷新都会把它拽回圆点。只更新纵坐标和点击数据。 */
+      if (prev && prev.from === at && prev.to === nx && prev.el && prev.el.parentNode) {
+        prev.yA = yA;
+        prev.yB = yB;
+        prev.el.style.left = x + "px";
+        prev.el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
+        prev.data = t;
+        prev.el.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          showMetroTrainSheet(t);
+        };
+        alive[key] = 1;
+        return;
+      }
+
+      /* 新出现的车，或站号变了 → 换到新区间重新起步 */
+      if (prev && prev.el && prev.el.parentNode) prev.el.parentNode.removeChild(prev.el);
       var el = document.createElement("span");
       el.className = "mttrain2";
       el.textContent = "🚇";
@@ -10190,10 +10215,19 @@
       };
       layer.appendChild(el);
 
-      var key = t.trainNo || (at + "|" + nx);
-      var d = segDistance(stationNoAt(cache, at), stationNoAt(cache, nx));
-      var travel = Math.max(45000, Math.min(130000, (d / METRO_CAR_SPEED) * 1000));
-      metroTrainAnim[key] = { el: el, yA: yA, yB: yB, since: now, travelMs: travel };
+      metroTrainAnim[key] = {
+        el: el, from: at, to: nx, yA: yA, yB: yB,
+        since: now, travelMs: travel, data: t
+      };
+      alive[key] = 1;
+    });
+
+    /* 淘汰这批数据里已经没有的车 */
+    Object.keys(metroTrainAnim).forEach(function (k) {
+      if (alive[k]) return;
+      var a = metroTrainAnim[k];
+      if (a && a.el && a.el.parentNode) a.el.parentNode.removeChild(a.el);
+      delete metroTrainAnim[k];
     });
 
     tickMetroTrainAnim();
