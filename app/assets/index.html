@@ -10125,7 +10125,10 @@
   /* 车标动画：key -> { el, yA, yB, since, travelMs } */
   var metroTrainAnim = {};
   var metroTrainTick = null;
-  var METRO_CAR_SPEED = 12;      /* m/s，抓 HAR 实测的车速中位数 */
+  /* m/s，含停站的平均旅行速度。
+     实测：锦江宾馆→天府广场 833 米，到站预报 119 秒（约 7 m/s）。
+     按 12 算会让车标提前“跑完”，到站信息却还剩 2 分钟，两边对不上。 */
+  var METRO_CAR_SPEED = 7;
 
   /**
    * 在途车标：用像素坐标从「这一站的圆点」滑到「下一站的圆点」。
@@ -10327,7 +10330,10 @@
       if (!a || !a.el || !a.el.parentNode) { delete metroTrainAnim[k]; return; }
       var p = (now - a.since) / a.travelMs;
       if (!isFinite(p) || p < 0) p = 0;
-      if (p > 1) p = 1;                      /* 到站后停在下一站圆点上 */
+      /* 封顶 90%：车标最多贴近下一站，不会提前压在圆点上。
+         真正“到站”以接口站号变化为准（那时会重建到新区间）。
+         不封顶的话，距离近的区间会先跑完，到站信息却还显示 2min。 */
+      if (p > 0.90) p = 0.90;
       a.el.style.top = (a.yA + p * (a.yB - a.yA)) + "px";
     });
   }
