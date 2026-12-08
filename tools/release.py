@@ -49,8 +49,9 @@ APK_PHONE_DIR = "/sdcard/Download/DSH-Go"
 def run(cmd, cwd=None, check=True, env=None, capture=True, timeout=None):
     """跑一条命令，失败时把输出打出来。
 
-    timeout：超时会抛 TimeoutExpired，由调用方决定怎么处理 ——
-    测试偶尔会因为定时器没清干净挂住，发版不能跟着无限等。
+    timeout：超时会抛 TimeoutExpired，由调用方决定怎么处理。
+    注意 ui-smoke 在手机 proot 环境里要跑 5 分钟以上（要编译 470KB 脚本、
+    解析内嵌的大 JSON），阈值不能按桌面机估，否则每次发版都误报超时。
     """
     p = subprocess.run(cmd, cwd=cwd or ROOT, shell=isinstance(cmd, str),
                        capture_output=capture, text=True, env=env,
@@ -203,9 +204,9 @@ def run_tests(attempts=2):
         for attempt in range(1, attempts + 1):
             print(f"   {name}…" + (f"（第 {attempt} 次）" if attempt > 1 else ""))
             try:
-                p = run(cmd, check=False, timeout=600)
+                p = run(cmd, check=False, timeout=1500)
             except subprocess.TimeoutExpired as e:
-                print(f"   ⚠ {name}超时（600 秒），重试…")
+                print(f"   ⚠ {name}超时（1500 秒），重试…")
                 out = str(e)
                 if attempt >= attempts:
                     die(f"{name}连续 {attempts} 次未通过（最后一次超时）")
