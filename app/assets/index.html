@@ -432,11 +432,17 @@
   .mtrail.last::before { bottom: 50%; }
 
   /* 圆点：压在线心上（左轨线心 = 右 14px，右轨线心 = 左 14px） */
-  .mtdot { position: absolute; top: 50%; width: 18px; height: 18px;
+  /* 圆点：用 left:50% + translate 居中到轨道列中线，
+     再整体往内偏移半个轨道列宽，和 ::before 的线心对齐。
+     不用 right/left 硬偏移，避免小数像素导致的毛边。 */
+  .mtdot { position: absolute; top: 50%; width: 20px; height: 20px;
     border-radius: 50%; background: #fff; border: 4px solid var(--rail, #1b2a7a);
-    box-sizing: border-box; z-index: 2; }
-  .mtrail.left .mtdot { right: 14px; transform: translate(50%, -50%); }
-  .mtrail.right .mtdot { left: 14px; transform: translate(-50%, -50%); }
+    box-sizing: border-box; z-index: 3;
+    transform: translate(-50%, -50%); }
+  .mtrail.left .mtdot { left: calc(100% - 16px); }
+  .mtrail.right .mtdot { left: 16px; }
+  /* 有车的站点：圆点变实心 */
+  .mtrail.has-car .mtdot { background: var(--rail, #1b2a7a); }
 
   /* 站间距离行：两轨继续画线，中间只放数字 */
   .mtgap { min-height: 34px; }
@@ -10043,6 +10049,8 @@
     if (!box) return;
     var old = box.querySelectorAll(".mttrain");
     for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    var oldCar = box.querySelectorAll(".mtrail.has-car");
+    for (var j2 = 0; j2 < oldCar.length; j2++) oldCar[j2].classList.remove("has-car");
     if (!metroTrains.length || !metroLine) return;
 
     var rows = box.querySelectorAll(".mtrow2");
@@ -10065,6 +10073,8 @@
       var goingUp = !isNaN(atNo) && !isNaN(nextNo) ? nextNo > atNo : true;
       var rail = row.querySelector(goingUp ? ".mtrail.left" : ".mtrail.right");
       if (!rail) return;
+      /* 这一侧有车 → 圆点变实心 */
+      rail.classList.add("has-car");
       var dot = document.createElement("span");
       dot.className = "mttrain";
       dot.textContent = "🚇";
