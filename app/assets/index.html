@@ -10062,18 +10062,28 @@
    * @param {string} lineNo 线路号（01）
    * @param {number} index  在本线中的序号（0 起）
    */
-  function fmtStationNo(lineNo, index) {
-    var ln = String(lineNo || "01");
-    /* 101 / 102 这种三位线路号（蓉2支线）取前两位还是整段？
-       接口里站号形如 10121 = 线路 101 + 站序 21，所以线路号占前 3 位、
-       站序两位。这里是显示用的徽标，直接用线路 id + 站序即可。 */
-    if (ln.length === 3) {
-      var n3 = index + 1;
-      return ln.slice(0, 2) + "|" + (n3 < 10 ? "0" + n3 : String(n3));
+  /**
+   * 站编号显示，形如「16|05」。
+   *
+   * 前半段是线路号（两位数，1号线 → 16），取自 line.id 而不是接口的 lineNo：
+   * 蓉2的 lineNo 是 101/102，直接用会变成 10|01 这种怪东西，
+   * 而它的线路 id 是 T2/T2B，显示成「蓉2|01」更贴切。
+   */
+  function fmtStationNo(lineId, index) {
+    var lid = String(lineId || "1");
+    var prefix;
+    if (/^\d+$/.test(lid)) {
+      /* 数字线路：补前导零，1 → 01 */
+      prefix = lid.length < 2 ? "0" + lid : lid;
+    } else if (lid === "T2") {
+      prefix = "蓉2";
+    } else if (lid === "T2B") {
+      prefix = "蓉2支";
+    } else {
+      prefix = lid;          /* S3 / M-TR 这类直接透传 */
     }
-    if (ln.length < 2) ln = "0" + ln;
     var n = index + 1;
-    return ln.slice(0, 2) + "|" + (n < 10 ? "0" + n : String(n));
+    return prefix + "|" + (n < 10 ? "0" + n : String(n));
   }
 
   /**
@@ -10132,7 +10142,7 @@
       /* 站编号按本线序号排：01|01、01|02…（官方口径） */
       var b1 = document.createElement("span");
       b1.className = "mtno";
-      b1.textContent = fmtStationNo(lineNo, i);
+      b1.textContent = fmtStationNo(line.id, i);
       badges.appendChild(b1);
       /* 换乘徽标：显示「线路号|该线第几站」，和官方一致（如 06|21）。
          序号从 1 开始，按该线路自己的站点列表算。 */
@@ -10157,7 +10167,18 @@
           }
           var b = document.createElement("span");
           b.className = "mttr";
-          b.textContent = lnNo + "|" + (idxOnLine > 0
+          /* 前缀规则和站号一致：数字补零，T2→蓉2、T2B→蓉2支 */
+          var prefix;
+          if (/^\d+$/.test(lid)) {
+            prefix = lid.length < 2 ? "0" + lid : lid;
+          } else if (lid === "T2") {
+            prefix = "蓉2";
+          } else if (lid === "T2B") {
+            prefix = "蓉2支";
+          } else {
+            prefix = lid;
+          }
+          b.textContent = prefix + "|" + (idxOnLine > 0
             ? (idxOnLine < 10 ? "0" + idxOnLine : String(idxOnLine))
             : "");
           /* 用该线路自己的颜色（官方也是这么配色的） */
