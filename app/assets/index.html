@@ -9827,12 +9827,33 @@
     var lines = (loadMetroData().lines || []).slice().sort(function (a, b) {
       return metroOrder(a.id) - metroOrder(b.id);
     });
-    if (lines.length) {
-      selectMetroLine(lines[0]);
-    } else {
+    if (!lines.length) {
       metroLine = null;
       renderMetroLines();
       $("mlist").innerHTML = '<div class="empty">暂无地铁站点数据</div>';
+      updateMetroAlightBar();
+      return;
+    }
+
+    /* 退出地铁页再进来时不要把现场推倒重来：
+       之前无条件 selectMetroLine(lines[0])，那里面会清进度 + 重建轨道，
+       于是车标退回站点重新走、你上次选的线路也被重置回 1 号线。
+       现在只要线路还在、轨道还在，就只补一次数据。 */
+    var keep = null;
+    if (metroLine) {
+      for (var i = 0; i < lines.length; i++) {
+        if (String(lines[i].id) === String(metroLine.id)) { keep = lines[i]; break; }
+      }
+    }
+    var trackReady = document.querySelector("#mlist .mtrack");
+    if (keep && trackReady) {
+      loadMetroTrains();            /* 现场保留，只刷新数据 */
+    } else if (keep) {
+      renderMetroLines();           /* 线路还在但轨道没了：重建轨道，进度保留 */
+      renderMetroStationList(keep);
+      loadMetroTrains();
+    } else {
+      selectMetroLine(lines[0]);
     }
     updateMetroAlightBar();
   }
