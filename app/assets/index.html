@@ -497,6 +497,11 @@
   .mcur .mcur-n { font-size: 20px; font-weight: 600; color: var(--text); margin-top: 3px; }
   .mcur .mcur-r { color: var(--accent); font-size: 14px; display: flex;
     align-items: center; gap: 5px; cursor: pointer; }
+  /* 顶栏刷新按钮：转圈 */
+  #mrefresh.spin { pointer-events: none; opacity: .6; }
+  #mrefresh.spin .btn-icon { animation: mspin .8s linear infinite; }
+  @keyframes mspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
   /* 刷新按钮：点下去图标转一圈 */
   .marr-ico { display: inline-block; font-size: 15px; }
   #marrRefresh.loading { pointer-events: none; opacity: .7; }
@@ -1065,6 +1070,8 @@
   #drefresh.spinning .btn-icon { animation: drefreshSpin .8s linear infinite; }
   @keyframes drefreshSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .detail-head button { padding: 6px 12px; font-size: var(--fs-sm); line-height: 1.2; }
+  /* 地铁页的返回键再小一号，给右侧的更新时间+刷新腾地方 */
+  #mback { padding: 4px 9px; font-size: var(--fs-xs, 12px); }
   .detail-head .titles { min-width: 0; }
   .detail-head .titles div:first-child { font-size: var(--fs-lg); font-weight: 700;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1764,7 +1771,17 @@
 <div id="metro" class="hidden">
   <div id="mtop">
     <div class="detail-head">
-      <button id="mback">← 返回</button>
+      <div class="dh-row">
+        <button id="mback">← 返回</button>
+        <div class="dh-actions">
+          <span id="mupdate" class="dh-update"></span>
+          <button id="mrefresh" class="iconbtn" title="刷新" aria-label="刷新">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
       <div class="titles">
         <div id="mtitle">列车位置</div>
         <div id="msub">实时列车 · 到站信息</div>
@@ -9831,7 +9848,8 @@
     lines.forEach(function (line) {
       var chip = document.createElement("div");
       chip.className = "chip" + (metroLine && metroLine.id === line.id ? " on" : "");
-      chip.textContent = metroLabel(line);
+      /* 官方线路名里是「韦家碾 => 科学城」，统一改成双向的 ⇔ */
+      chip.textContent = metroLabel(line).replace(/\s*(=>|→)\s*/g, " ⇔ ");
       chip.onclick = function () { selectMetroLine(line); };
       box.appendChild(chip);
     });
@@ -10218,6 +10236,7 @@
 
   var metroTrainTimer = null;
   var metroTrains = [];          /* 当前线路的在途车 */
+  var metroTrainsAt = 0;         /* 上一次列车数据的更新时间戳 */
 
   function stopMetroTrainTimer() {
     if (metroTrainTimer) { clearInterval(metroTrainTimer); metroTrainTimer = null; }
@@ -10231,11 +10250,13 @@
       var data = await rpc("metroTrains", { lineNo: lineNo });
       if (!metroLine || metroLineNo(metroLine) !== lineNo) return;   /* 已切线路，丢弃 */
       metroTrains = (data && data.trains) || [];
+      metroTrainsAt = Date.now();
     } catch (e) {
       metroTrains = [];
     }
     renderMetroTrainBar();
     applyMetroTrainsToTrack();   /* 双轨视图：把车贴到轨道外侧 */
+    setMetroUpdateStamp();
   }
 
   /* 抽屉的遮罩与关闭按钮（只绑一次） */
@@ -10243,6 +10264,7 @@
     var close = $("msheetClose"), mask = $("msheetMask");
     if (close) close.onclick = function () { closeMetroSheet(); };
     if (mask) mask.onclick = function () { closeMetroSheet(); };
+    bindMetroRefresh();
   })();
 
   /** 线路 id → 官方 lineNo（1 → 01，S3 → S3）。 */
@@ -10263,8 +10285,30 @@
 
   function startMetroTrainTimer() {
     stopMetroTrainTimer();
-    /* 25 秒一轮：太密容易触发服务端限流（用户实测提过） */
-    metroTrainTimer = setInterval(loadMetroTrains, 25000);
+    metroTrainTimer = setInterval(function () { loadMetroTrains(); }, 25000);
+  }
+
+  /** 顶栏右侧的「几点更新」，和详情页同一个格式。 */
+  function setMetroUpdateStamp() {
+    var el = $("mupdate");
+    if (!el) return;
+    el.textContent = metroTrainsAt ? fmtClock(metroTrainsAt) + " 更新" : "";
+  }
+
+  /** 顶栏刷新按钮：转圈 + 重新拉列车和限流。 */
+  function bindMetroRefresh() {
+    var btn = $("mrefresh");
+    if (!btn) return;
+    btn.onclick = function () {
+      if (btn.classList.contains("spin")) return;
+      btn.classList.add("spin");
+      Promise.all([loadMetroTrains(), loadMetroLimits()]).then(function () {
+        btn.classList.remove("spin");
+        setMetroUpdateStamp();
+      }, function () {
+        btn.classList.remove("spin");
+      });
+    };
   }
 
   /* ------------------------------------------- 地铁底部抽屉
