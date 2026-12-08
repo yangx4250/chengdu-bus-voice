@@ -46,10 +46,15 @@ APK_PHONE_DIR = "/sdcard/Download/DSH-Go"
 
 # ---------------------------------------------------------------- 基础工具
 
-def run(cmd, cwd=None, check=True, env=None, capture=True):
-    """跑一条命令，失败时把输出打出来。"""
+def run(cmd, cwd=None, check=True, env=None, capture=True, timeout=None):
+    """跑一条命令，失败时把输出打出来。
+
+    timeout：超时会抛 TimeoutExpired，由调用方决定怎么处理 ——
+    测试偶尔会因为定时器没清干净挂住，发版不能跟着无限等。
+    """
     p = subprocess.run(cmd, cwd=cwd or ROOT, shell=isinstance(cmd, str),
-                       capture_output=capture, text=True, env=env)
+                       capture_output=capture, text=True, env=env,
+                       timeout=timeout)
     if check and p.returncode != 0:
         out = (p.stdout or "") + (p.stderr or "")
         die(f"命令失败：{cmd}\n{out[-1500:]}")
@@ -197,7 +202,15 @@ def run_tests(attempts=2):
                       ("真 DOM 测试", ["node", "test/dom-smoke.mjs"])]:
         for attempt in range(1, attempts + 1):
             print(f"   {name}…" + (f"（第 {attempt} 次）" if attempt > 1 else ""))
-            p = run(cmd, check=False)
+            try:
+                p = run(cmd, check=False, timeout=600)
+            except subprocess.TimeoutExpired as e:
+                print(f"   ⚠ {name}超时（600 秒），重试…")
+                out = str(e)
+                if attempt >= attempts:
+                    die(f"{name}连续 {attempts} 次未通过（最后一次超时）")
+                time.sleep(5)
+                continue
             out = (p.stdout or "") + (p.stderr or "")
             if p.returncode == 0:
                 m = re.search(r"全部通过：(\d+) 项", out)
