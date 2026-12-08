@@ -9998,6 +9998,7 @@
     /* 换线路：清掉上一条线的车、动画和选中态 */
     metroTrains = [];
     clearMetroTrainAnim();
+    clearMetroTrainPos();
     renderMetroTrainBar();
     /* 先拿站号（画站编号和双轨布局），再拉实时车 */
     loadMetroStationNos(line).then(function () {
@@ -10304,7 +10305,10 @@
   }
 
   /* 车标动画：key -> { el, yA, yB, since, travelMs } */
-  var metroTrainAnim = {};
+  var metroTrainAnim = {};     /* 每次渲染重建：key -> { el, yA, yB } */
+  /* 跨渲染保留的「这辆车这一区间跑了多久」。退出地铁页再进来时轨道 DOM 会
+     整体重建，但进度不该跟着归零，否则车标会退回站点重新走一遍。 */
+  var metroTrainPos = {};      /* key -> { from, to, since, travelMs } */
   var metroTrainTick = null;
   /* m/s，含停站的平均旅行速度。
      实测：锦江宾馆→天府广场 833 米，到站预报 119 秒（约 7 m/s）。
@@ -10451,12 +10455,24 @@
 
       var key = t.trainNo || (at + "|" + nx);
       var prev = metroTrainAnim[key];
+      var prevPos = metroTrainPos[key];
       var d = segDistance(stationNoAt(cache, at), stationNoAt(cache, nx));
       var travel = Math.max(45000, Math.min(130000, (d / METRO_CAR_SPEED) * 1000));
 
-      /* 同一辆车、同一区间 → 保留原进度继续跑，不要重置 since，
-         否则每 10 秒刷新都会把它拽回圆点。只更新纵坐标和点击数据。 */
-      if (prev && prev.from === at && prev.to === nx && prev.el && prev.el.parentNode) {
+      /* 判断「同一个区间的老车」看的是**持久进度表**而不是上一次的 DOM：
+         退出地铁页会重建整条轨道，DOM 元素全换了，但车还是那辆车、
+         还在同一段区间里跑，进度必须接着算。 */
+      var sameRun = prevPos && prevPos.from === at && prevPos.to === nx;
+
+      if (!sameRun) {
+        /* 新车，或站号变了 → 新区间重新起步 */
+        metroTrainPos[key] = { from: at, to: nx, since: now, travelMs: travel };
+      }
+
+      var pos = metroTrainPos[key];
+      var canReuse = prev && prev.el && prev.el.parentNode === layer;
+      if (canReuse) {
+        /* 同一次渲染周期内刷新：复用元素，只更新坐标 */
         prev.yA = yA;
         prev.yB = yB;
         prev.el.style.left = x + "px";
@@ -10470,33 +10486,37 @@
         return;
       }
 
-      /* 新出现的车，或站号变了 → 换到新区间重新起步 */
+      /* 元素不在（首次或轨道重建） → 造一个，并立刻按已有进度定位，
+         这样退出再进来车标停在原来的位置，而不是退回站点重新走。 */
       if (prev && prev.el && prev.el.parentNode) prev.el.parentNode.removeChild(prev.el);
       var el = document.createElement("span");
       el.className = "mttrain2";
       el.textContent = "🚇";
       el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
       el.style.left = x + "px";
-      el.style.top = yA + "px";
+      var p0 = (now - pos.since) / pos.travelMs;
+      if (!isFinite(p0) || p0 < 0) p0 = 0;
+      if (p0 > 0.90) p0 = 0.90;
+      el.style.top = (yA + p0 * (yB - yA)) + "px";
       el.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         showMetroTrainSheet(t);
       };
       layer.appendChild(el);
 
-      metroTrainAnim[key] = {
-        el: el, from: at, to: nx, yA: yA, yB: yB,
-        since: now, travelMs: travel, data: t
-      };
+      metroTrainAnim[key] = { el: el, yA: yA, yB: yB, data: t };
       alive[key] = 1;
     });
 
-    /* 淘汰这批数据里已经没有的车 */
+    /* 淘汰这批数据里已经没有的车（DOM 和持久进度一起清） */
     Object.keys(metroTrainAnim).forEach(function (k) {
       if (alive[k]) return;
       var a = metroTrainAnim[k];
       if (a && a.el && a.el.parentNode) a.el.parentNode.removeChild(a.el);
       delete metroTrainAnim[k];
+    });
+    Object.keys(metroTrainPos).forEach(function (k) {
+      if (!alive[k]) delete metroTrainPos[k];
     });
 
     tickMetroTrainAnim();
@@ -10509,17 +10529,30 @@
     Object.keys(metroTrainAnim).forEach(function (k) {
       var a = metroTrainAnim[k];
       if (!a || !a.el || !a.el.parentNode) { delete metroTrainAnim[k]; return; }
-      var p = (now - a.since) / a.travelMs;
+      var pos = metroTrainPos[k];
+      if (!pos) { delete metroTrainAnim[k]; return; }
+      var p = (now - pos.since) / pos.travelMs;
       if (!isFinite(p) || p < 0) p = 0;
       /* 封顶 90%：车标最多贴近下一站，不会提前压在圆点上。
-         真正“到站”以接口站号变化为准（那时会重建到新区间）。
+         真正「到站」以接口站号变化为准（那时会重建到新区间）。
          不封顶的话，距离近的区间会先跑完，到站信息却还显示 2min。 */
       if (p > 0.90) p = 0.90;
       a.el.style.top = (a.yA + p * (a.yB - a.yA)) + "px";
     });
   }
 
-  /** 清空车标与动画状态。 */
+  /** 换线路时用：把进度也一并扔掉（新线路的车号/区间完全不同）。 */
+  function clearMetroTrainPos() {
+    Object.keys(metroTrainPos).forEach(function (k) { delete metroTrainPos[k]; });
+  }
+
+  /**
+   * 清空车标 DOM 与动画状态。
+   *
+   * 注意：**不清 metroTrainPos** —— 那是「这辆车这段区间跑了多久」的进度，
+   * 退出地铁页再进来要接着算，清了车标就会退回站点重新走一遍。
+   * 换线路时才需要真正扔掉进度，用 clearMetroTrainPos()。
+   */
   function clearMetroTrainAnim(box) {
     if (metroTrainTick) { clearInterval(metroTrainTick); metroTrainTick = null; }
     Object.keys(metroTrainAnim).forEach(function (k) { delete metroTrainAnim[k]; });
