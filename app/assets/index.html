@@ -10338,6 +10338,9 @@
      真实车速按 119 秒/833 米算约 7 m/s，但那样一站要滑两分钟，
      看起来「车不动」；官方 App 的观感明显更快，这里直接翻倍。 */
   var METRO_CAR_SPEED = 14;
+  /* 到站停站时间（毫秒）。真实地铁上下客要停 25~45 秒，
+     车标也应该在站点上停一会儿再走，否则一到站立刻滑走，看着不像停车。 */
+  var METRO_DWELL_MS = 25000;
 
   /**
    * 在途车标：用像素坐标从「这一站的圆点」滑到「下一站的圆点」。
@@ -10489,8 +10492,10 @@
       var sameRun = prevPos && prevPos.from === at && prevPos.to === nx;
 
       if (!sameRun) {
-        /* 新车，或站号变了 → 新区间重新起步 */
-        metroTrainPos[key] = { from: at, to: nx, since: now, travelMs: travel };
+        /* 新车，或站号变了 → 新区间重新起步（先停站，再开） */
+        metroTrainPos[key] = {
+          from: at, to: nx, since: now, travelMs: travel, dwellMs: METRO_DWELL_MS
+        };
       }
 
       var pos = metroTrainPos[key];
@@ -10518,9 +10523,7 @@
       el.textContent = "🚇";
       el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
       el.style.left = x + "px";
-      var p0 = (now - pos.since) / pos.travelMs;
-      if (!isFinite(p0) || p0 < 0) p0 = 0;
-      if (p0 > 0.90) p0 = 0.90;
+      var p0 = metroTrainProgress(pos, now);
       el.style.top = (yA + p0 * (yB - yA)) + "px";
       el.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -10555,14 +10558,30 @@
       if (!a || !a.el || !a.el.parentNode) { delete metroTrainAnim[k]; return; }
       var pos = metroTrainPos[k];
       if (!pos) { delete metroTrainAnim[k]; return; }
-      var p = (now - pos.since) / pos.travelMs;
-      if (!isFinite(p) || p < 0) p = 0;
-      /* 封顶 90%：车标最多贴近下一站，不会提前压在圆点上。
-         真正「到站」以接口站号变化为准（那时会重建到新区间）。
-         不封顶的话，距离近的区间会先跑完，到站信息却还显示 2min。 */
-      if (p > 0.90) p = 0.90;
+      var p = metroTrainProgress(pos, now);
       a.el.style.top = (a.yA + p * (a.yB - a.yA)) + "px";
     });
+  }
+
+  /**
+   * 一辆车在区间里的位置（0=当前站圆点，1=下一站圆点）。
+   *
+   * 分两段：先停站 dwellMs（车标压在圆点上不动），停完再按
+   * travelMs 匀速滑到下一站；滑到头就停在 95% 等下次轮询换站号。
+   * 这样「到站→停一会儿→开走」的节奏和真实列车一致。
+   */
+  function metroTrainProgress(pos, now) {
+    if (!pos || !pos.travelMs) return 0;
+    var elapsed = now - pos.since;
+    if (!isFinite(elapsed) || elapsed < 0) elapsed = 0;
+    var dwell = pos.dwellMs || 0;
+    if (elapsed < dwell) return 0;                  /* 还在站台停着 */
+    var p = (elapsed - dwell) / pos.travelMs;
+    if (!isFinite(p) || p < 0) p = 0;
+    /* 封顶 95%：车标最多贴近下一站，不提前压在圆点上。
+       真正「到站」以接口站号变化为准（那时会重建到新区间）。 */
+    if (p > 0.95) p = 0.95;
+    return p;
   }
 
   /** 换线路时用：把进度也一并扔掉（新线路的车号/区间完全不同）。 */
