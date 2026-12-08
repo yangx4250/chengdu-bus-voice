@@ -449,7 +449,8 @@
   .mtrail.left .mtdot { left: calc(100% - 16px); }
   .mtrail.right .mtdot { left: 16px; }
   /* 有车的站点：圆点变实心 */
-  .mtrail.has-car .mtdot { background: var(--rail, #1b2a7a); }
+  /* 只有用户点过的那一侧圆点才实心（不再表示「这侧有车」） */
+  .mtrail.picked .mtdot { background: var(--rail, #1b2a7a); }
 
   /* 站间距离行：两轨继续画线，中间只放数字 */
   .mtgap { min-height: 40px; }
@@ -9869,7 +9870,7 @@
     state.metroStationShown = null;
     updateMetroAlightBar();
     renderMetroLines();
-    /* 换线路：清掉上一条线的车和动画 */
+    /* 换线路：清掉上一条线的车、动画和选中态 */
     metroTrains = [];
     clearMetroTrainAnim();
     renderMetroTrainBar();
@@ -10049,12 +10050,14 @@
       var ldotEl = left.querySelector(".mtdot");
       if (ldotEl) ldotEl.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
+        markMetroDotPicked(left);       /* 这一侧变实心 */
         showMetroStationSheet(st, "01");
       };
       /* 点右圆点 = 只看到本站的下行车（往起点站） */
       var rdotEl = right.querySelector(".mtdot");
       if (rdotEl) rdotEl.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
+        markMetroDotPicked(right);
         showMetroStationSheet(st, "02");
       };
       box.appendChild(row);
@@ -10116,8 +10119,8 @@
        清了就等于动画每 10 秒重头开始，车标永远刚出站。
        下面按 trainNo 复用已有元素，只淘汰消失的车。 */
 
-    var oldCar = box.querySelectorAll(".mtrail.has-car");
-    for (var j = 0; j < oldCar.length; j++) oldCar[j].classList.remove("has-car");
+    /* 注意：这里不清 .picked —— 那是用户点选的状态，
+       每 10 秒刷新一次就把选中态清掉体验很差。 */
 
     if (!metroTrains.length || !metroLine) {
       clearMetroTrainAnim(box);
@@ -10177,8 +10180,7 @@
       /* 车标放在轨道外侧：左轨往左让、右轨往右让 */
       var x = up ? (xDot - 24) : (xDot + 24);
 
-      /* 有车的一侧圆点实心 */
-      railA.classList.add("has-car");
+      /* 有车不再把圆点填实——实心只留给用户选中的那一侧 */
 
       var key = t.trainNo || (at + "|" + nx);
       var prev = metroTrainAnim[key];
@@ -10257,8 +10259,8 @@
     if (layer) layer.innerHTML = "";
     var old = root.querySelectorAll(".mttrain");
     for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
-    var oldCar = root.querySelectorAll(".mtrail.has-car");
-    for (var j = 0; j < oldCar.length; j++) oldCar[j].classList.remove("has-car");
+    var oldCar = root.querySelectorAll(".mtrail.picked");
+    for (var j = 0; j < oldCar.length; j++) oldCar[j].classList.remove("picked");
   }
 
   /** 造一个车标挂到指定轨道元素上（固定压在圆点高度）。 */
@@ -10454,6 +10456,18 @@
 
 
   /** 点站点圆点：到站信息。 */
+  /**
+   * 用户点了某一侧圆点 → 只有这一侧变实心，其余恢复空心。
+   * 同一时间只保留一个选中状态，避免满屏实心看不出重点。
+   */
+  function markMetroDotPicked(railEl) {
+    var box = document.querySelector("#mlist .mtrack");
+    if (!box) return;
+    var all = box.querySelectorAll(".mtrail.picked");
+    for (var i = 0; i < all.length; i++) all[i].classList.remove("picked");
+    if (railEl) railEl.classList.add("picked");
+  }
+
   /**
    * 点站点圆点 → 到站信息。
    *
