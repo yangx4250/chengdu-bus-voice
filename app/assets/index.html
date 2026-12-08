@@ -10550,8 +10550,16 @@
       '<div class="mcur"><div><div class="mcur-l">当前车站' + escHtml(dirText) + '</div>' +
       '<div class="mcur-n">' + escHtml(st.name) + '</div></div>' +
       '<div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div></div>' +
-      '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>');
+      '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
+      /* 下车提醒按钮：点圆点进来的这个抽屉也要有 */
+      '<div class="mabtns" id="mdrawerBtns"></div>');
     bindMetroRefreshBtn();
+    /* 按钮内容要等 metroAlightBtnHtml 读到 state.metroStationShown 才有内容，
+       所以先设好再渲染，否则拿到空串（这正是之前按钮不显示的原因） */
+    state.metroStationShown = st;
+    var btns = $("mdrawerBtns");
+    if (btns) btns.innerHTML = metroAlightBtnHtml();
+    bindMetroAlightBtn();
     await fillMetroArrivals(st, dir);
     startMsheetTimer();
   }
@@ -10838,7 +10846,14 @@
         }
         startMetroAlight(metroLine, st, idx);
       }
-      showMetroStation(st);
+      /* 只刷新按钮文案，不重建整个抽屉
+         （原来调 showMetroStation(st) 会把抽屉内容整个重置，
+          刚拉到的到站信息也跟着没了） */
+      var btns = $("mdrawerBtns");
+      if (btns) btns.innerHTML = metroAlightBtnHtml();
+      bindMetroAlightBtn();
+      renderMetroAlightBar();
+      updateAlightUI();
     };
   }
 
