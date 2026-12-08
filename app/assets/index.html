@@ -9744,6 +9744,15 @@
     }
     if (!metroData.lines) metroData.lines = [];
     if (!metroData.transfers) metroData.transfers = {};
+    /* 蓉2两条线的官方站序是从郫县西站/仁和开始，和我们数据里的方向相反，
+       这里统一反转一次，之后所有地方（站号、轨道、首末班方向）都按官方来 */
+    metroData.lines.forEach(function (ln) {
+      if (String(ln.id) !== "T2" && String(ln.id) !== "T2B") return;
+      if (ln.__reversed) return;
+      if (ln.stations && ln.stations.length) ln.stations.reverse();
+      var f = ln.from; ln.from = ln.to; ln.to = f;
+      ln.__reversed = true;
+    });
     if (!metroData.exits) metroData.exits = {};
     /* 解析失败/空表**不缓存**：站名条的换乘标签会提前触发一次解析，
        如果那时候 #metroData 还没就绪，缓存住空表会让地铁页永远空白。 */
@@ -9954,7 +9963,7 @@
     clearMetroTrainAnim();
     renderMetroTrainBar();
     /* 先拿站号（画站编号和双轨布局），再拉实时车 */
-    loadMetroStationNos(metroLineNo(line)).then(function () {
+    loadMetroStationNos(line).then(function () {
       if (metroLine !== line) return;   /* 已切走，丢弃 */
       renderMetroStationList(line);
       loadMetroTrains();
@@ -10028,7 +10037,9 @@
   var metroStationNoCache = {};   /* lineNo -> {stationName: stationNo} */
   var metroSegCache = {};          /* lineNo -> [{from,to,distance}] */
 
-  async function loadMetroStationNos(lineNo) {
+  async function loadMetroStationNos(lineOrNo) {
+    var lineNo = (lineOrNo && lineOrNo.id) ? metroLineNo(lineOrNo) : String(lineOrNo || "");
+    var lineId = (lineOrNo && lineOrNo.id) ? String(lineOrNo.id) : "";
     if (metroStationNoCache[lineNo]) return metroStationNoCache[lineNo];
     try {
       var data = await rpc("metroDistances", { lineNo: lineNo });
@@ -10038,6 +10049,9 @@
         if (!chain.length) chain.push(s.from);
         chain.push(s.to);
       });
+      /* 蓉2的显示站序已按官方反转，站号链也要反着对，
+         否则「郫县西站」会拿到 10101 */
+      if (lineId === "T2" || lineId === "T2B") chain.reverse();
       var map = {};
       chain.forEach(function (no, i) { map[i] = no; });   /* 下标 → 站号 */
       metroSegCache[lineNo] = segs;
@@ -10076,9 +10090,9 @@
       /* 数字线路：补前导零，1 → 01 */
       prefix = lid.length < 2 ? "0" + lid : lid;
     } else if (lid === "T2") {
-      prefix = "蓉2";
+      prefix = "92";        /* 官方截图里蓉2主线的站号前缀是 92 */
     } else if (lid === "T2B") {
-      prefix = "蓉2支";
+      prefix = "93";        /* 支线沿用同系列编号 */
     } else {
       prefix = lid;          /* S3 / M-TR 这类直接透传 */
     }
@@ -10172,9 +10186,9 @@
           if (/^\d+$/.test(lid)) {
             prefix = lid.length < 2 ? "0" + lid : lid;
           } else if (lid === "T2") {
-            prefix = "蓉2";
+            prefix = "92";
           } else if (lid === "T2B") {
-            prefix = "蓉2支";
+            prefix = "93";
           } else {
             prefix = lid;
           }
