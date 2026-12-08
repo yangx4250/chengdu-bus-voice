@@ -9895,6 +9895,55 @@
     centerActiveChip(box);
   }
 
+  /* ------------------------------------------------ 左右滑动切换线路
+
+     在站点列表区域（#mlist）横向滑动就切上一条/下一条线路。
+     判定门槛：横向位移 > 60px 且明显大于纵向位移（避免和上下滚动打架）。 */
+
+  var metroSwipe = { x: 0, y: 0, active: false };
+
+  function bindMetroSwipe() {
+    var list = $("mlist");
+    if (!list || list.dataset.swipeBound === "1") return;
+    list.dataset.swipeBound = "1";
+
+    list.addEventListener("touchstart", function (e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      metroSwipe.x = e.touches[0].clientX;
+      metroSwipe.y = e.touches[0].clientY;
+      metroSwipe.active = true;
+    }, { passive: true });
+
+    list.addEventListener("touchend", function (e) {
+      if (!metroSwipe.active || !e.changedTouches || !e.changedTouches.length) return;
+      metroSwipe.active = false;
+      var dx = e.changedTouches[0].clientX - metroSwipe.x;
+      var dy = e.changedTouches[0].clientY - metroSwipe.y;
+      /* 横向要够远，且比纵向明显大 */
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      switchMetroLineBy(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+
+  /** 按排序后的顺序切到下一条（delta=1）/ 上一条（delta=-1）。 */
+  function switchMetroLineBy(delta) {
+    if (!metroLine) return;
+    var lines = loadMetroData().lines.slice().sort(function (a, b) {
+      return metroOrder(a.id) - metroOrder(b.id);
+    });
+    var idx = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (String(lines[i].id) === String(metroLine.id)) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var next = idx + delta;
+    if (next < 0 || next >= lines.length) {
+      setStatus(delta > 0 ? "已经是最后一条线了" : "已经是第一条线了");
+      return;
+    }
+    selectMetroLine(lines[next]);
+  }
+
   function selectMetroLine(line) {
     metroLine = line;
     state.metroStationShown = null;
@@ -9960,6 +10009,7 @@
 
     /* 双轨视图 */
     list.appendChild(buildMetroTrack(line));
+    bindMetroSwipe();
     applyMetroTrainsToTrack();
   }
 
