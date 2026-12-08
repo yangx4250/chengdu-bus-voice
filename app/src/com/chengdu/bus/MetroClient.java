@@ -189,7 +189,7 @@ final class MetroClient {
     /**
      * 某站某方向的到站预测（官方「到站信息」弹窗用的就是这个）。
      *
-     * duration 是该车到本方向终点站还要多久（秒），status=1 表示已进站。
+     * duration 是该车到「查询站」还要多久（秒），status 语义不明不要用。
      * 前端要的「第一辆车/第二辆车/第三辆车」就是 trainList 的前三项。
      */
     JSONObject nearbyStation(String lineNo, String direction, String stationNo) throws Exception {
@@ -211,12 +211,14 @@ final class MetroClient {
                     for (int j = 0; j < tl.length(); j++) {
                         JSONObject c = tl.optJSONObject(j);
                         if (c == null) continue;
+                        /* duration = 这辆车到「查询站」还有多少秒（实测确认：
+                           在文殊院的车到人民北路 120s，中间隔 1 站，对得上）。
+                           status 字段语义不明（同站三辆车有 1 有 2，但都还没到站），
+                           不能拿它判断「已进站」，所以不再输出 arrived。 */
                         cars.put(new JSONObject()
                                 .put("trainNo", c.optString("trainNo", ""))
                                 .put("atStation", c.optString("trainStationName", ""))
                                 .put("nextStation", c.optString("trainNextStationName", ""))
-                                /* status=1 表示已经进站 */
-                                .put("arrived", c.optInt("status", 0) == 1)
                                 .put("duration", c.optInt("duration", -1))
                                 .put("themeName", c.optString("themeName", "")));
                     }

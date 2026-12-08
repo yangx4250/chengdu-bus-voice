@@ -477,6 +477,12 @@
   .mcur .mcur-n { font-size: 20px; font-weight: 600; color: var(--text); margin-top: 3px; }
   .mcur .mcur-r { color: var(--accent); font-size: 14px; display: flex;
     align-items: center; gap: 5px; cursor: pointer; }
+  /* 刷新按钮：点下去图标转一圈 */
+  .marr-ico { display: inline-block; font-size: 15px; }
+  #marrRefresh.loading { pointer-events: none; opacity: .7; }
+  #marrRefresh.loading .marr-ico { animation: marrSpin .8s linear infinite; }
+  @keyframes marrSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
   .marr-block { border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
     margin-bottom: 10px; }
   .marr-block .marr-dir { padding: 10px 16px; color: var(--accent); font-size: 14px;
@@ -10161,7 +10167,7 @@
     openMetroSheet("到站信息",
       '<div class="mcur"><div><div class="mcur-l">当前车站' + escHtml(dirText) + '</div>' +
       '<div class="mcur-n">' + escHtml(st.name) + '</div></div>' +
-      '<div class="mcur-r" id="marrRefresh">⟳ 刷新数据</div></div>' +
+      '<div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div></div>' +
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>');
     bindMetroRefreshBtn();
     await fillMetroArrivals(st, dir);
@@ -10172,11 +10178,11 @@
     var btn = $("marrRefresh");
     if (!btn) return;
     btn.onclick = function () {
-      if (!msheetStation) return;
-      btn.style.opacity = ".5";
+      if (!msheetStation || btn.classList.contains("loading")) return;
+      btn.classList.add("loading");
       fillMetroArrivals(msheetStation, msheetDir).then(function () {
-        btn.style.opacity = "";
-      }, function () { btn.style.opacity = ""; });
+        btn.classList.remove("loading");
+      }, function () { btn.classList.remove("loading"); });
     };
   }
 
@@ -10189,6 +10195,22 @@
       return;
     }
     wrap.innerHTML = html;
+  }
+
+  /**
+   * 一辆车到本站的时间文案。
+   *
+   * duration 是「到查询站」的秒数（实测：在文殊院的车到人民北路 120s，
+   * 中间隔 1 站，对得上），不是到终点站的秒数。
+   * status 也不代表已进站（同站三辆车 status 有 1 有 2，但都还没到）。
+   */
+  function metroEtaText(c) {
+    var sec = Number(c && c.duration);
+    if (!isFinite(sec) || sec < 0) return "—";
+    if (sec <= 30) return "即将到站";
+    var min = Math.round(sec / 60);
+    if (min < 1) min = 1;
+    return min + "min";
   }
 
   /**
@@ -10230,12 +10252,9 @@
         if (!g || !g.cars || !g.cars.length) continue;
         var cells = "";
         g.cars.slice(0, 3).forEach(function (c, n) {
-          var txt;
-          if (c.arrived) txt = "列车进站";
-          else if (c.duration >= 0) txt = Math.max(1, Math.round(c.duration / 60)) + "min";
-          else txt = "—";
           cells += '<div class="marr-col"><div class="marr-n">第' +
-            ["一", "二", "三"][n] + '辆车</div><div class="marr-t">' + txt + '</div></div>';
+            ["一", "二", "三"][n] + '辆车</div><div class="marr-t">' +
+            metroEtaText(c) + '</div></div>';
         });
         /* endStationName 偶尔是「五根松,科学城」这种拼接，只取第一个 */
         var endName2 = String(g.endStationName || "").split(/[,，]/)[0].trim();
@@ -10346,12 +10365,9 @@
         }
         if (!g || !g.cars || !g.cars.length) continue;
         var rows = g.cars.slice(0, 3).map(function (c, n) {
-          var txt;
-          if (c.arrived) txt = "列车进站";
-          else if (c.duration >= 0) txt = Math.max(1, Math.round(c.duration / 60)) + "min";
-          else txt = "—";
           return '<div class="marr-row"><span class="marr-n">第' +
-            ["一", "二", "三"][n] + '辆车</span><span class="marr-t">' + txt + "</span></div>";
+            ["一", "二", "三"][n] + '辆车</span><span class="marr-t">' +
+            metroEtaText(c) + "</span></div>";
         }).join("");
         blocks.push('<div class="marr-dir">' +
           (g.endStationName ? "往 " + g.endStationName : dirs[i].label) + "</div>" + rows);
@@ -10458,7 +10474,7 @@
       '<div class="mcur"><div><div class="mcur-l">当前车站</div>' +
       '<div class="mcur-n">' + escHtml(st.name) + '</div>' +
       (transfer ? '<div class="mcur-l" style="margin-top:4px">换乘 ' + transfer.join("/") + '</div>' : '') +
-      '</div><div class="mcur-r" id="marrRefresh">⟳ 刷新数据</div></div>' +
+      '</div><div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div></div>' +
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
       '<div id="mnearWrap"></div>');
     bindMetroRefreshBtn();
