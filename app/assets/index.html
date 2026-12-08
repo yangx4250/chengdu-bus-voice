@@ -411,16 +411,29 @@
   .mtrail { position: relative; flex: 0 0 30%; }
   /* 左轨的线贴自己右边（内侧），右轨贴左边（内侧） */
   .mtrail.left::before { content: ""; position: absolute; top: 0; bottom: 0;
-    right: 12px; width: 4px; background: var(--rail, #1b2a7a); }
+    right: 12px; width: 8px; background: var(--rail, #1b2a7a); }
   .mtrail.right::before { content: ""; position: absolute; top: 0; bottom: 0;
-    left: 12px; width: 4px; background: var(--rail, #1b2a7a); }
+    left: 12px; width: 8px; background: var(--rail, #1b2a7a); }
+  /* 轨道上的白色方向箭头：左轨朝上（往终点站），右轨朝下（往起点站）。
+     用 repeating-linear-gradient 沿竖线周期性画小三角不方便，
+     改成在线上叠一层 SVG 背景，箭头是白色的。 */
+  .mtrail::after { content: ""; position: absolute; top: 6px; bottom: 6px;
+    width: 8px; pointer-events: none; z-index: 1;
+    background-repeat: repeat-y; background-size: 8px 26px;
+    background-position: center top; }
+  .mtrail.left::after {
+    right: 12px;
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 10 L4 5 L7 10' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 19 L4 14 L7 19' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
+  .mtrail.right::after {
+    left: 12px;
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 16 L4 21 L7 16' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 7 L4 12 L7 7' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
   /* 首站上方、末站下方不延伸 */
   .mtrail.first::before { top: 50%; }
   .mtrail.last::before { bottom: 50%; }
 
   /* 圆点：压在线心上（左轨线心 = 右 14px，右轨线心 = 左 14px） */
-  .mtdot { position: absolute; top: 50%; width: 12px; height: 12px;
-    border-radius: 50%; background: #fff; border: 3px solid var(--rail, #1b2a7a);
+  .mtdot { position: absolute; top: 50%; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; border: 4px solid var(--rail, #1b2a7a);
     box-sizing: border-box; z-index: 2; }
   .mtrail.left .mtdot { right: 14px; transform: translate(50%, -50%); }
   .mtrail.right .mtdot { left: 14px; transform: translate(-50%, -50%); }
@@ -441,7 +454,7 @@
     border: 1px solid var(--muted); color: var(--muted); }
 
   /* 在途车图标：放在轨道「外侧」（官方截图里车标在轨道另一侧） */
-  .mttrain { position: absolute; top: 50%; z-index: 3; font-size: 15px;
+  .mttrain { position: absolute; top: 50%; z-index: 4; font-size: 15px;
     line-height: 1; }
   /* 左轨的车标放左边，右轨的放右边 */
   .mtrail.left .mttrain { right: 26px; transform: translate(0, -50%); }
@@ -9981,8 +9994,8 @@
       row.appendChild(right);
 
       /* 点圆点 → 到站信息抽屉；点整行也能开（更宽容） */
-      /* 点整行 = 两个方向都列 */
-      row.onclick = function () { showMetroStationSheet(st); };
+      /* 点站名区（中间那块）= 两个方向都列；两侧轨道区域不响应 */
+      mid.onclick = function () { showMetroStationSheet(st); };
       /* 点左圆点 = 只看到本站的上行车（往终点站） */
       var ldotEl = left.querySelector(".mtdot");
       if (ldotEl) ldotEl.onclick = function (ev) {
