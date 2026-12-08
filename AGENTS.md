@@ -40,3 +40,63 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - `TftQrcodeActivity` 是 `exported=false`，普通 App 直接 `startActivity` 必被拒
 - 正路是官方路由深链 `cdtft://cdtft.cn/Tft/TFTQR`，由导出的 `WakeUpActivity` 接收
   再内部跳转；路由表在 APK 的 `assets/config/config_default_app_layout.json`
+### LibXposed 模块格式已打通，但 App 反调试挡住注入（2026-12-08 上午）
+
+**模块本身是成功的**，日志能证明：
+
+```
+[com.dsh.unpin2,dsh-unpin,...] 进入 cderg.cocc.cocc_cdids
+[com.dsh.unpin2,dsh-unpin,...] CertificatePinner 已 hook N 个 check
+[com.dsh.unpin2,dsh-unpin,...] SSLContext.init 已 hook N 个重载
+[com.dsh.unpin2,dsh-unpin,...] HostnameVerifier 已 hook N 个 verify
+```
+
+#### 新 API 模块的正确打包方式（这次踩了三个坑）
+
+1. **入口不是 `assets/xposed_init`**，而是 `META-INF/xposed/java_init.list`
+   （一行一个类名）。旧写法在 LSPosed 2.x 下会"加载失败但原因不明"。
+2. 还需要 `META-INF/xposed/module.prop`：
+   ```
+   minApiVersion=102
+   targetApiVersion=102
+   staticScope=true
+   autoHotReload=true
+   ```
+   和 `META-INF/xposed/scope.list`（一行一个目标包名）。
+3. 清单里要注册 `io.github.libxposed.service.XposedProvider`，
+   authority 用 `<包名>.XposedService`；**不要**再写 `xposedmodule` meta-data。
+4. `aapt -A` 只会把目录放进 `assets/`，META-INF 得用 zipfile 手动塞。
+
+#### D8 会把模块类名混淆（坑）
+
+用 `--release` 打包后类名变成 `KIT.okV.unuQAqMqWifvEBF.XposedModule`，LSPosed
+报 `ClassNotFoundException: Didn't find class "com.dsh.unpin2.Module"`。
+**转 dex 时绝对不要加 `--release`**，或加 keep 规则。
+
+#### 致命结论：LSPosed 注入本身就崩
+
+- 只打日志、零 hook 的版本 → App 照样 `SIGSEGV`
+- 空作用域（模块装着但不注入）→ 无法验证（daemon 缓存作用域，需重启）
+- 模块卸载后 → App 正常（pid 稳定）
+
+tombstone 显示 `SIGSEGV, fault addr 0x97c, null pointer dereference`，
+只有 2 帧、符号未知（JIT/动态代码），崩溃瞬间内存里是 **WebSocket 握手**：
+
+```
+GET /ws HTTP/1.1
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept
+```
+
+**重要发现：实时数据可能走 WebSocket `/ws`，不是普通 HTTP 轮询。**
+
+所以三条路都堵死：Frida（ptrace 检测）、LSPosed（注入检测）、
+系统证书（pinning 不认）。
+
+#### 还没试的方向
+
+- 直接改 APK：dex 被 DexHelper 加固，真 dex 运行时解密，静态改不了
+- 抓成功解密的连接：PCAPdroid 开解密后，观察哪些连接能解密、哪些失败，
+  也许 `/ws` 走的是另一个 host、没做 pinning
+- 换设备：找一个没装这类加固的机型/模拟器抓一次，拿到接口结构
