@@ -3613,6 +3613,12 @@
   }
 
   function backHandler() {
+    /* 地铁底部抽屉开着时，返回键先关抽屉（再按才退地铁页） */
+    var msheetEl = $("msheet");
+    if (msheetEl && !/\bhidden\b/.test(msheetEl.className)) {
+      closeMetroSheet();
+      return true;
+    }
     /* 许可协议：只能点「我同意 / 退出」，返回键不许绕过 */
     var em = $("eulaModal");
     if (em && !/\bhidden\b/.test(em.className)) return true;
