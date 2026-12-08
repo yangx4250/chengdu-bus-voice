@@ -501,7 +501,8 @@
 
   /* 到站信息（仿官方） */
   .mcur { background: var(--card2); border-radius: 12px; padding: 14px 16px;
-    display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .mcur-top { display: flex; align-items: center; justify-content: space-between; }
   .mcur .mcur-l { font-size: 12px; color: var(--muted); }
   .mcur .mcur-n { font-size: 20px; font-weight: 600; color: var(--text); margin-top: 3px; }
   .mcur .mcur-r { color: var(--accent); font-size: 14px; display: flex;
@@ -525,6 +526,12 @@
   .marr-col { flex: 1; text-align: center; padding: 10px 4px; }
   .marr-col .marr-n { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
   .marr-col .marr-t { font-size: 17px; font-weight: 600; color: var(--text); }
+
+  /* 卡片内的下车提醒按钮：整行宽、左对齐 */
+  #mdrawerBtns .mabtn { display: block; width: 100%; box-sizing: border-box;
+    text-align: center; margin: 0; }
+  #mdrawerBtns .mabtn.on { background: var(--err-bg); border-color: var(--hot);
+    color: var(--err); font-weight: 600; }
 
   /* 列车详情 */
   .mtr-line { background: var(--card2); border-radius: 12px; padding: 14px 16px;
@@ -10556,19 +10563,20 @@
     if (dir === "01" && metroLine) dirText = " · 往 " + (metroLine.to || "");
     if (dir === "02" && metroLine) dirText = " · 往 " + (metroLine.from || "");
     openMetroSheet("到站信息",
-      '<div class="mcur"><div><div class="mcur-l">当前车站' + escHtml(dirText) + '</div>' +
-      '<div class="mcur-n">' + escHtml(st.name) + '</div></div>' +
-      '<div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div></div>' +
-      '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
-      /* 下车提醒按钮：点圆点进来的这个抽屉也要有 */
-      '<div class="mabtns" id="mdrawerBtns"></div>');
+      '<div class="mcur">' +
+        '<div class="mcur-top">' +
+          '<div><div class="mcur-l">当前车站' + escHtml(dirText) + '</div>' +
+          '<div class="mcur-n">' + escHtml(st.name) + '</div></div>' +
+          '<div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div>' +
+        '</div>' +
+        /* 下车提醒按钮放在卡片里（用户要求），不再单独占底部一块 */
+        '<div id="mdrawerBtns"></div>' +
+      '</div>' +
+      '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>');
     bindMetroRefreshBtn();
-    /* 按钮内容要等 metroAlightBtnHtml 读到 state.metroStationShown 才有内容，
-       所以先设好再渲染，否则拿到空串（这正是之前按钮不显示的原因） */
+    /* metroAlightBtnHtml 依赖 state.metroStationShown，必须先赋值再渲染 */
     state.metroStationShown = st;
-    var btns = $("mdrawerBtns");
-    if (btns) btns.innerHTML = metroAlightBtnHtml();
-    bindMetroAlightBtn();
+    renderMetroAlightBtn();
     await fillMetroArrivals(st, dir);
     startMsheetTimer();
   }
@@ -10847,6 +10855,14 @@
   }
 
   /* 地铁站面板里的「到站提醒」按钮：开了再点就是取消 */
+  /** 把下车提醒按钮渲染进抽屉卡片，并绑好点击。 */
+  function renderMetroAlightBtn() {
+    var box = $("mdrawerBtns");
+    if (!box) return;
+    box.innerHTML = metroAlightBtnHtml();
+    bindMetroAlightBtn();
+  }
+
   function metroAlightBtnHtml() {
     if (!metroLine) return "";
     var st = state.metroStationShown;
@@ -10875,9 +10891,7 @@
       /* 只刷新按钮文案，不重建整个抽屉
          （原来调 showMetroStation(st) 会把抽屉内容整个重置，
           刚拉到的到站信息也跟着没了） */
-      var btns = $("mdrawerBtns");
-      if (btns) btns.innerHTML = metroAlightBtnHtml();
-      bindMetroAlightBtn();
+      renderMetroAlightBtn();
       renderMetroAlightBar();
       updateAlightUI();
     };
