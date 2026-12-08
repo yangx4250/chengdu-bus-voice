@@ -10181,21 +10181,27 @@
       var at = idxByName[t.stationName];
       if (at === undefined) return;
       var nx = idxByName[t.nextStationName];
+      /* 终点站：不能只看「是不是列表最后一站」——
+         往起点方向开的车，终点是第 0 站，那样会误判成中间的站。 */
       var atTerminus = false;
       if (nx === undefined) {
-        /* 没有下一站 = 已到终点站。不能直接丢掉（用户反馈「一到终点就消失」），
-           保留在终点站圆点上，等下一轮数据里它真的不在了再移除。 */
-        if (at === rows.length - 1) {
-          atTerminus = true;
-          nx = at;
-        } else {
-          nx = Math.min(at + 1, rows.length - 1);
-        }
+        atTerminus = true;
+        nx = at;
+      } else if (t.direction === "02" && at === 0) {
+        /* direction=02 往起点站开，已经到第 0 站 = 到头了 */
+        atTerminus = true;
+        nx = at;
+      } else if (t.direction === "01" && at === rows.length - 1) {
+        /* direction=01 往终点站开，到最后一站 = 到头了 */
+        atTerminus = true;
+        nx = at;
       }
 
       if (atTerminus) {
-        /* 贴在终点站圆点上，两侧取靠终点方向的那条轨 */
-        var railT = rows[at].querySelector(".mtrail.left");
+        /* 贴在终点站圆点上，放在它行进方向对应的那条轨：
+           direction=01 往下开 → 左轨；direction=02 往上开 → 右轨 */
+        var railSelT = (t.direction === "02") ? ".mtrail.right" : ".mtrail.left";
+        var railT = rows[at].querySelector(railSelT);
         if (!railT) return;
         var keyT = t.trainNo || ("T" + at);
         alive[keyT] = 1;
@@ -10212,7 +10218,8 @@
         elT.className = "mttrain2";
         elT.textContent = "🚇";
         elT.title = t.stationName + "（终点站）";
-        elT.style.left = ((dotRectT.left + dotRectT.width / 2) - boxRect.left - 24) + "px";
+        var xT = (dotRectT.left + dotRectT.width / 2) - boxRect.left;
+        elT.style.left = (t.direction === "02" ? xT + 24 : xT - 24) + "px";
         elT.style.top = ((rectT.top + rectT.height / 2) - boxRect.top) + "px";
         elT.onclick = function (ev) {
           if (ev && ev.stopPropagation) ev.stopPropagation();
