@@ -400,28 +400,30 @@
 
   /* ------------------------------------------- 双轨视图（仿官方「列车位置」）
 
-     左轨 = 往终点站（上行），右轨 = 往起点站（下行）。
-     轨道是连续的竖线（站点行和站间距离行都画），圆点压在线上。 */
+     左右各一条轨道，轨道靠内（贴近站名），外侧留白。
+     轨道是连续竖线：站点行和站间距离行都画，圆点压在线上。 */
   .mtrack { padding: 2px 0 6px; }
-  /* 一行 = 左轨 | 站名 | 右轨，三列固定宽度 */
   .mtrow2, .mtgap { display: flex; align-items: stretch; }
   .mtrow2 { min-height: 52px; cursor: pointer; }
   .mtrow2:active { background: var(--card2); }
 
-  /* 轨道列：宽度收紧，让线更贴站名 */
-  .mtrail { position: relative; width: 44px; flex: 0 0 44px; }
-  /* 竖线：整行高度，压在中线上 */
-  .mtrail::before { content: ""; position: absolute; left: 50%; transform: translateX(-50%);
-    top: 0; bottom: 0; width: 4px; background: var(--rail, #1b2a7a); }
-  /* 首站上方不画线、末站下方不画线（圆点之外不延伸） */
+  /* 轨道列：占两侧各 30%，线画在「内侧边缘」，所以看起来是贴着站名的 */
+  .mtrail { position: relative; flex: 0 0 30%; }
+  /* 左轨的线贴自己右边（内侧），右轨贴左边（内侧） */
+  .mtrail.left::before { content: ""; position: absolute; top: 0; bottom: 0;
+    right: 12px; width: 4px; background: var(--rail, #1b2a7a); }
+  .mtrail.right::before { content: ""; position: absolute; top: 0; bottom: 0;
+    left: 12px; width: 4px; background: var(--rail, #1b2a7a); }
+  /* 首站上方、末站下方不延伸 */
   .mtrail.first::before { top: 50%; }
   .mtrail.last::before { bottom: 50%; }
 
-  /* 圆点：绝对定位压在中线上，保证和线同心 */
-  .mtdot { position: absolute; left: 50%; top: 50%;
-    transform: translate(-50%, -50%); width: 12px; height: 12px;
+  /* 圆点：压在线心上（左轨线心 = 右 14px，右轨线心 = 左 14px） */
+  .mtdot { position: absolute; top: 50%; width: 12px; height: 12px;
     border-radius: 50%; background: #fff; border: 3px solid var(--rail, #1b2a7a);
     box-sizing: border-box; z-index: 2; }
+  .mtrail.left .mtdot { right: 14px; transform: translate(50%, -50%); }
+  .mtrail.right .mtdot { left: 14px; transform: translate(-50%, -50%); }
 
   /* 站间距离行：两轨继续画线，中间只放数字 */
   .mtgap { min-height: 34px; }
@@ -438,10 +440,11 @@
   .mttr { font-size: 11px; padding: 1px 5px; border-radius: 8px;
     border: 1px solid var(--muted); color: var(--muted); }
 
-  /* 在途车图标：压在轨道上 */
-  .mttrain { position: absolute; left: 50%; top: 50%;
-    transform: translate(-50%, -50%); z-index: 3; font-size: 14px;
+  /* 在途车图标：压在线心上 */
+  .mttrain { position: absolute; top: 50%; z-index: 3; font-size: 14px;
     line-height: 1; }
+  .mtrail.left .mttrain { right: 14px; transform: translate(50%, -50%); }
+  .mtrail.right .mttrain { left: 14px; transform: translate(-50%, -50%); }
 
   /* 页脚 */
   .mtfoot { display: flex; justify-content: space-between; padding: 10px 6px 2px;
