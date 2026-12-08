@@ -6343,6 +6343,57 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 车站限流通过：官方接口 + 字段兜底 + 空态隐藏 + 失败不影响地铁页');
 }
 
+/* ---------------------- 地铁实时列车位置 */
+{
+  const fail = [];
+  const h = String(html);
+  const bridge = readSafe('app/src/com/chengdu/bus/BusBridge.java');
+  const metro = readSafe('app/src/com/chengdu/bus/MetroClient.java');
+
+  /* 三个接口路径必须写对（抓 HAR 确认过的） */
+  if (!/\/op\/trains\/all-locations/.test(metro)) {
+    fail.push('MetroClient 没请求 /op/trains/all-locations');
+  }
+  if (!/\/op\/trains\/direction-nearby-station/.test(metro)) {
+    fail.push('MetroClient 缺 direction-nearby-station');
+  }
+  if (!/\/op\/station-distance/.test(metro)) {
+    fail.push('MetroClient 缺 station-distance');
+  }
+  /* 这些接口不需要 token，代码里也不该出现 token 请求头 */
+  if (/setRequestProperty\("token"/.test(metro)) {
+    fail.push('列车接口不该带 token（实测不需要）');
+  }
+
+  /* 桥接与前端 rpc 白名单 */
+  ['metroTrains','metroNearby','metroDistances'].forEach(function (m) {
+    if (!new RegExp('case "' + m + '"').test(bridge)) fail.push('BusBridge 缺 ' + m);
+    if (!new RegExp(m + ': 1').test(h)) fail.push(m + ' 没加进 CITY_FREE_METHODS');
+  });
+
+  /* 界面：列车条 + 渲染 + 30 秒刷新 + 切线路重拉 */
+  if (!/id="mtrain"/.test(h)) fail.push('地铁页没有 #mtrain 容器');
+  if (!/function loadMetroTrains/.test(h)) fail.push('没有 loadMetroTrains');
+  if (!/function renderMetroTrainMarks/.test(h)) fail.push('没有 renderMetroTrainMarks');
+  if (!/setInterval\(loadMetroTrains, 30000\)/.test(h)) {
+    fail.push('列车位置没有 30 秒刷新');
+  }
+  const sel = (h.match(/function selectMetroLine\(line\)[\s\S]{0,700}/) || [''])[0];
+  if (!/loadMetroTrains\(\)/.test(sel)) fail.push('切线路没重新拉列车');
+  /* 没车时要隐藏，不能留空框 */
+  const fn = (h.match(/function renderMetroTrainBar\(\)[\s\S]{0,900}/) || [''])[0];
+  if (!/metroTrains\.length[\s\S]{0,120}classList\.add\("hidden"\)/.test(fn)) {
+    fail.push('没车时没有隐藏 #mtrain');
+  }
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（地铁实时列车）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 地铁实时列车通过：三个官方接口 + 30秒刷新 + 切线路重拉 + 空态隐藏');
+}
+
 /* ---------------------- 播报按钮可拖动 + 详情页吸顶区压缩 */
 {
   const fail = [];

@@ -1031,6 +1031,17 @@ public final class BusBridge {
                 return metro.limitStations();
             case "metroNotices":
                 return metro.stationNotices();
+            case "metroTrains":
+                /* 实时列车位置：整条线所有在途车 */
+                return metro.trainLocations(args.optString("lineNo", "01"));
+            case "metroNearby":
+                /* 某站某方向的到站预测 */
+                return metro.nearbyStation(args.optString("lineNo", "01"),
+                        args.optString("direction", "01"),
+                        args.optString("stationNo", ""));
+            case "metroDistances":
+                /* 站间距离（米），算车在两站之间的位置 */
+                return metro.stationDistances(args.optString("lineNo", "01"));
             case "location": {
                 long timeout = args.optLong("timeout", 12000);
                 Locator.Fix fix = Locator.current(activity, timeout);

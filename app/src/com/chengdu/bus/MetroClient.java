@@ -17,9 +17,15 @@ import java.nio.charset.StandardCharsets;
  * 这些端点是官方乘客端 H5（/op/page/）自己在用的，无需登录、
  * 无需签名，直接 GET 就有数据 —— 比抓包省事得多：
  *
+ *   /op/trains/all-locations    **实时列车位置**（全部在途车）
+ *   /op/trains/direction-nearby-station  某站某方向的到站预测
+ *   /op/station-distance        站间距离（米）
  *   /op/urgent-limit-stations   车站限流（实时）
  *   /op/get-station-notice      车站公告
  *   /op/station-time            首末班（tools/fetch-metro-times.py 早就在用）
+ *
+ * 这三个列车接口**不需要 token、不需要登录、不需要签名**，直接 GET 就有数据
+ * （2026-12-08 用 Reqable 抓官方 App 的 HAR 确认，带不带 token 返回一致）。
  *
  * 挖这些接口的过程记在这里，免得下次重找：
  *   APK 是 cderg.cocc.cocc_cdids（城轨易行 SDK 封的），DexHelper 加固，
@@ -128,6 +134,131 @@ final class MetroClient {
             if (v != null && !v.isEmpty() && !"null".equals(v)) return v;
         }
         return "";
+    }
+
+    /**
+     * 实时列车位置：整条线所有在途车。
+     *
+     * 返回结构（官方原生页同源）：
+     * <pre>
+     * {"code":0,"data":{"list":[
+     *    {"direction":"01","trainsLos":[
+     *        {"trainNo":"10123","trainStationNo":"0151","trainStationName":"西博城",
+     *         "trainNextStationNo":"0152","trainNextStationName":"广州路",
+     *         "themeName":"普通列车","expressType":0}
+     *    ]}
+     * ]}}
+     * </pre>
+     * direction 是方向编号，trainStationNo 是车当前所在站号，
+     * trainNextStationNo 是下一站 —— 有这两个就能画出车在两站之间的位置。
+     */
+    JSONObject trainLocations(String lineNo) throws Exception {
+        JSONObject res = get("/op/trains/all-locations?lineNo=" + enc(lineNo));
+        JSONObject out = new JSONObject();
+        JSONArray trains = new JSONArray();
+        JSONObject data = res.optJSONObject("data");
+        JSONArray groups = data == null ? null : data.optJSONArray("list");
+        if (groups != null) {
+            for (int i = 0; i < groups.length(); i++) {
+                JSONObject g = groups.optJSONObject(i);
+                if (g == null) continue;
+                String dir = g.optString("direction", "");
+                JSONArray los = g.optJSONArray("trainsLos");
+                if (los == null) continue;
+                for (int j = 0; j < los.length(); j++) {
+                    JSONObject t = los.optJSONObject(j);
+                    if (t == null) continue;
+                    trains.put(new JSONObject()
+                            .put("direction", dir)
+                            .put("trainNo", t.optString("trainNo", ""))
+                            .put("stationNo", t.optString("trainStationNo", ""))
+                            .put("stationName", t.optString("trainStationName", ""))
+                            .put("nextStationNo", t.optString("trainNextStationNo", ""))
+                            .put("nextStationName", t.optString("trainNextStationName", ""))
+                            .put("themeName", t.optString("themeName", ""))
+                            .put("expressType", t.optInt("expressType", 0))
+                            .put("trainType", t.optInt("trainType", 0)));
+                }
+            }
+        }
+        return out.put("lineNo", lineNo)
+                .put("trains", trains)
+                .put("count", trains.length());
+    }
+
+    /**
+     * 某站某方向的到站预测（官方「到站信息」弹窗用的就是这个）。
+     *
+     * duration 是该车到本方向终点站还要多久（秒），status=1 表示已进站。
+     * 前端要的「第一辆车/第二辆车/第三辆车」就是 trainList 的前三项。
+     */
+    JSONObject nearbyStation(String lineNo, String direction, String stationNo) throws Exception {
+        JSONObject res = get("/op/trains/direction-nearby-station?lineNo=" + enc(lineNo)
+                + "&direction=" + enc(direction) + "&stationNo=" + enc(stationNo));
+        JSONObject out = new JSONObject();
+        JSONArray list = new JSONArray();
+        JSONObject data = res.optJSONObject("data");
+        JSONArray raw = data == null ? null : data.optJSONArray("list");
+        if (raw != null) {
+            for (int i = 0; i < raw.length(); i++) {
+                JSONObject g = raw.optJSONObject(i);
+                if (g == null) continue;
+                String dir = g.optString("direction", "");
+                String endName = g.optString("endStationName", "");
+                JSONArray tl = g.optJSONArray("trainList");
+                JSONArray cars = new JSONArray();
+                if (tl != null) {
+                    for (int j = 0; j < tl.length(); j++) {
+                        JSONObject c = tl.optJSONObject(j);
+                        if (c == null) continue;
+                        cars.put(new JSONObject()
+                                .put("trainNo", c.optString("trainNo", ""))
+                                .put("atStation", c.optString("trainStationName", ""))
+                                .put("nextStation", c.optString("trainNextStationName", ""))
+                                /* status=1 表示已经进站 */
+                                .put("arrived", c.optInt("status", 0) == 1)
+                                .put("duration", c.optInt("duration", -1))
+                                .put("themeName", c.optString("themeName", "")));
+                    }
+                }
+                list.put(new JSONObject()
+                        .put("direction", dir)
+                        .put("endStationName", endName)
+                        .put("cars", cars));
+            }
+        }
+        return out.put("lineNo", lineNo)
+                .put("stationNo", stationNo)
+                .put("groups", list);
+    }
+
+    /** 站间距离（米），给前端算「车在两站之间的位置」用。 */
+    JSONObject stationDistances(String lineNo) throws Exception {
+        JSONObject res = get("/op/station-distance?lineNo=" + enc(lineNo));
+        JSONObject out = new JSONObject();
+        JSONArray seg = new JSONArray();
+        JSONArray raw = res.optJSONArray("data");
+        if (raw != null) {
+            for (int i = 0; i < raw.length(); i++) {
+                JSONObject s = raw.optJSONObject(i);
+                if (s == null) continue;
+                seg.put(new JSONObject()
+                        .put("from", s.optString("startStation", ""))
+                        .put("to", s.optString("endStation", ""))
+                        .put("distance", s.optInt("distance", 0)));
+            }
+        }
+        return out.put("lineNo", lineNo).put("segments", seg);
+    }
+
+    /** 极简 URL 编码，参数只可能是站号/线路号这类短字符串。 */
+    private static String enc(String s) {
+        if (s == null) return "";
+        try {
+            return java.net.URLEncoder.encode(s, "UTF-8");
+        } catch (Exception e) {
+            return s;
+        }
     }
 
     private JSONObject get(String path) throws Exception {
