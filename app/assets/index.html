@@ -8896,6 +8896,23 @@
     return String(alightDest.name) === String(stationName);
   }
 
+  /**
+   * 目标站当前有几辆车正在接近（用于「综合判定」的提示文案）。
+   *
+   * 判据：同一方向上，车在当前站或上一站，且下一站就是目标站 —— 说明
+   * 下一站就到，这时候提醒最有用。手机定位负责「人是否还在车上」，
+   * 这里负责「车是不是快到了」，两者结合。
+   */
+  function metroCarsApproaching(stName) {
+    if (!metroTrains || !metroLine) return 0;
+    var n = 0;
+    for (var i = 0; i < metroTrains.length; i++) {
+      var t = metroTrains[i];
+      if (t.nextStationName === stName) n++;      /* 下一站就是目标站 */
+    }
+    return n;
+  }
+
   function startMetroAlight(line, st, index) {
     if (!bridge || !bridge.startAlightService) {
       setStatus("下车提醒要在 App 里用（需要后台定位）", true);
@@ -8950,7 +8967,11 @@
         stations: JSON.stringify(list)
       }));
     } catch (e) {}
-    setStatus("下车提醒已开 · " + st.name + " · 到站前 15 秒看一次定位");
+    var approaching = metroCarsApproaching(st.name);
+    var tip = approaching > 0
+      ? "下车提醒已开 · " + st.name + " · 有 " + approaching + " 辆车下一站就到"
+      : "下车提醒已开 · " + st.name + " · 到站前 15 秒看一次定位";
+    setStatus(tip);
     updateAlightUI();
     startAlightTimer();
     renderMetroAlightBar();
@@ -10037,7 +10058,8 @@
       row.appendChild(mid);
 
       var right = document.createElement("div");
-      right.className = "mtrail right";
+      /* 右侧轨道也要截断：首站上方、末站下方不画线，否则会多出一截 */
+      right.className = "mtrail right" + (i === 0 ? " first" : "") + (i === last ? " last" : "");
       var rdot = document.createElement("span");
       rdot.className = "mtdot";
       right.appendChild(rdot);
@@ -10159,8 +10181,52 @@
       var at = idxByName[t.stationName];
       if (at === undefined) return;
       var nx = idxByName[t.nextStationName];
-      if (nx === undefined) nx = Math.min(at + 1, rows.length - 1);
-      if (nx === at) return;
+      var atTerminus = false;
+      if (nx === undefined) {
+        /* 没有下一站 = 已到终点站。不能直接丢掉（用户反馈「一到终点就消失」），
+           保留在终点站圆点上，等下一轮数据里它真的不在了再移除。 */
+        if (at === rows.length - 1) {
+          atTerminus = true;
+          nx = at;
+        } else {
+          nx = Math.min(at + 1, rows.length - 1);
+        }
+      }
+
+      if (atTerminus) {
+        /* 贴在终点站圆点上，两侧取靠终点方向的那条轨 */
+        var railT = rows[at].querySelector(".mtrail.left");
+        if (!railT) return;
+        var keyT = t.trainNo || ("T" + at);
+        alive[keyT] = 1;
+        var prevT = metroTrainAnim[keyT];
+        if (prevT && prevT.el && prevT.el.parentNode) {
+          prevT.data = t;
+          return;                            /* 已经在终点站上，保持不动 */
+        }
+        var rectT = rows[at].getBoundingClientRect();
+        var dotT = railT.querySelector(".mtdot");
+        if (!dotT) return;
+        var dotRectT = dotT.getBoundingClientRect();
+        var elT = document.createElement("span");
+        elT.className = "mttrain2";
+        elT.textContent = "🚇";
+        elT.title = t.stationName + "（终点站）";
+        elT.style.left = ((dotRectT.left + dotRectT.width / 2) - boxRect.left - 24) + "px";
+        elT.style.top = ((rectT.top + rectT.height / 2) - boxRect.top) + "px";
+        elT.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          showMetroTrainSheet(t);
+        };
+        layer.appendChild(elT);
+        metroTrainAnim[keyT] = {
+          el: elT, from: at, to: at,
+          yA: (rectT.top + rectT.height / 2) - boxRect.top,
+          yB: (rectT.top + rectT.height / 2) - boxRect.top,
+          since: now, travelMs: 1, data: t
+        };
+        return;
+      }
 
       var up = nx > at;                       /* 下一站更靠后 = 往下开 */
       var railSel = up ? ".mtrail.left" : ".mtrail.right";
@@ -10794,8 +10860,10 @@
       (transfer ? '<div class="mcur-l" style="margin-top:4px">换乘 ' + transfer.join("/") + '</div>' : '') +
       '</div><div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div></div>' +
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
-      '<div id="mnearWrap"></div>');
+      '<div id="mnearWrap"></div>' +
+      '<div class="mabtns" id="mdrawerBtns">' + metroAlightBtnHtml() + '</div>');
     bindMetroRefreshBtn();
+    bindMetroAlightBtn();
     startMsheetTimer();
 
     /* 地铁到站 */
