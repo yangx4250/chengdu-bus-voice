@@ -10334,7 +10334,10 @@
   /* m/s，含停站的平均旅行速度。
      实测：锦江宾馆→天府广场 833 米，到站预报 119 秒（约 7 m/s）。
      按 12 算会让车标提前“跑完”，到站信息却还剩 2 分钟，两边对不上。 */
-  var METRO_CAR_SPEED = 7;
+  /* 车标的视觉速度（不是真实车速）。
+     真实车速按 119 秒/833 米算约 7 m/s，但那样一站要滑两分钟，
+     看起来「车不动」；官方 App 的观感明显更快，这里直接翻倍。 */
+  var METRO_CAR_SPEED = 14;
 
   /**
    * 在途车标：用像素坐标从「这一站的圆点」滑到「下一站的圆点」。
@@ -10478,7 +10481,7 @@
       var prev = metroTrainAnim[key];
       var prevPos = metroTrainPos[key];
       var d = segDistance(stationNoAt(cache, at), stationNoAt(cache, nx));
-      var travel = Math.max(45000, Math.min(130000, (d / METRO_CAR_SPEED) * 1000));
+      var travel = Math.max(25000, Math.min(90000, (d / METRO_CAR_SPEED) * 1000));
 
       /* 判断「同一个区间的老车」看的是**持久进度表**而不是上一次的 DOM：
          退出地铁页会重建整条轨道，DOM 元素全换了，但车还是那辆车、
