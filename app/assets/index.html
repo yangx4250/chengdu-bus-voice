@@ -426,12 +426,14 @@
     width: 8px; pointer-events: none; z-index: 1;
     background-repeat: repeat-y; background-size: 8px 26px;
     background-position: center top; }
+  /* 左轨：往终点站方向（列表从上往下 = 开往终点），箭头朝下 */
   .mtrail.left::after {
     right: 12px;
-    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 10 L4 5 L7 10' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 19 L4 14 L7 19' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 16 L4 21 L7 16' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 7 L4 12 L7 7' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
+  /* 右轨：往起点站方向（列表从下往上 = 回到起点），箭头朝上 */
   .mtrail.right::after {
     left: 12px;
-    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 16 L4 21 L7 16' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 7 L4 12 L7 7' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 10 L4 5 L7 10' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 19 L4 14 L7 19' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
   /* 首站上方、末站下方不延伸 */
   .mtrail.first::before { top: 50%; }
   .mtrail.last::before { bottom: 50%; }
@@ -9961,11 +9963,19 @@
     return cache.byIndex[index] || "";
   }
 
-  /** 站号格式化：0121 → 01|21，0154 → 01|54。 */
-  function fmtStationNo(no) {
-    var s = String(no || "");
-    if (s.length !== 4) return s;
-    return s.slice(0, 2) + "|" + s.slice(2);
+  /**
+   * 站编号显示：官方是按「本线第几站」从 01 开始排的
+   * （韦家碾 01|01、升仙湖 01|02 … 科学城 01|33），
+   * 而 API 给的是原始站号（0120、0121…），不能直接拿来显示。
+   *
+   * @param {string} lineNo 线路号（01）
+   * @param {number} index  在本线中的序号（0 起）
+   */
+  function fmtStationNo(lineNo, index) {
+    var ln = String(lineNo || "01");
+    if (ln.length < 2) ln = "0" + ln;
+    var n = index + 1;
+    return ln.slice(0, 2) + "|" + (n < 10 ? "0" + n : String(n));
   }
 
   function buildMetroTrack(line) {
@@ -10008,13 +10018,11 @@
       mid.appendChild(nm);
       var badges = document.createElement("div");
       badges.className = "mtbadges";
-      var no = stationNoAt(cache, i);
-      if (no) {
-        var b1 = document.createElement("span");
-        b1.className = "mtno";
-        b1.textContent = fmtStationNo(no);
-        badges.appendChild(b1);
-      }
+      /* 站编号按本线序号排：01|01、01|02…（官方口径） */
+      var b1 = document.createElement("span");
+      b1.className = "mtno";
+      b1.textContent = fmtStationNo(lineNo, i);
+      badges.appendChild(b1);
       var tr = transfers[st.name];
       if (tr) {
         tr.forEach(function (ln) {
