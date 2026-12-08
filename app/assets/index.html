@@ -10021,6 +10021,7 @@
         var d = distBetween(i);
         var gap = document.createElement("div");
         gap.className = "mtgap";
+        gap.dataset.gap = String(i);        /* 第 i 站与第 i+1 站之间 */
         var gl = document.createElement("div");
         gl.className = "mtrail left cont";
         gap.appendChild(gl);
@@ -10043,14 +10044,23 @@
     return box;
   }
 
-  /** 把在途车标到双轨视图上（按方向贴左/右轨）。 */
+  /**
+   * 把在途车标到双轨视图上。
+   *
+   * 接口只给「当前站 + 下一站」，说明车正跑在两站之间 —— 所以车标要落在
+   * 站间的距离行（.mtgap）上，而不是站点圆点上。
+   * 方向按站号大小判断：下一站站号更大 = 上行 = 左轨。
+   */
   function applyMetroTrainsToTrack() {
     var box = document.querySelector("#mlist .mtrack");
     if (!box) return;
+
+    /* 清掉上一轮 */
     var old = box.querySelectorAll(".mttrain");
     for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
     var oldCar = box.querySelectorAll(".mtrail.has-car");
     for (var j2 = 0; j2 < oldCar.length; j2++) oldCar[j2].classList.remove("has-car");
+
     if (!metroTrains.length || !metroLine) return;
 
     var rows = box.querySelectorAll(".mtrow2");
@@ -10062,29 +10072,51 @@
 
     var lineNo = metroLineNo(metroLine);
     var cache = metroStationNoCache[lineNo];
+
     metroTrains.forEach(function (t) {
       var at = idxByName[t.stationName];
+      var nx = idxByName[t.nextStationName];
       if (at === undefined) return;
+
+      /* 有下一站：车在两站之间，标在中间的 gap 上 */
+      if (nx !== undefined) {
+        var lo = Math.min(at, nx), hi = Math.max(at, nx);
+        /* lo..hi 之间有 (hi-lo) 个 gap，取中间那个 */
+        var midGap = Math.floor((lo + hi - 1) / 2);
+        var gapEl = box.querySelector('.mtgap[data-gap="' + midGap + '"]');
+        if (gapEl) {
+          var up = nx > at;                       /* 站号更大 = 上行 */
+          var rail = gapEl.querySelector(up ? ".mtrail.left" : ".mtrail.right");
+          if (rail) {
+            addMetroTrainIcon(rail, t);
+            return;
+          }
+        }
+      }
+
+      /* 没有下一站（终点站）或对不上：退回标在站点圆点旁 */
       var row = rows[at];
       var atNo = parseInt(stationNoAt(cache, at), 10);
-      var nextIdx = idxByName[t.nextStationName];
-      var nextNo = nextIdx === undefined ? NaN : parseInt(stationNoAt(cache, nextIdx), 10);
-      /* 站号递增 = 上行 = 左轨 */
+      var nextNo = nx === undefined ? NaN : parseInt(stationNoAt(cache, nx), 10);
       var goingUp = !isNaN(atNo) && !isNaN(nextNo) ? nextNo > atNo : true;
-      var rail = row.querySelector(goingUp ? ".mtrail.left" : ".mtrail.right");
-      if (!rail) return;
-      /* 这一侧有车 → 圆点变实心 */
-      rail.classList.add("has-car");
-      var dot = document.createElement("span");
-      dot.className = "mttrain";
-      dot.textContent = "🚇";
-      dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
-      dot.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        showMetroTrainSheet(t);
-      };
-      rail.appendChild(dot);
+      var rail2 = row.querySelector(goingUp ? ".mtrail.left" : ".mtrail.right");
+      if (!rail2) return;
+      rail2.classList.add("has-car");
+      addMetroTrainIcon(rail2, t);
     });
+  }
+
+  /** 造一个车标挂到指定轨道元素上。 */
+  function addMetroTrainIcon(rail, t) {
+    var dot = document.createElement("span");
+    dot.className = "mttrain";
+    dot.textContent = "🚇";
+    dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
+    dot.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      showMetroTrainSheet(t);
+    };
+    rail.appendChild(dot);
   }
 
   /* --------------------------------------------------- 地铁实时列车位置
@@ -10145,7 +10177,7 @@
 
   function startMetroTrainTimer() {
     stopMetroTrainTimer();
-    metroTrainTimer = setInterval(loadMetroTrains, 30000);
+    metroTrainTimer = setInterval(loadMetroTrains, 15000);
   }
 
   /* ------------------------------------------- 地铁底部抽屉
@@ -10154,6 +10186,7 @@
      点列车图标 → 「列车详情」（列车类型 + 方向 + 前方到站 + 前后几站） */
 
   var msheetStation = null;   /* 抽屉当前对应的站，刷新用 */
+  var msheetTimer = null;     /* 抽屉里到站信息的 15 秒自动刷新 */
   var msheetDir = null;       /* 只显示哪个方向：null=两个都显示，01/02=单方向 */
 
   function openMetroSheet(title, bodyHtml) {
@@ -10169,7 +10202,22 @@
     var sheet = $("msheet"), mask = $("msheetMask");
     if (sheet) sheet.classList.add("hidden");
     if (mask) mask.classList.add("hidden");
+    stopMsheetTimer();
     msheetStation = null;
+  }
+
+  /** 到站信息的自动刷新（15 秒一轮，只在抽屉打开时跑）。 */
+  function startMsheetTimer() {
+    stopMsheetTimer();
+    msheetTimer = setInterval(function () {
+      if (!msheetStation) { stopMsheetTimer(); return; }
+      if ($("msheet") && $("msheet").classList.contains("hidden")) return;
+      fillMetroArrivals(msheetStation, msheetDir);
+    }, 15000);
+  }
+
+  function stopMsheetTimer() {
+    if (msheetTimer) { clearInterval(msheetTimer); msheetTimer = null; }
   }
 
 
@@ -10194,6 +10242,7 @@
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>');
     bindMetroRefreshBtn();
     await fillMetroArrivals(st, dir);
+    startMsheetTimer();
   }
 
   /** 刷新按钮用 JS 绑定：脚本在 IIFE 里，内联 onclick 拿不到局部函数。 */
@@ -10338,6 +10387,7 @@
       '</div><div class="mtr-nn">' + escHtml(t.nextStationName || t.stationName || "") + '</div></div>' +
       '<div class="mtr-strip">' + strip + '</div>';
 
+    stopMsheetTimer();   /* 列车详情不需要自动刷新到站 */
     openMetroSheet("🚇 " + (t.themeName && t.themeName !== "普通列车" ? t.themeName : "普通列车"), html);
 
     /* 把当前站滚到条带中间 */
@@ -10501,6 +10551,7 @@
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
       '<div id="mnearWrap"></div>');
     bindMetroRefreshBtn();
+    startMsheetTimer();
 
     /* 地铁到站 */
     fillMetroArrivals(st);
