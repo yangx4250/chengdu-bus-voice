@@ -10054,12 +10054,37 @@
       b1.className = "mtno";
       b1.textContent = fmtStationNo(lineNo, i);
       badges.appendChild(b1);
+      /* 换乘徽标：显示「线路号|该线第几站」，和官方一致（如 06|21）。
+         序号从 1 开始，按该线路自己的站点列表算。 */
       var tr = transfers[st.name];
       if (tr) {
+        var allLines = loadMetroData().lines || [];
         tr.forEach(function (ln) {
+          var lid = String(ln);
+          var lnNo = lid.length === 1 ? "0" + lid : lid;
+          var idxOnLine = -1;
+          for (var li = 0; li < allLines.length; li++) {
+            if (String(allLines[li].id) !== lid) continue;
+            var sts = allLines[li].stations || [];
+            for (var si = 0; si < sts.length; si++) {
+              if (sts[si].name === st.name) { idxOnLine = si + 1; break; }
+            }
+            break;
+          }
           var b = document.createElement("span");
           b.className = "mttr";
-          b.textContent = (String(ln).length === 1 ? "0" + ln : ln) + "|";
+          b.textContent = lnNo + "|" + (idxOnLine > 0
+            ? (idxOnLine < 10 ? "0" + idxOnLine : String(idxOnLine))
+            : "");
+          /* 用该线路自己的颜色（官方也是这么配色的） */
+          var color = "";
+          for (var ci = 0; ci < allLines.length; ci++) {
+            if (String(allLines[ci].id) === lid) { color = allLines[ci].colour || ""; break; }
+          }
+          if (color) {
+            b.style.borderColor = color;
+            b.style.color = color;
+          }
           badges.appendChild(b);
         });
       }
