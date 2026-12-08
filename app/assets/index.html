@@ -440,11 +440,12 @@
   .mttr { font-size: 11px; padding: 1px 5px; border-radius: 8px;
     border: 1px solid var(--muted); color: var(--muted); }
 
-  /* 在途车图标：压在线心上 */
-  .mttrain { position: absolute; top: 50%; z-index: 3; font-size: 14px;
+  /* 在途车图标：放在轨道「外侧」（官方截图里车标在轨道另一侧） */
+  .mttrain { position: absolute; top: 50%; z-index: 3; font-size: 15px;
     line-height: 1; }
-  .mtrail.left .mttrain { right: 14px; transform: translate(50%, -50%); }
-  .mtrail.right .mttrain { left: 14px; transform: translate(-50%, -50%); }
+  /* 左轨的车标放左边，右轨的放右边 */
+  .mtrail.left .mttrain { right: 26px; transform: translate(0, -50%); }
+  .mtrail.right .mttrain { left: 26px; transform: translate(0, -50%); }
 
   /* 页脚 */
   .mtfoot { display: flex; justify-content: space-between; padding: 10px 6px 2px;
