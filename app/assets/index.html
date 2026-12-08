@@ -9861,7 +9861,10 @@
 
     var title = document.createElement("div");
     title.className = "stop-title";
-    title.textContent = metroLabel(line) + " · " + line.from + " → " + line.to +
+    /* metroLabel 本身就带「韦家碾 => 科学城」，所以只取冒号前的线路号，
+       否则会重复两遍终点信息。两个方向用 ⇔ 表示。 */
+    var lineName = String(metroLabel(line) || "").split(":")[0].trim();
+    title.textContent = lineName + ": " + line.from + " ⇔ " + line.to +
       " · " + line.stations.length + " 站";
     list.appendChild(title);
 
