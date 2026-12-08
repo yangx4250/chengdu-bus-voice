@@ -10074,7 +10074,7 @@
     return box;
   }
 
-  /* 车标的本地动画状态：trainNo -> { el, from, to, since, travelMs } */
+  /* 车标的本地动画状态：trainNo -> { el, from, to, since, up, data } */
   var metroTrainAnim = {};
   var metroTrainTick = null;
 
@@ -10147,10 +10147,8 @@
           showMetroTrainSheet(t);
         };
         rail.appendChild(el);
-        var dist = segDistance(stationNoAt(cache, at), stationNoAt(cache, nx));
         metroTrainAnim[key] = {
           el: el, from: at, to: nx, since: now,
-          travelMs: Math.max(45000, (dist / 10) * 1000),
           up: up, data: t
         };
       } else {
@@ -10178,12 +10176,14 @@
     Object.keys(metroTrainAnim).forEach(function (k) {
       var a = metroTrainAnim[k];
       if (!a || !a.el || !a.el.parentNode) { delete metroTrainAnim[k]; return; }
-      var p = (now - a.since) / a.travelMs;
-      if (!isFinite(p)) p = 0;
-      if (p < 0) p = 0;
-      if (p > 0.95) p = 0.95;                    /* 到站前停住，等下次刷新校正 */
-      /* 上行：从 gap 顶部往底部走；下行：反过来 */
-      var pct = a.up ? (6 + p * 88) : (94 - p * 88);
+      /* 进度只用来「刚出站那一小段」：
+         接口说的是「车在这站」，所以车标必须贴着这个站的圆点。
+         出发后 45 秒内从圆点挪到区间的 40% 处，然后停住，
+         等下次刷新真的换了站号才跳到下一段。 */
+      var p = (now - a.since) / 45000;
+      if (!isFinite(p) || p < 0) p = 0;
+      if (p > 0.40) p = 0.40;
+      var pct = a.up ? (4 + p * 62) : (96 - p * 62);
       a.el.style.top = pct + "%";
     });
   }
