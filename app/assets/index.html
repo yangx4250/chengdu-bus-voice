@@ -445,7 +445,7 @@
   .mtrail.has-car .mtdot { background: var(--rail, #1b2a7a); }
 
   /* 站间距离行：两轨继续画线，中间只放数字 */
-  .mtgap { min-height: 52px; }
+  .mtgap { min-height: 40px; }
   .mtgap-t { flex: 1 1 auto; font-size: 12px; color: var(--muted);
     display: flex; align-items: center; justify-content: center; }
 
@@ -460,10 +460,9 @@
     border: 1px solid var(--muted); color: var(--muted); }
 
   /* 在途车图标：放在轨道「外侧」（官方截图里车标在轨道另一侧） */
-  /* 车标：位置由 JS 按进度设置，transition 负责平滑移动 */
+  /* 车标：固定在站点圆点高度（不再做位置推算） */
   .mttrain { position: absolute; top: 50%; z-index: 4; font-size: 15px;
-    line-height: 1; transform: translate(0, -50%);
-    transition: top .5s linear; }
+    line-height: 1; transform: translate(0, -50%); }
   /* 左轨的车标放左边，右轨的放右边 */
   .mtrail.left .mttrain { right: 26px; transform: translate(0, -50%); }
   .mtrail.right .mttrain { left: 26px; transform: translate(0, -50%); }
@@ -10074,135 +10073,67 @@
     return box;
   }
 
-  /* 车标的本地动画状态：trainNo -> { el, from, to, since, up, data } */
-  var metroTrainAnim = {};
-  var metroTrainTick = null;
-
   /**
-   * 把在途车标到双轨视图上，并让它们在两站之间平滑移动。
+   * 把在途车标贴到站点上（完全按官方口径）。
    *
-   * 官方 App 的车标会在区间里跑，靠的就是这套：接口只给「当前站 + 下一站」，
-   * 拿不到精确位置，所以刷新时把车放在当前站，之后按预估速度朝下一站推进，
-   * 下次刷新再校正 —— 看起来就是连续行驶，介于两站之间时会停在中途。
-   *
-   * 预估站间耗时 = 站间距离 ÷ 10 m/s（含停站的旅行速度），最少 45 秒。
+   * all-locations 只返回「车在这一站 + 下一站」两个站号，没有距离、没有
+   * 停站时长，也没有能推算位置的字段。所以车标必须贴在当前站的圆点高度，
+   * 有车的一侧圆点填实。任何“漂移/插值”都是编的，会和官方对不上。
    */
   function applyMetroTrainsToTrack() {
     var box = document.querySelector("#mlist .mtrack");
     if (!box) return;
-    if (!metroTrains.length || !metroLine) {
-      clearMetroTrainAnim(box);
-      return;
-    }
+
+    /* 清掉上一轮 */
+    var old = box.querySelectorAll(".mttrain");
+    for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    var oldCar = box.querySelectorAll(".mtrail.has-car");
+    for (var j = 0; j < oldCar.length; j++) oldCar[j].classList.remove("has-car");
+
+    if (!metroTrains.length || !metroLine) return;
 
     var rows = box.querySelectorAll(".mtrow2");
-    var gaps = box.querySelectorAll(".mtgap");
     var idxByName = {};
-    for (var j = 0; j < rows.length; j++) {
-      var nm = rows[j].querySelector(".mtname");
-      if (nm) idxByName[nm.textContent.trim()] = j;
+    for (var r = 0; r < rows.length; r++) {
+      var nm = rows[r].querySelector(".mtname");
+      if (nm) idxByName[nm.textContent.trim()] = r;
     }
 
     var lineNo = metroLineNo(metroLine);
     var cache = metroStationNoCache[lineNo];
-    var segs = metroSegCache[lineNo] || [];
-    var now = Date.now();
-    var alive = {};
-
-    function segDistance(a, b) {
-      for (var k = 0; k < segs.length; k++) {
-        if ((segs[k].from === a && segs[k].to === b) ||
-            (segs[k].from === b && segs[k].to === a)) return segs[k].distance;
-      }
-      return 1200;
-    }
 
     metroTrains.forEach(function (t) {
       var at = idxByName[t.stationName];
       if (at === undefined) return;
+      var row = rows[at];
+
+      /* 方向：下一站在列表里更靠下（站号更大）= 往下开 = 左轨 */
       var nx = idxByName[t.nextStationName];
-      if (nx === undefined) nx = Math.min(at + 1, rows.length - 1);
-      if (nx === at) return;                    /* 终点站，没有下一站 */
-
-      var key = t.trainNo || (at + "|" + nx);
-      alive[key] = 1;
-
-      var up = nx > at;
-      var lo = Math.min(at, nx);
-      var gapEl = gaps[lo];
-      if (!gapEl) return;
-      var rail = gapEl.querySelector(up ? ".mtrail.left" : ".mtrail.right");
+      var goingDown = nx === undefined ? true : nx > at;
+      var rail = row.querySelector(goingDown ? ".mtrail.left" : ".mtrail.right");
       if (!rail) return;
 
-      var prev = metroTrainAnim[key];
-      /* 站号变了（或第一次见这辆车）→ 从新站重新起步 */
-      if (!prev || prev.from !== at || prev.to !== nx) {
-        if (prev && prev.el && prev.el.parentNode) prev.el.parentNode.removeChild(prev.el);
-        var el = document.createElement("span");
-        el.className = "mttrain";
-        el.textContent = "🚇";
-        el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
-        el.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          showMetroTrainSheet(t);
-        };
-        rail.appendChild(el);
-        metroTrainAnim[key] = {
-          el: el, from: at, to: nx, since: now,
-          up: up, data: t
-        };
-      } else {
-        prev.data = t;                           /* 数据更新，位置继续走 */
-      }
-    });
-
-    /* 清掉已经不在的车的 DOM 和状态 */
-    Object.keys(metroTrainAnim).forEach(function (k) {
-      if (alive[k]) return;
-      var a = metroTrainAnim[k];
-      if (a && a.el && a.el.parentNode) a.el.parentNode.removeChild(a.el);
-      delete metroTrainAnim[k];
-    });
-
-    tickMetroTrainAnim();
-    if (!metroTrainTick) {
-      metroTrainTick = setInterval(tickMetroTrainAnim, 500);
-    }
-  }
-
-  /** 每 0.5 秒推进一次车标位置（CSS transition 负责平滑）。 */
-  function tickMetroTrainAnim() {
-    var now = Date.now();
-    Object.keys(metroTrainAnim).forEach(function (k) {
-      var a = metroTrainAnim[k];
-      if (!a || !a.el || !a.el.parentNode) { delete metroTrainAnim[k]; return; }
-      /* 进度只用来「刚出站那一小段」：
-         接口说的是「车在这站」，所以车标必须贴着这个站的圆点。
-         出发后 45 秒内从圆点挪到区间的 40% 处，然后停住，
-         等下次刷新真的换了站号才跳到下一段。 */
-      var p = (now - a.since) / 45000;
-      if (!isFinite(p) || p < 0) p = 0;
-      if (p > 0.40) p = 0.40;
-      var pct = a.up ? (4 + p * 62) : (96 - p * 62);
-      a.el.style.top = pct + "%";
+      rail.classList.add("has-car");
+      var dot = document.createElement("span");
+      dot.className = "mttrain";
+      dot.textContent = "🚇";
+      dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
+      dot.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        showMetroTrainSheet(t);
+      };
+      rail.appendChild(dot);
     });
   }
 
-  /** 清空车标与动画状态（切线路/离开页面时调用）。 */
+  /** 兼容旧调用：现在没有动画需要清，只清 DOM。 */
   function clearMetroTrainAnim(box) {
-    if (metroTrainTick) { clearInterval(metroTrainTick); metroTrainTick = null; }
-    Object.keys(metroTrainAnim).forEach(function (k) {
-      var a = metroTrainAnim[k];
-      if (a && a.el && a.el.parentNode) a.el.parentNode.removeChild(a.el);
-      delete metroTrainAnim[k];
-    });
     var root = box || document.querySelector("#mlist .mtrack");
-    if (root) {
-      var old = root.querySelectorAll(".mttrain");
-      for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
-      var oldCar = root.querySelectorAll(".mtrail.has-car");
-      for (var j = 0; j < oldCar.length; j++) oldCar[j].classList.remove("has-car");
-    }
+    if (!root) return;
+    var old = root.querySelectorAll(".mttrain");
+    for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    var oldCar = root.querySelectorAll(".mtrail.has-car");
+    for (var j = 0; j < oldCar.length; j++) oldCar[j].classList.remove("has-car");
   }
 
   /** 造一个车标挂到指定轨道元素上（固定压在圆点高度）。 */
@@ -10282,8 +10213,7 @@
 
   function stopMetroTrainTimer() {
     if (metroTrainTimer) { clearInterval(metroTrainTimer); metroTrainTimer = null; }
-    /* 离开地铁页时把车标动画也停掉，别在后台空转 */
-    if (metroTrainTick) { clearInterval(metroTrainTick); metroTrainTick = null; }
+
   }
 
   async function loadMetroTrains() {
