@@ -3647,9 +3647,11 @@
   }
 
   function backHandler() {
-    /* 地铁底部抽屉开着时，返回键先关抽屉（再按才退地铁页） */
-    var msheetEl = $("msheet");
-    if (msheetEl && !/\bhidden\b/.test(msheetEl.className)) {
+    /* 地铁底部抽屉开着时，返回键先关抽屉（再按才退地铁页）。
+       用显式状态判断，不去读 DOM 的 className —— 测试桩里
+       getElementById 会给任意 id 造一个 className 为空的元素，
+       「没有 hidden 就是开着」这种写法在那里恒为真，会把返回键全部吃掉。 */
+    if (metroSheetOpen) {
       closeMetroSheet();
       return true;
     }
@@ -10702,6 +10704,7 @@
      点站点圆点 → 「到站信息」（当前车站 + 该方向最近三辆车）
      点列车图标 → 「列车详情」（列车类型 + 方向 + 前方到站 + 前后几站） */
 
+  var metroSheetOpen = false; /* 底部抽屉是否开着（不依赖 DOM，测试桩里 className 为空） */
   var msheetStation = null;   /* 抽屉当前对应的站，刷新用 */
   var msheetTimer = null;     /* 抽屉里到站信息的 15 秒自动刷新 */
   var msheetDir = null;       /* 只显示哪个方向：null=两个都显示，01/02=单方向 */
@@ -10710,6 +10713,7 @@
   function openMetroSheet(title, bodyHtml) {
     var sheet = $("msheet"), mask = $("msheetMask");
     if (!sheet || !mask) return;
+    metroSheetOpen = true;
     $("msheetTitle").textContent = title;
     $("msheetBody").innerHTML = bodyHtml;
     mask.classList.remove("hidden");
@@ -10717,6 +10721,7 @@
   }
 
   function closeMetroSheet() {
+    metroSheetOpen = false;
     var sheet = $("msheet"), mask = $("msheetMask");
     if (sheet) sheet.classList.add("hidden");
     if (mask) mask.classList.add("hidden");
