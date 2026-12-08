@@ -503,7 +503,9 @@
   .mtr-next .mtr-nl { font-size: 13px; color: var(--accent); }
   .mtr-next .mtr-ne { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .mtr-next .mtr-nn { font-size: 20px; font-weight: 600; color: var(--text); }
-  .mtr-strip { display: flex; align-items: flex-start; overflow-x: auto; padding-top: 6px; }
+  .mtr-strip { display: flex; align-items: flex-start; overflow-x: auto;
+    padding-top: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .mtr-strip::-webkit-scrollbar { display: none; }
   .mtr-st { flex: 0 0 62px; text-align: center; }
   .mtr-st .mtr-dot { width: 14px; height: 14px; border-radius: 50%;
     background: var(--card); border: 3px solid #4a90d9; margin: 0 auto 6px; }
@@ -9973,16 +9975,19 @@
       row.appendChild(right);
 
       /* 点圆点 → 到站信息抽屉；点整行也能开（更宽容） */
+      /* 点整行 = 两个方向都列 */
       row.onclick = function () { showMetroStationSheet(st); };
+      /* 点左圆点 = 只看到本站的上行车（往终点站） */
       var ldotEl = left.querySelector(".mtdot");
       if (ldotEl) ldotEl.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        showMetroStationSheet(st);
+        showMetroStationSheet(st, "01");
       };
+      /* 点右圆点 = 只看到本站的下行车（往起点站） */
       var rdotEl = right.querySelector(".mtdot");
       if (rdotEl) rdotEl.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        showMetroStationSheet(st);
+        showMetroStationSheet(st, "02");
       };
       box.appendChild(row);
 
@@ -10102,36 +10107,11 @@
     return id;   /* S3 / T2 这类直接透传 */
   }
 
-  /** 顶部一行：在途车数量 + 最近三辆到本线的位置。 */
+  /** 顶部的在途列车列表已取消（用户要求），接口数据只用于图上画车。
+      保留空实现，避免调用点报错。 */
   function renderMetroTrainBar() {
     var box = $("mtrain");
-    if (!box) return;
-    if (!metroTrains.length) {
-      box.classList.add("hidden");
-      box.innerHTML = "";
-      return;
-    }
-    box.innerHTML = "";
-    var head = document.createElement("div");
-    head.className = "mtrain-h";
-    head.textContent = "在途列车 " + metroTrains.length + " 列";
-    box.appendChild(head);
-    metroTrains.slice(0, 4).forEach(function (t) {
-      var row = document.createElement("div");
-      row.className = "mtrain-row";
-      var name = document.createElement("span");
-      name.className = "mtrain-no";
-      name.textContent = t.themeName && t.themeName !== "普通列车" ? t.themeName : t.trainNo;
-      row.appendChild(name);
-      var pos = document.createElement("span");
-      pos.className = "mtrain-pos";
-      pos.textContent = t.nextStationName
-        ? t.stationName + " → " + t.nextStationName
-        : (t.stationName || "");
-      row.appendChild(pos);
-      box.appendChild(row);
-    });
-    box.classList.remove("hidden");
+    if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
   }
 
   function startMetroTrainTimer() {
@@ -10145,6 +10125,7 @@
      点列车图标 → 「列车详情」（列车类型 + 方向 + 前方到站 + 前后几站） */
 
   var msheetStation = null;   /* 抽屉当前对应的站，刷新用 */
+  var msheetDir = null;       /* 只显示哪个方向：null=两个都显示，01/02=单方向 */
 
   function openMetroSheet(title, bodyHtml) {
     var sheet = $("msheet"), mask = $("msheetMask");
@@ -10165,25 +10146,44 @@
 
 
   /** 点站点圆点：到站信息。 */
-  async function showMetroStationSheet(st) {
+  /**
+   * 点站点圆点 → 到站信息。
+   *
+   * @param {string} dir "01"=左轨（往终点站）、"02"=右轨（往起点站）、
+   *                     不传=两个方向都列。
+   */
+  async function showMetroStationSheet(st, dir) {
     msheetStation = st;
+    msheetDir = dir || null;
+    var dirText = "";
+    if (dir === "01" && metroLine) dirText = " · 往 " + (metroLine.to || "");
+    if (dir === "02" && metroLine) dirText = " · 往 " + (metroLine.from || "");
     openMetroSheet("到站信息",
-      '<div class="mcur"><div><div class="mcur-l">当前车站</div>' +
+      '<div class="mcur"><div><div class="mcur-l">当前车站' + escHtml(dirText) + '</div>' +
       '<div class="mcur-n">' + escHtml(st.name) + '</div></div>' +
-      '<div class="mcur-r" onclick="cdMetroRefreshSheet()">⟳ 刷新数据</div></div>' +
+      '<div class="mcur-r" id="marrRefresh">⟳ 刷新数据</div></div>' +
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>');
-    await fillMetroArrivals(st);
+    bindMetroRefreshBtn();
+    await fillMetroArrivals(st, dir);
   }
 
-  /** 抽屉里的「刷新数据」。 */
-  async function cdMetroRefreshSheet() {
-    if (msheetStation) await fillMetroArrivals(msheetStation);
+  /** 刷新按钮用 JS 绑定：脚本在 IIFE 里，内联 onclick 拿不到局部函数。 */
+  function bindMetroRefreshBtn() {
+    var btn = $("marrRefresh");
+    if (!btn) return;
+    btn.onclick = function () {
+      if (!msheetStation) return;
+      btn.style.opacity = ".5";
+      fillMetroArrivals(msheetStation, msheetDir).then(function () {
+        btn.style.opacity = "";
+      }, function () { btn.style.opacity = ""; });
+    };
   }
 
-  async function fillMetroArrivals(st) {
+  async function fillMetroArrivals(st, onlyDir) {
     var wrap = $("marrWrap");
     if (!wrap) return;
-    var html = await metroArrivalBlocks(st);
+    var html = await metroArrivalBlocks(st, onlyDir);
     if (!html) {
       wrap.innerHTML = '<div class="marr-col"><div class="marr-n">暂无到站数据</div></div>';
       return;
@@ -10191,8 +10191,13 @@
     wrap.innerHTML = html;
   }
 
-  /** 生成「往 X」+ 三辆车 的卡片。 */
-  async function metroArrivalBlocks(st) {
+  /**
+   * 生成「往 X」+ 三辆车 的卡片。
+   *
+   * @param {string} onlyDir 只查这一个方向（"01"/"02"）；不传则两个方向都查。
+   *        点左轨道圆点传 01，点右轨道圆点传 02。
+   */
+  async function metroArrivalBlocks(st, onlyDir) {
     if (!metroLine || !bridge) return "";
     var lineNo = metroLineNo(metroLine);
     var cache = metroStationNoCache[lineNo];
@@ -10206,10 +10211,11 @@
     var stationNo = stationNoAt(cache, idx);
     if (!stationNo) return "";
 
-    var dirs = [
+    var allDirs = [
       { code: "01", label: "往 " + (metroLine.to || "") },
       { code: "02", label: "往 " + (metroLine.from || "") }
     ];
+    var dirs = onlyDir ? allDirs.filter(function (d) { return d.code === onlyDir; }) : allDirs;
     var blocks = [];
     for (var i = 0; i < dirs.length; i++) {
       try {
@@ -10231,8 +10237,10 @@
           cells += '<div class="marr-col"><div class="marr-n">第' +
             ["一", "二", "三"][n] + '辆车</div><div class="marr-t">' + txt + '</div></div>';
         });
+        /* endStationName 偶尔是「五根松,科学城」这种拼接，只取第一个 */
+        var endName2 = String(g.endStationName || "").split(/[,，]/)[0].trim();
         blocks.push('<div class="marr-block"><div class="marr-dir">' +
-          (g.endStationName ? "往 " + g.endStationName : dirs[i].label) +
+          (endName2 ? "往 " + endName2 : dirs[i].label) +
           '</div><div class="marr-cols">' + cells + '</div></div>');
       } catch (e) { }
     }
@@ -10265,14 +10273,12 @@
       seg += '<div class="mtr-cell">' + (c === cars ? "♿" : "") + c + "</div>";
     }
 
-    /* 前方到站 + 前后各两站 */
+    /* 全线所有站，横向滚动；进抽屉后自动把当前站滚到中间 */
     var strip = "";
-    var from = Math.max(0, Math.min(idx,metroLine.stations.length - 1) - 2);
-    var to = Math.min(metroLine.stations.length - 1, from + 4);
-    for (var k = from; k <= to; k++) {
+    for (var k = 0; k < metroLine.stations.length; k++) {
       var st = metroLine.stations[k];
       var tr = (loadMetroData().transfers || {})[st.name];
-      strip += '<div class="mtr-st' + (k === idx ? " cur" : "") + '">' +
+      strip += '<div class="mtr-st' + (k === idx ? " cur" : "") + '" data-i="' + k + '">' +
         '<div class="mtr-dot"></div>' +
         '<div class="mtr-sn">' + escHtml(st.name) + '</div>' +
         (tr ? '<div class="mtr-tr">换乘 ' + tr.join("/") + '</div>' : '') + '</div>';
@@ -10291,6 +10297,15 @@
       '<div class="mtr-strip">' + strip + '</div>';
 
     openMetroSheet("🚇 " + (t.themeName && t.themeName !== "普通列车" ? t.themeName : "普通列车"), html);
+
+    /* 把当前站滚到条带中间 */
+    setTimeout(function () {
+      var stripEl = document.querySelector("#msheet .mtr-strip");
+      var curEl = document.querySelector("#msheet .mtr-st.cur");
+      if (!stripEl || !curEl) return;
+      var target = curEl.offsetLeft - stripEl.clientWidth / 2 + curEl.clientWidth / 2;
+      stripEl.scrollLeft = Math.max(0, target);
+    }, 60);
   }
 
   /**
@@ -10443,9 +10458,10 @@
       '<div class="mcur"><div><div class="mcur-l">当前车站</div>' +
       '<div class="mcur-n">' + escHtml(st.name) + '</div>' +
       (transfer ? '<div class="mcur-l" style="margin-top:4px">换乘 ' + transfer.join("/") + '</div>' : '') +
-      '</div><div class="mcur-r" onclick="cdMetroRefreshSheet()">⟳ 刷新数据</div></div>' +
+      '</div><div class="mcur-r" id="marrRefresh">⟳ 刷新数据</div></div>' +
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
       '<div id="mnearWrap"></div>');
+    bindMetroRefreshBtn();
 
     /* 地铁到站 */
     fillMetroArrivals(st);
