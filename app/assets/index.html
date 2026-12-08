@@ -9812,7 +9812,6 @@
     /* 换线路：清掉上一条线的车 */
     metroTrains = [];
     renderMetroTrainBar();
-    $("mstation").innerHTML = "";
     /* 先拿站号（画站编号和双轨布局），再拉实时车 */
     loadMetroStationNos(metroLineNo(line)).then(function () {
       if (metroLine !== line) return;   /* 已切走，丢弃 */
@@ -10163,7 +10162,7 @@
     msheetStation = null;
   }
 
-  window.cdMetroCloseSheet = closeMetroSheet;
+
 
   /** 点站点圆点：到站信息。 */
   async function showMetroStationSheet(st) {
@@ -10177,9 +10176,9 @@
   }
 
   /** 抽屉里的「刷新数据」。 */
-  window.cdMetroRefreshSheet = async function () {
+  async function cdMetroRefreshSheet() {
     if (msheetStation) await fillMetroArrivals(msheetStation);
-  };
+  }
 
   async function fillMetroArrivals(st) {
     var wrap = $("marrWrap");
@@ -10428,50 +10427,53 @@
     };
   }
 
+  /**
+   * 点站点的统一入口（旧接口，现在走底部抽屉）。
+   *
+   * 抽屉里两部分：
+   *   ① 地铁实时到站（官方 /op/trains/direction-nearby-station）
+   *   ② 附近公交（原有的附近 500 米查询）
+   */
   async function showMetroStation(st) {
     state.metroStationShown = st;
-    var panel = $("mstation");
-    panel.innerHTML = '<div class="bus"><div class="head"><span class="line-name">' + st.name +
-      '</span><span class="toward">查询附近公交…</span></div></div>';
-    var alive = true;
-    var transfer = loadMetroData().transfers[st.name];
-    var head = '<div class="head"><span class="line-name">' + st.name + '</span><span class="toward">' +
-      (transfer ? "换乘 " + transfer.join("/") : "地铁站") + '</span></div>';
+    msheetStation = st;
 
+    var transfer = (loadMetroData().transfers || {})[st.name];
+    openMetroSheet("到站信息",
+      '<div class="mcur"><div><div class="mcur-l">当前车站</div>' +
+      '<div class="mcur-n">' + escHtml(st.name) + '</div>' +
+      (transfer ? '<div class="mcur-l" style="margin-top:4px">换乘 ' + transfer.join("/") + '</div>' : '') +
+      '</div><div class="mcur-r" onclick="cdMetroRefreshSheet()">⟳ 刷新数据</div></div>' +
+      '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
+      '<div id="mnearWrap"></div>');
+
+    /* 地铁到站 */
+    fillMetroArrivals(st);
+
+    /* 附近公交（失败就不显示，不影响到站信息） */
     try {
       var data = await rpc("nearby", { lat: st.lat, lng: st.lng, limit: 3 });
-      var groups = buildGroups(data.stops);
-      var html = '<div class="bus">' + head;
-      if (!groups.length) {
-        html += '<div class="meta" style="margin-top:6px">附近 500 米没有查到公交站</div>';
-      }
-      groups.slice(0, 2).forEach(function (group) {
-        html += '<div class="meta" style="margin-top:8px">' + group.name + "（" + group.distance + " 米）</div>";
-        (group.arrivals || []).slice(0, 2).forEach(function (a) {
-          var text = outsideService(a.firstTime, a.lastTime, a) ? endedText(a.firstTime, a.lastTime)
+      var groups = buildGroups(data.stops || []);
+      if (!groups.length) return;
+      var wrap = $("mnearWrap");
+      if (!wrap || msheetStation !== st) return;
+      var html = '<div class="marr-block"><div class="marr-dir">附近公交</div>';
+      groups.slice(0, 2).forEach(function (g) {
+        html += '<div class="marr-col" style="text-align:left;padding:8px 16px">' +
+          '<div class="marr-n">' + escHtml(g.name) + "（" + g.distance + " 米）</div>";
+        (g.arrivals || []).slice(0, 2).forEach(function (a) {
+          var text = outsideService(a.firstTime, a.lastTime, a)
+            ? endedText(a.firstTime, a.lastTime)
             : (a.etaSeconds !== null ? describe(a)
               : (a.preStartTime ? "待发车 " + a.preStartTime : "暂无实时车辆"));
-          html += '<div class="meta">' + a.lineName + "路　" + text + "</div>";
+          html += '<div class="marr-t" style="font-size:13px;font-weight:400">' +
+            escHtml(a.lineName) + "路　" + text + "</div>";
         });
+        html += "</div>";
       });
-      /* 地铁实时到站：官方 /op/trains/direction-nearby-station */
-      var arrHtml = await metroArrivalHtml(st);
-      if (arrHtml) html += arrHtml;
-      html += '<div class="mabtns">' + metroNavBtnHtml(st) + metroAlightBtnHtml() + '</div>';
-      html += metroExitsHtml(st) + '</div>';
-      if (!alive) return;
-      panel.innerHTML = html;
-      bindMetroNavBtn(st);
-      bindMetroAlightBtn();
-    } catch (e) {
-      if (!alive) return;
-      panel.innerHTML = '<div class="bus">' + head +
-        '<div class="meta" style="margin-top:6px">附近公交查询失败：' + e.message + '</div>' +
-        '<div class="mabtns">' + metroNavBtnHtml(st) + metroAlightBtnHtml() + '</div>' +
-        metroExitsHtml(st) + '</div>';
-      bindMetroNavBtn(st);
-      bindMetroAlightBtn();
-    }
+      html += "</div>";
+      wrap.innerHTML = html;
+    } catch (e) { }
   }
 
   /* ------------------------------------------------------------ 去哪儿（路线规划） */
