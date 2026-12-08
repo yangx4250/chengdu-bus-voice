@@ -398,6 +398,57 @@
   #mlimit .mlimit-row { padding: 2px 0; }
   #mlimit .mlimit-st { font-weight: 600; }
 
+  /* ------------------------------------------- 双轨视图（仿官方「列车位置」）
+
+     左轨 = 往终点站（上行），右轨 = 往起点站（下行），
+     中间夹站名 + 站编号 + 换乘徽标，站间标距离。 */
+  .mtrack { padding: 4px 0 8px; }
+  .mtrow2 { display: flex; align-items: stretch; min-height: 56px;
+    cursor: pointer; }
+  .mtrow2:active { background: var(--card2); }
+  /* 两侧竖轨 */
+  .mtrail { position: relative; width: 74px; flex: 0 0 74px;
+    display: flex; align-items: center; justify-content: center; }
+  .mtrail::before { content: ""; position: absolute; top: 0; bottom: 0;
+    width: 5px; background: var(--rail, #1b2a7a); border-radius: 3px; }
+  .mtrail.left::before { right: 14px; }
+  .mtrail.right::before { left: 14px; }
+  /* 站点圆点 */
+  .mtdot { position: relative; z-index: 2; width: 13px; height: 13px;
+    border-radius: 50%; background: #fff; border: 3px solid var(--rail, #1b2a7a);
+    box-sizing: border-box; }
+  .mtrail.left .mtdot { margin-right: 22px; }
+  .mtrail.right .mtdot { margin-left: 22px; }
+  /* 中间站名区 */
+  .mtmid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 6px 4px; gap: 4px; }
+  .mtname { font-size: 15px; color: var(--text); text-align: center; }
+  .mtbadges { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+  .mtno { font-size: 11px; padding: 1px 5px; border-radius: 8px;
+    border: 1px solid var(--rail, #1b2a7a); color: var(--rail, #1b2a7a); }
+  .mttr { font-size: 11px; padding: 1px 5px; border-radius: 8px;
+    border: 1px solid var(--muted); color: var(--muted); }
+  /* 站间距离行 */
+  .mtgap { display: flex; align-items: center; justify-content: center;
+    min-height: 34px; }
+  .mtgap-t { font-size: 12px; color: var(--muted); }
+  /* 在途车图标 */
+  .mttrain { position: absolute; z-index: 3; font-size: 15px; }
+  .mtrail.left .mttrain { right: 26px; }
+  .mtrail.right .mttrain { left: 26px; }
+  /* 站点面板里的到站信息 */
+  .marr { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .marr .marr-h { font-weight: 600; margin-bottom: 4px; }
+  .marr .marr-dir { color: var(--accent-soft); font-size: 13px; margin: 6px 0 2px; }
+  .marr .marr-row { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+  .marr .marr-n { color: var(--muted); }
+  .marr .marr-t { font-weight: 600; }
+
+  /* 页脚 */
+  .mtfoot { display: flex; justify-content: space-between; padding: 10px 4px 2px;
+    font-size: 12px; color: var(--muted); }
+  .mtfoot-l { color: var(--accent-soft); }
+
   /* 实时在途列车条 */
   #mtrain { margin: 4px 0 2px; padding: 7px 10px; border-radius: 10px;
     background: rgba(46,164,110,.10); border: 1px solid rgba(46,164,110,.30);
@@ -1396,7 +1447,7 @@
   </div>
 
   <div id="metroEntry" class="selbar">
-    <span class="seltext">🚇 地铁 / 有轨电车 · 站点查询（静态）</span>
+    <span class="seltext">🚇 地铁 · 实时列车位置 / 到站信息</span>
     <button id="openMetro">查看</button>
   </div>
   </div><!-- /#homeTop -->
@@ -1622,8 +1673,8 @@
     <div class="detail-head">
       <button id="mback">← 返回</button>
       <div class="titles">
-        <div id="mtitle">地铁 / 有轨电车</div>
-        <div id="msub">静态站点数据 · OpenStreetMap</div>
+        <div id="mtitle">列车位置</div>
+        <div id="msub">实时列车 · 到站信息</div>
       </div>
     </div>
     <div id="mlines" class="chips"></div>
@@ -9685,13 +9736,23 @@
     state.metroStationShown = null;
     updateMetroAlightBar();
     renderMetroLines();
-    /* 换线路：清掉上一条线的车，重新拉 */
+    /* 换线路：清掉上一条线的车 */
     metroTrains = [];
     renderMetroTrainBar();
-    loadMetroTrains();
+    $("mstation").innerHTML = "";
+    /* 先拿站号（画站编号和双轨布局），再拉实时车 */
+    loadMetroStationNos(metroLineNo(line)).then(function () {
+      if (metroLine !== line) return;   /* 已切走，丢弃 */
+      renderMetroStationList(line);
+      loadMetroTrains();
+    });
+    renderMetroStationList(line);       /* 先出骨架，不等网络 */
+  }
+
+  /** 渲染站名条本体（双轨视图 + 首末班 + 提示）。 */
+  function renderMetroStationList(line) {
     var list = $("mlist");
     list.innerHTML = "";
-    $("mstation").innerHTML = "";
 
     var title = document.createElement("div");
     title.className = "stop-title";
@@ -9720,31 +9781,190 @@
       list.appendChild(box);
     }
 
-    /* 一句提示：提醒按钮在站点面板里，不点开站点看不到 */
-    var tip = document.createElement("div");
-    tip.className = "mtip";
-    tip.textContent = "点任意站点可设「到站提醒」，靠手机定位，到站前会响";
-    list.appendChild(tip);
+    /* 双轨视图 */
+    list.appendChild(buildMetroTrack(line));
+    applyMetroTrainsToTrack();
+  }
 
-    var transfers = loadMetroData().transfers;
+  /* -------------------------------------------------- 双轨视图
+
+     官方「列车位置」页的布局：两条竖轨夹着站名。
+     · 左轨 = 往终点站方向（上行），箭头朝上
+     · 右轨 = 往起点站方向（下行），箭头朝下
+     · 中间：站名、站编号（01|02）、换乘线路徽标
+     · 站点之间标站间距离（米）
+
+     站编号不是我们数据里的，得从 /op/station-distance 的站号链推出来：
+     那条接口给的是 [{startStation:"0120", endStation:"0121", distance:1514}, ...]，
+     把首尾接起来就是整条线的站号顺序，按顺序对到 line.stations 上即可。 */
+
+  var metroStationNoCache = {};   /* lineNo -> {stationName: stationNo} */
+  var metroSegCache = {};          /* lineNo -> [{from,to,distance}] */
+
+  async function loadMetroStationNos(lineNo) {
+    if (metroStationNoCache[lineNo]) return metroStationNoCache[lineNo];
+    try {
+      var data = await rpc("metroDistances", { lineNo: lineNo });
+      var segs = (data && data.segments) || [];
+      var chain = [];
+      segs.forEach(function (s) {
+        if (!chain.length) chain.push(s.from);
+        chain.push(s.to);
+      });
+      var map = {};
+      chain.forEach(function (no, i) { map[i] = no; });   /* 下标 → 站号 */
+      metroSegCache[lineNo] = segs;
+      metroStationNoCache[lineNo] = { byIndex: map, chain: chain, byName: null };
+      return metroStationNoCache[lineNo];
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** 站号按「站名」对到 stations 上（两边顺序一致，直接按下标最稳）。 */
+  function stationNoAt(cache, index) {
+    if (!cache || !cache.byIndex) return "";
+    return cache.byIndex[index] || "";
+  }
+
+  /** 站号格式化：0121 → 01|21，0154 → 01|54。 */
+  function fmtStationNo(no) {
+    var s = String(no || "");
+    if (s.length !== 4) return s;
+    return s.slice(0, 2) + "|" + s.slice(2);
+  }
+
+  function buildMetroTrack(line) {
+    var box = document.createElement("div");
+    box.className = "mtrack";
+    var lineNo = metroLineNo(line);
+    var cache = metroStationNoCache[lineNo];
+    var segs = metroSegCache[lineNo] || [];
+    var transfers = loadMetroData().transfers || {};
+
+    /* 站间距离：按「起始站号→终点站号」查，再按相邻站顺序取 */
+    function distBetween(i) {
+      if (!segs.length || i >= line.stations.length - 1) return 0;
+      var a = stationNoAt(cache, i), b = stationNoAt(cache, i + 1);
+      for (var k = 0; k < segs.length; k++) {
+        if (segs[k].from === a && segs[k].to === b) return segs[k].distance;
+        if (segs[k].from === b && segs[k].to === a) return segs[k].distance;
+      }
+      return 0;
+    }
+
     line.stations.forEach(function (st, i) {
+      /* 一行：左轨 | 站名区 | 右轨 */
       var row = document.createElement("div");
-      row.className = "srow";
-      var idx = document.createElement("span");
-      idx.className = "idx";
-      idx.textContent = String(i + 1);
-      var name = document.createElement("span");
-      name.className = "sname";
-      name.textContent = st.name;
-      var side = document.createElement("span");
-      side.className = "swhen";
-      var transfer = transfers[st.name];
-      side.textContent = transfer ? "换乘 " + transfer.join("/") : "";
-      row.appendChild(idx);
-      row.appendChild(name);
-      row.appendChild(side);
+      row.className = "mtrow2";
+      row.dataset.idx = String(i);
+
+      var left = document.createElement("div");
+      left.className = "mtrail left";
+      var ldot = document.createElement("span");
+      ldot.className = "mtdot";
+      left.appendChild(ldot);
+      row.appendChild(left);
+
+      var mid = document.createElement("div");
+      mid.className = "mtmid";
+      var nm = document.createElement("div");
+      nm.className = "mtname";
+      nm.textContent = st.name;
+      mid.appendChild(nm);
+
+      var badges = document.createElement("div");
+      badges.className = "mtbadges";
+      var no = stationNoAt(cache, i);
+      if (no) {
+        var b1 = document.createElement("span");
+        b1.className = "mtno";
+        b1.textContent = fmtStationNo(no);
+        badges.appendChild(b1);
+      }
+      var tr = transfers[st.name];
+      if (tr) {
+        tr.forEach(function (ln) {
+          var b = document.createElement("span");
+          b.className = "mttr";
+          b.textContent = (String(ln).length === 1 ? "0" + ln : ln) + "|";
+          badges.appendChild(b);
+        });
+      }
+      mid.appendChild(badges);
+      row.appendChild(mid);
+
+      var right = document.createElement("div");
+      right.className = "mtrail right";
+      var rdot = document.createElement("span");
+      rdot.className = "mtdot";
+      right.appendChild(rdot);
+      row.appendChild(right);
+
       row.onclick = function () { showMetroStation(st); };
-      list.appendChild(row);
+      box.appendChild(row);
+
+      /* 站间距离（除最后一站） */
+      if (i < line.stations.length - 1) {
+        var d = distBetween(i);
+        if (d > 0) {
+          var gap = document.createElement("div");
+          gap.className = "mtgap";
+          var gtxt = document.createElement("span");
+          gtxt.className = "mtgap-t";
+          gtxt.textContent = d + " 米";
+          gap.appendChild(gtxt);
+          box.appendChild(gap);
+        }
+      }
+    });
+
+    /* 底部说明（官方页脚同款） */
+    var foot = document.createElement("div");
+    foot.className = "mtfoot";
+    foot.innerHTML = '<span class="mtfoot-l">点击站点可查看详情</span>' +
+      '<span class="mtfoot-r">本页面信息仅供参考</span>';
+    box.appendChild(foot);
+    return box;
+  }
+
+  /** 把在途车标到双轨视图上（每侧一列）。 */
+  function applyMetroTrainsToTrack() {
+    var box = document.querySelector("#mlist .mtrack");
+    if (!box) return;
+    /* 清掉上一轮 */
+    var old = box.querySelectorAll(".mttrain");
+    for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+
+    if (!metroTrains.length || !metroLine) return;
+
+    /* 站名 → 行下标 */
+    var rows = box.querySelectorAll(".mtrow2");
+    var idxByName = {};
+    for (var j = 0; j < rows.length; j++) {
+      var nm = rows[j].querySelector(".mtname");
+      if (nm) idxByName[nm.textContent.trim()] = j;
+    }
+
+    /* direction 01/02 哪边是左哪边是右：官方 1 号线 01 是往科学城（上行）。
+       我们没有方向元数据，按「站号递增 = 上行 = 左轨」判断最稳。 */
+    var lineNo = metroLineNo(metroLine);
+    var cache = metroStationNoCache[lineNo];
+    metroTrains.forEach(function (t) {
+      var at = idxByName[t.stationName];
+      if (at === undefined) return;
+      var row = rows[at];
+      var atNo = parseInt(stationNoAt(cache, at), 10);
+      var nextIdx = idxByName[t.nextStationName];
+      var nextNo = nextIdx === undefined ? NaN : parseInt(stationNoAt(cache, nextIdx), 10);
+      var goingUp = !isNaN(atNo) && !isNaN(nextNo) ? nextNo > atNo : true;
+      var rail = row.querySelector(goingUp ? ".mtrail.left" : ".mtrail.right");
+      if (!rail) return;
+      var dot = document.createElement("span");
+      dot.className = "mttrain";
+      dot.textContent = "🚇";
+      dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
+      rail.appendChild(dot);
     });
   }
 
@@ -9864,6 +10084,59 @@
     metroTrainTimer = setInterval(loadMetroTrains, 30000);
   }
 
+  /**
+   * 站点面板里的地铁实时到站。
+   *
+   * 官方 /op/trains/direction-nearby-station 给「某站某方向最近三辆车」：
+   *   duration  到本方向终点站还有多少秒
+   *   status=1  车已经进站
+   */
+  async function metroArrivalHtml(st) {
+    if (!metroLine || !bridge) return "";
+    var lineNo = metroLineNo(metroLine);
+    var cache = metroStationNoCache[lineNo];
+    if (!cache || !cache.chain) return "";
+
+    var idx = -1;
+    for (var q = 0; q < metroLine.stations.length; q++) {
+      if (metroLine.stations[q].name === st.name) { idx = q; break; }
+    }
+    if (idx < 0) return "";
+    var stationNo = stationNoAt(cache, idx);
+    if (!stationNo) return "";
+
+    var dirs = [
+      { code: "01", label: "往 " + (metroLine.to || "") },
+      { code: "02", label: "往 " + (metroLine.from || "") }
+    ];
+    var blocks = [];
+    for (var i = 0; i < dirs.length; i++) {
+      try {
+        var data = await rpc("metroNearby", {
+          lineNo: lineNo, direction: dirs[i].code, stationNo: stationNo
+        });
+        var groups = (data && data.groups) || [];
+        var g = null;
+        for (var k = 0; k < groups.length; k++) {
+          if (groups[k].direction === dirs[i].code) { g = groups[k]; break; }
+        }
+        if (!g || !g.cars || !g.cars.length) continue;
+        var rows = g.cars.slice(0, 3).map(function (c, n) {
+          var txt;
+          if (c.arrived) txt = "列车进站";
+          else if (c.duration >= 0) txt = Math.max(1, Math.round(c.duration / 60)) + "min";
+          else txt = "—";
+          return '<div class="marr-row"><span class="marr-n">第' +
+            ["一", "二", "三"][n] + '辆车</span><span class="marr-t">' + txt + "</span></div>";
+        }).join("");
+        blocks.push('<div class="marr-dir">' +
+          (g.endStationName ? "往 " + g.endStationName : dirs[i].label) + "</div>" + rows);
+      } catch (e) { }
+    }
+    if (!blocks.length) return "";
+    return '<div class="marr"><div class="marr-h">到站信息</div>' + blocks.join("") + "</div>";
+  }
+
   /* 转义：站口说明是外部数据，不拼进 HTML 就别 unescape */
   function escHtml(v) {
     return String(v == null ? "" : v)
@@ -9971,7 +10244,9 @@
           html += '<div class="meta">' + a.lineName + "路　" + text + "</div>";
         });
       });
-      html += '<div class="meta" style="margin-top:8px;opacity:.6">地铁实时到站请用「成都地铁」App</div>';
+      /* 地铁实时到站：官方 /op/trains/direction-nearby-station */
+      var arrHtml = await metroArrivalHtml(st);
+      if (arrHtml) html += arrHtml;
       html += '<div class="mabtns">' + metroNavBtnHtml(st) + metroAlightBtnHtml() + '</div>';
       html += metroExitsHtml(st) + '</div>';
       if (!alive) return;
