@@ -10076,20 +10076,21 @@
 
       /* 点圆点 → 到站信息抽屉；点整行也能开（更宽容） */
       /* 点站名区（中间那块）= 两个方向都列；两侧轨道区域不响应 */
-      mid.onclick = function () { showMetroStationSheet(st); };
+      /* 点站名整行 → 导航；点圆点 → 下车提醒 */
+      mid.onclick = function () { showMetroStationSheet(st, null, "nav"); };
       /* 点左圆点 = 只看到本站的上行车（往终点站） */
       var ldotEl = left.querySelector(".mtdot");
       if (ldotEl) ldotEl.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         markMetroDotPicked(left);       /* 这一侧变实心 */
-        showMetroStationSheet(st, "01");
+        showMetroStationSheet(st, "01", "alight");
       };
       /* 点右圆点 = 只看到本站的下行车（往起点站） */
       var rdotEl = right.querySelector(".mtdot");
       if (rdotEl) rdotEl.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         markMetroDotPicked(right);
-        showMetroStationSheet(st, "02");
+        showMetroStationSheet(st, "02", "alight");
       };
       box.appendChild(row);
 
@@ -10503,6 +10504,7 @@
   var msheetStation = null;   /* 抽屉当前对应的站，刷新用 */
   var msheetTimer = null;     /* 抽屉里到站信息的 15 秒自动刷新 */
   var msheetDir = null;       /* 只显示哪个方向：null=两个都显示，01/02=单方向 */
+  var msheetMode = "alight";  /* 卡片底部按钮：alight=下车提醒（点圆点），nav=导航（点站名） */
 
   function openMetroSheet(title, bodyHtml) {
     var sheet = $("msheet"), mask = $("msheetMask");
@@ -10556,9 +10558,10 @@
    * @param {string} dir "01"=左轨（往终点站）、"02"=右轨（往起点站）、
    *                     不传=两个方向都列。
    */
-  async function showMetroStationSheet(st, dir) {
+  async function showMetroStationSheet(st, dir, mode) {
     msheetStation = st;
     msheetDir = dir || null;
+    msheetMode = mode || "alight";
     var dirText = "";
     if (dir === "01" && metroLine) dirText = " · 往 " + (metroLine.to || "");
     if (dir === "02" && metroLine) dirText = " · 往 " + (metroLine.from || "");
@@ -10855,12 +10858,25 @@
   }
 
   /* 地铁站面板里的「到站提醒」按钮：开了再点就是取消 */
-  /** 把下车提醒按钮渲染进抽屉卡片，并绑好点击。 */
+  /**
+   * 渲染抽屉卡片底部的按钮。
+   *
+   * 两个入口共用同一块位置：
+   *   · 点圆点进来（msheetMode=alight）→ 下车提醒；
+   *   · 点站名整行进来（msheetMode=nav）→ 导航。
+   */
   function renderMetroAlightBtn() {
     var box = $("mdrawerBtns");
     if (!box) return;
-    box.innerHTML = metroAlightBtnHtml();
-    bindMetroAlightBtn();
+    var st = state.metroStationShown;
+    if (!st) { box.innerHTML = ""; return; }
+    if (msheetMode === "nav") {
+      box.innerHTML = metroNavBtnHtml(st);
+      bindMetroNavBtn(st);
+    } else {
+      box.innerHTML = metroAlightBtnHtml();
+      bindMetroAlightBtn();
+    }
   }
 
   function metroAlightBtnHtml() {
@@ -10907,18 +10923,24 @@
   async function showMetroStation(st) {
     state.metroStationShown = st;
     msheetStation = st;
+    msheetMode = "nav";        /* 走站名那个入口 → 导航 */
 
     var transfer = (loadMetroData().transfers || {})[st.name];
     openMetroSheet("到站信息",
-      '<div class="mcur"><div><div class="mcur-l">当前车站</div>' +
-      '<div class="mcur-n">' + escHtml(st.name) + '</div>' +
-      (transfer ? '<div class="mcur-l" style="margin-top:4px">换乘 ' + transfer.join("/") + '</div>' : '') +
-      '</div><div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div></div>' +
+      '<div class="mcur">' +
+        '<div class="mcur-top">' +
+          '<div><div class="mcur-l">当前车站</div>' +
+          '<div class="mcur-n">' + escHtml(st.name) + '</div>' +
+          (transfer ? '<div class="mcur-l" style="margin-top:4px">换乘 ' + transfer.join("/") + '</div>' : '') +
+          '</div>' +
+          '<div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div>' +
+        '</div>' +
+        '<div id="mdrawerBtns"></div>' +
+      '</div>' +
       '<div id="marrWrap"><div class="marr-col"><div class="marr-n">查询中…</div></div></div>' +
-      '<div id="mnearWrap"></div>' +
-      '<div class="mabtns" id="mdrawerBtns">' + metroAlightBtnHtml() + '</div>');
+      '<div id="mnearWrap"></div>');
     bindMetroRefreshBtn();
-    bindMetroAlightBtn();
+    renderMetroAlightBtn();     /* 按 msheetMode 渲染导航或提醒 */
     startMsheetTimer();
 
     /* 地铁到站 */
