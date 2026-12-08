@@ -8942,7 +8942,9 @@
     alightLine = {
       lineId: line.id,
       lineName: metroLabel(line),
-      toward: line.to || "",
+      /* 用户从哪一侧圆点进来就记哪个方向，抽屉刷新时按它过滤 */
+      direction: msheetDir || "",
+      toward: msheetDir === "02" ? (line.from || "") : (line.to || ""),
       kind: "metro",
       isTram: isTram
     };
@@ -10518,7 +10520,7 @@
     msheetTimer = setInterval(function () {
       if (!msheetStation) { stopMsheetTimer(); return; }
       if ($("msheet") && $("msheet").classList.contains("hidden")) return;
-      fillMetroArrivals(msheetStation, msheetDir);
+      fillMetroArrivals(msheetStation, effectiveSheetDir());
     }, 10000);
   }
 
@@ -10571,6 +10573,23 @@
     startMsheetTimer();
   }
 
+  /**
+   * 抽屉当前该显示哪个方向。
+   *
+   * 优先用「正在进行的下车提醒」记下的方向 —— 用户点了某一侧圆点开了提醒，
+   * 之后抽屉就该固定只显示那个方向，不能被刷新或重新打开重置成双向。
+   */
+  function effectiveSheetDir() {
+    if (!msheetStation || !metroLine) return msheetDir;
+    if (alightRunning && alightLine && alightLine.kind === "metro"
+        && String(alightLine.lineId) === String(metroLine.id)
+        && alightDest && String(alightDest.name) === String(msheetStation.name)
+        && alightLine.direction) {
+      return alightLine.direction;
+    }
+    return msheetDir;
+  }
+
   /** 刷新按钮用 JS 绑定：脚本在 IIFE 里，内联 onclick 拿不到局部函数。 */
   function bindMetroRefreshBtn() {
     var btn = $("marrRefresh");
@@ -10578,7 +10597,7 @@
     btn.onclick = function () {
       if (!msheetStation || btn.classList.contains("loading")) return;
       btn.classList.add("loading");
-      fillMetroArrivals(msheetStation, msheetDir).then(function () {
+      fillMetroArrivals(msheetStation, effectiveSheetDir()).then(function () {
         btn.classList.remove("loading");
       }, function () { btn.classList.remove("loading"); });
     };
