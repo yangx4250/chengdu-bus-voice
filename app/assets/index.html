@@ -9999,7 +9999,7 @@
       metroTrains = [];
     }
     renderMetroTrainBar();
-    renderMetroTrainMarks();
+    applyMetroTrainsToTrack();   /* 双轨视图：把车贴到轨道外侧 */
   }
 
   /** 线路 id → 官方 lineNo（1 → 01，S3 → S3）。 */
@@ -10041,43 +10041,6 @@
       box.appendChild(row);
     });
     box.classList.remove("hidden");
-  }
-
-  /** 在站点列表里给「有车」的站打个标记，车标在「当前站→下一站」之间。 */
-  function renderMetroTrainMarks() {
-    var list = $("mlist");
-    if (!list || !metroLine) return;
-    var rows = list.querySelectorAll(".srow");
-    if (!rows.length) return;
-
-    /* 站名 → 行下标 */
-    var index = {};
-    for (var i = 0; i < rows.length; i++) {
-      var nm = rows[i].querySelector(".sname");
-      if (nm) index[nm.textContent.trim()] = i;
-    }
-
-    /* 先清掉上一轮的标记 */
-    for (var k = 0; k < rows.length; k++) {
-      var old = rows[k].querySelector(".mtrain-dot");
-      if (old) old.parentNode.removeChild(old);
-      rows[k].classList.remove("has-train");
-    }
-
-    metroTrains.forEach(function (t) {
-      var at = index[t.stationName];
-      if (at === undefined) return;
-      var row = rows[at];
-      row.classList.add("has-train");
-      var dot = document.createElement("span");
-      dot.className = "mtrain-dot";
-      /* 还没到下一站 = 在区间里跑，用一个箭头表示 */
-      dot.textContent = t.nextStationName ? "▶" : "●";
-      dot.title = t.nextStationName
-        ? (t.stationName + " → " + t.nextStationName)
-        : (t.stationName || "");
-      row.appendChild(dot);
-    });
   }
 
   function startMetroTrainTimer() {
