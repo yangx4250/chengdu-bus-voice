@@ -1178,6 +1178,8 @@
   #dscroll > #lchips { touch-action: pan-x pan-y; }
   /* 下拉刷新在 #dscroll 内部触发时也允许（滚动到顶时） */
   .detail-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+  /* 地铁页顶栏只剩右侧的操作区 */
+  .detail-head .dh-row-right { justify-content: flex-end; }
   .detail-head .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .detail-head .dh-actions { display: flex; gap: 8px; align-items: center; }
   /* 刷新时间：放在刷新按钮**左边**（用户要求），副标题不再带时间 */
@@ -1900,8 +1902,8 @@
 <div id="metro" class="hidden">
   <div id="mtop">
     <div class="detail-head">
-      <div class="dh-row">
-        <button id="mback">← 返回</button>
+      <!-- 返回和标题都去掉了：底栏可以切回公交，这页不需要返回键 -->
+      <div class="dh-row dh-row-right">
         <div class="dh-actions">
           <span id="mupdate" class="dh-update"></span>
           <button id="mrefresh" class="iconbtn" title="刷新" aria-label="刷新">
@@ -1910,10 +1912,6 @@
             </svg>
           </button>
         </div>
-      </div>
-      <div class="titles">
-        <div id="mtitle">列车位置</div>
-        <div id="msub">实时列车 · 到站信息</div>
       </div>
     </div>
     <div id="mlines" class="chips"></div>
@@ -13157,7 +13155,7 @@
     }
   })();
   /* 地铁入口已挪到悬浮底栏（#tabMetro），这里不再有 #openMetro 按钮 */
-  $("mback").onclick = function () { showView("home"); };
+  /* 地铁页没有返回按钮了（底栏可切回公交），这里不再绑定 */
 
   $("hfav").onclick = function () {
     if (!state.detail || !state.station) {
