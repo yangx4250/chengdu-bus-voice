@@ -8013,10 +8013,21 @@
     results.forEach(function (d, i) {
       var off = probes[i].off;
       ((d && d.stops) || []).forEach(function (st) {
-        var key = String(st.stationId || st.name || "");
-        if (!key) return;
         var measured = Number(st.distanceMeters);
         if (!isFinite(measured)) measured = null;
+        /* 去重键：优先 stationId；没有就退到「名字 + 距离档」。
+           **不能只用名字** —— 同一个站名在不同位置是常态
+           （比如两个「龙溪村委会」相隔几百米），只按名字合并会把
+           两条不相干的线路塞进同一张卡片。 */
+        var sid = String(st.stationId || "").trim();
+        var key;
+        if (sid) {
+          key = sid;
+        } else {
+          var bucket = measured === null ? "?" : String(Math.round(measured / 50));
+          key = String(st.name || "") + "#" + bucket;
+        }
+        if (!key) return;
         /* 到用户的估算距离 */
         var est = measured === null ? off
                 : (off === 0 ? measured : Math.abs(off - measured));
