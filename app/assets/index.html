@@ -413,6 +413,20 @@
 
      半透明毛玻璃 + 高光描边 + 内阴影，浮在页面底部中间，两个 tab：公交 / 地铁。
      只在首页和地铁页显示；详情页、搜索结果这些二级页隐藏，避免挡内容。 */
+  /* 公交 ↔ 地铁 切换动画：横向滑入 + 淡入 */
+  @keyframes pageInRight {
+    from { opacity: 0; transform: translateX(14px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes pageInLeft {
+    from { opacity: 0; transform: translateX(-14px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .page-in-right { animation: pageInRight .28s cubic-bezier(.22, .61, .36, 1);
+    will-change: opacity, transform; }
+  .page-in-left  { animation: pageInLeft  .28s cubic-bezier(.22, .61, .36, 1);
+    will-change: opacity, transform; }
+
   #tabbar {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
     display: flex; gap: 4px; padding: 5px 6px; z-index: 60;
@@ -3677,6 +3691,7 @@
     if (view.name === "route" && name !== "route" && typeof resetRouteState === "function") {
       resetRouteState();
     }
+    var prevView = view.name;
     VIEWS.forEach(function (v) {
       var el = $(v);
       if (el) el.classList.toggle("hidden", v !== name);
@@ -3704,6 +3719,10 @@
     view.name = name;
     view.open = name !== "home";
     updateTabbar(name);
+    /* 公交 ↔ 地铁 之间加一段横向滑入过渡，方向跟着底栏气泡走 */
+    if (name === "metro" || prevView === "metro") {
+      playPageTransition(name, prevView);
+    }
     if (name !== "detail") view.pickedStation = null;
     if (!opts || !opts.push) {
       var top = viewStack[viewStack.length - 1];
@@ -9939,6 +9958,25 @@
         });
       }
     }
+  }
+
+  /**
+   * 公交 ↔ 地铁 切换时的过渡动画。
+   *
+   * 地铁在右、公交在左，所以：进地铁从右边滑进来，回公交从左边滑进来，
+   * 同时淡入，给一个「翻页」的方向感。其它视图切换不播，避免干扰。
+   */
+  function playPageTransition(name, prevView) {
+    var el = $(name);
+    if (!el) return;
+    var goRight = (name === "metro");     /* metro 在右边 */
+    el.classList.remove("page-in-left", "page-in-right");
+    /* 强制重排，否则同一个动画不会重播 */
+    void el.offsetWidth;
+    el.classList.add(goRight ? "page-in-right" : "page-in-left");
+    setTimeout(function () {
+      el.classList.remove("page-in-left", "page-in-right");
+    }, 320);
   }
 
   /* --------------------------------------------- 底栏选中气泡（跟手滑动）
