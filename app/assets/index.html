@@ -7955,7 +7955,7 @@
     var lat = state.fix ? state.fix.lat : DEFAULT_LAT;
     var lng = state.fix ? state.fix.lng : DEFAULT_LNG;
 
-    var data = await rpc("nearby", { lat: lat, lng: lng, limit: 8 });
+    var data = await fetchNearbyWide(lat, lng);
 
     /* 西昌的实时数据只在当地有效：人在外地（或定位没生效）时，
        服务器只回一个空表头。这句要说清楚，别让人以为 App 坏了。 */
@@ -7976,6 +7976,76 @@
     setStatus(new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 已刷新 · " +
       groups.length + " 个站点");
     if (announce && voiceOn()) speak(nearbyText(groups));
+  }
+
+  /* ------------------------------------------------ 附近站点扩到一公里
+
+     车来了的 stop!homePageInfo 没有半径参数，服务端只回一小圈（约 500 米）。
+     要覆盖到 1 公里，就围绕当前位置再取 4 个偏移点各查一次，合并去重。
+     偏移点的距离是「站点到那个点」的距离，不是到用户的 —— 按
+     |偏移距离 - 实测距离| 做一阶估计（站点在两点连线上时是精确值）。 */
+  var NEARBY_RADIUS_M = 1000;
+  var NEARBY_PROBE_OFFSET_M = 800;
+
+  async function fetchNearbyWide(lat, lng) {
+    var dLat = NEARBY_PROBE_OFFSET_M / 111000.0;
+    var cosLat = Math.max(0.30, Math.cos(lat * Math.PI / 180));
+    var dLng = NEARBY_PROBE_OFFSET_M / (111000.0 * cosLat);
+    var probes = [
+      { lat: lat,              lng: lng,             off: 0 },
+      { lat: lat + dLat,       lng: lng,             off: NEARBY_PROBE_OFFSET_M },
+      { lat: lat - dLat,       lng: lng,             off: NEARBY_PROBE_OFFSET_M },
+      { lat: lat,              lng: lng + dLng,      off: NEARBY_PROBE_OFFSET_M },
+      { lat: lat,              lng: lng - dLng,      off: NEARBY_PROBE_OFFSET_M }
+    ];
+
+    var results = await Promise.all(probes.map(function (p) {
+      return rpc("nearby", { lat: p.lat, lng: p.lng, limit: 12 })
+        .catch(function () { return null; });
+    }));
+
+    /* 中心点那次必须成功，否则整个附近列表都没了 */
+    var center = results[0];
+    if (!center) return { stops: [], fromCache: false };
+
+    var seen = {};
+    var merged = [];
+    results.forEach(function (d, i) {
+      var off = probes[i].off;
+      ((d && d.stops) || []).forEach(function (st) {
+        var key = String(st.stationId || st.name || "");
+        if (!key) return;
+        var measured = Number(st.distanceMeters);
+        if (!isFinite(measured)) measured = null;
+        /* 到用户的估算距离 */
+        var est = measured === null ? off
+                : (off === 0 ? measured : Math.abs(off - measured));
+        var hit = seen[key];
+        if (hit) {
+          if (est < hit.distanceMeters) hit.distanceMeters = est;
+          /* 合并线路名，避免同一个站在两个采样点里线路列表不同 */
+          if (st.lineNames && !hit.lineNames) hit.lineNames = st.lineNames;
+          return;
+        }
+        seen[key] = true;
+        var copy = {};
+        for (var k in st) if (Object.prototype.hasOwnProperty.call(st, k)) copy[k] = st[k];
+        copy.distanceMeters = est;
+        merged.push(copy);
+      });
+    });
+
+    var inside = merged.filter(function (st) {
+      return st.distanceMeters === null || st.distanceMeters <= NEARBY_RADIUS_M;
+    });
+    inside.sort(function (a, b) {
+      return (a.distanceMeters || 0) - (b.distanceMeters || 0);
+    });
+    /* 丢掉的字段补回来，保持和原来 { stops } 的形状一致 */
+    var shape = {};
+    for (var kk in center) if (Object.prototype.hasOwnProperty.call(center, kk)) shape[kk] = center[kk];
+    shape.stops = inside;
+    return shape;
   }
 
   var detailTimer = null;
@@ -12150,7 +12220,10 @@
     /* 「16路 天府广场南」这种写法只拿前半段做候选 */
     var m = raw.match(/^(\S+)\s+/);
     var key = (m ? m[1] : raw).replace(/\s*路$/, "").toUpperCase();
-    if (!key) { hideSuggest(); return; }
+    /* 清空输入时必须先把序号推进，作废还在飞的请求 ——
+       否则上一次请求回来时 alive() 仍然成立，会把这批候选重新渲染出来，
+       表现就是「输入框已经空了，下面还冒出一列候选」。 */
+    if (!key) { sugSeq++; hideSuggest(); return; }
 
     var mySeq = ++sugSeq;
     var alive = function () { return mySeq === sugSeq; };
