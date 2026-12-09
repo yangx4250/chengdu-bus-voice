@@ -405,9 +405,26 @@
   .mtrack { padding: 2px 0 6px; position: relative; }
   /* 车标层：铺满整个轨道，车标用像素坐标定位 */
   .mtrain-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+  /* 在途车标上的闪烁三角箭头：跟着行驶方向，一明一暗地呼吸 */
+  .mttrain, .mttrain2 { overflow: visible; }
+  .mt-arrow {
+    position: absolute; left: 50%; width: 0; height: 0;
+    border: 5px solid transparent;
+    animation: mtBlink 1s ease-in-out infinite;
+  }
+  .mt-arrow.down { top: 100%; margin-top: 1px; border-top-color: var(--rail, #1b2a7a);
+    border-bottom-width: 0; transform: translateX(-50%); }
+  .mt-arrow.up { bottom: 100%; margin-bottom: 1px; border-bottom-color: var(--rail, #1b2a7a);
+    border-top-width: 0; transform: translateX(-50%); }
+  @keyframes mtBlink {
+    0%, 100% { opacity: .18; }
+    50%      { opacity: 1; }
+  }
+
+  /* 车标：位置直接跳到目标点（不做过滑动画）。
+     在途时放在两站正中间，停靠时压在站台圆点上。 */
   .mttrain2 { position: absolute; font-size: 15px; line-height: 1;
-    transform: translate(-50%, -50%); pointer-events: auto;
-    transition: top .4s linear; }
+    transform: translate(-50%, -50%); pointer-events: auto; }
 
   /* ------------------------------------------------ 液态玻璃悬浮底栏
 
@@ -11155,6 +11172,9 @@
   /* 跨渲染保留的「这辆车这一区间跑了多久」。退出地铁页再进来时轨道 DOM 会
      整体重建，但进度不该跟着归零，否则车标会退回站点重新走一遍。 */
   var metroTrainPos = {};      /* key -> { from, to, since, travelMs } */
+  /* 真实 ETA 校准：trainNo -> { sec, at }（到「下一站」还剩多少秒）
+     来自 direction-nearby-station 的 duration，比纯时间推算准得多。 */
+  var metroEtaCalib = {};
   var metroTrainTick = null;
   /* m/s，含停站的平均旅行速度。
      实测：锦江宾馆→天府广场 833 米，到站预报 119 秒（约 7 m/s）。
@@ -11320,7 +11340,8 @@
       if (!sameRun) {
         /* 新车，或站号变了 → 新区间重新起步（先停站，再开） */
         metroTrainPos[key] = {
-          from: at, to: nx, since: now, travelMs: travel, dwellMs: METRO_DWELL_MS
+          from: at, to: nx, since: now, travelMs: travel, dwellMs: METRO_DWELL_MS,
+          trainNo: t.trainNo
         };
       }
 
@@ -11349,15 +11370,21 @@
       el.textContent = "🚇";
       el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
       el.style.left = x + "px";
-      var p0 = metroTrainProgress(pos, now);
+      var p0 = metroTrainProgress(pos, now, t.trainNo);
       el.style.top = (yA + p0 * (yB - yA)) + "px";
+      /* 在途（p0=0.5）时按行驶方向加一个闪烁三角 */
+      if (Math.abs(p0 - 0.5) < 0.01) {
+        var ar0 = document.createElement("span");
+        ar0.className = "mt-arrow " + (up ? "down" : "up");
+        el.appendChild(ar0);
+      }
       el.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         showMetroTrainSheet(t);
       };
       layer.appendChild(el);
 
-      metroTrainAnim[key] = { el: el, yA: yA, yB: yB, data: t };
+      metroTrainAnim[key] = { el: el, yA: yA, yB: yB, data: t, up: up };
       alive[key] = 1;
     });
 
@@ -11373,7 +11400,7 @@
     });
 
     tickMetroTrainAnim();
-    if (!metroTrainTick) metroTrainTick = setInterval(tickMetroTrainAnim, 400);
+    /* 不再起逐帧定时器：位置直接跳到位，等下一次刷新（10 秒）再更新 */
   }
 
   /** 按进度把车标从 yA 线性推到 yB（0=本站在圆点，1=已到下一站圆点）。 */
@@ -11384,8 +11411,18 @@
       if (!a || !a.el || !a.el.parentNode) { delete metroTrainAnim[k]; return; }
       var pos = metroTrainPos[k];
       if (!pos) { delete metroTrainAnim[k]; return; }
-      var p = metroTrainProgress(pos, now);
+      var p = metroTrainProgress(pos, now, pos.trainNo);
       a.el.style.top = (a.yA + p * (a.yB - a.yA)) + "px";
+      /* 在途显示闪烁三角，停靠/进站移除；方向跟随行驶方向 */
+      var needArrow = Math.abs(p - 0.5) < 0.01;
+      var hasArrow = a.el.querySelector ? a.el.querySelector(".mt-arrow") : null;
+      if (needArrow && !hasArrow) {
+        var ar = document.createElement("span");
+        ar.className = "mt-arrow " + (a.up ? "down" : "up");
+        a.el.appendChild(ar);
+      } else if (!needArrow && hasArrow && hasArrow.parentNode) {
+        hasArrow.parentNode.removeChild(hasArrow);
+      }
     });
   }
 
@@ -11396,18 +11433,22 @@
    * travelMs 匀速滑到下一站；滑到头就停在 95% 等下次轮询换站号。
    * 这样「到站→停一会儿→开走」的节奏和真实列车一致。
    */
-  function metroTrainProgress(pos, now) {
+  function metroTrainProgress(pos, now, trainNo) {
     if (!pos || !pos.travelMs) return 0;
-    var elapsed = now - pos.since;
-    if (!isFinite(elapsed) || elapsed < 0) elapsed = 0;
-    var dwell = pos.dwellMs || 0;
-    if (elapsed < dwell) return 0;                  /* 还在站台停着 */
-    var p = (elapsed - dwell) / pos.travelMs;
-    if (!isFinite(p) || p < 0) p = 0;
-    /* 封顶 95%：车标最多贴近下一站，不提前压在圆点上。
-       真正「到站」以接口站号变化为准（那时会重建到新区间）。 */
-    if (p > 0.95) p = 0.95;
-    return p;
+    /* 三档离散位置（不做平滑滑动）：
+       0   = 停在站台圆点
+       0.5 = 在途，放在两站正中间
+       0.9 = 马上进站，贴近下一站圆点 */
+    var cal = trainNo ? metroEtaCalib[trainNo] : null;
+    if (cal && cal.sec > 0) {
+      var age = (now - cal.at) / 1000;
+      var left = cal.sec - age;
+      if (left > 0) return left <= 20 ? 0.9 : 0.5;    /* 快到站 / 在途 */
+    }
+    var elapsed = (now - (pos.since || now)) / 1000;
+    var dwell = (pos.dwellMs || 25000) / 1000;
+    if (elapsed < dwell) return 0;                     /* 停靠中 */
+    return 0.5;                                        /* 在途 */
   }
 
   /** 换线路时用：把进度也一并扔掉（新线路的车号/区间完全不同）。 */
@@ -11436,64 +11477,39 @@
   }
 
   /** 造一个车标挂到指定轨道元素上（固定压在圆点高度）。 */
-  function addMetroTrainIcon(rail, t) {
-    var dot = document.createElement("span");
-    dot.className = "mttrain";
-    dot.textContent = "🚇";
-    dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
-    dot.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      showMetroTrainSheet(t);
-    };
-    rail.appendChild(dot);
-  }
-
   /**
    * 造一个车标挂到指定轨道元素上。
-   * @param {number} ratio 0=刚离开上面那站，1=快到下面那站（用 top 百分比表示）
+   *
+   * @param {number} ratio 0=停在站台圆点，0.5=在途（两站中间），0.9=即将进站
+   * @param {string} dir   行驶方向 'down'（往终点）/ 'up'（往起点），
+   *                       在途时按这个方向加一个闪烁的三角箭头
    */
-  function addMetroTrainIcon(rail, t, ratio) {
+  function addMetroTrainIcon(rail, t, ratio, dir) {
     var dot = document.createElement("span");
     dot.className = "mttrain";
     dot.textContent = "🚇";
     dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
     if (typeof ratio === "number" && isFinite(ratio)) {
-      /* 在轨道列内上下移动；留 12% 边距，避免压到圆点 */
-      var pct = 12 + Math.max(0, Math.min(1, ratio)) * 76;
-      dot.style.top = pct + "%";
+      dot.style.top = (12 + Math.max(0, Math.min(1, ratio)) * 76) + "%";
+    }
+    /* 在途（ratio=0.5）才加闪烁三角，停靠/进站不加 */
+    if (typeof ratio === "number" && Math.abs(ratio - 0.5) < 0.01) {
+      var ar = document.createElement("span");
+      ar.className = "mt-arrow " + (dir === "up" ? "up" : "down");
+      dot.appendChild(ar);
     }
     dot.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       showMetroTrainSheet(t);
     };
     rail.appendChild(dot);
+    return dot;
   }
 
-  /** 造一个车标挂到指定轨道元素上。 */
-  function addMetroTrainIcon(rail, t) {
-    var dot = document.createElement("span");
-    dot.className = "mttrain";
-    dot.textContent = "🚇";
-    dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
-    dot.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      showMetroTrainSheet(t);
-    };
-    rail.appendChild(dot);
-  }
 
   /** 造一个车标挂到指定轨道元素上。 */
-  function addMetroTrainIcon(rail, t) {
-    var dot = document.createElement("span");
-    dot.className = "mttrain";
-    dot.textContent = "🚇";
-    dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
-    dot.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      showMetroTrainSheet(t);
-    };
-    rail.appendChild(dot);
-  }
+
+  /** 造一个车标挂到指定轨道元素上。 */
 
   /* --------------------------------------------------- 地铁实时列车位置
 
@@ -11797,6 +11813,11 @@
         if (!g || !g.cars || !g.cars.length) continue;
         var cells = "";
         g.cars.slice(0, 3).forEach(function (c, n) {
+          /* 记下真实 ETA（到这辆车的下一站还剩多少秒），车标位置会用它校准 */
+          if (c.trainNo && Number(c.duration) > 0 &&
+              String(c.nextStation || "") === String(st.name || "")) {
+            metroEtaCalib[c.trainNo] = { sec: Number(c.duration), at: Date.now() };
+          }
           cells += '<div class="marr-col"><div class="marr-n">第' +
             ["一", "二", "三"][n] + '辆车</div><div class="marr-t">' +
             metroEtaText(c) + '</div></div>';
@@ -11833,6 +11854,27 @@
     var cars = 6;
     if (t.axleCount > 0) cars = Math.max(2, Math.min(8, Math.round(t.axleCount / 2)));
 
+    /* 在途 / 停靠判定：有真实 ETA 就用它，没有就按「站号多久没变」估。
+       地铁站台停 30~45 秒，超过这个还没换站号就算已在区间里跑。 */
+    var runningInfo = (function () {
+      var key = t.trainNo || (idx + "|" + nextIdx);
+      var pos = metroTrainPos[key];
+      var cal = metroEtaCalib[t.trainNo];
+      var sec = cal ? Math.max(0, cal.sec - Math.round((Date.now() - cal.at) / 1000)) : -1;
+      if (sec > 0) {
+        return { state: sec <= 20 ? "正在进站" : "行驶中",
+                 eta: sec <= 20 ? "马上到站" : "约 " + (sec >= 60 ? Math.round(sec / 60) + " 分钟" : sec + " 秒") + "后到" };
+      }
+      if (pos && typeof pos.since === "number") {
+        var held = Math.round((Date.now() - pos.since) / 1000);
+        if (held < (pos.dwellMs || 25000) / 1000) {
+          return { state: "停靠中", eta: "约 " + Math.max(1, Math.round((((pos.dwellMs || 25000) / 1000) - held))) + " 秒后发车" };
+        }
+        return { state: "行驶中", eta: "" };
+      }
+      return { state: "前方到站", eta: "" };
+    })();
+
     var seg = "";
     for (var c = cars; c >= 1; c--) {
       seg += '<div class="mtr-cell">' + (c === cars ? "♿" : "") + c + "</div>";
@@ -11856,8 +11898,9 @@
         '<div class="mtr-seg">' + seg + '</div>' +
       '</div>' +
       '<div class="mtr-next"><div>' +
-        '<div class="mtr-nl">🚇 前方到站</div>' +
+        '<div class="mtr-nl">🚇 ' + (runningInfo.state) + '</div>' +
         '<div class="mtr-ne">' + (t.nextStationName ? escHtml(t.stationName || "") + " → " + escHtml(t.nextStationName) : "即将到站") + '</div>' +
+        (runningInfo.eta ? '<div class="mtr-ne" style="font-size:12px;color:var(--muted)">' + escHtml(runningInfo.eta) + '</div>' : '') +
       '</div><div class="mtr-nn">' + escHtml(t.nextStationName || t.stationName || "") + '</div></div>' +
       '<div class="mtr-strip">' + strip + '</div>';
 
