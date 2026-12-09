@@ -436,6 +436,20 @@
     overflow: hidden;
   }
   /* 顶部那道斜向高光：液态玻璃的标志性反光 */
+  /* 选中气泡：一块独立的亮玻璃，在底栏里左右滑动（整颗底栏不跟着动） */
+  #tabPill {
+    position: absolute; top: 5px; height: calc(100% - 10px);
+    border-radius: 26px; pointer-events: none; z-index: 0;
+    background: linear-gradient(180deg,
+      rgba(255, 255, 255, .82) 0%,
+      rgba(255, 255, 255, .58) 55%,
+      rgba(255, 255, 255, .66) 100%);
+    box-shadow: 0 3px 16px rgba(0, 0, 0, .16),
+                inset 0 1px 0 rgba(255, 255, 255, .95),
+                inset 0 -1px 0 rgba(0, 0, 0, .05);
+    transition: left .24s cubic-bezier(.4, 0, .2, 1),
+                width .24s cubic-bezier(.4, 0, .2, 1);
+  }
   #tabbar::before {
     content: ""; position: absolute; left: -20%; right: -20%; top: 0; height: 52%;
     background: linear-gradient(105deg,
@@ -460,26 +474,9 @@
   }
   .tabbtn .tbicon { font-size: 20px; line-height: 1; }
   .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px; }
-  /* 选中的那格：一块更亮的玻璃片，带上沿高光 */
-  .tabbtn.on {
-    background: linear-gradient(180deg,
-      rgba(255, 255, 255, .80) 0%,
-      rgba(255, 255, 255, .55) 55%,
-      rgba(255, 255, 255, .62) 100%);
-    color: #111;
-    box-shadow: 0 3px 16px rgba(0, 0, 0, .16),
-                inset 0 1px 0 rgba(255, 255, 255, .95),
-                inset 0 -1px 0 rgba(0, 0, 0, .05);
-  }
-  /* 未选中的格子也带一层很淡的玻璃感，避免看起来像「只有选中那个有高光」 */
-  .tabbtn:not(.on) {
-    background: linear-gradient(180deg,
-      rgba(255, 255, 255, .34) 0%,
-      rgba(255, 255, 255, .12) 48%,
-      rgba(255, 255, 255, .22) 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55),
-                inset 0 -1px 0 rgba(255, 255, 255, .18);
-  }
+  /* 选中/未选中都不再画自己的底 —— 统一由 #tabPill 那块滑动玻璃表现 */
+  .tabbtn.on { color: #111; }
+  .tabbtn:not(.on) { color: var(--fg); opacity: .82; }
   .tabbtn:active { transform: scale(.96); }
   /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
   #home, #metro { padding-bottom: 88px; }
@@ -1505,6 +1502,7 @@
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
+  <div id="tabPill"></div>
   <button id="tabBus" class="tabbtn on" type="button">
     <span class="tbicon">🚌</span><span class="tblabel">公交</span>
   </button>
@@ -9930,56 +9928,54 @@
     var tb = $("tabBus"), tm = $("tabMetro");
     if (tb) tb.classList.toggle("on", viewName === "home");
     if (tm) tm.classList.toggle("on", viewName === "metro");
-  }
-
-  /* --------------------------------------------- 底栏拖动（跟手移动）
-
-     手指按住底栏任意位置拖动，整颗胶囊跟着走；松手后位置记到 localStorage，
-     下次打开还停在原地。位移超过 6px 才算「拖动」，否则当普通点击。 */
-  var TABBAR_POS_KEY = "cdbus.tabbar.pos";
-
-  function placeTabbar(x, y) {
-    var bar = $("tabbar");
-    if (!bar) return;
-    var w = bar.offsetWidth || 180, h = bar.offsetHeight || 60;
-    var vw = window.innerWidth || 360, vh = window.innerHeight || 640;
-    /* 限制在视口里，别拖出屏幕 */
-    x = Math.max(4, Math.min(vw - w - 4, x));
-    y = Math.max(4, Math.min(vh - h - 4, y));
-    bar.style.left = x + "px";
-    bar.style.top = y + "px";
-    bar.style.bottom = "auto";
-    bar.style.transform = "none";
-  }
-
-  function restoreTabbarPos() {
-    var bar = $("tabbar");
-    if (!bar) return;
-    try {
-      var raw = localStorage.getItem(TABBAR_POS_KEY);
-      if (!raw) return;
-      var p = JSON.parse(raw);
-      if (p && typeof p.x === "number" && typeof p.y === "number") {
-        placeTabbar(p.x, p.y);
+    /* 气泡跟着切过去 */
+    if (typeof moveTabPill === "function") {
+      moveTabPill(viewName === "metro" ? tm : tb, true);
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(function () {
+          moveTabPill(viewName === "metro" ? tm : tb, false);
+        });
       }
-    } catch (e) {}
+    }
+  }
+
+  /* --------------------------------------------- 底栏选中气泡（跟手滑动）
+
+     整颗底栏是固定不动的；只有里面那块高亮玻璃（#tabPill）会移动：
+       · 切换 tab 时平滑滑过去；
+       · 手指在底栏上横向拖动时，气泡跟手走，松手吸附到最近的 tab。 */
+  function moveTabPill(btn, animate) {
+    var bar = $("tabbar"), pill = $("tabPill");
+    if (!bar || !pill || !btn) return;
+    var br = bar.getBoundingClientRect();
+    var r = btn.getBoundingClientRect();
+    /* 量不到尺寸（页面还没布局）就跳过，等下次 */
+    if (!r.width) return;
+    pill.style.transition = animate === false ? "none" : "";
+    pill.style.left = (r.left - br.left) + "px";
+    pill.style.width = r.width + "px";
+  }
+
+  function currentTabBtn() {
+    return view.name === "metro" ? $("tabMetro") : $("tabBus");
   }
 
   (function bindTabbar() {
-    var bar = $("tabbar");
+    var bar = $("tabbar"), pill = $("tabPill");
     var tb = $("tabBus"), tm = $("tabMetro");
-    restoreTabbarPos();
 
-    /* 拖动：用第一个手指的位移，实时改 left/top */
-    var drag = null;
-    var dragged = false;
-    if (bar) {
+    /* 横向拖动：气泡跟手，松手吸附 */
+    var drag = null, dragged = false;
+    if (bar && pill) {
       bar.addEventListener("touchstart", function (e) {
         if (!e.touches || e.touches.length !== 1) return;
-        var r = bar.getBoundingClientRect();
+        var br = bar.getBoundingClientRect();
+        var pr = pill.getBoundingClientRect();
         drag = {
-          sx: e.touches[0].clientX, sy: e.touches[0].clientY,
-          ox: r.left, oy: r.top
+          sx: e.touches[0].clientX,
+          px: pr.left - br.left,          /* 气泡相对底栏的起点 */
+          pw: pr.width,
+          left: br.left, right: br.right
         };
         dragged = false;
       }, { passive: true });
@@ -9987,29 +9983,40 @@
       bar.addEventListener("touchmove", function (e) {
         if (!drag || !e.touches || e.touches.length !== 1) return;
         var dx = e.touches[0].clientX - drag.sx;
-        var dy = e.touches[0].clientY - drag.sy;
-        if (!dragged && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        if (!dragged && Math.abs(dx) < 5) return;
         dragged = true;
         if (e.preventDefault) e.preventDefault();
-        placeTabbar(drag.ox + dx, drag.oy + dy);
+        var nx = drag.px + dx;
+        /* 夹在底栏内 */
+        var minX = drag.left - drag.left, maxX = (drag.right - drag.left) - drag.pw;
+        nx = Math.max(minX + 4, Math.min(maxX - 4, nx));
+        pill.style.transition = "none";
+        pill.style.left = nx + "px";
       }, { passive: false });
 
       bar.addEventListener("touchend", function () {
         if (!drag) return;
         if (dragged) {
-          var r = bar.getBoundingClientRect();
-          try {
-            localStorage.setItem(TABBAR_POS_KEY,
-              JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) }));
-          } catch (e) {}
+          /* 吸附到气泡中心更靠近的那个按钮 */
+          var pr = pill.getBoundingClientRect();
+          var cx = pr.left + pr.width / 2;
+          var rb = tb.getBoundingClientRect();
+          var rm = tm.getBoundingClientRect();
+          var near = Math.abs(cx - (rb.left + rb.width / 2)) <=
+                     Math.abs(cx - (rm.left + rm.width / 2)) ? tb : tm;
+          var target = near === tm ? "metro" : "home";
+          if (target === "metro" && view.name !== "metro") openMetro();
+          else if (target === "home" && view.name !== "home") showView("home", { push: true });
+          else moveTabPill(near, true);
         }
         drag = null;
+        setTimeout(function () { dragged = false; }, 60);
       }, { passive: true });
     }
 
     if (tb) tb.onclick = function () {
-      if (dragged) return;                 /* 刚拖完，别当成点击 */
-      if (view.name === "home") { catchUpHome(); return; }
+      if (dragged) return;
+      if (view.name === "home") { catchUpHome(); moveTabPill(tb, true); return; }
       showView("home", { push: true });
     };
     if (tm) tm.onclick = function () {
@@ -10017,12 +10024,17 @@
       if (!view.name || view.name !== "metro") {
         openMetro();
       } else {
-        /* 已经在地铁页，点一下等于刷新 */
         loadMetroTrains();
         loadMetroLimits();
+        moveTabPill(tm, true);
       }
     };
     updateTabbar(view.name || "home");
+    /* 首帧布局好了再摆一次气泡位置 */
+    moveTabPill(currentTabBtn(), false);
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () { moveTabPill(currentTabBtn(), false); });
+    }
   })();
 
   function openMetro() {
