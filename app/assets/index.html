@@ -516,12 +516,14 @@
   .mtrow2:active { background: var(--card2); }
 
   /* 轨道列：占两侧各 30%，线画在「内侧边缘」，所以看起来是贴着站名的 */
-  .mtrail { position: relative; flex: 0 0 30%; }
+  /* 轨道列加宽 + 线贴内侧边缘，整体更靠近中间的站名。
+     注意：缩窄列宽会让线往屏幕边缘跑，反而更远，所以必须是加宽。 */
+  .mtrail { position: relative; flex: 0 0 32%; }
   /* 左轨的线贴自己右边（内侧），右轨贴左边（内侧） */
   .mtrail.left::before { content: ""; position: absolute; top: 0; bottom: 0;
-    right: 12px; width: 8px; background: var(--rail, #1b2a7a); }
+    right: 6px; width: 8px; background: var(--rail, #1b2a7a); }
   .mtrail.right::before { content: ""; position: absolute; top: 0; bottom: 0;
-    left: 12px; width: 8px; background: var(--rail, #1b2a7a); }
+    left: 6px; width: 8px; background: var(--rail, #1b2a7a); }
   /* 轨道上的白色方向箭头：左轨朝上（往终点站），右轨朝下（往起点站）。
      用 repeating-linear-gradient 沿竖线周期性画小三角不方便，
      改成在线上叠一层 SVG 背景，箭头是白色的。 */
@@ -531,11 +533,11 @@
     background-position: center top; }
   /* 左轨：往终点站方向（列表从上往下 = 开往终点），箭头朝下 */
   .mtrail.left::after {
-    right: 12px;
+    right: 6px;
     background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 16 L4 21 L7 16' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 7 L4 12 L7 7' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
   /* 右轨：往起点站方向（列表从下往上 = 回到起点），箭头朝上 */
   .mtrail.right::after {
-    left: 12px;
+    left: 6px;
     background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 10 L4 5 L7 10' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 19 L4 14 L7 19' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
   /* 首站上方、末站下方不延伸 */
   .mtrail.first::before { top: 50%; }
@@ -549,8 +551,8 @@
     border-radius: 50%; background: #fff; border: 4px solid var(--rail, #1b2a7a);
     box-sizing: border-box; z-index: 3;
     transform: translate(-50%, -50%); }
-  .mtrail.left .mtdot { left: calc(100% - 16px); }
-  .mtrail.right .mtdot { left: 16px; }
+  .mtrail.left .mtdot { left: calc(100% - 10px); }
+  .mtrail.right .mtdot { left: 10px; }
   /* 有车的站点：圆点变实心 */
   /* 只有用户点过的那一侧圆点才实心（不再表示「这侧有车」） */
   .mtrail.picked .mtdot { background: var(--rail, #1b2a7a); }
