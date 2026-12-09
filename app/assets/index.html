@@ -11020,6 +11020,10 @@
   function buildMetroTrack(line) {
     var box = document.createElement("div");
     box.className = "mtrack";
+    /* 轨道、圆点、箭头、本线站号都用这条线的官方配色。
+       以前 --rail 从来没被赋值，一直是兜底的深蓝 #1b2a7a，
+       所以切到 2 号线（橙）4 号线（绿）时序号还是蓝色。 */
+    if (line && line.colour) box.style.setProperty("--rail", line.colour);
     var lineNo = metroLineNo(line);
     var cache = metroStationNoCache[lineNo];
     var segs = metroSegCache[lineNo] || [];
@@ -11072,6 +11076,12 @@
       var b1 = document.createElement("span");
       b1.className = "mtno";
       b1.textContent = fmtStationNo(line.id, i);
+      /* 本线站号用这条线的官方色（2号线橙、4号线绿…）。
+         直接写内联样式，不依赖 --rail 变量继承。 */
+      if (line.colour) {
+        b1.style.borderColor = line.colour;
+        b1.style.color = line.colour;
+      }
       badges.appendChild(b1);
       /* 换乘徽标：显示「线路号|该线第几站」，和官方一致（如 06|21）。
          序号从 1 开始，按该线路自己的站点列表算。 */
