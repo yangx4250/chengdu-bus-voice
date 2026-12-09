@@ -3461,8 +3461,9 @@
      一条线路只加一格（同一条线的两个方向在同一个站名上只命中其中一个）。 */
   async function appendLineCell(box, group, lineName) {
     if (!lineName) return false;
-    /* 只有通用站名（招呼站/临时上下客处这类）才按距离校验 ——
-       普通站名一条线上只有一个，不需要也不应该被距离挡掉。 */
+    /* 通用站名（招呼站/临时上下客处）要在整条线上挑「离我最近的那个」，
+       不能拿到几公里外的同名站。判据用物理站点列表：
+       这条线如果属于某个物理站台，那它只会出现在最近的那个站台卡片上。 */
     var generic = /^(招呼站|临时上下客处|临时站|招呼)$/.test(String(group.name || "").trim());
     var fx = state.fix || {};
     var hit = await findDirectionForStop(lineName, group.name, null,
@@ -8084,19 +8085,14 @@
     var lat = state.fix ? state.fix.lat : DEFAULT_LAT;
     var lng = state.fix ? state.fix.lng : DEFAULT_LNG;
 
-    /* 和车来了 App 一致：附近站点用 stop!nearPhysicalStns 拿全部物理站台
-       （App 实测 22 个），到站数据仍用 homePageInfo 批量取，最后按 sId
-       把到站分配给「距离最近的那个物理站台」，避免同名站互相串线。 */
-    var results = await Promise.all([
-      rpc("nearbyPhysical", { lat: lat, lng: lng }).catch(function () { return null; }),
-      rpc("nearby", { lat: lat, lng: lng, limit: 8 }).catch(function () { return null; })
-    ]);
-    var phys = results[0], arrivalData = results[1];
-    var data = arrivalData || { stops: [] };
-    if (phys && phys.stops && phys.stops.length) {
-      data = { stops: mergePhysicalStops(phys.stops, data.stops || []),
-               allArrivals: data.allArrivals || [] };
-    }
+    /* 卡片源仍用 homePageInfo（它带每条线的线路名和到站），
+       物理站点接口只用来校验「同名站是不是真的在这儿」——
+       它没有线路信息，直接拿来出卡片会有一堆空卡片。 */
+    var data = await rpc("nearby", { lat: lat, lng: lng, limit: 8 });
+    /* 后台顺手记一份物理站点，供同名站校验用（失败不影响首页） */
+    rpc("nearbyPhysical", { lat: lat, lng: lng }).then(function (phys) {
+      state.physStops = (phys && phys.stops) || [];
+    }).catch(function () {});
 
     /* 西昌的实时数据只在当地有效：人在外地（或定位没生效）时，
        服务器只回一个空表头。这句要说清楚，别让人以为 App 坏了。 */
