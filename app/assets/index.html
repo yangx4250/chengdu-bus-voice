@@ -409,6 +409,45 @@
     transform: translate(-50%, -50%); pointer-events: auto;
     transition: top .4s linear; }
 
+  /* ------------------------------------------------ 液态玻璃悬浮底栏
+
+     半透明毛玻璃 + 高光描边 + 内阴影，浮在页面底部中间，两个 tab：公交 / 地铁。
+     只在首页和地铁页显示；详情页、搜索结果这些二级页隐藏，避免挡内容。 */
+  #tabbar {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    display: flex; gap: 4px; padding: 5px; z-index: 60;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .28);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .28),
+                inset 0 1px 0 rgba(255, 255, 255, .45),
+                inset 0 -1px 0 rgba(0, 0, 0, .08);
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  #tabbar.hidden { opacity: 0; transform: translateX(-50%) translateY(14px);
+    pointer-events: none; }
+  .tabbtn {
+    display: flex; align-items: center; gap: 5px;
+    padding: 7px 16px; border: none; border-radius: 21px;
+    background: transparent; color: var(--fg);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .tabbtn .tbicon { font-size: 15px; line-height: 1; }
+  /* 选中的那格：一层更亮的玻璃片 */
+  .tabbtn.on {
+    background: rgba(255, 255, 255, .55);
+    color: #111;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .18),
+                inset 0 1px 0 rgba(255, 255, 255, .8);
+  }
+  .tabbtn:active { transform: scale(.96); }
+  /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
+  #home, #metro { padding-bottom: 78px; }
+
   /* 支线（1 号线四河→广都→五根松）：画在主线左轨外侧 */
   .mbranch { position: absolute; top: 0; left: 0; bottom: 0; width: 104px;
     z-index: 2; pointer-events: none; }
@@ -1428,6 +1467,16 @@
     body { max-width: 720px; margin: 0 auto; }
   }
 </style>
+<!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
+<div id="tabbar">
+  <button id="tabBus" class="tabbtn on" type="button">
+    <span class="tbicon">🚌</span><span class="tblabel">公交</span>
+  </button>
+  <button id="tabMetro" class="tabbtn" type="button">
+    <span class="tbicon">🚇</span><span class="tblabel">地铁</span>
+  </button>
+</div>
+
 <script>
 /* 首屏前定明暗：默认浅色，之前选过深色才加 data-mode="dark"。
    接在样式表后面、页面内容前面，浏览器还没画第一帧，所以不会先闪一下浅色。 */
@@ -1577,10 +1626,6 @@
     <button id="openRoute">规划</button>
   </div>
 
-  <div id="metroEntry" class="selbar">
-    <span class="seltext">🚇 地铁 · 实时列车位置 / 到站信息</span>
-    <button id="openMetro">查看</button>
-  </div>
   </div><!-- /#homeTop -->
 
   <!-- 吸顶区以下整块：下拉刷新手势让这一块整体位移，
@@ -3620,6 +3665,7 @@
     }
     view.name = name;
     view.open = name !== "home";
+    updateTabbar(name);
     if (name !== "detail") view.pickedStation = null;
     if (!opts || !opts.push) {
       var top = viewStack[viewStack.length - 1];
@@ -9833,6 +9879,39 @@
     return 300;
   }
 
+  /* ------------------------------------------------ 悬浮底栏
+
+     只有「首页（公交）」和「地铁」两个主视图显示；
+     详情、搜索、设置这些二级页隐藏，避免浮在内容上挡东西。 */
+  function updateTabbar(viewName) {
+    var bar = $("tabbar");
+    if (bar) {
+      var show = viewName === "home" || viewName === "metro";
+      bar.classList.toggle("hidden", !show);
+    }
+    var tb = $("tabBus"), tm = $("tabMetro");
+    if (tb) tb.classList.toggle("on", viewName === "home");
+    if (tm) tm.classList.toggle("on", viewName === "metro");
+  }
+
+  (function bindTabbar() {
+    var tb = $("tabBus"), tm = $("tabMetro");
+    if (tb) tb.onclick = function () {
+      if (view.name === "home") { catchUpHome(); return; }
+      showView("home", { push: true });
+    };
+    if (tm) tm.onclick = function () {
+      if (!view.name || view.name !== "metro") {
+        openMetro();
+      } else {
+        /* 已经在地铁页，点一下等于刷新 */
+        loadMetroTrains();
+        loadMetroLimits();
+      }
+    };
+    updateTabbar(view.name || "home");
+  })();
+
   function openMetro() {
     loadMetroData();
     showView("metro");
@@ -12901,7 +12980,7 @@
       (function (c) { c.onclick = function () { pick(c); }; })(chips[i]);
     }
   })();
-  $("openMetro").onclick = function () { run(openMetro); };
+  /* 地铁入口已挪到悬浮底栏（#tabMetro），这里不再有 #openMetro 按钮 */
   $("mback").onclick = function () { showView("home"); };
 
   $("hfav").onclick = function () {
