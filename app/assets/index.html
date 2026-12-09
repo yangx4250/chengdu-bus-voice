@@ -3970,6 +3970,8 @@
       startMetroTrainTimer();
     } else {
       if (metroLimitTimer) { clearInterval(metroLimitTimer); metroLimitTimer = null; }
+      /* 离开前把车标位置存下来，下次进来接着走 */
+      if (name !== "metro") saveMetroTrainPos();
       stopMetroTrainTimer();
     }
     view.name = name;
@@ -10504,6 +10506,8 @@
       }
     }
     var trackReady = document.querySelector("#mlist .mtrack");
+    /* 先把上次的进度读回来，再重建轨道 —— 顺序反了就读不到了 */
+    if (keep) restoreMetroTrainPos();
     if (keep && trackReady) {
       loadMetroTrains();            /* 现场保留，只刷新数据 */
     } else if (keep) {
@@ -11407,6 +11411,7 @@
     });
 
     tickMetroTrainAnim();
+    saveMetroTrainPos();      /* 位置变了就存一份，退出再进能接着算 */
     /* 不再起逐帧定时器：位置直接跳到位，等下一次刷新（10 秒）再更新 */
   }
 
@@ -11458,9 +11463,53 @@
     return 0.5;                                        /* 在途 */
   }
 
+  /* 进度落盘：退出页面后 App 进程可能被回收，内存里的 metroTrainPos 就没了。
+     存一份到 localStorage，重进时按线路号恢复，车标才能停在原位。 */
+  var METRO_POS_STORE = "cdbus.metro.pos";
+
+  function saveMetroTrainPos() {
+    if (!metroLine) return;
+    try {
+      var keep = {};
+      var lid = String(metroLine.id);
+      Object.keys(metroTrainPos).forEach(function (k) {
+        var p = metroTrainPos[k];
+        if (!p) return;
+        /* 只留 2 分钟内的，太旧的位置没有意义 */
+        if (Date.now() - (p.since || 0) > 120000) return;
+        keep[k] = p;
+      });
+      var all = {};
+      try { all = JSON.parse(localStorage.getItem(METRO_POS_STORE) || "{}") || {}; } catch (e) { all = {}; }
+      all[lid] = { at: Date.now(), pos: keep };
+      localStorage.setItem(METRO_POS_STORE, JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  function restoreMetroTrainPos() {
+    if (!metroLine) return;
+    try {
+      var all = JSON.parse(localStorage.getItem(METRO_POS_STORE) || "{}") || {};
+      var rec = all[String(metroLine.id)];
+      if (!rec || !rec.pos) return;
+      /* 超过 3 分钟的不用了，车早就开走了 */
+      if (Date.now() - (rec.at || 0) > 180000) return;
+      Object.keys(rec.pos).forEach(function (k) {
+        var p = rec.pos[k];
+        if (p && p.from !== undefined && p.since) metroTrainPos[k] = p;
+      });
+    } catch (e) {}
+  }
+
   /** 换线路时用：把进度也一并扔掉（新线路的车号/区间完全不同）。 */
   function clearMetroTrainPos() {
     Object.keys(metroTrainPos).forEach(function (k) { delete metroTrainPos[k]; });
+    if (!metroLine) return;
+    try {
+      var all = JSON.parse(localStorage.getItem(METRO_POS_STORE) || "{}") || {};
+      delete all[String(metroLine.id)];
+      localStorage.setItem(METRO_POS_STORE, JSON.stringify(all));
+    } catch (e) {}
   }
 
   /**
