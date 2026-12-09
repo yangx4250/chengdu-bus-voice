@@ -3358,14 +3358,19 @@
     cell.onclick = function () {
       /* 不在运营时段（灰色）也能点进去看：详情页照样有方向、首末班和沿途站点 */
       if (!opts.lineId) return;
+      /* 用这条线自己的来源站（同名的招呼站可能有多个），
+         而不是分组里第一个站的 id —— 否则会跳进离你远的那个招呼站 */
+      var src = (group.lineSources && group.lineSources[lineNameKey(name)]) || null;
+      var useId = src && src.stationId ? src.stationId : (opts.stationId || group.stationId);
+      var useName = src && src.stationName ? src.stationName : group.name;
       openDetail({
         lineId: opts.lineId,
         routeDirId: opts.routeDirId || "",
         lineName: name,
-        stationId: opts.stationId || group.stationId,
-        stationName: group.name,
+        stationId: useId,
+        stationName: useName,
         fromOrder: opts.stationOrder || 0,
-        title: name + "路 · " + group.name
+        title: name + "路 · " + useName
       });
     };
 
@@ -3483,22 +3488,58 @@
     group.lineNames = group.lineNameSet.join("、");
   }
 
+  /**
+   * 记录「这条线来自哪个站」。
+   *
+   * 一个分组里可能合了多个物理站点（同名的招呼站、相距十几米的两块牌子），
+   * 合并后只留 group.stationId 是不够的 —— 点 P46 应该进 P46 自己那个招呼站，
+   * 而不是卡片上第一个站的 id。所以按线路名各记一份来源。
+   */
+  function pushLineSources(group, stop) {
+    if (!group.lineSources) group.lineSources = {};
+    var add = [];
+    var list = (stop && stop.lineNameList) || null;
+    if (list && list.length) {
+      for (var i = 0; i < list.length; i++) add.push(list[i]);
+    } else if (stop && stop.lineNames) {
+      add = String(stop.lineNames).split("、");
+    }
+    var src = {
+      stationId: stop.stationId,
+      stationName: stop.name || "",
+      distance: stop.distanceMeters
+    };
+    add.forEach(function (n) {
+      var k = lineNameKey(String(n || "").trim());
+      if (k && !group.lineSources[k]) group.lineSources[k] = src;
+    });
+  }
+
   /* 附近站点分组：同一地点（名称近似 + 距离接近）合成一张卡 */
   function buildGroups(stops) {
     var groups = [];
     (stops || []).forEach(function (stop) {
       for (var g = 0; g < groups.length; g++) {
         var existing = groups[g];
-        /* stationId 不同 = 铁定不是同一个站，直接跳过。
-           「招呼站」这类通用名在同一路段可能有好几个，光靠
-           「名字 + 距离接近」会把不同站并成一张卡。 */
+        var nd = nameDistance(existing.name, stop.name);
+        /* stationId 不同时：只有**名字完全一样**才认定是不同的物理站
+           （「招呼站」这种通用名，同一路段可能有俩，id 不同就是真的不同）。
+           名字差一个字的情况（「花园永泉」vs「花园永泉东」）是同一站台的
+           两种写法，id 不同也照样合并。 */
         if (existing.stationId && stop.stationId &&
-            String(existing.stationId) !== String(stop.stationId)) continue;
-        var same = nameDistance(existing.name, stop.name) <= 2;
-        var near = Math.abs(existing.distance - stop.distanceMeters) <= 30;
-        if (same && near) {
+            String(existing.stationId) !== String(stop.stationId) && nd === 0) continue;
+        /* 名字完全一致时用紧阈值（15 米）：一条路上两处「招呼站」隔二三十米
+           很常见，并进来就会出现「离我很远那条线的招呼站」也挂在这张卡上。
+           名字差一个字时（「花园永泉」vs「花园永泉东」这种）反而不该拆 ——
+           那是同一个站台的两个说法，用宽阈值（40 米）。 */
+        var distanceOk = nd === 0
+          ? Math.abs(existing.distance - stop.distanceMeters) <= 15
+          : Math.abs(existing.distance - stop.distanceMeters) <= 40;
+        var same = nd <= 2 && distanceOk;
+        if (same) {
           existing.distance = Math.min(existing.distance, stop.distanceMeters);
           pushLineNames(existing, stop);
+          pushLineSources(existing, stop);      /* 记住每条线属于哪个站 */
           existing.arrivals = existing.arrivals.concat(stop.arrivals || []);
           return;
         }
@@ -3511,9 +3552,11 @@
         lineNames: stop.lineNames,
         lineNameList: stop.lineNameList || null,
         lineNameSet: [],
+        lineSources: {},                 /* lineNameKey -> 该线所属的 {stationId, stationName, stationOrder, distance} */
         arrivals: (stop.arrivals || []).slice()
       };
       pushLineNames(g0, stop);
+      pushLineSources(g0, stop);
       groups.push(g0);
     });
     return groups;
