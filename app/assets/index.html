@@ -476,6 +476,11 @@
   /* 拖动后是 left/top 定位（transform:none），所以隐藏只动透明度，
      不要再加 translate，否则会跳回中间 */
   #tabbar.hidden { opacity: 0; pointer-events: none; }
+  /* 页面向下滚（内容上滑）时整颗底栏滑出屏幕下方 */
+  #tabbar.tucked {
+    transform: translateX(-50%) translateY(78px);
+    opacity: 0; pointer-events: none;
+  }
   .tabbtn {
     position: relative; z-index: 1;
     display: flex; flex-direction: column; align-items: center;
@@ -3726,6 +3731,7 @@
     if (name === "metro" || prevView === "metro") {
       playPageTransition(name, prevView);
     }
+    tuckTabbar(false);        /* 切页先把收起的底栏放回来 */
     if (name !== "detail") view.pickedStation = null;
     if (!opts || !opts.push) {
       var top = viewStack[viewStack.length - 1];
@@ -9999,6 +10005,33 @@
     pill.style.width = r.width + "px";
   }
 
+  /* --------------------------------------------- 滚动时收起底栏
+
+     内容往下滚（手指上滑看后面的内容）时底栏滑出屏幕，
+     往回滚（手指下滑）时再滑回来。位移超过 8px 才切换，避免抖动。 */
+  var tabbarLastY = 0;
+  function tuckTabbar(tuck) {
+    var bar = $("tabbar");
+    if (!bar) return;
+    bar.classList.toggle("tucked", !!tuck);
+  }
+
+  function bindTabbarScrollHide() {
+    if (window.__tabbarScrollBound) return;
+    window.__tabbarScrollBound = true;
+    tabbarLastY = window.scrollY || window.pageYOffset || 0;
+    window.addEventListener("scroll", function () {
+      var y = window.scrollY || window.pageYOffset || 0;
+      var dy = y - tabbarLastY;
+      if (dy > 8 && y > 60) {
+        tuckTabbar(true);                 /* 往下看内容 → 收起 */
+      } else if (dy < -8) {
+        tuckTabbar(false);                /* 往回滚 → 露出 */
+      }
+      tabbarLastY = y;
+    }, { passive: true });
+  }
+
   function currentTabBtn() {
     return view.name === "metro" ? $("tabMetro") : $("tabBus");
   }
@@ -10073,6 +10106,7 @@
       }
     };
     updateTabbar(view.name || "home");
+    bindTabbarScrollHide();
     /* 首帧布局好了再摆一次气泡位置 */
     moveTabPill(currentTabBtn(), false);
     if (window.requestAnimationFrame) {
