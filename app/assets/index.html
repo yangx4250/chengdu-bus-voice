@@ -8027,10 +8027,10 @@
           if (st.lineNames && !hit.lineNames) hit.lineNames = st.lineNames;
           return;
         }
-        seen[key] = true;
         var copy = {};
         for (var k in st) if (Object.prototype.hasOwnProperty.call(st, k)) copy[k] = st[k];
         copy.distanceMeters = est;
+        seen[key] = copy;          /* 存对象，不是 true —— 上面要往它写字段 */
         merged.push(copy);
       });
     });
