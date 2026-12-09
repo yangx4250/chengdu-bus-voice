@@ -711,6 +711,55 @@ public final class ChelaileClient {
         return out;
     }
 
+    /**
+     * 附近**物理**站点（和车来了 App 首页一致）。
+     *
+     * 关键区别：`stop!homePageInfo` 只回最近 3 个站，而且同名站（「招呼站」
+     * 这种整条线共用一个 sId）无法区分物理位置；车来了 App 用的是
+     * `stop!nearPhysicalStns`，一次回全部附近站点，并用 physicalStId
+     * 唯一标识每一个物理站台。实测同一坐标下 22 个站点，其中「招呼站」
+     * 一个 sId 对应 6 个不同坐标 —— 这就是之前线路混进错误卡片的根源。
+     *
+     * 返回：[{physicalStId, sId, name, lat, lng, distanceMeters, namesakeStId}]
+     */
+    public JSONObject nearbyPhysical(double lat, double lng) throws Exception {
+        LinkedHashMap<String, String> extra = new LinkedHashMap<>();
+        extra.put("lat", String.valueOf(lat));
+        extra.put("lng", String.valueOf(lng));
+        extra.put("geo_lat", String.valueOf(lat));
+        extra.put("geo_lng", String.valueOf(lng));
+        JSONObject data = call("stop!nearPhysicalStns.action", extra);
+
+        JSONArray list = new JSONArray();
+        JSONArray raw = data.optJSONArray("nearStations");
+        if (raw != null) {
+            for (int i = 0; i < raw.length(); i++) {
+                JSONObject st = raw.optJSONObject(i);
+                if (st == null) continue;
+                JSONObject item = new JSONObject();
+                /* physicalStId 是物理站台唯一键；老接口没有就退回 sId+坐标 */
+                String pid = st.optString("physicalStId", "");
+                if (pid.isEmpty()) {
+                    pid = st.optString("sId", "") + "@"
+                            + st.optDouble("lat", 0) + "," + st.optDouble("lng", 0);
+                }
+                item.put("physicalStId", pid);
+                item.put("stationId", st.optString("sId", ""));
+                item.put("name", st.optString("sn", ""));
+                item.put("lat", st.optDouble("lat", 0));
+                item.put("lng", st.optDouble("lng", 0));
+                item.put("distanceMeters", st.optInt("distance", -1));
+                item.put("namesakeStId", st.optString("namesakeStId", ""));
+                list.put(item);
+            }
+        }
+        JSONObject out = new JSONObject();
+        out.put("stops", list);
+        out.put("userLat", data.optDouble("userLat", lat));
+        out.put("userLng", data.optDouble("userLng", lng));
+        return out;
+    }
+
     /** 附近站点 + 各线路最近一辆车的到站。 */
     public JSONObject nearby(double lat, double lng, int limit) throws Exception {
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();

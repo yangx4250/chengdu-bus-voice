@@ -1019,6 +1019,10 @@ public final class BusBridge {
                         args.optString("lineId"), args.optInt("fromOrder", 1), args.optInt("window", 10))
                           : clientFor(args).stationMatrix(
                         args.optString("lineId"), args.optInt("fromOrder", 1), args.optInt("window", 10));
+            case "nearbyPhysical":
+                /* 附近物理站点（车来了 App 同款接口）：一次回全部附近站台，
+                   用 physicalStId 区分同名的「招呼站」 */
+                return clientFor(args).nearbyPhysical(args.optDouble("lat"), args.optDouble("lng"));
             case "nearby":
                 if (xc) {
                     return xcClientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"),

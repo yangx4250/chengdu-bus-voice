@@ -2253,7 +2253,8 @@
     synth: 1, synthwav: 1, location: 1, permissions: 1, city: 1,
     citytable: 1, appInfo: 1, backend: 1, navApps: 1,
     metroLimits: 1, metroNotices: 1,
-    metroTrains: 1, metroNearby: 1, metroDistances: 1
+    metroTrains: 1, metroNearby: 1, metroDistances: 1,
+    nearbyPhysical: 1
   };
 
   function rpc(method, payload) {
@@ -3592,6 +3593,7 @@
         name: stop.name || "",
         distance: stop.distanceMeters,
         stationId: stop.stationId,
+        physicalStId: stop.physicalStId || "",
         stationName: stop.name || "",
         lineNames: stop.lineNames,
         lineNameList: stop.lineNameList || null,
@@ -8082,7 +8084,19 @@
     var lat = state.fix ? state.fix.lat : DEFAULT_LAT;
     var lng = state.fix ? state.fix.lng : DEFAULT_LNG;
 
-    var data = await rpc("nearby", { lat: lat, lng: lng, limit: 8 });
+    /* 和车来了 App 一致：附近站点用 stop!nearPhysicalStns 拿全部物理站台
+       （App 实测 22 个），到站数据仍用 homePageInfo 批量取，最后按 sId
+       把到站分配给「距离最近的那个物理站台」，避免同名站互相串线。 */
+    var results = await Promise.all([
+      rpc("nearbyPhysical", { lat: lat, lng: lng }).catch(function () { return null; }),
+      rpc("nearby", { lat: lat, lng: lng, limit: 8 }).catch(function () { return null; })
+    ]);
+    var phys = results[0], arrivalData = results[1];
+    var data = arrivalData || { stops: [] };
+    if (phys && phys.stops && phys.stops.length) {
+      data = { stops: mergePhysicalStops(phys.stops, data.stops || []),
+               allArrivals: data.allArrivals || [] };
+    }
 
     /* 西昌的实时数据只在当地有效：人在外地（或定位没生效）时，
        服务器只回一个空表头。这句要说清楚，别让人以为 App 坏了。 */
@@ -8103,6 +8117,66 @@
     setStatus(new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 已刷新 · " +
       groups.length + " 个站点");
     if (announce && voiceOn()) speak(nearbyText(groups));
+  }
+
+  /**
+   * 把「物理站点列表」和「homePageInfo 的到站数据」合并成首页用的 stops。
+   *
+   * 物理站点是唯一真相（physicalStId 区分同名的「招呼站」），
+   * 到站数据按 sId 匹配；同一个 sId 对应多个物理站台时，
+   * **只把到站数据给距离最近的那个**，其余保持空的 —— 否则
+   * P46 那种远处招呼站的线路会挂到最近的招喧站卡片上。
+   */
+  function mergePhysicalStops(physStops, arrivalStops) {
+    /* sId → 该 sId 下距离最近的物理站点索引 */
+    var nearestIdx = {};
+    physStops.forEach(function (p, i) {
+      var sid = String(p.stationId || "");
+      if (!sid) return;
+      var d = typeof p.distanceMeters === "number" ? p.distanceMeters : 1e9;
+      if (nearestIdx[sid] === undefined || d < nearestIdx[sid].d) {
+        nearestIdx[sid] = { i: i, d: d };
+      }
+    });
+    /* sId → 到站数据（可能有多个同名条目，合并 arrivals） */
+    var bySid = {};
+    (arrivalStops || []).forEach(function (a) {
+      var sid = String(a.stationId || "");
+      if (!sid) return;
+      if (!bySid[sid]) {
+        /* lineNameList 缺失时从 lineNames 拆出来，别丢掉线路名 */
+        var initNames = a.lineNameList ? a.lineNameList.slice()
+          : String(a.lineNames || "").split("、").filter(function (n) { return n; });
+        bySid[sid] = { lineNames: a.lineNames, lineNameList: initNames, arrivals: [] };
+      }
+      bySid[sid].arrivals = bySid[sid].arrivals.concat(a.arrivals || []);
+      if (a.lineNameList) {
+        var have = {};
+        (bySid[sid].lineNameList || []).forEach(function (n) { have[n] = true; });
+        a.lineNameList.forEach(function (n) { if (!have[n]) { bySid[sid].lineNameList.push(n); have[n] = true; } });
+      }
+    });
+
+    return physStops.map(function (p, i) {
+      var sid = String(p.stationId || "");
+      var src = bySid[sid] || null;
+      /* 只有「该 sId 距离最近的那个物理站台」才拿到线路和到站 */
+      var isNearest = nearestIdx[sid] && nearestIdx[sid].i === i;
+      var arrivals = (isNearest && src) ? src.arrivals : [];
+      var names = (isNearest && src) ? (src.lineNameList || []) : [];
+      /* 没有实时到站也要保留线路名（首页格子要列该站所有线路） */
+      return {
+        physicalStId: p.physicalStId || "",
+        stationId: sid,
+        name: p.name || "",
+        distanceMeters: p.distanceMeters,
+        lat: p.lat,
+        lng: p.lng,
+        lineNames: names.join("、"),
+        lineNameList: names,
+        arrivals: arrivals
+      };
+    });
   }
 
   /* 附近站点的查询半径由服务端决定（车来了的 stop!homePageInfo 没有半径参数）。

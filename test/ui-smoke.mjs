@@ -519,6 +519,17 @@ const bridge = {
       ] });
     }
     if (method === 'nearby') return JSON.stringify({ state: 'ok', data: nearbyPayload });
+    /* 物理站点接口：测试里直接复用 nearbyPayload 的 stops，
+       补上 physicalStId（真实接口就是靠它区分同名招呼站的） */
+    if (method === 'nearbyPhysical') {
+      var phys = (nearbyPayload.stops || []).map(function (st, i) {
+        return {
+          physicalStId: 'phys-' + i, stationId: st.stationId, name: st.name,
+          lat: st.lat, lng: st.lng, distanceMeters: st.distanceMeters
+        };
+      });
+      return JSON.stringify({ state: 'ok', data: { stops: phys } });
+    }
     if (method === 'pois') {
       // 模拟服务端：单次最多 3 条，且不同关键词回不同地点 → 多轮收窄能挖出更多
       const key = String(args.key || '');
