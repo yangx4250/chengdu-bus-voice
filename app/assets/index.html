@@ -414,39 +414,63 @@
      半透明毛玻璃 + 高光描边 + 内阴影，浮在页面底部中间，两个 tab：公交 / 地铁。
      只在首页和地铁页显示；详情页、搜索结果这些二级页隐藏，避免挡内容。 */
   #tabbar {
-    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
-    display: flex; gap: 4px; padding: 5px; z-index: 60;
-    border-radius: 26px;
-    background: rgba(255, 255, 255, .14);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    backdrop-filter: blur(18px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, .28);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .28),
-                inset 0 1px 0 rgba(255, 255, 255, .45),
-                inset 0 -1px 0 rgba(0, 0, 0, .08);
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; gap: 6px; padding: 8px; z-index: 60;
+    border-radius: 34px;
+    /* 三层叠加做「液态玻璃」：顶部亮 → 中部薄 → 底部回亮，模拟玻璃厚度 */
+    background:
+      linear-gradient(180deg,
+        rgba(255, 255, 255, .30) 0%,
+        rgba(255, 255, 255, .10) 42%,
+        rgba(255, 255, 255, .04) 70%,
+        rgba(255, 255, 255, .16) 100%);
+    -webkit-backdrop-filter: blur(28px) saturate(200%) brightness(1.08);
+    backdrop-filter: blur(28px) saturate(200%) brightness(1.08);
+    border: 1px solid rgba(255, 255, 255, .42);
+    box-shadow: 0 14px 44px rgba(0, 0, 0, .26),
+                inset 0 1px 0 rgba(255, 255, 255, .70),
+                inset 0 -1px 1px rgba(255, 255, 255, .18),
+                inset 1px 0 0 rgba(255, 255, 255, .22),
+                inset -1px 0 0 rgba(255, 255, 255, .22);
     transition: opacity .18s ease, transform .18s ease;
+    overflow: hidden;
   }
-  #tabbar.hidden { opacity: 0; transform: translateX(-50%) translateY(14px);
+  /* 顶部那道斜向高光：液态玻璃的标志性反光 */
+  #tabbar::before {
+    content: ""; position: absolute; left: -20%; right: -20%; top: 0; height: 52%;
+    background: linear-gradient(105deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, .38) 32%,
+      rgba(255, 255, 255, .10) 52%,
+      rgba(255, 255, 255, 0) 78%);
+    pointer-events: none; border-radius: 34px 34px 60% 60%;
+  }
+  #tabbar.hidden { opacity: 0; transform: translateX(-50%) translateY(16px);
     pointer-events: none; }
   .tabbtn {
-    display: flex; align-items: center; gap: 5px;
-    padding: 7px 16px; border: none; border-radius: 21px;
+    position: relative; z-index: 1;
+    display: flex; align-items: center; gap: 7px;
+    padding: 12px 26px; border: none; border-radius: 27px;
     background: transparent; color: var(--fg);
-    font-size: 13px; font-weight: 600; cursor: pointer;
+    font-size: 15px; font-weight: 600; cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: background .18s ease, color .18s ease, box-shadow .18s ease;
   }
-  .tabbtn .tbicon { font-size: 15px; line-height: 1; }
-  /* 选中的那格：一层更亮的玻璃片 */
+  .tabbtn .tbicon { font-size: 19px; line-height: 1; }
+  /* 选中的那格：一块更亮的玻璃片，带上沿高光 */
   .tabbtn.on {
-    background: rgba(255, 255, 255, .55);
+    background: linear-gradient(180deg,
+      rgba(255, 255, 255, .80) 0%,
+      rgba(255, 255, 255, .55) 55%,
+      rgba(255, 255, 255, .62) 100%);
     color: #111;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .18),
-                inset 0 1px 0 rgba(255, 255, 255, .8);
+    box-shadow: 0 3px 16px rgba(0, 0, 0, .16),
+                inset 0 1px 0 rgba(255, 255, 255, .95),
+                inset 0 -1px 0 rgba(0, 0, 0, .05);
   }
   .tabbtn:active { transform: scale(.96); }
   /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
-  #home, #metro { padding-bottom: 78px; }
+  #home, #metro { padding-bottom: 100px; }
 
   /* 支线（1 号线四河→广都→五根松）：画在主线左轨外侧 */
   .mbranch { position: absolute; top: 0; left: 0; bottom: 0; width: 104px;
