@@ -528,6 +528,11 @@
      留太多会在滑到底时露出一大块空白，所以单独收小 */
   #home { padding-bottom: 88px; }
   #metro { padding-bottom: 24px; }
+  /* 地铁页吸顶区：线路芯片 + 首末班那一块滚到顶就钉住，
+     下面的轨道继续滚。和公交详情页的 #dtop、去哪儿的 #rtop 一致。 */
+  #mtop { position: sticky; top: 0; z-index: 18;
+    background: var(--bg); margin: 0 -14px; padding: 0 14px 6px;
+    border-bottom: 1px solid var(--line); }
 
   /* 支线（1 号线四河→广都→五根松）：左右各画一条对称支线，
      位置在主线轨道的外面（左支线靠屏幕左边缘、右支线靠右边缘）。
@@ -1983,6 +1988,8 @@
       </div>
     </div>
     <div id="mlines" class="chips"></div>
+    <!-- 线路标题 + 首末班：和芯片一起吸顶，滚动时钉在顶部 -->
+    <div id="mhead"></div>
     <!-- 车站限流：官方公开接口，数据是实时的，没有限流时整条隐藏 -->
     <div id="mlimit" class="hidden"></div>
     <!-- 实时在途列车：/op/trains/all-locations，没车时隐藏 -->
@@ -10293,6 +10300,24 @@
     return metroData;
   }
 
+  /**
+   * 线路的短名，给顶部芯片用：
+   *   1        → 1号线
+   *   S3       → S3线
+   *   T2       → 蓉2 主线
+   *   T2B      → 蓉2 支线
+   *   M-TR     → M-TR
+   */
+  function metroLineShortName(line) {
+    if (!line) return "";
+    var id = String(line.id || "");
+    if (id === "T2") return "蓉2 主线";
+    if (id === "T2B") return "蓉2 支线";
+    if (/^\d+$/.test(id)) return id + "号线";
+    if (id === "S3") return "S3线";
+    return id;
+  }
+
   function metroLabel(line) {
     return String(line.name || line.id)
       .replace("成都地铁", "")
@@ -10619,8 +10644,9 @@
     lines.forEach(function (line) {
       var chip = document.createElement("div");
       chip.className = "chip" + (metroLine && metroLine.id === line.id ? " on" : "");
-      /* 官方线路名里是「韦家碾 => 科学城」，统一改成双向的 ⇔ */
-      chip.textContent = metroLabel(line).replace(/\s*(=>|→)\s*/g, " ⇔ ");
+      /* 芯片只显示线路号（4号线 / S3 / 蓉2 主线），
+         完整起终点已经写在下面的标题里，芯片再串一遍太长。 */
+      chip.textContent = metroLineShortName(line);
       chip.onclick = function () { selectMetroLine(line); };
       box.appendChild(chip);
     });
@@ -10763,7 +10789,10 @@
     }
     title.textContent = lineName + ": " + line.from + " ⇔ " + destText +
       " · " + line.stations.length + " 站";
-    list.appendChild(title);
+    /* 标题和首末班放进吸顶区 #mhead，不跟着轨道滚走 */
+    var headBox = $("mhead");
+    if (headBox) { headBox.innerHTML = ""; headBox.appendChild(title); }
+    else list.appendChild(title);
 
     /* 首末班车：双向各一行。数据来自运营商官网（tools/fetch-metro-times.py 抓取），
        环线没有两个方向，只有一条「全线」。 */
@@ -10783,7 +10812,9 @@
         row.appendChild(span);
         box.appendChild(row);
       });
-      list.appendChild(box);
+      var headBox2 = $("mhead");
+      if (headBox2) headBox2.appendChild(box);
+      else list.appendChild(box);
     }
 
     /* 都江堰 M-TR 这类不在成都地铁实时接口里的线路，给一句明确说明，
@@ -11212,7 +11243,9 @@
   var METRO_CAR_SPEED = 14;
   /* 到站停站时间（毫秒）。真实地铁上下客要停 25~45 秒，
      车标也应该在站点上停一会儿再走，否则一到站立刻滑走，看着不像停车。 */
-  var METRO_DWELL_MS = 25000;
+  /* 停站时长：官方车标几乎一直在区间里跑，很少停在圆点上。
+     设成 8 秒（比 10 秒刷新还短），保证每次刷新看到的基本都是「在途」。 */
+  var METRO_DWELL_MS = 8000;
 
   /**
    * 在途车标：用像素坐标从「这一站的圆点」滑到「下一站的圆点」。
@@ -11277,13 +11310,23 @@
     metroTrains.forEach(function (t) {
       var at = idxByName[metroNameKey(t.stationName)];
       if (at === undefined) return;
-      var nx = idxByName[metroNameKey(t.nextStationName)];
+      /* 注意：nextStationName 为空时 metroNameKey 返回 ""，
+         idxByName[""] 是 undefined —— 不能因此当成「已到终点」。
+         只有接口真的没给下一站（null/undefined/空串）才算终点。 */
+      var nextNameRaw = String(t.nextStationName || "").trim();
+      var nx = nextNameRaw ? idxByName[metroNameKey(nextNameRaw)] : undefined;
       /* 终点站：不能只看「是不是列表最后一站」——
          往起点方向开的车，终点是第 0 站，那样会误判成中间的站。 */
       var atTerminus = false;
-      if (nx === undefined) {
+      if (!nextNameRaw) {
+        /* 接口确实没给下一站 = 到头了 */
         atTerminus = true;
         nx = at;
+      } else if (nx === undefined) {
+        /* 给了下一站名但站点表里找不到（站名写法差异）：不当终点，
+           就近往相邻站画，避免整条线的车都堆在圆点上 */
+        nx = (at < rows.length - 1) ? at + 1 : (at > 0 ? at - 1 : at);
+        if (nx === at) atTerminus = true;
       } else {
         /* 已经到列表某一端 = 到头了。
            不能靠 direction 编号判断（各线编号不一致），看位置就行：
