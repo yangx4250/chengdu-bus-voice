@@ -1749,9 +1749,10 @@ if (/待发车/.test(cardsHtml)) {
 if (/不在运营时段/.test(cardsHtml)) {
   stage3.push('三列格子还在显示收班时间：' + cardsHtml.slice(0, 240));
 }
-if (!cardsHtml.includes('P36路')) stage3.push('近似站名没有合并/数据没带过来：' + cardsHtml.slice(0, 240));
-// 同名站点应该合并成一张卡片
-if (stopCards.length !== 4) stage3.push('站点卡片数不对：' + stopCards.length);
+if (!cardsHtml.includes('P36路')) stage3.push('线路名没带过来：' + cardsHtml.slice(0, 240));
+// 站点分组完全按车来了原生 nearSts：一个 stop 一张卡，不再做名字相似的二次合并
+// （测试桩里有 6 个 stop，就是 6 张卡；花园永泉东、龙溪村村委会各自独立成卡）
+if (stopCards.length !== 6) stage3.push('站点卡片数不对：' + stopCards.length);
 if (/途经/.test(cardsHtml)) stage3.push('站点卡还在显示「途经」线路行');
 
 /* v1.0.21：线路列表改成三列网格 */

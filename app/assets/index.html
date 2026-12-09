@@ -3516,35 +3516,19 @@
   }
 
   /* 附近站点分组：同一地点（名称近似 + 距离接近）合成一张卡 */
+  /**
+   * 附近站点分组 —— 完全按车来了原生数据来。
+   *
+   * 车来了的 nearSts 数组**服务端已经排好序、分好组**：每个元素就是官方首页
+   * 的一张卡，顺序也是官方的（按距离 + 相关度）。之前我们自己做
+   * 「名字相似 + 距离接近」的二次合并，反而把官方分开的同名站
+   * （多个「招呼站」）错误地揉成一张卡，还引出点错站、距离显示不对等问题。
+   *
+   * 现在：一个 stop = 一张卡，顺序照搬，不再合并、不再重排。
+   */
   function buildGroups(stops) {
-    var groups = [];
-    (stops || []).forEach(function (stop) {
-      for (var g = 0; g < groups.length; g++) {
-        var existing = groups[g];
-        var nd = nameDistance(existing.name, stop.name);
-        /* stationId 不同时：只有**名字完全一样**才认定是不同的物理站
-           （「招呼站」这种通用名，同一路段可能有俩，id 不同就是真的不同）。
-           名字差一个字的情况（「花园永泉」vs「花园永泉东」）是同一站台的
-           两种写法，id 不同也照样合并。 */
-        if (existing.stationId && stop.stationId &&
-            String(existing.stationId) !== String(stop.stationId) && nd === 0) continue;
-        /* 名字完全一致时用紧阈值（15 米）：一条路上两处「招呼站」隔二三十米
-           很常见，并进来就会出现「离我很远那条线的招呼站」也挂在这张卡上。
-           名字差一个字时（「花园永泉」vs「花园永泉东」这种）反而不该拆 ——
-           那是同一个站台的两个说法，用宽阈值（40 米）。 */
-        var distanceOk = nd === 0
-          ? Math.abs(existing.distance - stop.distanceMeters) <= 15
-          : Math.abs(existing.distance - stop.distanceMeters) <= 40;
-        var same = nd <= 2 && distanceOk;
-        if (same) {
-          existing.distance = Math.min(existing.distance, stop.distanceMeters);
-          pushLineNames(existing, stop);
-          pushLineSources(existing, stop);      /* 记住每条线属于哪个站 */
-          existing.arrivals = existing.arrivals.concat(stop.arrivals || []);
-          return;
-        }
-      }
-      var g0 = {
+    return (stops || []).map(function (stop) {
+      var g = {
         name: stop.name || "",
         distance: stop.distanceMeters,
         stationId: stop.stationId,
@@ -3552,14 +3536,13 @@
         lineNames: stop.lineNames,
         lineNameList: stop.lineNameList || null,
         lineNameSet: [],
-        lineSources: {},                 /* lineNameKey -> 该线所属的 {stationId, stationName, stationOrder, distance} */
+        lineSources: {},
         arrivals: (stop.arrivals || []).slice()
       };
-      pushLineNames(g0, stop);
-      pushLineSources(g0, stop);
-      groups.push(g0);
+      pushLineNames(g, stop);
+      pushLineSources(g, stop);
+      return g;
     });
-    return groups;
   }
 
   function renderStops(stops, budget) {
@@ -3597,8 +3580,12 @@
       var stopFav = loadFavs().some(function (f) {
         return favType(f) === "station" && String(f.stationId) === String(group.stationId);
       });
+      /* 距离完全用车来了官方的 distance：-1 表示官方没给距离，
+         这种情况就不显示米数（显示「-1 米」是错的）。 */
+      var distTxt = (typeof group.distance === "number" && group.distance > 0)
+        ? group.distance + " 米" : "";
       card.innerHTML = '<div class="head"><span class="line-name">' + group.name +
-        '</span><span class="toward">' + group.distance + ' 米' +
+        '</span><span class="toward">' + distTxt +
         ' <span class="stopstar">' + (stopFav ? "★" : "☆") + '</span></span></div>';
 
       /* 三列网格：一条线路一格，站点卡里把这个站的所有线路都列出来。

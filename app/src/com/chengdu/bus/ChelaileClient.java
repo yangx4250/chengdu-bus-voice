@@ -754,13 +754,21 @@ public final class ChelaileClient {
         JSONArray nearSts = data.optJSONArray("nearSts");
         JSONArray stops = new JSONArray();
         if (nearSts != null) {
-            for (int i = 0; i < nearSts.length() && i < limit; i++) {
+            /* 完全按车来了：nearSts 是服务端排好序的站点数组，每个元素就是
+               官方首页一张卡。**不截断**——limit 是旧版自己加的，会把官方
+               返回的站点砍掉，导致首页和车来了对不上。 */
+            for (int i = 0; i < nearSts.length(); i++) {
                 JSONObject st = nearSts.getJSONObject(i);
                 JSONObject stop = new JSONObject();
                 stop.put("stationId", st.optString("sId"));
                 stop.put("name", st.optString("sn"));
                 stop.put("distanceMeters", st.optInt("distance"));
                 stop.put("lineNames", st.optString("lineNames"));
+                /* 透传车来了官方的分组/排序元信息，前端据此还原官方首页 */
+                stop.put("namesakeStSize", st.optInt("namesakeStSize", 0));
+                stop.put("dispLineSize", st.optInt("dispLineSize", 0));
+                stop.put("sortPolicy", st.optString("sortPolicy", ""));
+                stop.put("hasBusInfo", st.optBoolean("hasBusInfo", false));
                 /* 该站全部线路名（含没有实时数据的那几条）：
                    首页三列网格要靠它把「这个站的所有线路」都列出来。 */
                 JSONArray nameList = st.optJSONArray("lineNameList");
