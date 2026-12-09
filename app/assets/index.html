@@ -413,6 +413,13 @@
 
      半透明毛玻璃 + 高光描边 + 内阴影，浮在页面底部中间，两个 tab：公交 / 地铁。
      只在首页和地铁页显示；详情页、搜索结果这些二级页隐藏，避免挡内容。 */
+  /* 地铁页内切线路：站点列表淡出淡入 */
+  @keyframes metroListFade {
+    0%   { opacity: 0; }
+    100% { opacity: 1; }
+  }
+  .metro-fade { animation: metroListFade .3s ease; }
+
   /* 公交 ↔ 地铁 切换动画：横向滑入 + 淡入 */
   @keyframes pageInRight {
     from { opacity: 0; transform: translateX(14px); }
@@ -10379,6 +10386,8 @@
     state.metroStationShown = null;
     updateMetroAlightBar();
     renderMetroLines();
+    /* 切线路时给站点列表一个淡出→淡入，视觉上更连贯 */
+    fadeMetroList();
     /* 换线路：清掉上一条线的车、动画和选中态 */
     metroTrains = [];
     clearMetroTrainAnim();
@@ -10391,6 +10400,21 @@
       loadMetroTrains();
     });
     renderMetroStationList(line);       /* 先出骨架，不等网络 */
+  }
+
+  /**
+   * 地铁站点列表淡出→淡入。
+   *
+   * 只加一个 class 触发 CSS animation；重播前先移除并强制重排，
+   * 否则连续快速切线路时第二次不会重新播放。
+   */
+  function fadeMetroList() {
+    var list = $("mlist");
+    if (!list) return;
+    list.classList.remove("metro-fade");
+    void list.offsetWidth;              /* 强制重排，让动画能重播 */
+    list.classList.add("metro-fade");
+    setTimeout(function () { list.classList.remove("metro-fade"); }, 320);
   }
 
   /** 渲染站名条本体（双轨视图 + 首末班 + 提示）。 */
