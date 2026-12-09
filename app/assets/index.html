@@ -11268,20 +11268,22 @@
       if (nx === undefined) {
         atTerminus = true;
         nx = at;
-      } else if (t.direction === "02" && at === 0) {
-        /* direction=02 往起点站开，已经到第 0 站 = 到头了 */
-        atTerminus = true;
-        nx = at;
-      } else if (t.direction === "01" && at === rows.length - 1) {
-        /* direction=01 往终点站开，到最后一站 = 到头了 */
-        atTerminus = true;
-        nx = at;
+      } else {
+        /* 已经到列表某一端 = 到头了。
+           不能靠 direction 编号判断（各线编号不一致），看位置就行：
+           在列表第 0 站或最后一站时，下一步没有可去的站。 */
+        var lastIdx = rows.length - 1;
+        var nextOk = (nx > at) ? (at < lastIdx) : (at > 0);
+        if (!nextOk) { atTerminus = true; nx = at; }
       }
 
       if (atTerminus) {
         /* 贴在终点站圆点上，放在它行进方向对应的那条轨：
            direction=01 往下开 → 左轨；direction=02 往上开 → 右轨 */
-        var railSelT = (t.direction === "02") ? ".mtrail.right" : ".mtrail.left";
+        /* 终点站的车该放哪条轨：看它「刚才是从哪边开过来的」。
+           在第 0 站 = 往上开到头 → 右轨；在最后一站 = 往下开到头 → 左轨。 */
+        var goesDown = (at !== 0);
+        var railSelT = goesDown ? ".mtrail.left" : ".mtrail.right";
         var railT = rows[at].querySelector(railSelT);
         if (!railT) return;
         var keyT = t.trainNo || ("T" + at);
@@ -11300,7 +11302,7 @@
         elT.textContent = "🚇";
         elT.title = t.stationName + "（终点站）";
         var xT = (dotRectT.left + dotRectT.width / 2) - boxRect.left;
-        elT.style.left = (t.direction === "02" ? xT + 24 : xT - 24) + "px";
+        elT.style.left = (goesDown ? xT - 24 : xT + 24) + "px";
         elT.style.top = ((rectT.top + rectT.height / 2) - boxRect.top) + "px";
         elT.onclick = function (ev) {
           if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -11827,6 +11829,32 @@
    * @param {string} onlyDir 只查这一个方向（"01"/"02"）；不传则两个方向都查。
    *        点左轨道圆点传 01，点右轨道圆点传 02。
    */
+  /**
+   * direction 编号 → 该方向的终点站名。
+   *
+   * **不能写死 direction=01 就是往 to**：实测各线编号不一致 ——
+   *   1号线 direction=01 → 五根松/科学城（= to 方向）
+   *   2号线 direction=01 → 犀浦（= from 方向）
+   *   4号线 direction=01 → 万盛（= from 方向）
+   * 所以按「站号链方向」推：先算 direction 对应端是站号链的头还是尾。
+   *
+   * 这里用缓存：{ lineNo: { "01": endName, "02": endName } }
+   */
+  var metroDirEndsCache = {};
+
+  function metroDirEndName(dirCode) {
+    var lineNo = metroLine ? metroLineNo(metroLine) : "";
+    var hit = metroDirEndsCache[lineNo] && metroDirEndsCache[lineNo][dirCode];
+    return hit || "";
+  }
+
+  function rememberMetroDirEnd(dirCode, endName) {
+    if (!metroLine || !endName) return;
+    var lineNo = metroLineNo(metroLine);
+    if (!metroDirEndsCache[lineNo]) metroDirEndsCache[lineNo] = {};
+    metroDirEndsCache[lineNo][dirCode] = String(endName).split(/[,，]/)[0].trim();
+  }
+
   async function metroArrivalBlocks(st, onlyDir) {
     if (!metroLine || !bridge) return "";
     var lineNo = metroLineNo(metroLine);
@@ -11850,9 +11878,11 @@
     }
     if (!stationNo) return "";
 
+    /* 方向标签按接口真实终点名，不写死 01=to。查不到才退回 from/to */
+    var e1 = metroDirEndName("01"), e2 = metroDirEndName("02");
     var allDirs = [
-      { code: "01", label: "往 " + (metroLine.to || "") },
-      { code: "02", label: "往 " + (metroLine.from || "") }
+      { code: "01", label: "往 " + (e1 || metroLine.to || metroLine.from || "") },
+      { code: "02", label: "往 " + (e2 || metroLine.from || metroLine.to || "") }
     ];
     var dirs = onlyDir ? allDirs.filter(function (d) { return d.code === onlyDir; }) : allDirs;
     var blocks = [];
@@ -11881,6 +11911,8 @@
         /* 官方对支线前站点会显示完整的「往五根松,科学城」（含支线终点），
            不截断只取第一个，否则和官方对不上。 */
         var endName2 = String(g.endStationName || "").trim();
+        /* 记下「这个 direction 编号对应哪个终点」，后面给方向标签用 */
+        rememberMetroDirEnd(dirs[i].code, endName2);
         blocks.push('<div class="marr-block"><div class="marr-dir">' +
           (endName2 ? "往 " + endName2 : dirs[i].label) +
           '</div><div class="marr-cols">' + cells + '</div></div>');
@@ -11900,11 +11932,16 @@
       if (metroLine.stations[i].name === t.nextStationName) nextIdx = i;
     }
 
-    /* 方向：站号递增 = 上行 */
-    var atNo = idx >= 0 ? parseInt(stationNoAt(cache, idx, t.stationName), 10) : NaN;
-    var nextNo = nextIdx >= 0 ? parseInt(stationNoAt(cache, nextIdx, t.nextStationName), 10) : NaN;
-    var goingUp = !isNaN(atNo) && !isNaN(nextNo) ? nextNo > atNo : true;
-    var endName = goingUp ? (metroLine.to || "") : (metroLine.from || "");
+    /* 方向终点：按站点表首末判，不能假设「站号递增 = 往 to」。
+       实测各线并不统一：
+         1号线 递增 → 科学城（= to）　2号线 递增 → 犀浦（= from）
+         4号线 递增 → 万盛（= from）
+       站点表本身就按站号递增排列，所以递增方向终点 = 末站，递减 = 首站。 */
+    var goingUp = (idx >= 0 && nextIdx >= 0) ? nextIdx > idx : true;
+    var stsAll = (metroLine && metroLine.stations) || [];
+    var endName = stsAll.length
+      ? (goingUp ? stsAll[stsAll.length - 1].name : stsAll[0].name)
+      : (goingUp ? (metroLine.to || "") : (metroLine.from || ""));
 
     /* 编组：用接口给的 axleCount 粗算车厢数，拿不到就按 6 节 */
     var cars = 6;
