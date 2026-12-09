@@ -514,6 +514,16 @@
     top: 0; background: var(--rail, #1b2a7a); }
   .mbranchL .mb-line { left: 14px; }
   .mbranchR .mb-line { right: 14px; left: auto; margin-left: 0; margin-right: -4px; }
+  /* 支线竖线上的白色方向箭头：左支线朝下、右支线朝上（和主线同侧一致） */
+  .mb-line::after { content: ""; position: absolute; left: 0; right: 0;
+    top: 0; bottom: 0; pointer-events: none;
+    background-repeat: repeat-y; background-size: 8px 26px;
+    background-position: center top; }
+  .mbranchL .mb-line::after {
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 16 L4 21 L7 16' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 7 L4 12 L7 7' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
+  .mbranchR .mb-line::after {
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='26' viewBox='0 0 8 26'%3E%3Cpath d='M1 10 L4 5 L7 10' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3Cpath d='M1 19 L4 14 L7 19' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E"); }
+
   /* 横向连接段：从主线圆点横到支线竖线 */
   .mb-hook { position: absolute; height: 8px; margin-top: -4px;
     background: var(--rail, #1b2a7a); }
@@ -11449,8 +11459,9 @@
             ["一", "二", "三"][n] + '辆车</div><div class="marr-t">' +
             metroEtaText(c) + '</div></div>';
         });
-        /* endStationName 偶尔是「五根松,科学城」这种拼接，只取第一个 */
-        var endName2 = String(g.endStationName || "").split(/[,，]/)[0].trim();
+        /* 官方对支线前站点会显示完整的「往五根松,科学城」（含支线终点），
+           不截断只取第一个，否则和官方对不上。 */
+        var endName2 = String(g.endStationName || "").trim();
         blocks.push('<div class="marr-block"><div class="marr-dir">' +
           (endName2 ? "往 " + endName2 : dirs[i].label) +
           '</div><div class="marr-cols">' + cells + '</div></div>');
