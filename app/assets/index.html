@@ -10588,23 +10588,22 @@
       vline.style.height = Math.max(0, yLast - yFrom) + "px";
       wrap.appendChild(vline);
 
-      /* 起点横线：从主线圆点横到支线竖线（支线竖线在各自 14px 处，
-         主线圆点在该半区的中线附近，横线宽度取半区宽度的一部分） */
+      /* 起点横线：四河站主线圆点 → 支线竖线。
+         左半区从竖线(14px)向右画到右边缘(主线圆点)，
+         右半区镜像从右侧 14px 向左画 —— 两侧严格对称。
+         竖线到五根松圆点就停，不画末端横线（官方也没有,
+         末端横线会压住「五根松」站名）。 */
       var hook = document.createElement("div");
       hook.className = "mb-hook";
       hook.style.top = yFrom + "px";
-      /* 横线从支线竖线(14px)连到主线圆点。主线圆点约在半区的 64% 处 */
-      hook.style.left = "14px";
-      hook.style.width = "calc(64% - 14px)";
+      if (side === "L") {
+        hook.style.left = "14px";
+        hook.style.width = "calc(64% - 14px)";
+      } else {
+        hook.style.right = "14px";
+        hook.style.width = "calc(64% - 14px)";
+      }
       wrap.appendChild(hook);
-
-      /* 末端横线（官方收一段） */
-      var tail = document.createElement("div");
-      tail.className = "mb-hook";
-      tail.style.top = yLast + "px";
-      tail.style.left = hook.style.left;
-      tail.style.width = hook.style.width;
-      wrap.appendChild(tail);
 
       branch.stations.forEach(function (bs, n) {
         var dot = document.createElement("span");
