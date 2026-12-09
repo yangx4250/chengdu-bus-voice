@@ -10647,6 +10647,17 @@
       /* 芯片只显示线路号（4号线 / S3 / 蓉2 主线），
          完整起终点已经写在下面的标题里，芯片再串一遍太长。 */
       chip.textContent = metroLineShortName(line);
+      /* 芯片文字用线路官方色（4号线绿、2号线橙…），选中时边框也用这个色。
+         文字色跟着线路走，一眼能认出是哪条线。 */
+      if (line.colour) {
+        chip.style.color = line.colour;
+        chip.style.borderColor = line.colour + "66";
+        if (metroLine && metroLine.id === line.id) {
+          chip.style.borderColor = line.colour;
+          chip.style.borderWidth = "2px";
+          chip.style.fontWeight = "700";
+        }
+      }
       chip.onclick = function () { selectMetroLine(line); };
       box.appendChild(chip);
     });
