@@ -3804,7 +3804,7 @@
       showView(viewStack[viewStack.length - 1] || "home", { push: true });
       return true;
     }
-    if (view.name !== "home") { showView("home", { push: true }); return true; }
+    if (view.name !== "home") { showView("home"); return true; }
     return false;
   }
 
@@ -9747,7 +9747,7 @@
 
   function closeDiag() {
     if (view.name === "diag") goBack();
-    else showView("home", { push: true });
+    else showView("home");
     if (diagTimer) { clearInterval(diagTimer); diagTimer = null; }
   }
 
@@ -10121,7 +10121,7 @@
                      Math.abs(cx - (rm.left + rm.width / 2)) ? tb : tm;
           var target = near === tm ? "metro" : "home";
           if (target === "metro" && view.name !== "metro") openMetro();
-          else if (target === "home" && view.name !== "home") showView("home", { push: true });
+          else if (target === "home" && view.name !== "home") showView("home");
           else moveTabPill(near, true);
         }
         drag = null;
@@ -10132,7 +10132,9 @@
     if (tb) tb.onclick = function () {
       if (dragged) return;
       if (view.name === "home") { catchUpHome(); moveTabPill(tb, true); return; }
-      showView("home", { push: true });
+      /* 底栏切页是顶层切换，不带 push —— showView 会重置 viewStack，
+         否则地铁页会残留在栈里，进详情再返回就跑到地铁页去了 */
+      showView("home");
     };
     if (tm) tm.onclick = function () {
       if (dragged) return;
