@@ -1179,8 +1179,10 @@
   /* 下拉刷新在 #dscroll 内部触发时也允许（滚动到顶时） */
   .detail-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
   /* 地铁页顶栏只剩右侧的操作区 */
-  .detail-head .dh-row-right { justify-content: flex-end; }
   .detail-head .dh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  /* 地铁页顶栏只有右侧操作区，所以单独靠右 —— 必须写在 .dh-row 之后，
+     否则同权重下会被上面的 space-between 覆盖 */
+  .detail-head .dh-row-right { justify-content: flex-end; }
   .detail-head .dh-actions { display: flex; gap: 8px; align-items: center; }
   /* 刷新时间：放在刷新按钮**左边**（用户要求），副标题不再带时间 */
   .detail-head .dh-update { font-size: 12px; color: var(--muted); white-space: nowrap; }
