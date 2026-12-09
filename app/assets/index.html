@@ -415,8 +415,8 @@
      只在首页和地铁页显示；详情页、搜索结果这些二级页隐藏，避免挡内容。 */
   #tabbar {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    display: flex; gap: 6px; padding: 8px; z-index: 60;
-    border-radius: 34px;
+    display: flex; gap: 4px; padding: 5px 6px; z-index: 60;
+    border-radius: 30px;
     /* 三层叠加做「液态玻璃」：顶部亮 → 中部薄 → 底部回亮，模拟玻璃厚度 */
     background:
       linear-gradient(180deg,
@@ -450,7 +450,7 @@
   .tabbtn {
     position: relative; z-index: 1;
     display: flex; align-items: center; gap: 7px;
-    padding: 12px 26px; border: none; border-radius: 27px;
+    padding: 9px 38px; border: none; border-radius: 26px;
     background: transparent; color: var(--fg);
     font-size: 15px; font-weight: 600; cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -468,9 +468,17 @@
                 inset 0 1px 0 rgba(255, 255, 255, .95),
                 inset 0 -1px 0 rgba(0, 0, 0, .05);
   }
+  /* 未选中的格子也带一层很淡的玻璃感，避免看起来像「只有选中那个有高光」 */
+  .tabbtn:not(.on) {
+    background: linear-gradient(180deg,
+      rgba(255, 255, 255, .16) 0%,
+      rgba(255, 255, 255, .04) 55%,
+      rgba(255, 255, 255, .10) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38);
+  }
   .tabbtn:active { transform: scale(.96); }
   /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
-  #home, #metro { padding-bottom: 100px; }
+  #home, #metro { padding-bottom: 88px; }
 
   /* 支线（1 号线四河→广都→五根松）：画在主线左轨外侧 */
   .mbranch { position: absolute; top: 0; left: 0; bottom: 0; width: 104px;
@@ -3671,7 +3679,9 @@
     });
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
     /* 乘车码按钮：首页和详情页都显示（用户要求） */
-    if ($("fabRide")) $("fabRide").classList.toggle("hidden", name !== "home" && name !== "detail");
+    /* 乘车码：首页、详情页、地铁页都显示 */
+    if ($("fabRide")) $("fabRide").classList.toggle("hidden",
+      name !== "home" && name !== "detail" && name !== "metro");
     /* 详情页刚从 display:none 变成可见：之前量不到宽度，这里补量圆点位置 */
     if (name === "detail") scheduleTrackLayout();
     // 详情页一份 15 秒刷新（到站数据 + 车辆位置），其它页面停掉
