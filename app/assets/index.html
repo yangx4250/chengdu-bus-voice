@@ -466,14 +466,16 @@
     position: relative; z-index: 1;
     display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 3px;
-    padding: 7px 34px; border: none; border-radius: 26px;
+    padding: 8px 48px; border: none; border-radius: 26px;
+    white-space: nowrap;
     background: transparent; color: var(--fg);
     font-weight: 600; cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: background .18s ease, color .18s ease, box-shadow .18s ease;
   }
   .tabbtn .tbicon { font-size: 20px; line-height: 1; }
-  .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px; }
+  .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px;
+    white-space: nowrap; }
   /* 选中/未选中都不再画自己的底 —— 统一由 #tabPill 那块滑动玻璃表现 */
   .tabbtn.on { color: #111; }
   .tabbtn:not(.on) { color: var(--fg); opacity: .82; }
