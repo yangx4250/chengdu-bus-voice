@@ -3489,6 +3489,11 @@
     (stops || []).forEach(function (stop) {
       for (var g = 0; g < groups.length; g++) {
         var existing = groups[g];
+        /* stationId 不同 = 铁定不是同一个站，直接跳过。
+           「招呼站」这类通用名在同一路段可能有好几个，光靠
+           「名字 + 距离接近」会把不同站并成一张卡。 */
+        if (existing.stationId && stop.stationId &&
+            String(existing.stationId) !== String(stop.stationId)) continue;
         var same = nameDistance(existing.name, stop.name) <= 2;
         var near = Math.abs(existing.distance - stop.distanceMeters) <= 30;
         if (same && near) {
