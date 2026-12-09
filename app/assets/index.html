@@ -3360,7 +3360,7 @@
 
   /* 某条线路在某个站名上的方向：优先匹配 arrival 自带的方向，
      否则从两个方向里找站名对得上的那一个（站名相同即视为同一站点）。 */
-  async function findDirectionForStop(lineName, groupName, preferLineId) {
+  async function findDirectionForStop(lineName, groupName, preferLineId, expectLat, expectLng, maxMeters) {
     /* 搜索接口按「45」查比按「45路」查更稳（有些线名本身不带「路」） */
     var directions = await getDirections(lineNameKey(lineName));
     if (!directions || !directions.length) return null;
@@ -3375,7 +3375,19 @@
       var detail = await getDetail(dir.lineId);
       var station = null;
       for (var k = 0; k < detail.stations.length; k++) {
-        if (detail.stations[k].name === groupName) { station = detail.stations[k]; break; }
+        var cand = detail.stations[k];
+        if (cand.name !== groupName) continue;
+        /* 「招呼站」「临时上下客处」这类通用名，一条线上可能有多个。
+           给了用户坐标和距离上限时，只接受离用户足够近的那个 ——
+           否则会把几公里外的同名站当成这一站的线路补进来
+           （用户实测：P46 的招呼站不在附近却挂在 17 米那张卡上）。 */
+        if (expectLat !== undefined && expectLng !== undefined &&
+            cand.lat && cand.lng && maxMeters > 0) {
+          var d = geoDistanceMeters(expectLat, expectLng, cand.lat, cand.lng);
+          if (d > maxMeters) continue;
+        }
+        station = cand;
+        break;
       }
       if (station) return { dir: dir, detail: detail, station: station };
     }
@@ -3448,7 +3460,14 @@
      一条线路只加一格（同一条线的两个方向在同一个站名上只命中其中一个）。 */
   async function appendLineCell(box, group, lineName) {
     if (!lineName) return false;
-    var hit = await findDirectionForStop(lineName, group.name, null);
+    /* 只有通用站名（招呼站/临时上下客处这类）才按距离校验 ——
+       普通站名一条线上只有一个，不需要也不应该被距离挡掉。 */
+    var generic = /^(招呼站|临时上下客处|临时站|招呼)$/.test(String(group.name || "").trim());
+    var fx = state.fix || {};
+    var hit = await findDirectionForStop(lineName, group.name, null,
+      generic ? fx.lat : undefined,
+      generic ? fx.lng : undefined,
+      generic ? 300 : 0);
     if (!hit) return false;
     var dir = hit.dir, detail = hit.detail, station = hit.station;
 
@@ -3582,6 +3601,38 @@
       };
       pushLineNames(g, stop);
       pushLineSources(g, stop);
+      /* 同名不同位置的站：接口把几条线的「招呼站」合成一条记录时，
+         lineNames 会混进离得很远的线路（用户实测 P46 的招呼站不在附近
+         却挂在这张卡上）。
+         判据：arrivals 里存在 stationId 和卡片不同的条目 → 说明混了别的
+         物理站点，这时只保留 stationId 一致的那几条线；
+         没有混杂时（正常情况）完全不动，避免误删没有实时数据的线路。 */
+      if (g.stationId && g.arrivals.length) {
+        /* 只把「站名完全相同、但 stationId 不同」的算作混杂；
+           名字差一个字的（花园永泉 vs 花园永泉东）是同一站台的两种写法，
+           不当成别的站，否则会误删正常线路。 */
+        var foreign = g.arrivals.filter(function (a) {
+          return a.stationId && String(a.stationId) !== String(g.stationId)
+            && String(a.stationName || "") === String(g.name || "");
+        });
+        if (foreign.length) {
+          var own = {};
+          g.arrivals.forEach(function (a) {
+            if (!a.stationId || String(a.stationId) === String(g.stationId)) {
+              own[lineNameKey(a.lineName)] = true;
+            }
+          });
+          /* 只剔除「明确属于别的站」的那些线，其余（无 arrivals 的）保留 */
+          var foreignLines = {};
+          foreign.forEach(function (a) { foreignLines[lineNameKey(a.lineName)] = true; });
+          g.lineNameSet = g.lineNameSet.filter(function (n) {
+            var k = lineNameKey(n);
+            if (own[k]) return true;
+            return !foreignLines[k];
+          });
+          g.lineNames = g.lineNameSet.join("、");
+        }
+      }
       return g;
     });
   }
