@@ -851,6 +851,10 @@
   .segmode.bus { background: var(--accent-bg); color: var(--accent-soft); }
   .segmode.metro { background: var(--ok-bg); color: var(--ok); }
   .segmode.walk { background: var(--warn-bg); color: var(--warn); }
+  /* 步行段右侧的「导航」按钮：靠右、蓝色文字，和官方一致 */
+  .segwalknav { margin-left: auto; flex: 0 0 auto; font-size: 13px;
+    color: var(--accent); padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+  .segwalknav:active { opacity: .55; }
   .segb { color: var(--accent-soft); cursor: pointer; }
   .segb::after { content: " ›"; color: var(--muted); }
   .bus .pickhead .line-name { display: block; overflow: visible;
@@ -12670,7 +12674,7 @@
       }
       box.innerHTML = "";
       list.forEach(function (plan, idx) {
-        box.appendChild(renderPlan(plan, idx, dest));
+        box.appendChild(renderPlan(plan, idx, dest, { name: fromName, lat: fromLat, lng: fromLng }));
       });
       setStatus("找到 " + list.length + " 套方案");
     } catch (e) {
@@ -12679,7 +12683,39 @@
     }
   }
 
-  function renderPlan(plan, idx, dest) {
+  /**
+   * 某个「步行段」该导航到哪里。
+   *
+   * 官方做法是每段步行各给一个「导航」入口：
+   *   起点 → 上车站          ：导航到上车站
+   *   下车站 → 下一个上车站   ：导航到下一个上车站（换乘走路）
+   *   下车站 → 终点          ：导航到目的地
+   * 我们按段在方案里的位置判断：最后一站是终点，中间是下一段的起点。
+   */
+  function walkNavTarget(plan, seg, dest, origin) {
+    var segs = (plan && plan.segments) || [];
+    var i = segs.indexOf(seg);
+    if (i < 0) return null;
+    /* 往后找第一个非步行段 → 它的上车站就是要走到的目标 */
+    for (var k = i + 1; k < segs.length; k++) {
+      var nx = segs[k];
+      if (!nx || nx.mode === "walk") continue;
+      var lat = Number(nx.fromLat), lng = Number(nx.fromLng);
+      if (isFinite(lat) && isFinite(lng) && lat && lng) {
+        return { name: nx.from || "上车站", lat: lat, lng: lng };
+      }
+      /* 段里没有坐标就退回按站名查（下面 getStationCoord 会给 null） */
+      return null;
+    }
+    /* 后面没有公共交通段了 = 最后一段步行，导航到目的地 */
+    if (dest && isFinite(Number(dest.lat)) && isFinite(Number(dest.lng))
+        && Number(dest.lat) && Number(dest.lng)) {
+      return { name: dest.name || "目的地", lat: Number(dest.lat), lng: Number(dest.lng) };
+    }
+    return null;
+  }
+
+  function renderPlan(plan, idx, dest, origin) {
     var card = document.createElement("div");
     card.className = "plan";
     var head = document.createElement("div");
@@ -12714,6 +12750,20 @@
         wt.textContent = fmtWalk(seg.walkDistance);
         row.appendChild(wm);
         row.appendChild(wt);
+        /* 步行段加「导航」：和官方一样，一段一个入口。
+           第一段（去上车站）用当前位置→上车站；中间段用下车站→下一个上车站；
+           最后一段（下车后走到终点）用下车站→目的地。 */
+        var navTo = walkNavTarget(plan, seg, dest, origin);
+        if (navTo) {
+          var navBtn = document.createElement("span");
+          navBtn.className = "segwalknav";
+          navBtn.textContent = "导航";
+          navBtn.onclick = function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            openNavPickFor({ name: navTo.name, lat: navTo.lat, lng: navTo.lng });
+          };
+          row.appendChild(navBtn);
+        }
       } else {
         var bm = document.createElement("span");
         bm.className = "segmode " + (seg.mode === "metro" ? "metro" : "bus");

@@ -457,6 +457,16 @@ public final class ChelaileClient {
                                     JSONObject to = ln.optJSONObject("arrival_stop");
                                     rs.put("from", from == null ? "" : from.optString("name", ""));
                                     rs.put("to", to == null ? "" : to.optString("name", ""));
+                                    /* 上下车坐标：规划结果里的「导航」按钮要用
+                                       （官方也是每段步行给一个导航入口） */
+                                    if (from != null) {
+                                        rs.put("fromLat", from.optDouble("lat", 0));
+                                        rs.put("fromLng", from.optDouble("lng", 0));
+                                    }
+                                    if (to != null) {
+                                        rs.put("toLat", to.optDouble("lat", 0));
+                                        rs.put("toLng", to.optDouble("lng", 0));
+                                    }
                                     rs.put("viaNum", ln.optInt("via_num", 0));
                                     rs.put("duration", ln.optInt("duration", 0));
                                     segsOut.put(rs);
