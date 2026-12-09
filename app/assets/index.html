@@ -502,20 +502,33 @@
   /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
   #home, #metro { padding-bottom: 88px; }
 
-  /* 支线（1 号线四河→广都→五根松）：画在主线左轨外侧 */
-  .mbranch { position: absolute; top: 0; left: 0; bottom: 0; width: 104px;
+  /* 支线（1 号线四河→广都→五根松）：左右各画一条对称支线，
+     位置在主线轨道的外面（左支线靠屏幕左边缘、右支线靠右边缘）。
+     .mbranchL / .mbranchR 分别覆盖左半 / 右半，用 right/left 定位。 */
+  .mbranch { position: absolute; top: 0; bottom: 0; width: 50%;
     z-index: 2; pointer-events: none; }
-  .mb-line { position: absolute; left: 24px; width: 8px; margin-left: -4px;
-    background: var(--rail, #1b2a7a); }
+  .mbranchL { left: 0; }
+  .mbranchR { right: 0; }
+  /* 支线竖线：左支线贴在左边缘内侧 14px，右支线镜像 */
+  .mb-line { position: absolute; width: 8px; margin-left: -4px;
+    top: 0; background: var(--rail, #1b2a7a); }
+  .mbranchL .mb-line { left: 14px; }
+  .mbranchR .mb-line { right: 14px; left: auto; margin-left: 0; margin-right: -4px; }
+  /* 横向连接段：从主线圆点横到支线竖线 */
   .mb-hook { position: absolute; height: 8px; margin-top: -4px;
     background: var(--rail, #1b2a7a); }
-  .mb-dot { position: absolute; left: 24px; width: 20px; height: 20px;
+  /* 支线圆点 */
+  .mb-dot { position: absolute; width: 20px; height: 20px;
     border-radius: 50%; background: #fff; border: 4px solid var(--rail, #1b2a7a);
     box-sizing: border-box; transform: translate(-50%, -50%); }
-  .mb-name { position: absolute; left: 38px; font-size: 14px;
-    white-space: nowrap; transform: translateY(-50%); color: var(--fg); }
-  .mb-no { position: absolute; left: 38px; font-size: 12px;
-    white-space: nowrap; color: var(--muted); }
+  .mbranchL .mb-dot { left: 14px; }
+  .mbranchR .mb-dot { right: 14px; left: auto; transform: translate(50%, -50%); }
+  /* 站名 / 编号：左支线在竖线右侧、右支线在竖线左侧 */
+  .mb-name { position: absolute; font-size: 13px; white-space: nowrap;
+    transform: translateY(-50%); color: var(--fg); }
+  .mb-no { position: absolute; font-size: 11px; white-space: nowrap; color: var(--muted); }
+  .mbranchL .mb-name, .mbranchL .mb-no { left: 26px; }
+  .mbranchR .mb-name, .mbranchR .mb-no { right: 26px; text-align: right; }
   .mtrow2, .mtgap { display: flex; align-items: stretch; }
   .mtrow2 { min-height: 52px; cursor: pointer; }
   .mtrow2:active { background: var(--card2); }
@@ -10377,7 +10390,14 @@
     /* metroLabel 本身就带「韦家碾 => 科学城」，所以只取冒号前的线路号，
        否则会重复两遍终点信息。两个方向用 ⇔ 表示。 */
     var lineName = String(metroLabel(line) || "").split(":")[0].trim();
-    title.textContent = lineName + ": " + line.from + " ⇔ " + line.to +
+    /* 有支线的线路（1号线四河→五根松），终点要列出支线终点，
+       和官方一致：「韦家碾 ⇔ 五根松、科学城」。 */
+    var destText = line.to || "";
+    if (line.branch && line.branch.stations && line.branch.stations.length) {
+      var lastBranch = line.branch.stations[line.branch.stations.length - 1].name;
+      if (lastBranch && destText.indexOf(lastBranch) < 0) destText += "、" + lastBranch;
+    }
+    title.textContent = lineName + ": " + line.from + " ⇔ " + destText +
       " · " + line.stations.length + " 站";
     list.appendChild(title);
 
@@ -10523,6 +10543,15 @@
    *
    * 位置全部用主线行的 offsetTop 算，所以要在轨道插入 DOM 之后调用。
    */
+  /**
+   * 画支线（1 号线四河 → 广都 → 五根松），左右各一条对称显示。
+   *
+   * 官方双轨图里，主线往科学城的车走左轨、往韦家碾的车走右轨；支线同样
+   * 在两个方向各画一遍：左支线接左轨、右支线镜像接右轨，都从四河站分叉，
+   * 向外经过广都(Y1)、五根松(Y2)。这样和官方左右对称的布局一致。
+   *
+   * 位置用主线行的 offsetTop 算，所以要在轨道插入 DOM 之后调用。
+   */
   function paintMetroBranch(box, line) {
     var branch = line && line.branch;
     if (!branch || !branch.stations || !branch.stations.length) return;
@@ -10545,54 +10574,59 @@
       ys.push(rows[ri].offsetTop + rows[ri].offsetHeight / 2);
     }
     var yLast = ys[ys.length - 1];
+    var prefix = String(line.id).length < 2 ? "0" + line.id : String(line.id);
 
-    var wrap = document.createElement("div");
-    wrap.className = "mbranch";
+    /* 左右各画一遍 */
+    ["L", "R"].forEach(function (side) {
+      var wrap = document.createElement("div");
+      wrap.className = "mbranch mbranch" + side;
 
-    /* 横向岔口：从主线左轨往左伸 */
-    var hook = document.createElement("div");
-    hook.className = "mb-hook";
-    hook.style.top = yFrom + "px";
-    hook.style.left = "24px";
-    hook.style.width = "34px";
-    wrap.appendChild(hook);
+      /* 竖线：从四河到五根松 */
+      var vline = document.createElement("div");
+      vline.className = "mb-line";
+      vline.style.top = yFrom + "px";
+      vline.style.height = Math.max(0, yLast - yFrom) + "px";
+      wrap.appendChild(vline);
 
-    /* 竖向主线 */
-    var vline = document.createElement("div");
-    vline.className = "mb-line";
-    vline.style.top = yFrom + "px";
-    vline.style.height = Math.max(0, yLast - yFrom) + "px";
-    wrap.appendChild(vline);
+      /* 起点横线：从主线圆点横到支线竖线（支线竖线在各自 14px 处，
+         主线圆点在该半区的中线附近，横线宽度取半区宽度的一部分） */
+      var hook = document.createElement("div");
+      hook.className = "mb-hook";
+      hook.style.top = yFrom + "px";
+      /* 横线从支线竖线(14px)连到主线圆点。主线圆点约在半区的 64% 处 */
+      hook.style.left = "14px";
+      hook.style.width = "calc(64% - 14px)";
+      wrap.appendChild(hook);
 
-    /* 末端横线（官方也是收一段） */
-    var tail = document.createElement("div");
-    tail.className = "mb-hook";
-    tail.style.top = yLast + "px";
-    tail.style.left = "24px";
-    tail.style.width = "34px";
-    wrap.appendChild(tail);
+      /* 末端横线（官方收一段） */
+      var tail = document.createElement("div");
+      tail.className = "mb-hook";
+      tail.style.top = yLast + "px";
+      tail.style.left = hook.style.left;
+      tail.style.width = hook.style.width;
+      wrap.appendChild(tail);
 
-    branch.stations.forEach(function (bs, n) {
-      var dot = document.createElement("span");
-      dot.className = "mb-dot";
-      dot.style.top = ys[n] + "px";
-      wrap.appendChild(dot);
+      branch.stations.forEach(function (bs, n) {
+        var dot = document.createElement("span");
+        dot.className = "mb-dot";
+        dot.style.top = ys[n] + "px";
+        wrap.appendChild(dot);
 
-      var label = document.createElement("span");
-      label.className = "mb-name";
-      label.style.top = ys[n] + "px";
-      label.textContent = bs.name;
-      wrap.appendChild(label);
+        var label = document.createElement("span");
+        label.className = "mb-name";
+        label.style.top = ys[n] + "px";
+        label.textContent = bs.name;
+        wrap.appendChild(label);
 
-      var no = document.createElement("span");
-      no.className = "mb-no";
-      no.style.top = (ys[n] + 16) + "px";
-      var prefix = String(line.id).length < 2 ? "0" + line.id : String(line.id);
-      no.textContent = prefix + "|" + bs.no;
-      wrap.appendChild(no);
+        var no = document.createElement("span");
+        no.className = "mb-no";
+        no.style.top = (ys[n] + 16) + "px";
+        no.textContent = prefix + "|" + bs.no;
+        wrap.appendChild(no);
+      });
+
+      box.appendChild(wrap);
     });
-
-    box.appendChild(wrap);
   }
 
   function buildMetroTrack(line) {
