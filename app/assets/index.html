@@ -3401,6 +3401,9 @@
 
     var cell = document.createElement("div");
     cell.className = "gcell" + (opts.ended ? " ended" : "");
+    /* 记下线路名和 lineId：通用站名（招呼站）要按坐标逐条校验后可能被移除 */
+    cell.dataset.line = name;
+    cell.dataset.lineId = String(opts.lineId || "");
 
     /* 用户要求：格子只显示线路名——「几站」到站状态、待发车/收班时间、
        播报按钮全部取消，一个站的所有线路一屏列全。 */
@@ -3487,6 +3490,62 @@
       firstTime: firstTime,
       lastTime: lastTime
     });
+  }
+
+  /**
+   * 通用站名（招呼站 / 临时上下客处）的线路校验。
+   *
+   * 车来了把整条线上所有同名站共用一个 sId（「招呼站」= 028-4519），
+   * 接口返回的 lineNames 会把这些站经过的线路**全算到最近那张卡上** ——
+   * 实测 P46 的 5 个招呼站里离用户最近的一个也在 2.4 公里外，
+   * 却出现在 16 米的「招呼站」卡片里。
+   *
+   * 这里逐条查线路详情，取该线上同名站的坐标，算出离用户最近的那个；
+   * 超过 200 米就把这一格移除。
+   */
+  async function pruneGenericCells(rowsBox, group) {
+    if (!rowsBox || !rowsBox.children || !rowsBox.children.length) return;
+    var fx = state.fix || {};
+    if (typeof fx.lat !== "number" || typeof fx.lng !== "number") return;
+    var cells = [];
+    for (var i = 0; i < rowsBox.children.length; i++) cells.push(rowsBox.children[i]);
+    for (var c = 0; c < cells.length; c++) {
+      var cell = cells[c];
+      var lineId = cell.dataset ? cell.dataset.lineId : "";
+      var lineName = cell.dataset ? cell.dataset.line : "";
+      if (!lineId && !lineName) continue;
+      var detail = null;
+      try {
+        if (lineId) detail = await getDetail(lineId);
+        else {
+          var hit = await findDirectionForStop(lineName, group.name, null);
+          detail = hit && hit.detail;
+        }
+      } catch (e) { detail = null; }
+      if (!detail || !detail.stations) continue;   /* 查不到就保留，别误删 */
+      var best = Infinity;
+      for (var k = 0; k < detail.stations.length; k++) {
+        var st = detail.stations[k];
+        if (String(st.name || "") !== String(group.name || "")) continue;
+        if (typeof st.lat !== "number" || typeof st.lng !== "number" || !st.lat || !st.lng) continue;
+        var d = geoDistanceMeters(fx.lat, fx.lng, st.lat, st.lng);
+        if (d < best) best = d;
+      }
+      /* 阈值跟着卡片距离走：卡片显示 16 米时允许 200 米误差，
+         卡片本身就在 300 米外时放宽到 450 米，避免把人站在站点之间的情况误删。 */
+      var limit = Math.max(200, (Number(group.distance) || 0) + 150);
+      if (best !== Infinity && best > limit) {
+        if (cell.parentNode) cell.parentNode.removeChild(cell);
+      }
+    }
+    /* 全被剔掉就显示「暂无实时车辆」 */
+    if (!rowsBox.children.length) {
+      var tip = document.createElement("div");
+      tip.className = "meta";
+      tip.style.marginTop = "6px";
+      tip.textContent = "暂无实时车辆";
+      rowsBox.appendChild(tip);
+    }
   }
 
   /* 线路名归一：lineNames 里是「P02路」，arrivals 里是「P02」，
@@ -3690,7 +3749,14 @@
       card.appendChild(rowsBox);
 
       rows.forEach(function (a) { appendArrivalCell(rowsBox, group, a); });
-      fillGroupLines(rowsBox, group, rows.map(function (a) { return a.lineName; }));
+      var filled = fillGroupLines(rowsBox, group, rows.map(function (a) { return a.lineName; }));
+      /* 通用站名（招呼站等）：线路名在接口里是整条线汇总的，
+         要按坐标逐条校验，把几公里外的同名站线路剔掉 */
+      if (/^(招呼站|临时上下客处|临时站|招呼)$/.test(String(group.name || "").trim())) {
+        Promise.resolve(filled).then(function () {
+          return pruneGenericCells(rowsBox, group);
+        }).catch(function () {});
+      }
 
       var starEl = card.querySelector ? card.querySelector(".stopstar") : null;
       if (starEl) {
