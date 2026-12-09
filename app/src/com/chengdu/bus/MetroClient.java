@@ -253,6 +253,41 @@ final class MetroClient {
         return out.put("lineNo", lineNo).put("segments", seg);
     }
 
+    /**
+     * 站号 → 站名映射（来自 station-time 的 subLine.stationList）。
+     *
+     * station-distance 只给站号不给站名，而且站号链会跳过支线站
+     * （1号线 0141 四河之后直接跳到 0144 华阳，跳过 0142/0143），
+     * 所以「按列表下标取站号」会错位。前端改用这个映射按站名取站号。
+     */
+    JSONObject stationNames(String lineNo) throws Exception {
+        JSONObject res = get("/op/station-time?lineNo=" + enc(lineNo));
+        JSONObject out = new JSONObject();
+        JSONArray data = res.optJSONArray("data");
+        if (data != null) {
+            for (int i = 0; i < data.length(); i++) {
+                JSONObject item = data.optJSONObject(i);
+                if (item == null || !lineNo.equals(item.optString("lineNo", ""))) continue;
+                JSONArray subs = item.optJSONArray("subLine");
+                if (subs == null) continue;
+                for (int j = 0; j < subs.length(); j++) {
+                    JSONObject sb = subs.optJSONObject(j);
+                    if (sb == null) continue;
+                    JSONArray sts = sb.optJSONArray("stationList");
+                    if (sts == null) continue;
+                    for (int k = 0; k < sts.length(); k++) {
+                        JSONObject st = sts.optJSONObject(k);
+                        if (st == null) continue;
+                        String no = st.optString("stationNo", "");
+                        String name = st.optString("stationName", "");
+                        if (!no.isEmpty() && !name.isEmpty()) out.put(name, no);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** 极简 URL 编码，参数只可能是站号/线路号这类短字符串。 */
     private static String enc(String s) {
         if (s == null) return "";

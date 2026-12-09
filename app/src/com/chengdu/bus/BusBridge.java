@@ -1042,6 +1042,9 @@ public final class BusBridge {
             case "metroDistances":
                 /* 站间距离（米），算车在两站之间的位置 */
                 return metro.stationDistances(args.optString("lineNo", "01"));
+            case "metroStationNames":
+                /* 站号 → 站名映射：按站名取站号，避免站号链跳站导致错位 */
+                return metro.stationNames(args.optString("lineNo", "01"));
             case "location": {
                 long timeout = args.optLong("timeout", 12000);
                 Locator.Fix fix = Locator.current(activity, timeout);

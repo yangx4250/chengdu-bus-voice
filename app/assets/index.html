@@ -507,7 +507,10 @@
   .tabbtn:not(.on) { color: var(--fg); opacity: .82; }
   .tabbtn:active { transform: scale(.96); }
   /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
-  #home, #metro { padding-bottom: 88px; }
+  /* 底部留白：首页要避开悬浮底栏；地铁页最后还有一行页脚说明，
+     留太多会在滑到底时露出一大块空白，所以单独收小 */
+  #home { padding-bottom: 88px; }
+  #metro { padding-bottom: 24px; }
 
   /* 支线（1 号线四河→广都→五根松）：左右各画一条对称支线，
      位置在主线轨道的外面（左支线靠屏幕左边缘、右支线靠右边缘）。
@@ -10546,16 +10549,28 @@
       var map = {};
       chain.forEach(function (no, i) { map[i] = no; });   /* 下标 → 站号 */
       metroSegCache[lineNo] = segs;
-      metroStationNoCache[lineNo] = { byIndex: map, chain: chain, byName: null };
-      return metroStationNoCache[lineNo];
+      var cache = { byIndex: map, chain: chain, byName: null };
+      metroStationNoCache[lineNo] = cache;
+      /* 并行拉站号→站名映射：站号链跳站会让下标错位（1号线四河之后跳过
+         0142/0143，导致海昌路往后 10 个站全错了）。存 promise 让取站号时
+         可以 await，确保按站名取到的是准确站号。 */
+      cache.namesPromise = rpc("metroStationNames", { lineNo: lineNo })
+        .then(function (names) {
+          if (names && Object.keys(names).length) cache.byName = names;
+          return cache.byName;
+        }).catch(function () { return null; });
+      return cache;
     } catch (e) {
       return null;
     }
   }
 
   /** 站号按「站名」对到 stations 上（两边顺序一致，直接按下标最稳）。 */
-  function stationNoAt(cache, index) {
-    if (!cache || !cache.byIndex) return "";
+  function stationNoAt(cache, index, name) {
+    if (!cache) return "";
+    /* 有站名映射时优先按站名取 —— 站号链跳站会让下标对不上 */
+    if (name && cache.byName && cache.byName[name]) return cache.byName[name];
+    if (!cache.byIndex) return "";
     return cache.byIndex[index] || "";
   }
 
@@ -10718,7 +10733,8 @@
 
     function distBetween(i) {
       if (!segs.length || i >= line.stations.length - 1) return 0;
-      var a = stationNoAt(cache, i), b = stationNoAt(cache, i + 1);
+      var a = stationNoAt(cache, i, line.stations[i] && line.stations[i].name);
+      var b = stationNoAt(cache, i + 1, line.stations[i + 1] && line.stations[i + 1].name);
       for (var k = 0; k < segs.length; k++) {
         if (segs[k].from === a && segs[k].to === b) return segs[k].distance;
         if (segs[k].from === b && segs[k].to === a) return segs[k].distance;
@@ -11027,7 +11043,8 @@
       var key = t.trainNo || (at + "|" + nx);
       var prev = metroTrainAnim[key];
       var prevPos = metroTrainPos[key];
-      var d = segDistance(stationNoAt(cache, at), stationNoAt(cache, nx));
+      var d = segDistance(stationNoAt(cache, at, t.stationName),
+                          stationNoAt(cache, nx, t.nextStationName));
       var travel = Math.max(25000, Math.min(90000, (d / METRO_CAR_SPEED) * 1000));
 
       /* 判断「同一个区间的老车」看的是**持久进度表**而不是上一次的 DOM：
@@ -11478,6 +11495,10 @@
     var lineNo = metroLineNo(metroLine);
     var cache = metroStationNoCache[lineNo];
     if (!cache || !cache.chain) return "";
+    /* 确保站名映射加载完再按站名取号，否则会回落到错位的 chain 下标 */
+    if (cache.namesPromise && !cache.byName) {
+      try { await cache.namesPromise; } catch (e) {}
+    }
 
     var idx = -1;
     for (var q = 0; q < metroLine.stations.length; q++) {
@@ -11486,7 +11507,7 @@
     /* 支线站（广都/五根松）不在主线 stations 里，直接用它自带的 API 站号 */
     var stationNo;
     if (idx >= 0) {
-      stationNo = stationNoAt(cache, idx);
+      stationNo = stationNoAt(cache, idx, st.name);
     } else if (st.isBranch && st.stationNo) {
       stationNo = st.stationNo;
     }
@@ -11538,8 +11559,8 @@
     }
 
     /* 方向：站号递增 = 上行 */
-    var atNo = idx >= 0 ? parseInt(stationNoAt(cache, idx), 10) : NaN;
-    var nextNo = nextIdx >= 0 ? parseInt(stationNoAt(cache, nextIdx), 10) : NaN;
+    var atNo = idx >= 0 ? parseInt(stationNoAt(cache, idx, t.stationName), 10) : NaN;
+    var nextNo = nextIdx >= 0 ? parseInt(stationNoAt(cache, nextIdx, t.nextStationName), 10) : NaN;
     var goingUp = !isNaN(atNo) && !isNaN(nextNo) ? nextNo > atNo : true;
     var endName = goingUp ? (metroLine.to || "") : (metroLine.from || "");
 
@@ -11606,7 +11627,7 @@
       if (metroLine.stations[q].name === st.name) { idx = q; break; }
     }
     if (idx < 0) return "";
-    var stationNo = stationNoAt(cache, idx);
+    var stationNo = stationNoAt(cache, idx, st.name);
     if (!stationNo) return "";
 
     var dirs = [
