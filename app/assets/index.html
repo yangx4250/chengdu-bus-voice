@@ -3332,11 +3332,39 @@
     return a.stationId === b.stationId;
   }
 
-  function findStation(detail, stationId, name) {
+  /**
+   * 在线路站点表里找站。
+   *
+   * 「招呼站」这类通用名在一条线上有好几个、还共用同一个 stationId
+   * （实测 P36 有 5 个招呼站都是 028-4519），只按 id 找会拿到**第一个**，
+   * 也就是站序最小的那个 —— 很可能离用户几十公里。
+   * 给了用户坐标（nearLat/nearLng）时，从所有候选里挑离得最近的那个。
+   */
+  function findStation(detail, stationId, name, nearLat, nearLng) {
     var list = (detail && detail.stations) || [];
-    for (var i = 0; i < list.length; i++) if (list[i].stationId === stationId) return list[i];
-    for (var k = 0; k < list.length; k++) if (list[k].name === name) return list[k];
-    return null;
+    var cands = [];
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (stationId && list[i].stationId === stationId) cands.push(list[i]);
+    }
+    if (!cands.length && name) {
+      for (i = 0; i < list.length; i++) {
+        if (String(list[i].name || "") === String(name)) cands.push(list[i]);
+      }
+    }
+    if (!cands.length) return null;
+    if (cands.length === 1) return cands[0];
+    if (typeof nearLat === "number" && typeof nearLng === "number") {
+      var best = cands[0], bd = Infinity;
+      for (i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        if (typeof c.lat !== "number" || typeof c.lng !== "number" || !c.lat || !c.lng) continue;
+        var d = geoDistanceMeters(nearLat, nearLng, c.lat, c.lng);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return best;
+    }
+    return cands[0];
   }
 
   var networkBudget = 18;
@@ -3420,6 +3448,7 @@
       var src = (group.lineSources && group.lineSources[lineNameKey(name)]) || null;
       var useId = src && src.stationId ? src.stationId : (opts.stationId || group.stationId);
       var useName = src && src.stationName ? src.stationName : group.name;
+      var fx1 = state.fix || {};
       openDetail({
         lineId: opts.lineId,
         routeDirId: opts.routeDirId || "",
@@ -3427,6 +3456,9 @@
         stationId: useId,
         stationName: useName,
         fromOrder: opts.stationOrder || 0,
+        /* 招呼站共用 stationId/站名，靠坐标才能定位到「我这一站」 */
+        nearLat: fx1.lat,
+        nearLng: fx1.lng,
         title: name + "路 · " + useName
       });
     };
@@ -4018,8 +4050,9 @@
       return Number(a.order) - Number(b.order);
     });
     var station = null;
-    if (opts.stationId) station = findStation(detail, opts.stationId, opts.stationName);
-    else if (opts.stationName) station = findStation(detail, null, opts.stationName);
+    var fx0 = state.fix || {};
+    if (opts.stationId) station = findStation(detail, opts.stationId, opts.stationName, fx0.lat, fx0.lng);
+    else if (opts.stationName) station = findStation(detail, null, opts.stationName, fx0.lat, fx0.lng);
     if (!station) station = nearestStation(stations);
 
     state.detail = detail;
@@ -5787,6 +5820,9 @@
     view.stationId = opts.stationId;
     view.stationName = opts.stationName;
     view.fromOrder = opts.fromOrder;
+    /* 通用站名（招呼站）要按坐标区分是哪一个，带上用户位置 */
+    view.nearLat = typeof opts.nearLat === "number" ? opts.nearLat : null;
+    view.nearLng = typeof opts.nearLng === "number" ? opts.nearLng : null;
     view.fromFavorite = Boolean(opts.fromFavorite);
     view.data = null;
     view.index = 0;
@@ -5978,7 +6014,17 @@
           if (Number(allStations[cs].order) === Number(view.fromOrder)) { curStation = allStations[cs]; break; }
         }
       }
-      if (!curStation && view.stationId) curStation = findStation(data, view.stationId, view.stationName);
+      /* 通用站名（招呼站）复核：按站序拿到的那个可能不是用户点的那个，
+         用坐标在所有同名站里重挑一次。 */
+      if (curStation && view.nearLat !== null && view.nearLng !== null &&
+          /^(招呼站|临时上下客处|临时站|招呼)$/.test(String(curStation.name || "").trim())) {
+        var better = findStation(data, curStation.stationId, curStation.name, view.nearLat, view.nearLng);
+        if (better) curStation = better;
+      }
+      if (!curStation && view.stationId) {
+        curStation = findStation(data, view.stationId, view.stationName,
+          view.nearLat, view.nearLng);
+      }
       if (curStation) state.station = curStation;
 
       // 车辆按站序升序：左边离起点近、右边离终点近
