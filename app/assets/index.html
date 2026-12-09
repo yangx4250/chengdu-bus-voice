@@ -12692,6 +12692,23 @@
    *   下车站 → 终点          ：导航到目的地
    * 我们按段在方案里的位置判断：最后一站是终点，中间是下一段的起点。
    */
+  /** 按「线路 id + 站名」从线路详情里查站点坐标（给规划页的导航按钮兜底用）。 */
+  function resolveStopCoord(lineId, stopName) {
+    if (!lineId) return Promise.resolve(null);
+    return getDetail(lineId).then(function (detail) {
+      var sts = (detail && detail.stations) || [];
+      var key = metroNameKey(stopName);
+      for (var i = 0; i < sts.length; i++) {
+        if (metroNameKey(sts[i].name) !== key) continue;
+        if (isFinite(Number(sts[i].lat)) && isFinite(Number(sts[i].lng))
+            && Number(sts[i].lat) && Number(sts[i].lng)) {
+          return { lat: Number(sts[i].lat), lng: Number(sts[i].lng) };
+        }
+      }
+      return null;
+    }).catch(function () { return null; });
+  }
+
   function walkNavTarget(plan, seg, dest, origin) {
     var segs = (plan && plan.segments) || [];
     var i = segs.indexOf(seg);
@@ -12704,8 +12721,9 @@
       if (isFinite(lat) && isFinite(lng) && lat && lng) {
         return { name: nx.from || "上车站", lat: lat, lng: lng };
       }
-      /* 段里没有坐标就退回按站名查（下面 getStationCoord 会给 null） */
-      return null;
+      /* 接口没给上车站坐标：按「线路 + 站名」反查一次（异步，这里先返回占位，
+         按钮点的时候再取真实坐标）。导航按钮本身照样显示。 */
+      return { name: nx.from || "上车站", lineId: nx.lineId || "", needLookup: true };
     }
     /* 后面没有公共交通段了 = 最后一段步行，导航到目的地 */
     if (dest && isFinite(Number(dest.lat)) && isFinite(Number(dest.lng))
@@ -12760,6 +12778,16 @@
           navBtn.textContent = "导航";
           navBtn.onclick = function (ev) {
             if (ev && ev.stopPropagation) ev.stopPropagation();
+            if (navTo.needLookup) {
+              /* 上车站坐标缺失：按线路详情里的站名找一次 */
+              resolveStopCoord(navTo.lineId, navTo.name).then(function (c) {
+                if (c) openNavPickFor({ name: navTo.name, lat: c.lat, lng: c.lng });
+                else setStatus("拿不到「" + navTo.name + "」的坐标，无法导航", true);
+              }, function () {
+                setStatus("拿不到「" + navTo.name + "」的坐标，无法导航", true);
+              });
+              return;
+            }
             openNavPickFor({ name: navTo.name, lat: navTo.lat, lng: navTo.lng });
           };
           row.appendChild(navBtn);
