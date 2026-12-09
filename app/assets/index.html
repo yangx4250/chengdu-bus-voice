@@ -553,8 +553,9 @@
   .mb-dot, .mb-name { pointer-events: auto; cursor: pointer; }
   .mb-name:active { opacity: .6; }
   .mtrow2, .mtgap { display: flex; align-items: stretch; }
-  .mtrow2 { min-height: 52px; cursor: pointer; }
-  .mtrow2:active { background: var(--card2); }
+  .mtrow2 { min-height: 52px; }
+  /* 去掉整行变色：点空白处不应有任何反馈 */
+  .mtmid { cursor: default; }
 
   /* 轨道列：占两侧各 30%，线画在「内侧边缘」，所以看起来是贴着站名的 */
   /* 轨道列加宽 + 线贴内侧边缘，整体更靠近中间的站名。
@@ -607,6 +608,10 @@
   .mtmid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; padding: 4px 2px; gap: 3px; }
   .mtshort { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  /* 站名点击块：热区贴合站名+编号，点行内空白不响应 */
+  .mtnamebox { display: inline-flex; flex-direction: column; align-items: center;
+    gap: 3px; cursor: pointer; padding: 2px 6px; border-radius: 8px; }
+  .mtnamebox:active { opacity: .55; }
   .mtname { font-size: 15px; color: var(--text); text-align: center; }
   .mtbadges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
   .mtno { font-size: 11px; padding: 1px 5px; border-radius: 8px;
@@ -10761,7 +10766,6 @@
       var nm = document.createElement("div");
       nm.className = "mtname";
       nm.textContent = st.name;
-      mid.appendChild(nm);
       /* 短交路终点（6号线张家寺、19号线双流机场2航站楼东）：
          不是分叉，只是部分列车到这儿就折返，标一下免得当成终点站 */
       if (line.shortEnds && line.shortEnds.indexOf(st.name) >= 0) {
@@ -10770,6 +10774,9 @@
         se.textContent = "⇢ 部分列车到此折返";
         mid.appendChild(se);
       }
+      var nameBox = document.createElement("div");
+      nameBox.className = "mtnamebox";
+      nameBox.appendChild(nm);
       var badges = document.createElement("div");
       badges.className = "mtbadges";
       /* 站编号按本线序号排：01|01、01|02…（官方口径） */
@@ -10826,7 +10833,8 @@
           badges.appendChild(b);
         });
       }
-      mid.appendChild(badges);
+      nameBox.appendChild(badges);
+      mid.appendChild(nameBox);
       row.appendChild(mid);
 
       var right = document.createElement("div");
@@ -10840,7 +10848,8 @@
       /* 点圆点 → 到站信息抽屉；点整行也能开（更宽容） */
       /* 点站名区（中间那块）= 两个方向都列；两侧轨道区域不响应 */
       /* 点站名整行 → 导航；点圆点 → 下车提醒 */
-      mid.onclick = function () { showMetroStationSheet(st, null, "nav"); };
+      /* 点击热区只在站名+编号那一块，点空白处不响应 */
+      nameBox.onclick = function () { showMetroStationSheet(st, null, "nav"); };
       /* 点左圆点 = 只看到本站的上行车（往终点站） */
       var ldotEl = left.querySelector(".mtdot");
       if (ldotEl) ldotEl.onclick = function (ev) {
