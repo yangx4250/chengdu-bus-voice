@@ -7960,7 +7960,7 @@
     var lat = state.fix ? state.fix.lat : DEFAULT_LAT;
     var lng = state.fix ? state.fix.lng : DEFAULT_LNG;
 
-    var data = await fetchNearbyWide(lat, lng);
+    var data = await rpc("nearby", { lat: lat, lng: lng, limit: 8 });
 
     /* 西昌的实时数据只在当地有效：人在外地（或定位没生效）时，
        服务器只回一个空表头。这句要说清楚，别让人以为 App 坏了。 */
@@ -7983,86 +7983,9 @@
     if (announce && voiceOn()) speak(nearbyText(groups));
   }
 
-  /* ------------------------------------------------ 附近站点扩到一公里
-
-     车来了的 stop!homePageInfo 没有半径参数，服务端只回一小圈（约 500 米）。
-     要覆盖到 1 公里，就围绕当前位置再取 4 个偏移点各查一次，合并去重。
-     偏移点的距离是「站点到那个点」的距离，不是到用户的 —— 按
-     |偏移距离 - 实测距离| 做一阶估计（站点在两点连线上时是精确值）。 */
-  var NEARBY_RADIUS_M = 1000;
-  var NEARBY_PROBE_OFFSET_M = 800;
-
-  async function fetchNearbyWide(lat, lng) {
-    var dLat = NEARBY_PROBE_OFFSET_M / 111000.0;
-    var cosLat = Math.max(0.30, Math.cos(lat * Math.PI / 180));
-    var dLng = NEARBY_PROBE_OFFSET_M / (111000.0 * cosLat);
-    var probes = [
-      { lat: lat,              lng: lng,             off: 0 },
-      { lat: lat + dLat,       lng: lng,             off: NEARBY_PROBE_OFFSET_M },
-      { lat: lat - dLat,       lng: lng,             off: NEARBY_PROBE_OFFSET_M },
-      { lat: lat,              lng: lng + dLng,      off: NEARBY_PROBE_OFFSET_M },
-      { lat: lat,              lng: lng - dLng,      off: NEARBY_PROBE_OFFSET_M }
-    ];
-
-    var results = await Promise.all(probes.map(function (p) {
-      return rpc("nearby", { lat: p.lat, lng: p.lng, limit: 12 })
-        .catch(function () { return null; });
-    }));
-
-    /* 中心点那次必须成功，否则整个附近列表都没了 */
-    var center = results[0];
-    if (!center) return { stops: [], fromCache: false };
-
-    var seen = {};
-    var merged = [];
-    results.forEach(function (d, i) {
-      var off = probes[i].off;
-      ((d && d.stops) || []).forEach(function (st) {
-        var measured = Number(st.distanceMeters);
-        if (!isFinite(measured)) measured = null;
-        /* 去重键：优先 stationId；没有就退到「名字 + 距离档」。
-           **不能只用名字** —— 同一个站名在不同位置是常态
-           （比如两个「龙溪村委会」相隔几百米），只按名字合并会把
-           两条不相干的线路塞进同一张卡片。 */
-        var sid = String(st.stationId || "").trim();
-        var key;
-        if (sid) {
-          key = sid;
-        } else {
-          var bucket = measured === null ? "?" : String(Math.round(measured / 50));
-          key = String(st.name || "") + "#" + bucket;
-        }
-        if (!key) return;
-        /* 到用户的估算距离 */
-        var est = measured === null ? off
-                : (off === 0 ? measured : Math.abs(off - measured));
-        var hit = seen[key];
-        if (hit) {
-          if (est < hit.distanceMeters) hit.distanceMeters = est;
-          /* 合并线路名，避免同一个站在两个采样点里线路列表不同 */
-          if (st.lineNames && !hit.lineNames) hit.lineNames = st.lineNames;
-          return;
-        }
-        var copy = {};
-        for (var k in st) if (Object.prototype.hasOwnProperty.call(st, k)) copy[k] = st[k];
-        copy.distanceMeters = est;
-        seen[key] = copy;          /* 存对象，不是 true —— 上面要往它写字段 */
-        merged.push(copy);
-      });
-    });
-
-    var inside = merged.filter(function (st) {
-      return st.distanceMeters === null || st.distanceMeters <= NEARBY_RADIUS_M;
-    });
-    inside.sort(function (a, b) {
-      return (a.distanceMeters || 0) - (b.distanceMeters || 0);
-    });
-    /* 丢掉的字段补回来，保持和原来 { stops } 的形状一致 */
-    var shape = {};
-    for (var kk in center) if (Object.prototype.hasOwnProperty.call(center, kk)) shape[kk] = center[kk];
-    shape.stops = inside;
-    return shape;
-  }
+  /* 附近站点的查询半径由服务端决定（车来了的 stop!homePageInfo 没有半径参数）。
+     曾经试过 5 点采样扩到 1 公里，但会把同名不同位置的站混起来、
+     也让首页一次多打 4 个请求，实测体验更差，已恢复默认范围。 */
 
   var detailTimer = null;
 
