@@ -663,6 +663,20 @@
 
   /* 在途车图标：放在轨道「外侧」（官方截图里车标在轨道另一侧） */
   /* 车标：位置由 JS 按进度设置，transition 让它平滑滑动 */
+  /* 吸顶区图例行：横向滚动，一行小字 */
+  #mlegend { display: flex; align-items: center; gap: 12px;
+    padding: 6px 2px 4px; overflow-x: auto; white-space: nowrap;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #mlegend::-webkit-scrollbar { display: none; }
+  .mlg-item { display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; color: var(--text2); flex: 0 0 auto; }
+  .mlg-dot { width: 14px; height: 14px; border-radius: 50%;
+    display: inline-block; }
+
+  /* 车标类型区分：主题列车加暖色描边，直达列车加飞行感 */
+  .mtt-ico.theme { filter: hue-rotate(-18deg) saturate(1.25); }
+  .mtt-ico.express { filter: hue-rotate(160deg) saturate(1.1); }
+
   /* 车标里的线路号小徽标：底色用该线官方色，白字 */
   .mtt-ico { display: block; font-size: 14px; line-height: 1; }
   /* 共线段里「不属于当前查看线路」的车：徽标灰掉，和本线车区分开 */
@@ -2036,6 +2050,8 @@
     <div id="mlines" class="chips"></div>
     <!-- 线路标题 + 首末班：和芯片一起吸顶，滚动时钉在顶部 -->
     <div id="mhead"></div>
+    <!-- 图例：本线配色 + 列车类型（官方吸顶区那一行） -->
+    <div id="mlegend" class="mlegend hidden"></div>
     <!-- 车站限流：官方公开接口，数据是实时的，没有限流时整条隐藏 -->
     <div id="mlimit" class="hidden"></div>
     <!-- 实时在途列车：/op/trains/all-locations，没车时隐藏 -->
@@ -10378,16 +10394,71 @@
    * @param {object} line  当前查看的线路
    * @param {string} owner 这辆车实际所属线路（共线段会和自己不同）
    */
-  function metroTrainIconHtml(line, owner) {
-    var badge = metroBadgeText(line);
-    var html = '<span class="mtt-ico">🚇</span>';
-    if (badge) {
-      var isOther = owner && String(owner) !== String(line && line.id);
-      html += '<span class="mtt-line' + (isOther ? ' other' : '') + '" style="background:' +
-        (isOther ? '#9aa4b2' : (line && line.colour ? line.colour : '#1b2a7a')) + '">' +
-        escHtml(badge) + '</span>';
+  function metroTrainIconHtml(line, owner, train) {
+    /* 车标只显示图标（和官方一致）；线路归属靠吸顶区的图例行区分。 */
+    var kind = metroTrainKind(train);
+    var cls = "mtt-ico";
+    if (kind === "express") cls += " express";
+    else if (kind === "theme") cls += " theme";
+    else if (kind === "themeExpress") cls += " theme express";
+    return '<span class="' + cls + '">🚇</span>';
+  }
+
+  /**
+   * 列车类型，用于吸顶区图例和车标区分：
+   *   normal        普通列车
+   *   theme         主题列车（长虹号、盼达号…）
+   *   express       直达列车（expressType=2）
+   *   themeExpress  主题直达列车（既是主题又是直达）
+   */
+  /**
+   * 吸顶区的图例行：本线配色 + 该线当前有哪些类型的列车。
+   *
+   * 和官方一样，用一行小字把「哪条线 / 有哪些特殊车」列出来：
+   *   🚇 18号线　🚇 19号线　🎨 主题列车　✈ 直达列车　✈ 主题直达列车
+   * 只显示这条线实际在跑的列车类型，没跑的不显示。
+   */
+  function renderMetroLegend() {
+    var box = $("mlegend");
+    if (!box || !metroLine) return;
+    var kinds = {};
+    (metroTrains || []).forEach(function (t) {
+      kinds[metroTrainKind(t)] = (kinds[metroTrainKind(t)] || 0) + 1;
+    });
+
+    var html = "";
+    /* 本线本身（用它的官方色） */
+    html += '<span class="mlg-item">' +
+      '<span class="mlg-dot" style="background:' + (metroLine.colour || "#1b2a7a") + '"></span>' +
+      escHtml(metroLineShortName(metroLine)) + '</span>';
+
+    /* 共线段会同时出现另一条线的车：18↔19 互相列出 */
+    var other = null;
+    if (String(metroLine.id) === "18") other = { id: "19", name: "19号线", colour: "#8e8ed8" };
+    if (String(metroLine.id) === "19") other = { id: "18", name: "18号线", colour: "#006272" };
+    if (other) {
+      html += '<span class="mlg-item">' +
+        '<span class="mlg-dot" style="background:' + other.colour + '"></span>' +
+        other.name + '</span>';
     }
-    return html;
+
+    if (kinds.theme) html += '<span class="mlg-item">🎨 主题列车</span>';
+    if (kinds.express) html += '<span class="mlg-item">✈ 直达列车</span>';
+    if (kinds.themeExpress) html += '<span class="mlg-item">✈ 主题直达列车</span>';
+
+    box.innerHTML = html;
+    box.classList.toggle("hidden", !html);
+  }
+
+  function metroTrainKind(t) {
+    if (!t) return "normal";
+    var theme = String(t.themeName || "普通列车");
+    var isTheme = theme !== "普通列车" && theme !== "直达列车";
+    var isExpress = Number(t.expressType) === 2 || theme === "直达列车";
+    if (isTheme && isExpress) return "themeExpress";
+    if (isTheme) return "theme";
+    if (isExpress) return "express";
+    return "normal";
   }
 
   function metroBadgeText(line) {
@@ -11476,7 +11547,7 @@
         var dotRectT = dotT.getBoundingClientRect();
         var elT = document.createElement("span");
         elT.className = "mttrain2";
-        elT.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t));
+        elT.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t), t);
         elT.title = t.stationName + "（终点站）";
         var xT = (dotRectT.left + dotRectT.width / 2) - boxRect.left;
         /* 越行站也要往外让，避免压在六边形上 */
@@ -11557,7 +11628,7 @@
       if (prev && prev.el && prev.el.parentNode) prev.el.parentNode.removeChild(prev.el);
       var el = document.createElement("span");
       el.className = "mttrain2";
-      el.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t));
+      el.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t), t);
       el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
       el.style.left = x + "px";
       var p0 = metroTrainProgress(pos, now, t.trainNo);
@@ -11732,7 +11803,7 @@
   function addMetroTrainIcon(rail, t, ratio, dir) {
     var dot = document.createElement("span");
     dot.className = "mttrain";
-    dot.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t));
+    dot.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t), t);
     dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
     if (typeof ratio === "number" && isFinite(ratio)) {
       dot.style.top = (12 + Math.max(0, Math.min(1, ratio)) * 76) + "%";
@@ -11787,6 +11858,7 @@
     }
     renderMetroTrainBar();
     applyMetroTrainsToTrack();   /* 双轨视图：把车贴到轨道外侧 */
+    renderMetroLegend();
     setMetroUpdateStamp();
   }
 
