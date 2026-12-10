@@ -89,6 +89,8 @@
        就失效了：上滑时吸顶区会跟着内容一起被顶出屏幕（用户截图就是这个）。
        橡皮筋在下面用别的办法处理。 */
     font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+  /* 底部留白分两种：首页要避开悬浮底栏（96px），
+     地铁页底栏之外没有别的内容，只需要一点点，所以按视图切换。 */
   body { padding: 14px 14px 96px; min-height: 100vh;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   input, textarea { -webkit-user-select: text; user-select: text; }
@@ -528,7 +530,10 @@
   /* 底部留白：首页要避开悬浮底栏；地铁页最后还有一行页脚说明，
      留太多会在滑到底时露出一大块空白，所以单独收小 */
   #home { padding-bottom: 88px; }
-  #metro { padding-bottom: 24px; }
+  #metro { padding-bottom: 8px; }
+  /* 进地铁页时 body 的底部留白也收小（96px 是给首页底栏的），
+     否则会和 #metro 自己的留白叠加出一大块空白。 */
+  body.metro-open { padding-bottom: 24px; }
   /* 地铁页吸顶区：线路芯片 + 首末班那一块滚到顶就钉住，
      下面的轨道继续滚。和公交详情页的 #dtop、去哪儿的 #rtop 一致。 */
   #mtop { position: sticky; top: 0; z-index: 18;
@@ -4063,6 +4068,10 @@
     view.name = name;
     view.open = name !== "home";
     updateTabbar(name);
+    /* 地铁页把 body 的底部大留白收小，避免和 #metro 的留白叠加成一大块空白 */
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle("metro-open", name === "metro");
+    }
     /* 公交 ↔ 地铁 之间加一段横向滑入过渡，方向跟着底栏气泡走 */
     if (name === "metro" || prevView === "metro") {
       playPageTransition(name, prevView);
