@@ -1,0 +1,255 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B1F000010000000000000001 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000001 /* AppDelegate.m */; };
+		B1F000010000000000000002 /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000002 /* SceneDelegate.m */; };
+		B1F000010000000000000003 /* ViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000003 /* ViewController.m */; };
+		B1F000010000000000000004 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000004 /* main.m */; };
+		B1F000010000000000000005 /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000005 /* index.html */; };
+		B1F000010000000000000006 /* guide in Resources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000006 /* guide */; };
+		B1F000010000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000009 /* Assets.xcassets */; };
+		B1F00001000000000000000A /* ios-bridge.js in Resources */ = {isa = PBXBuildFile; fileRef = B1F00002000000000000000A /* ios-bridge.js */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B1F000020000000000000001 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
+		B1F000020000000000000001H /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
+		B1F000020000000000000002 /* SceneDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SceneDelegate.m; sourceTree = "<group>"; };
+		B1F000020000000000000002H /* SceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SceneDelegate.h; sourceTree = "<group>"; };
+		B1F000020000000000000003 /* ViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ViewController.m; sourceTree = "<group>"; };
+		B1F000020000000000000004 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
+		B1F000020000000000000005 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
+		B1F000020000000000000006 /* guide */ = {isa = PBXFileReference; lastKnownFileType = folder; path = guide; sourceTree = "<group>"; };
+		B1F000020000000000000007 /* ChengduBus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChengduBus.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1F000020000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B1F000020000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B1F00002000000000000000A /* ios-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "ios-bridge.js"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B1F000030000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B1F000040000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				B1F000040000000000000002 /* ChengduBus */,
+				B1F000040000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B1F000040000000000000002 /* ChengduBus */ = {
+			isa = PBXGroup;
+			children = (
+				B1F000020000000000000001H /* AppDelegate.h */,
+				B1F000020000000000000001 /* AppDelegate.m */,
+				B1F000020000000000000002H /* SceneDelegate.h */,
+				B1F000020000000000000002 /* SceneDelegate.m */,
+				B1F000020000000000000003 /* ViewController.m */,
+				B1F000020000000000000004 /* main.m */,
+				B1F000020000000000000008 /* Info.plist */,
+				B1F000020000000000000009 /* Assets.xcassets */,
+				B1F00002000000000000000A /* ios-bridge.js */,
+				B1F000040000000000000004 /* www */,
+			);
+			path = ChengduBus;
+			sourceTree = "<group>";
+		};
+		B1F000040000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B1F000020000000000000007 /* ChengduBus.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B1F000040000000000000004 /* www */ = {
+			isa = PBXGroup;
+			children = (
+				B1F000020000000000000005 /* index.html */,
+				B1F000020000000000000006 /* guide */,
+			);
+			path = www;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B1F000050000000000000001 /* ChengduBus */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1F000060000000000000002 /* Build configuration list for PBXNativeTarget "ChengduBus" */;
+			buildPhases = (
+				B1F000030000000000000002 /* Sources */,
+				B1F000030000000000000001 /* Frameworks */,
+				B1F000030000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ChengduBus;
+			productName = ChengduBus;
+			productReference = B1F000020000000000000007 /* ChengduBus.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B1F000070000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					B1F000050000000000000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = B1F000060000000000000001 /* Build configuration list for PBXProject "ChengduBus" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				zh_CN,
+			);
+			mainGroup = B1F000040000000000000001;
+			productRefGroup = B1F000040000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B1F000050000000000000001 /* ChengduBus */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B1F000030000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1F000010000000000000009 /* Assets.xcassets in Resources */,
+				B1F00001000000000000000A /* ios-bridge.js in Resources */,
+				B1F000010000000000000006 /* guide in Resources */,
+				B1F000010000000000000005 /* index.html in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B1F000030000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1F000010000000000000001 /* AppDelegate.m in Sources */,
+				B1F000010000000000000002 /* SceneDelegate.m in Sources */,
+				B1F000010000000000000003 /* ViewController.m in Sources */,
+				B1F000010000000000000004 /* main.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		B1F000060000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		B1F000060000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		B1F000060000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 273;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ChengduBus/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 2.5.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengdu.bus.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B1F000060000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 273;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ChengduBus/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 2.5.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chengdu.bus.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B1F000060000000000000001 /* Build configuration list for PBXProject "ChengduBus" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1F000060000000000000003 /* Debug */,
+				B1F000060000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B1F000060000000000000002 /* Build configuration list for PBXNativeTarget "ChengduBus" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1F000060000000000000005 /* Debug */,
+				B1F000060000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B1F000070000000000000001 /* Project object */;
+}
