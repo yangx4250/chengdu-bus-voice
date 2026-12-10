@@ -670,9 +670,8 @@
   /* 车标：位置由 JS 按进度设置，transition 让它平滑滑动 */
   /* ---------------- 线路选择页（列车位置入口） ---------------- */
   #mpTop { position: sticky; top: 0; z-index: 18; background: var(--bg);
-    display: flex; align-items: center; gap: 10px; padding: 4px 0 8px;
-    border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-  #mpBack { padding: 4px 9px; font-size: var(--fs-sm); }
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
   #mpTitle { font-size: var(--fs-lg); font-weight: 700; }
   #mpList { padding-bottom: 12px; }
   .mprow { display: flex; align-items: center; gap: 14px;
@@ -2076,8 +2075,9 @@
 <!-- 线路选择页：列出全部线路，点一条进地铁详情页 -->
 <div id="metroPick" class="hidden">
   <div id="mpTop">
-    <button id="mpBack">← 返回</button>
-    <div class="titles"><div id="mpTitle">列车位置</div></div>
+    <!-- 公交页和轨道公交页是平级的两个主页，不需要返回键；
+         退回用系统返回键（两次就回桌面） -->
+    <div id="mpTitle">列车位置</div>
   </div>
   <div id="mpList"></div>
 </div>
@@ -4137,13 +4137,24 @@
   }
 
   /* 返回上一页；已经在栈底返回 false（交给原生退回桌面，不杀进程） */
+  /* 两个平级的主页面：公交首页 和 轨道公交（选择页/地铁详情页）。
+     它们之间互不隶属 —— 从轨道页返回不会跑回公交页。 */
+  var ROOT_VIEWS = { home: 1, metroPick: 1, metro: 1 };
+
   function goBack() {
+    /* 地铁详情页 → 回线路选择页（上一级），选择页再返回才算「到底」 */
+    if (view.name === "metro") {
+      viewStack = ["home"];
+      openMetroPick();
+      return true;
+    }
     if (viewStack.length > 1) {
       viewStack.pop();
       showView(viewStack[viewStack.length - 1] || "home", { push: true });
       return true;
     }
-    if (view.name !== "home") { showView("home"); return true; }
+    /* 已经在某个根页面上：不再回公交首页，交给调用方退到桌面 */
+    if (!ROOT_VIEWS[view.name]) { showView("home"); return true; }
     return false;
   }
 
@@ -14181,7 +14192,7 @@
   /* 地铁入口已挪到悬浮底栏（#tabMetro），这里不再有 #openMetro 按钮 */
   /* 地铁详情页的返回：回线路选择页 */
   if ($("mback")) $("mback").onclick = function () { openMetroPick(); };
-  if ($("mpBack")) $("mpBack").onclick = function () { showView("home"); };
+
   /* 地铁页没有返回按钮了（底栏可切回公交），这里不再绑定 */
 
   $("hfav").onclick = function () {
