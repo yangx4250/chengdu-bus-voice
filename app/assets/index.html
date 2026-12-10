@@ -4094,6 +4094,14 @@
       var el = $(v);
       if (el) el.classList.toggle("hidden", v !== name);
     });
+    /* 各页面共用 window 作为滚动容器。线路选择页很长，滑过之后 scrollY 会停在
+       某个位置；切到地铁详情页若不归零，详情页会「跟着」停在同一滚动位置
+       （用户反馈：在选择页滑动，详情页也跟着动）。切换到这两个页面时归零。 */
+    if ((name === "metro" || name === "metroPick") && name !== prevView) {
+      try { window.scrollTo(0, 0); } catch (e) {}
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    }
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
     /* 乘车码按钮：首页和详情页都显示（用户要求） */
     /* 乘车码：首页、详情页、地铁页都显示 */
