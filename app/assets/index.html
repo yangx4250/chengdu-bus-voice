@@ -683,8 +683,16 @@
   }
 
   /* 车标类型区分：主题列车加暖色描边，直达列车加飞行感 */
-  .mtt-ico.theme { filter: hue-rotate(-18deg) saturate(1.25); }
-  .mtt-ico.express { filter: hue-rotate(160deg) saturate(1.1); }
+  /* 不再用色相滤镜区分类型（会把绿色列车 emoji 转成红色，很怪）。
+     改成在车标上方叠一个小角标。 */
+  /* 角标：贴在车标正上方居中（车标本身是 absolute，直接相对它定位） */
+  .mtt-badge { position: absolute; bottom: 100%; left: 50%;
+    transform: translateX(-50%); margin-bottom: 1px;
+    font-size: 9px; line-height: 1; padding: 1px 3px; border-radius: 4px;
+    white-space: nowrap; font-weight: 700; color: #fff; pointer-events: none; }
+  .mtt-badge.express { background: #2f80ed; }
+  .mtt-badge.theme { background: #f2994a; }
+  .mtt-badge.themeExpress { background: #9b51e0; }
 
   /* 车标里的线路号小徽标：底色用该线官方色，白字 */
   .mtt-ico { display: block; font-size: 14px; line-height: 1; }
@@ -10423,7 +10431,12 @@
         style = ' style="background:' + otherColour + ';border-color:' + otherColour + '"';
       }
     }
-    return '<span class="' + cls + '"' + style + '>🚇</span>';
+    /* 直达 / 主题列车：在车标上方叠一个小角标，不改列车本身的颜色 */
+    var badge = "";
+    if (kind === "express") badge = '<span class="mtt-badge express">直达</span>';
+    else if (kind === "theme") badge = '<span class="mtt-badge theme">主题</span>';
+    else if (kind === "themeExpress") badge = '<span class="mtt-badge themeExpress">主题直达</span>';
+    return '<span class="' + cls + '"' + style + '>🚇</span>' + badge;
   }
 
   /**
