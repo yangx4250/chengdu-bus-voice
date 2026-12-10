@@ -1214,11 +1214,13 @@
 
   /* toast 以前写死深底 + var(--text)，浅色模式下就是深字压深底，看不见。
      现在走主题变量：浅色=浅底深字，深色=深底浅字，两套都清楚。 */
-  #toast { position: fixed; left: 50%; top: 10px; transform: translateX(-50%) translateY(-6px);
+  /* toast 放底部（悬浮底栏上方），从下往上滑入。
+     z-index 61 压在底栏(60)之上，不会被盖住。 */
+  #toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%) translateY(6px);
     background: var(--card); border: 1px solid var(--line2); color: var(--text);
     padding: 8px 14px; border-radius: 999px; font-size: 13px; max-width: 86vw;
     text-align: center; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
-    z-index: 60; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+    z-index: 61; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   /* 错误态用 --err（浅色下是深红 #b3261e），比 --hot 在浅底上更清楚 */
   #toast.err { border-color: var(--err-strong); color: var(--err); font-weight: 600; }
