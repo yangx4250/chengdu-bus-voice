@@ -1006,7 +1006,7 @@ if (html.includes('id="watch"')) failures.push('底部还残留盯站开关');
 if (/<div id="veh"/.test(html)) failures.push('还残留独立的车辆页 #veh');
 if (/function renderVehicleTimes/.test(html)) failures.push('还残留车辆页渲染函数 renderVehicleTimes');
 if (/function openVehicleView/.test(html)) failures.push('还残留车辆页入口 openVehicleView');
-if (!/VIEWS = \["home", "detail", "metro", "diag", "pick", "route"\]/.test(html)) {
+if (!/VIEWS = \["home", "detail", "metro", "metroPick", "diag", "pick", "route"\]/.test(html)) {
   failures.push('VIEWS 里还留着 veh');
 }
 if (!/function voiceOn\(\) \{ return true; \}/.test(html)) {
@@ -3094,7 +3094,12 @@ const metroFixture = {
 document.getElementById('metroData').textContent = JSON.stringify(metroFixture);
 
 const stage8 = [];
-document.getElementById('openMetro').onclick();
+/* 现在底栏「轨道公交」先进线路选择页，点第一条线路才进地铁详情页 */
+document.getElementById('tabMetro').onclick();
+await new Promise((r) => setTimeout(r, 300));
+const pickRows = findByClass(document.getElementById('mpList'), 'mprow');
+if (!pickRows.length) stage8.push('线路选择页没有列出线路');
+else pickRows[0].onclick();
 await new Promise((r) => setTimeout(r, 500));
 const lineChips = textOf(document.getElementById('mlines'));
 if (!lineChips.includes('1号线')) stage8.push('地铁线路芯片没有 1号线：' + lineChips);

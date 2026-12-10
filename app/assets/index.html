@@ -668,6 +668,25 @@
 
   /* 在途车图标：放在轨道「外侧」（官方截图里车标在轨道另一侧） */
   /* 车标：位置由 JS 按进度设置，transition 让它平滑滑动 */
+  /* ---------------- 线路选择页（列车位置入口） ---------------- */
+  #mpTop { position: sticky; top: 0; z-index: 18; background: var(--bg);
+    display: flex; align-items: center; gap: 10px; padding: 4px 0 8px;
+    border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  #mpBack { padding: 4px 9px; font-size: var(--fs-sm); }
+  #mpTitle { font-size: var(--fs-lg); font-weight: 700; }
+  #mpList { padding-bottom: 12px; }
+  .mprow { display: flex; align-items: center; gap: 14px;
+    padding: 16px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .mprow:active { background: var(--card2); }
+  /* 圆形线路徽标：底色是官方线色 */
+  .mpbadge { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+    color: #fff; font-size: 17px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; }
+  .mpinfo { flex: 1 1 auto; min-width: 0; }
+  .mpname { font-size: 17px; font-weight: 600; color: var(--accent); }
+  .mpsub { font-size: 13px; color: var(--muted); margin-top: 3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* 吸顶区图例行：横向滚动，一行小字 */
   #mlegend { display: flex; align-items: center; gap: 12px;
     padding: 6px 2px 4px; overflow-x: auto; white-space: nowrap;
@@ -1683,7 +1702,7 @@
     <span class="tbicon">🚌</span><span class="tblabel">公交</span>
   </button>
   <button id="tabMetro" class="tabbtn" type="button">
-    <span class="tbicon">🚇</span><span class="tblabel">地铁</span>
+    <span class="tbicon">🚇</span><span class="tblabel">轨道公交</span>
   </button>
 </div>
 
@@ -2054,11 +2073,21 @@
 </div>
 </div>
 
+<!-- 线路选择页：列出全部线路，点一条进地铁详情页 -->
+<div id="metroPick" class="hidden">
+  <div id="mpTop">
+    <button id="mpBack">← 返回</button>
+    <div class="titles"><div id="mpTitle">列车位置</div></div>
+  </div>
+  <div id="mpList"></div>
+</div>
+
 <div id="metro" class="hidden">
   <div id="mtop">
     <div class="detail-head">
-      <!-- 返回和标题都去掉了：底栏可以切回公交，这页不需要返回键 -->
-      <div class="dh-row dh-row-right">
+      <!-- 地铁详情页不显示底栏，所以这里要有返回键（回线路选择页） -->
+      <div class="dh-row">
+        <button id="mback">← 线路</button>
         <div class="dh-actions">
           <span id="mupdate" class="dh-update"></span>
           <button id="mrefresh" class="iconbtn" title="刷新" aria-label="刷新">
@@ -4028,7 +4057,7 @@
   /* ------------------------------------------------------------ 详情页 */
 
   /* 视图栈：每进一层记一层，返回键永远是「回上一页」，只有栈底才退回桌面（不杀进程） */
-  var VIEWS = ["home", "detail", "metro", "diag", "pick", "route"];
+  var VIEWS = ["home", "detail", "metro", "metroPick", "diag", "pick", "route"];
   var viewStack = ["home"];
 
   function showView(name, opts) {
@@ -4054,7 +4083,7 @@
     if (name !== "detail") stopDetailAutoRefresh();
     if (name !== "detail") stopLineBusTimer();
     /* 进地铁页拉一次车站限流；离开就停掉，别在别的页面后台空转 */
-    if (name === "metro") {
+    if (name === "metro" || name === "metroPick") {
       loadMetroLimits();
       if (!metroLimitTimer) metroLimitTimer = setInterval(loadMetroLimits, 120000);
       loadMetroTrains();
@@ -10544,19 +10573,22 @@
      详情、搜索、设置这些二级页隐藏，避免浮在内容上挡东西。 */
   function updateTabbar(viewName) {
     var bar = $("tabbar");
+    /* 底栏只在首页和线路选择页显示。
+       地铁详情页（metro）不显示 —— 用户要求，给轨道腾空间。 */
+    var onMetroTab = (viewName === "metroPick");
     if (bar) {
-      var show = viewName === "home" || viewName === "metro";
+      var show = viewName === "home" || onMetroTab;
       bar.classList.toggle("hidden", !show);
     }
     var tb = $("tabBus"), tm = $("tabMetro");
     if (tb) tb.classList.toggle("on", viewName === "home");
-    if (tm) tm.classList.toggle("on", viewName === "metro");
+    if (tm) tm.classList.toggle("on", onMetroTab);
     /* 气泡跟着切过去 */
     if (typeof moveTabPill === "function") {
-      moveTabPill(viewName === "metro" ? tm : tb, true);
+      moveTabPill(onMetroTab ? tm : tb, true);
       if (window.requestAnimationFrame) {
         window.requestAnimationFrame(function () {
-          moveTabPill(viewName === "metro" ? tm : tb, false);
+          moveTabPill(onMetroTab ? tm : tb, false);
         });
       }
     }
@@ -10692,13 +10724,11 @@
     };
     if (tm) tm.onclick = function () {
       if (dragged) return;
-      if (!view.name || view.name !== "metro") {
-        openMetro();
-      } else {
-        loadMetroTrains();
-        loadMetroLimits();
-        moveTabPill(tm, true);
-      }
+      /* 点「轨道公交」→ 线路选择页；已经在地铁页/选择页时等于刷新 */
+      if (view.name === "metro") { openMetroPick(); moveTabPill(tm, true); return; }
+      if (view.name === "metroPick") { renderMetroPickList(); moveTabPill(tm, true); return; }
+      openMetroPick();
+      moveTabPill(tm, true);
     };
     updateTabbar(view.name || "home");
     bindTabbarScrollHide();
@@ -10708,6 +10738,61 @@
       window.requestAnimationFrame(function () { moveTabPill(currentTabBtn(), false); });
     }
   })();
+
+  /**
+   * 线路选择页：列出全部线路，一条一行（圆形线路徽标 + 线路名 + 起终点），
+   * 点一条进地铁详情页。样式照官方「列车位置」首页。
+   */
+  function openMetroPick() {
+    loadMetroData();
+    showView("metroPick");
+    renderMetroPickList();
+  }
+
+  function renderMetroPickList() {
+    var box = $("mpList");
+    if (!box) return;
+    var lines = loadMetroData().lines.slice().sort(function (a, b) {
+      return metroOrder(a.id) - metroOrder(b.id);
+    });
+    if (!lines.length) {
+      box.innerHTML = '<div class="empty">暂无线路数据</div>';
+      return;
+    }
+    box.innerHTML = "";
+    lines.forEach(function (line) {
+      var row = document.createElement("div");
+      row.className = "mprow";
+      /* 圆形线路徽标：底色用官方线色，里面写线路号 */
+      var badge = document.createElement("span");
+      badge.className = "mpbadge";
+      badge.style.background = line.colour || "#1b2a7a";
+      badge.textContent = metroBadgeText(line) || String(line.id);
+      row.appendChild(badge);
+
+      var info = document.createElement("div");
+      info.className = "mpinfo";
+      var name = document.createElement("div");
+      name.className = "mpname";
+      name.textContent = metroLineShortName(line);
+      var sub = document.createElement("div");
+      sub.className = "mpsub";
+      /* 起终点：环线（首末同站）只写一个说明 */
+      var isLoop = line.from && line.to && line.from === line.to;
+      sub.textContent = isLoop
+        ? "环线"
+        : (line.from || "") + " — " + (line.to || "");
+      info.appendChild(name);
+      info.appendChild(sub);
+      row.appendChild(info);
+
+      row.onclick = function () {
+        selectMetroLine(line);
+        showView("metro");
+      };
+      box.appendChild(row);
+    });
+  }
 
   function openMetro() {
     loadMetroData();
@@ -14094,6 +14179,9 @@
     }
   })();
   /* 地铁入口已挪到悬浮底栏（#tabMetro），这里不再有 #openMetro 按钮 */
+  /* 地铁详情页的返回：回线路选择页 */
+  if ($("mback")) $("mback").onclick = function () { openMetroPick(); };
+  if ($("mpBack")) $("mpBack").onclick = function () { showView("home"); };
   /* 地铁页没有返回按钮了（底栏可切回公交），这里不再绑定 */
 
   $("hfav").onclick = function () {
