@@ -424,7 +424,7 @@
   /* 车标：位置直接跳到目标点（不做过滑动画）。
      在途时放在两站正中间，停靠时压在站台圆点上。 */
   .mttrain2 { position: absolute; font-size: 15px; line-height: 1;
-    transform: translate(-50%, -50%); pointer-events: auto; }
+    transform: translate(-50%, -50%); pointer-events: none; }
 
   /* ------------------------------------------------ 液态玻璃悬浮底栏
 
@@ -643,9 +643,11 @@
 
   /* 在途车图标：放在轨道「外侧」（官方截图里车标在轨道另一侧） */
   /* 车标：位置由 JS 按进度设置，transition 让它平滑滑动 */
+  /* 车标：纯展示，不可点击（用户要求）。
+     pointer-events:none 让它不拦截点击，点它等于点到底下的轨道。 */
   .mttrain { position: absolute; top: 50%; z-index: 4; font-size: 15px;
     line-height: 1; transform: translate(0, -50%);
-    transition: top .5s linear; }
+    transition: top .5s linear; pointer-events: none; }
   /* 左轨的车标放左边，右轨的放右边 */
   .mtrail.left .mttrain { right: 26px; transform: translate(0, -50%); }
   .mtrail.right .mttrain { left: 26px; transform: translate(0, -50%); }
@@ -11387,10 +11389,7 @@
         var xT = (dotRectT.left + dotRectT.width / 2) - boxRect.left;
         elT.style.left = (goesDown ? xT - 24 : xT + 24) + "px";
         elT.style.top = ((rectT.top + rectT.height / 2) - boxRect.top) + "px";
-        elT.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          showMetroTrainSheet(t);
-        };
+        /* 车标不可点击（用户要求）：不弹列车详情抽屉 */
         layer.appendChild(elT);
         metroTrainAnim[keyT] = {
           el: elT, from: at, to: at,
@@ -11450,10 +11449,6 @@
         prev.el.style.left = x + "px";
         prev.el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
         prev.data = t;
-        prev.el.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          showMetroTrainSheet(t);
-        };
         alive[key] = 1;
         return;
       }
@@ -11474,10 +11469,6 @@
         ar0.className = "mt-arrow " + (up ? "down" : "up");
         el.appendChild(ar0);
       }
-      el.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        showMetroTrainSheet(t);
-      };
       layer.appendChild(el);
 
       metroTrainAnim[key] = { el: el, yA: yA, yB: yB, data: t, up: up };
@@ -11653,10 +11644,6 @@
       ar.className = "mt-arrow " + (dir === "up" ? "up" : "down");
       dot.appendChild(ar);
     }
-    dot.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      showMetroTrainSheet(t);
-    };
     rail.appendChild(dot);
     return dot;
   }
@@ -12052,122 +12039,6 @@
     return METRO_CONSIST[id] || { cars: 6, acc: [6, 4, 2] };
   }
 
-  function showMetroTrainSheet(t) {
-    if (!t || !metroLine) return;
-    var lineNo = metroLineNo(metroLine);
-    var cache = metroStationNoCache[lineNo];
-    var idx = -1, nextIdx = -1;
-    for (var i = 0; i < metroLine.stations.length; i++) {
-      if (metroLine.stations[i].name === t.stationName) idx = i;
-      if (metroLine.stations[i].name === t.nextStationName) nextIdx = i;
-    }
-
-    /* 方向终点：按站点表首末判，不能假设「站号递增 = 往 to」。
-       实测各线并不统一：
-         1号线 递增 → 科学城（= to）　2号线 递增 → 犀浦（= from）
-         4号线 递增 → 万盛（= from）
-       站点表本身就按站号递增排列，所以递增方向终点 = 末站，递减 = 首站。 */
-    var goingUp = (idx >= 0 && nextIdx >= 0) ? nextIdx > idx : true;
-    var stsAll = (metroLine && metroLine.stations) || [];
-    var endName = stsAll.length
-      ? (goingUp ? stsAll[stsAll.length - 1].name : stsAll[0].name)
-      : (goingUp ? (metroLine.to || "") : (metroLine.from || ""));
-
-    /* 编组按线路固定配置（axleCount 不可靠） */
-    var consist = metroConsistOf(metroLine);
-    var cars = consist.cars;
-    var accSet = {};
-    (consist.acc || []).forEach(function (n) { accSet[n] = 1; });
-
-    /* 在途 / 停靠判定：有真实 ETA 就用它，没有就按「站号多久没变」估。
-       地铁站台停 30~45 秒，超过这个还没换站号就算已在区间里跑。 */
-    var runningInfo = (function () {
-      var key = t.trainNo || (idx + "|" + nextIdx);
-      var pos = metroTrainPos[key];
-      var cal = metroEtaCalib[t.trainNo];
-      var sec = cal ? Math.max(0, cal.sec - Math.round((Date.now() - cal.at) / 1000)) : -1;
-      if (sec > 0) {
-        return { state: sec <= 20 ? "正在进站" : "行驶中",
-                 eta: sec <= 20 ? "马上到站" : "约 " + (sec >= 60 ? Math.round(sec / 60) + " 分钟" : sec + " 秒") + "后到" };
-      }
-      if (pos && typeof pos.since === "number") {
-        var held = Math.round((Date.now() - pos.since) / 1000);
-        if (held < (pos.dwellMs || 25000) / 1000) {
-          return { state: "停靠中", eta: "约 " + Math.max(1, Math.round((((pos.dwellMs || 25000) / 1000) - held))) + " 秒后发车" };
-        }
-        return { state: "行驶中", eta: "" };
-      }
-      return { state: "前方到站", eta: "" };
-    })();
-
-    var seg = "";
-    for (var c = cars; c >= 1; c--) {
-      seg += '<div class="mtr-cell"' + (accSet[c] ? ' title="无障碍车厢"' : '') + '>' +
-        (accSet[c] ? '<span class="mtr-acc">♿</span>' : "") + c + "</div>";
-    }
-
-    /* 站名条：和官方一样只显示「当前站前后各 2 站」（共 5 站），
-       不是把全线几十个站都塞进去。当前站是 t.stationName。 */
-    var centerIdx = idx >= 0 ? idx : (nextIdx >= 0 ? nextIdx : 0);
-    var STRIP_SPAN = 2;
-    var from = Math.max(0, centerIdx - STRIP_SPAN);
-    var to = Math.min(metroLine.stations.length - 1, centerIdx + STRIP_SPAN);
-    /* 贴边时把窗口往另一侧补足，保证始终 5 个 */
-    if (to - from < STRIP_SPAN * 2) {
-      if (from === 0) to = Math.min(metroLine.stations.length - 1, from + STRIP_SPAN * 2);
-      else from = Math.max(0, to - STRIP_SPAN * 2);
-    }
-
-    var strip = "";
-    for (var k = from; k <= to; k++) {
-      var st = metroLine.stations[k];
-      var tr = (loadMetroData().transfers || {})[st.name] || [];
-      /* 去掉本线自己（1号线站不再标「换乘 1」） */
-      var others = tr.filter(function (id) { return String(id) !== String(metroLine.id); });
-      strip += '<div class="mtr-st' + (k === centerIdx ? " cur" : "") + '" data-i="' + k + '">' +
-        '<div class="mtr-dot"></div>' +
-        '<div class="mtr-sn">' + escHtml(st.name) + '</div>' +
-        (others.length ? '<div class="mtr-tr"><span class="mtr-trlabel">换乘</span>' +
-          others.map(function (id) {
-            var ln = (loadMetroData().lines || []).filter(function (l) { return String(l.id) === String(id); })[0];
-            var colour = ln && ln.colour ? ln.colour : "#888";
-            /* 徽标只放线路号本身：1 / 7 / 17 / S3 / 蓉2 */
-            var badgeTxt;
-            if (/^\d+$/.test(String(id))) badgeTxt = String(id);
-            else if (String(id) === "T2") badgeTxt = "蓉2";
-            else if (String(id) === "T2B") badgeTxt = "蓉2支";
-            else badgeTxt = String(id);
-            return '<span class="mtr-trpill" style="background:' + colour + '">' +
-              escHtml(badgeTxt) + '</span>';
-          }).join("") + '</div>' : '') +
-        '</div>';
-    }
-
-    var html =
-      '<div class="mtr-line">' +
-        '<div class="mtr-name">' + escHtml(metroLine.from || "") + "-" + escHtml(metroLine.to || "") + '</div>' +
-        '<div class="mtr-dir">往 ' + escHtml(endName) + ' ›</div>' +
-        '<div class="mtr-seg">' + seg + '</div>' +
-      '</div>' +
-      '<div class="mtr-next"><div>' +
-        '<div class="mtr-nl">🚇 ' + (runningInfo.state) + '</div>' +
-        '<div class="mtr-ne">' + (t.nextStationName ? escHtml(t.stationName || "") + " → " + escHtml(t.nextStationName) : "即将到站") + '</div>' +
-        (runningInfo.eta ? '<div class="mtr-ne" style="font-size:12px;color:var(--muted)">' + escHtml(runningInfo.eta) + '</div>' : '') +
-      '</div><div class="mtr-nn">' + escHtml(t.nextStationName || t.stationName || "") + '</div></div>' +
-      '<div class="mtr-strip">' + strip + '</div>';
-
-    stopMsheetTimer();   /* 列车详情不需要自动刷新到站 */
-    openMetroSheet("🚇 " + (t.themeName && t.themeName !== "普通列车" ? t.themeName : "普通列车"), html);
-
-    /* 把当前站滚到条带中间 */
-    setTimeout(function () {
-      var stripEl = document.querySelector("#msheet .mtr-strip");
-      var curEl = document.querySelector("#msheet .mtr-st.cur");
-      if (!stripEl || !curEl) return;
-      var target = curEl.offsetLeft - stripEl.clientWidth / 2 + curEl.clientWidth / 2;
-      stripEl.scrollLeft = Math.max(0, target);
-    }, 60);
-  }
 
   /**
    * 站点面板里的地铁实时到站。
