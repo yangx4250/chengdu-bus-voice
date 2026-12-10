@@ -10462,25 +10462,23 @@
     });
 
     var html = "";
-    /* 线路颜色的圆点图例**只有 18/19 需要**（这两条线共线段会互相出现
-       对方的车，要靠颜色区分）；其它线路不显示线路圆点。 */
     var lid = String(metroLine.id || "");
+
     if (lid === "18" || lid === "19") {
-      html += '<span class="mlg-item">' +
-        '<span class="mlg-dot" style="background:' + (metroLine.colour || "#006272") + '"></span>' +
-        escHtml(metroLineShortName(metroLine)) + '</span>';
+      /* 18/19 号线：图例只显示**对方线路**一项（本线不用说明，
+         用户看的就是这条线；列车类型也不在这里重复）。 */
       var other = lid === "18"
         ? { name: "19号线", colour: "#8e8ed8" }
         : { name: "18号线", colour: "#006272" };
       html += '<span class="mlg-item">' +
         '<span class="mlg-dot" style="background:' + other.colour + '"></span>' +
         other.name + '</span>';
+    } else {
+      /* 其它线路：不列线路圆点，只显示本线实际在跑的列车类型 */
+      if (kinds.theme) html += '<span class="mlg-item">🎨 主题列车</span>';
+      if (kinds.express) html += '<span class="mlg-item">✈ 直达列车</span>';
+      if (kinds.themeExpress) html += '<span class="mlg-item">✈ 主题直达列车</span>';
     }
-
-    /* 列车类型：所有线路都显示（有才显示） */
-    if (kinds.theme) html += '<span class="mlg-item">🎨 主题列车</span>';
-    if (kinds.express) html += '<span class="mlg-item">✈ 直达列车</span>';
-    if (kinds.themeExpress) html += '<span class="mlg-item">✈ 主题直达列车</span>';
 
     box.innerHTML = html;
     box.classList.toggle("hidden", !html);
