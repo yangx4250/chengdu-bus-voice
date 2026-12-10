@@ -713,6 +713,8 @@
   .mtr-line .mtr-name { font-size: 15px; color: var(--text); margin-bottom: 4px; }
   .mtr-line .mtr-dir { text-align: right; font-size: 12px; color: var(--accent); }
   .mtr-seg { display: flex; margin-top: 8px; }
+  /* 无障碍车厢：车厢格里加 ♿ 图标 */
+  .mtr-acc { font-size: 10px; margin-right: 1px; }
   .mtr-seg .mtr-cell { flex: 1; background: #4b2ea8; color: #fff;
     text-align: center; padding: 7px 0; font-size: 13px;
     border-right: 1px solid rgba(255,255,255,.35); }
@@ -735,7 +737,14 @@
   .mtr-st .mtr-sn { font-size: 12px; color: var(--muted); writing-mode: vertical-rl;
     margin: 0 auto; letter-spacing: 1px; }
   .mtr-st.cur .mtr-sn { color: var(--accent); font-weight: 600; }
-  .mtr-st .mtr-tr { font-size: 10px; color: var(--muted); margin-top: 6px; }
+  /* 换乘标记：官方是「换乘」小标签 + 下面各线路的彩色圆标 */
+  .mtr-st .mtr-tr { display: flex; flex-direction: column; align-items: center;
+    gap: 2px; margin-top: 5px; }
+  .mtr-trlabel { font-size: 9px; color: #fff; background: var(--accent);
+    border-radius: 3px; padding: 0 4px; line-height: 1.5; white-space: nowrap; }
+  .mtr-trpill { font-size: 10px; color: #fff; border-radius: 9px;
+    min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex;
+    align-items: center; justify-content: center; font-weight: 700; line-height: 1; }
 
   /* 实时在途列车条 */
   #mtrain { margin: 4px 0 2px; padding: 7px 10px; border-radius: 10px;
@@ -12010,6 +12019,39 @@
   }
 
   /** 点列车图标：列车详情。 */
+  /**
+   * 各线编组与无障碍车厢。
+   *
+   * 接口给的 axleCount 不能直接当车厢数（18号线算出来 17 节，明显不对），
+   * 所以按线路固定配置：
+   *   cars  编组节数
+   *   acc   无障碍车厢编号（从 1 开始，1=车头方向），null 表示全线车都有但位置不固定
+   */
+  var METRO_CONSIST = {
+    "1":  { cars: 6, acc: [6, 5, 3, 1] },   /* B型6节，1/3/5/6 节有无障碍位 */
+    "2":  { cars: 6, acc: [6, 5, 4, 3, 2, 1] },
+    "3":  { cars: 6, acc: [6, 4, 3, 1] },
+    "4":  { cars: 6, acc: [6, 5, 3, 2] },
+    "5":  { cars: 8, acc: [8, 6, 5, 3, 2] },
+    "6":  { cars: 8, acc: [8, 6, 4, 3, 1] },
+    "7":  { cars: 6, acc: [6, 4, 3, 1] },
+    "8":  { cars: 6, acc: [6, 4, 2] },
+    "9":  { cars: 8, acc: [8, 6, 4, 2] },   /* 全自动无人驾驶 */
+    "10": { cars: 6, acc: [6, 4, 3, 1] },
+    "13": { cars: 8, acc: [8, 6, 4, 2] },
+    "17": { cars: 8, acc: [8, 6, 4, 2] },
+    "18": { cars: 8, acc: [8, 6, 5, 3] },   /* 市域A型8节 */
+    "19": { cars: 8, acc: [8, 6, 4, 2] },
+    "27": { cars: 6, acc: [6, 4, 3, 1] },
+    "30": { cars: 6, acc: [6, 4, 2] },
+    "S3": { cars: 4, acc: [4, 2] }
+  };
+
+  function metroConsistOf(line) {
+    var id = line ? String(line.id) : "";
+    return METRO_CONSIST[id] || { cars: 6, acc: [6, 4, 2] };
+  }
+
   function showMetroTrainSheet(t) {
     if (!t || !metroLine) return;
     var lineNo = metroLineNo(metroLine);
@@ -12031,9 +12073,11 @@
       ? (goingUp ? stsAll[stsAll.length - 1].name : stsAll[0].name)
       : (goingUp ? (metroLine.to || "") : (metroLine.from || ""));
 
-    /* 编组：用接口给的 axleCount 粗算车厢数，拿不到就按 6 节 */
-    var cars = 6;
-    if (t.axleCount > 0) cars = Math.max(2, Math.min(8, Math.round(t.axleCount / 2)));
+    /* 编组按线路固定配置（axleCount 不可靠） */
+    var consist = metroConsistOf(metroLine);
+    var cars = consist.cars;
+    var accSet = {};
+    (consist.acc || []).forEach(function (n) { accSet[n] = 1; });
 
     /* 在途 / 停靠判定：有真实 ETA 就用它，没有就按「站号多久没变」估。
        地铁站台停 30~45 秒，超过这个还没换站号就算已在区间里跑。 */
@@ -12058,18 +12102,45 @@
 
     var seg = "";
     for (var c = cars; c >= 1; c--) {
-      seg += '<div class="mtr-cell">' + (c === cars ? "♿" : "") + c + "</div>";
+      seg += '<div class="mtr-cell"' + (accSet[c] ? ' title="无障碍车厢"' : '') + '>' +
+        (accSet[c] ? '<span class="mtr-acc">♿</span>' : "") + c + "</div>";
     }
 
-    /* 全线所有站，横向滚动；进抽屉后自动把当前站滚到中间 */
+    /* 站名条：和官方一样只显示「当前站前后各 2 站」（共 5 站），
+       不是把全线几十个站都塞进去。当前站是 t.stationName。 */
+    var centerIdx = idx >= 0 ? idx : (nextIdx >= 0 ? nextIdx : 0);
+    var STRIP_SPAN = 2;
+    var from = Math.max(0, centerIdx - STRIP_SPAN);
+    var to = Math.min(metroLine.stations.length - 1, centerIdx + STRIP_SPAN);
+    /* 贴边时把窗口往另一侧补足，保证始终 5 个 */
+    if (to - from < STRIP_SPAN * 2) {
+      if (from === 0) to = Math.min(metroLine.stations.length - 1, from + STRIP_SPAN * 2);
+      else from = Math.max(0, to - STRIP_SPAN * 2);
+    }
+
     var strip = "";
-    for (var k = 0; k < metroLine.stations.length; k++) {
+    for (var k = from; k <= to; k++) {
       var st = metroLine.stations[k];
-      var tr = (loadMetroData().transfers || {})[st.name];
-      strip += '<div class="mtr-st' + (k === idx ? " cur" : "") + '" data-i="' + k + '">' +
+      var tr = (loadMetroData().transfers || {})[st.name] || [];
+      /* 去掉本线自己（1号线站不再标「换乘 1」） */
+      var others = tr.filter(function (id) { return String(id) !== String(metroLine.id); });
+      strip += '<div class="mtr-st' + (k === centerIdx ? " cur" : "") + '" data-i="' + k + '">' +
         '<div class="mtr-dot"></div>' +
         '<div class="mtr-sn">' + escHtml(st.name) + '</div>' +
-        (tr ? '<div class="mtr-tr">换乘 ' + tr.join("/") + '</div>' : '') + '</div>';
+        (others.length ? '<div class="mtr-tr"><span class="mtr-trlabel">换乘</span>' +
+          others.map(function (id) {
+            var ln = (loadMetroData().lines || []).filter(function (l) { return String(l.id) === String(id); })[0];
+            var colour = ln && ln.colour ? ln.colour : "#888";
+            /* 徽标只放线路号本身：1 / 7 / 17 / S3 / 蓉2 */
+            var badgeTxt;
+            if (/^\d+$/.test(String(id))) badgeTxt = String(id);
+            else if (String(id) === "T2") badgeTxt = "蓉2";
+            else if (String(id) === "T2B") badgeTxt = "蓉2支";
+            else badgeTxt = String(id);
+            return '<span class="mtr-trpill" style="background:' + colour + '">' +
+              escHtml(badgeTxt) + '</span>';
+          }).join("") + '</div>' : '') +
+        '</div>';
     }
 
     var html =
