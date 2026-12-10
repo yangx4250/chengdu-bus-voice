@@ -665,6 +665,10 @@
   /* 车标：位置由 JS 按进度设置，transition 让它平滑滑动 */
   /* 车标里的线路号小徽标：底色用该线官方色，白字 */
   .mtt-ico { display: block; font-size: 14px; line-height: 1; }
+  /* 共线段里「不属于当前查看线路」的车：徽标灰掉，和本线车区分开 */
+  .mtt-line.other { opacity: .75; }
+  .mttrain:has(.mtt-line.other), .mttrain2:has(.mtt-line.other) { opacity: .7; }
+
   .mtt-line { display: block; margin-top: 1px; font-size: 9px; color: #fff;
     border-radius: 4px; padding: 0 3px; line-height: 1.4; font-weight: 700;
     text-align: center; white-space: nowrap; }
@@ -10350,13 +10354,47 @@
    *   T2B      → 蓉2 支线
    *   M-TR     → M-TR
    */
-  /** 车标上的线路号标识：1号线→「1」，S3→「S3」，蓉2主线→「蓉2」。 */
+  /**
+   * 车标上的线路号：**只有 18、19 号线需要**。
+   *
+   * 这两条线在天府站~天府机场北 有 5 站共线，接口里 12 辆车会同时出现在
+   * 两条线的数据中（实测车号完全一致、当前站也相同），
+   * 不标线号就分不清某个车标属于哪条线。其它线路没有共线情况，不标。
+   */
+  /**
+   * 这辆车属于哪条线。共线段 18/19 的车辆数据会互相出现，
+   * 用车号前缀判：118xx → 18号线，119xx → 19号线。
+   */
+  function metroTrainOwnerLine(t) {
+    var no = String((t && t.trainNo) || "");
+    if (/^118/.test(no)) return "18";
+    if (/^119/.test(no)) return "19";
+    return "";
+  }
+
+  /**
+   * 车标内部 HTML：🚇 + 需要时附线路号（只有 18/19 有）。
+   *
+   * @param {object} line  当前查看的线路
+   * @param {string} owner 这辆车实际所属线路（共线段会和自己不同）
+   */
+  function metroTrainIconHtml(line, owner) {
+    var badge = metroBadgeText(line);
+    var html = '<span class="mtt-ico">🚇</span>';
+    if (badge) {
+      var isOther = owner && String(owner) !== String(line && line.id);
+      html += '<span class="mtt-line' + (isOther ? ' other' : '') + '" style="background:' +
+        (isOther ? '#9aa4b2' : (line && line.colour ? line.colour : '#1b2a7a')) + '">' +
+        escHtml(badge) + '</span>';
+    }
+    return html;
+  }
+
   function metroBadgeText(line) {
     if (!line) return "";
     var id = String(line.id || "");
-    if (id === "T2") return "蓉2";
-    if (id === "T2B") return "蓉2支";
-    return id;
+    if (id === "18" || id === "19") return id;
+    return "";
   }
 
   function metroLineShortName(line) {
@@ -11438,9 +11476,7 @@
         var dotRectT = dotT.getBoundingClientRect();
         var elT = document.createElement("span");
         elT.className = "mttrain2";
-        elT.innerHTML = '<span class="mtt-ico">🚇</span>' +
-          '<span class="mtt-line" style="background:' + (metroLine.colour || "#1b2a7a") + '">' +
-          escHtml(metroBadgeText(metroLine)) + '</span>';
+        elT.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t));
         elT.title = t.stationName + "（终点站）";
         var xT = (dotRectT.left + dotRectT.width / 2) - boxRect.left;
         /* 越行站也要往外让，避免压在六边形上 */
@@ -11521,9 +11557,7 @@
       if (prev && prev.el && prev.el.parentNode) prev.el.parentNode.removeChild(prev.el);
       var el = document.createElement("span");
       el.className = "mttrain2";
-      el.innerHTML = '<span class="mtt-ico">🚇</span>' +
-        '<span class="mtt-line" style="background:' + (metroLine.colour || "#1b2a7a") + '">' +
-        escHtml(metroBadgeText(metroLine)) + '</span>';
+      el.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t));
       el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
       el.style.left = x + "px";
       var p0 = metroTrainProgress(pos, now, t.trainNo);
@@ -11698,9 +11732,7 @@
   function addMetroTrainIcon(rail, t, ratio, dir) {
     var dot = document.createElement("span");
     dot.className = "mttrain";
-    dot.innerHTML = '<span class="mtt-ico">🚇</span>' +
-      '<span class="mtt-line" style="background:' + (metroLine.colour || "#1b2a7a") + '">' +
-      escHtml(metroBadgeText(metroLine)) + '</span>';
+    dot.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t));
     dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
     if (typeof ratio === "number" && isFinite(ratio)) {
       dot.style.top = (12 + Math.max(0, Math.min(1, ratio)) * 76) + "%";
