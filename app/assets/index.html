@@ -670,8 +670,12 @@
   /* 车标：位置由 JS 按进度设置，transition 让它平滑滑动 */
   /* ---------------- 线路选择页（列车位置入口） ---------------- */
   /* 关于页里的项目地址链接 */
+  /* 项目地址两个链接放同一行，不换行 */
+  .aboutlinks { display: inline-flex; align-items: center; gap: 4px;
+    flex-wrap: nowrap; white-space: nowrap; }
   .aboutlink { color: var(--accent); text-decoration: underline;
-    word-break: break-all; cursor: pointer; }
+    cursor: pointer; }
+  .aboutsep { color: var(--muted); }
 
   #mpTop { position: sticky; top: 0; z-index: 18; background: var(--bg);
     display: flex; align-items: center; justify-content: center;
@@ -2053,11 +2057,10 @@
           <div class="kv"><span>版本</span><span id="abVersion">—</span></div>
           <div class="kv"><span>运行环境</span><span id="abEnv">—</span></div>
           <div class="kv"><span>数据来源</span><span>车来了 · 掌上公交 · 月城公交（西昌）· 成都地铁（实时列车）· OpenStreetMap</span></div>
-          <!-- 项目地址：两个平台都列出来，点一下用系统浏览器打开 -->
-          <div class="kv"><span>项目地址</span><span>
+          <!-- 项目地址：两个平台放一行，点一下用系统浏览器打开 -->
+          <div class="kv"><span>项目地址</span><span class="aboutlinks">
             <a class="aboutlink" id="linkGitee" href="https://gitee.com/yangxiao436426/chengdu-bus-voice">Gitee（国内）</a>
-          </span></div>
-          <div class="kv" style="border:none"><span></span><span>
+            <span class="aboutsep">·</span>
             <a class="aboutlink" id="linkGithub" href="https://github.com/yangx4250/chengdu-bus-voice">GitHub</a>
           </span></div>
           <div class="kv" style="border:none"><span>说明</span><span>到站时间为预测，仅供参考。</span></div>
