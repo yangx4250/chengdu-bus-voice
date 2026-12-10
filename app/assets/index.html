@@ -673,6 +673,15 @@
   .mlg-dot { width: 14px; height: 14px; border-radius: 50%;
     display: inline-block; }
 
+  /* 车标图标：默认按 emoji 原样显示；只有「共线段里对方的车」才做成
+     带对方线色的圆徽章，方便一眼区分。 */
+  .mtt-ico.other-line {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid; font-size: 15px; line-height: 1;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  }
+
   /* 车标类型区分：主题列车加暖色描边，直达列车加飞行感 */
   .mtt-ico.theme { filter: hue-rotate(-18deg) saturate(1.25); }
   .mtt-ico.express { filter: hue-rotate(160deg) saturate(1.1); }
@@ -10395,13 +10404,26 @@
    * @param {string} owner 这辆车实际所属线路（共线段会和自己不同）
    */
   function metroTrainIconHtml(line, owner, train) {
-    /* 车标只显示图标（和官方一致）；线路归属靠吸顶区的图例行区分。 */
+    /* 车标只显示图标；线路归属靠吸顶区图例区分。
+       共线段（18/19）里「别人的车」用对方线路的颜色画，
+       这样一眼能看出这个车标属于哪条线。 */
     var kind = metroTrainKind(train);
     var cls = "mtt-ico";
     if (kind === "express") cls += " express";
     else if (kind === "theme") cls += " theme";
     else if (kind === "themeExpress") cls += " theme express";
-    return '<span class="' + cls + '">🚇</span>';
+
+    var style = "";
+    var isOther = owner && line && String(owner) !== String(line.id);
+    if (isOther) {
+      var otherColour = owner === "18" ? "#006272" : (owner === "19" ? "#8e8ed8" : "");
+      if (otherColour) {
+        cls += " other-line";
+        /* 用对方的线色做描边 + 底色 */
+        style = ' style="background:' + otherColour + ';border-color:' + otherColour + '"';
+      }
+    }
+    return '<span class="' + cls + '"' + style + '>🚇</span>';
   }
 
   /**
@@ -10427,21 +10449,22 @@
     });
 
     var html = "";
-    /* 本线本身（用它的官方色） */
-    html += '<span class="mlg-item">' +
-      '<span class="mlg-dot" style="background:' + (metroLine.colour || "#1b2a7a") + '"></span>' +
-      escHtml(metroLineShortName(metroLine)) + '</span>';
-
-    /* 共线段会同时出现另一条线的车：18↔19 互相列出 */
-    var other = null;
-    if (String(metroLine.id) === "18") other = { id: "19", name: "19号线", colour: "#8e8ed8" };
-    if (String(metroLine.id) === "19") other = { id: "18", name: "18号线", colour: "#006272" };
-    if (other) {
+    /* 线路颜色的圆点图例**只有 18/19 需要**（这两条线共线段会互相出现
+       对方的车，要靠颜色区分）；其它线路不显示线路圆点。 */
+    var lid = String(metroLine.id || "");
+    if (lid === "18" || lid === "19") {
+      html += '<span class="mlg-item">' +
+        '<span class="mlg-dot" style="background:' + (metroLine.colour || "#006272") + '"></span>' +
+        escHtml(metroLineShortName(metroLine)) + '</span>';
+      var other = lid === "18"
+        ? { name: "19号线", colour: "#8e8ed8" }
+        : { name: "18号线", colour: "#006272" };
       html += '<span class="mlg-item">' +
         '<span class="mlg-dot" style="background:' + other.colour + '"></span>' +
         other.name + '</span>';
     }
 
+    /* 列车类型：所有线路都显示（有才显示） */
     if (kinds.theme) html += '<span class="mlg-item">🎨 主题列车</span>';
     if (kinds.express) html += '<span class="mlg-item">✈ 直达列车</span>';
     if (kinds.themeExpress) html += '<span class="mlg-item">✈ 主题直达列车</span>';
