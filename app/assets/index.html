@@ -2365,7 +2365,10 @@
   function showToast(text, isError) {
     var toast = $("toast");
     if (!toast) return;
-    var important = isError || /收藏|盯站|停止|回到首页|失败|错误|不可用|未授权|不在运营/.test(text);
+    /* 只有「重要」的提示才弹 toast（避免每次刷新都弹）。
+       「再按一次返回退出」这种确认提示必须算重要，否则第一次按返回
+       什么都不显示，用户以为没反应。 */
+    var important = isError || /收藏|盯站|停止|回到首页|失败|错误|不可用|未授权|不在运营|再按一次|退出/.test(text);
     if (!important) return;
     toast.textContent = text;
     toast.className = "show" + (isError ? " err" : "");
