@@ -424,7 +424,8 @@
   /* 车标：位置直接跳到目标点（不做过滑动画）。
      在途时放在两站正中间，停靠时压在站台圆点上。 */
   .mttrain2 { position: absolute; font-size: 15px; line-height: 1;
-    transform: translate(-50%, -50%); pointer-events: none; }
+    transform: translate(-50%, -50%); pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; }
 
   /* ------------------------------------------------ 液态玻璃悬浮底栏
 
@@ -662,11 +663,18 @@
 
   /* 在途车图标：放在轨道「外侧」（官方截图里车标在轨道另一侧） */
   /* 车标：位置由 JS 按进度设置，transition 让它平滑滑动 */
+  /* 车标里的线路号小徽标：底色用该线官方色，白字 */
+  .mtt-ico { display: block; font-size: 14px; line-height: 1; }
+  .mtt-line { display: block; margin-top: 1px; font-size: 9px; color: #fff;
+    border-radius: 4px; padding: 0 3px; line-height: 1.4; font-weight: 700;
+    text-align: center; white-space: nowrap; }
+
   /* 车标：纯展示，不可点击（用户要求）。
      pointer-events:none 让它不拦截点击，点它等于点到底下的轨道。 */
   .mttrain { position: absolute; top: 50%; z-index: 4; font-size: 15px;
     line-height: 1; transform: translate(0, -50%);
-    transition: top .5s linear; pointer-events: none; }
+    transition: top .5s linear; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; }
   /* 左轨的车标放左边，右轨的放右边 */
   .mtrail.left .mttrain { right: 26px; transform: translate(0, -50%); }
   .mtrail.right .mttrain { left: 26px; transform: translate(0, -50%); }
@@ -10342,6 +10350,15 @@
    *   T2B      → 蓉2 支线
    *   M-TR     → M-TR
    */
+  /** 车标上的线路号标识：1号线→「1」，S3→「S3」，蓉2主线→「蓉2」。 */
+  function metroBadgeText(line) {
+    if (!line) return "";
+    var id = String(line.id || "");
+    if (id === "T2") return "蓉2";
+    if (id === "T2B") return "蓉2支";
+    return id;
+  }
+
   function metroLineShortName(line) {
     if (!line) return "";
     var id = String(line.id || "");
@@ -11421,10 +11438,15 @@
         var dotRectT = dotT.getBoundingClientRect();
         var elT = document.createElement("span");
         elT.className = "mttrain2";
-        elT.textContent = "🚇";
+        elT.innerHTML = '<span class="mtt-ico">🚇</span>' +
+          '<span class="mtt-line" style="background:' + (metroLine.colour || "#1b2a7a") + '">' +
+          escHtml(metroBadgeText(metroLine)) + '</span>';
         elT.title = t.stationName + "（终点站）";
         var xT = (dotRectT.left + dotRectT.width / 2) - boxRect.left;
-        elT.style.left = (goesDown ? xT - 24 : xT + 24) + "px";
+        /* 越行站也要往外让，避免压在六边形上 */
+        var offT = 24;
+        if (rows[at] && rows[at].querySelector(".mtov")) offT += 44;
+        elT.style.left = (goesDown ? xT - offT : xT + offT) + "px";
         elT.style.top = ((rectT.top + rectT.height / 2) - boxRect.top) + "px";
         /* 车标不可点击（用户要求）：不弹列车详情抽屉 */
         layer.appendChild(elT);
@@ -11452,8 +11474,12 @@
       var yA = (rowRectA.top + rowRectA.height / 2) - boxRect.top;
       var yB = (rowRectB.top + rowRectB.height / 2) - boxRect.top;
       var xDot = (dotRect.left + dotRect.width / 2) - boxRect.left;
-      /* 车标放在轨道外侧：左轨往左让、右轨往右让 */
-      var x = up ? (xDot - 24) : (xDot + 24);
+      /* 车标放在轨道外侧：左轨往左让、右轨往右让。
+         越行站（有六边形侧线）要再往外让 44px，否则车标会压在
+         越行轨道外面、和六边形叠在一起（用户截图）。 */
+      var off = 24;
+      if (rows[at] && rows[at].querySelector(".mtov")) off += 44;
+      var x = up ? (xDot - off) : (xDot + off);
 
       /* 有车不再把圆点填实——实心只留给用户选中的那一侧 */
 
@@ -11495,7 +11521,9 @@
       if (prev && prev.el && prev.el.parentNode) prev.el.parentNode.removeChild(prev.el);
       var el = document.createElement("span");
       el.className = "mttrain2";
-      el.textContent = "🚇";
+      el.innerHTML = '<span class="mtt-ico">🚇</span>' +
+        '<span class="mtt-line" style="background:' + (metroLine.colour || "#1b2a7a") + '">' +
+        escHtml(metroBadgeText(metroLine)) + '</span>';
       el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
       el.style.left = x + "px";
       var p0 = metroTrainProgress(pos, now, t.trainNo);
@@ -11670,7 +11698,9 @@
   function addMetroTrainIcon(rail, t, ratio, dir) {
     var dot = document.createElement("span");
     dot.className = "mttrain";
-    dot.textContent = "🚇";
+    dot.innerHTML = '<span class="mtt-ico">🚇</span>' +
+      '<span class="mtt-line" style="background:' + (metroLine.colour || "#1b2a7a") + '">' +
+      escHtml(metroBadgeText(metroLine)) + '</span>';
     dot.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
     if (typeof ratio === "number" && isFinite(ratio)) {
       dot.style.top = (12 + Math.max(0, Math.min(1, ratio)) * 76) + "%";
