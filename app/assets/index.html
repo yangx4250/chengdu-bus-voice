@@ -4124,7 +4124,10 @@
     if (!opts || !opts.push) {
       var top = viewStack[viewStack.length - 1];
       if (top !== name) {
-        if (name === "home") viewStack = ["home"];
+        /* 根页面（公交首页 / 轨道公交的线路选择页）入栈时清空栈 ——
+           它们是平级的主页面，互相之间没有「上一层」，
+           否则从轨道页返回会先弹回公交页（用户要求不要这样）。 */
+        if (name === "home" || name === "metroPick") viewStack = [name];
         else viewStack.push(name);
         while (viewStack.length > 10) viewStack.splice(1, 1);
       }
@@ -4158,7 +4161,7 @@
   function goBack() {
     /* 地铁详情页 → 回线路选择页（上一级），选择页再返回才算「到底」 */
     if (view.name === "metro") {
-      viewStack = ["home"];
+      viewStack = ["metroPick"];
       openMetroPick();
       return true;
     }
