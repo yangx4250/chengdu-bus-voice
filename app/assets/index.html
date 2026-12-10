@@ -4157,6 +4157,8 @@
   /* 两个平级的主页面：公交首页 和 轨道公交（选择页/地铁详情页）。
      它们之间互不隶属 —— 从轨道页返回不会跑回公交页。 */
   var ROOT_VIEWS = { home: 1, metroPick: 1, metro: 1 };
+  /* 两次返回退桌面：记录上一次按返回的时间（2 秒内算连按） */
+  var lastBackAt = 0;
 
   function goBack() {
     /* 地铁详情页 → 回线路选择页（上一级），选择页再返回才算「到底」 */
@@ -4204,10 +4206,18 @@
     /* 设置页有内部层级：先退回设置主页，再退回上一级视图 */
     if (view.name === "diag" && backFromDiag()) return true;
     if (goBack()) return true;
-    if (bridge && bridge.exitApp) {
-      try { bridge.exitApp(); return true; } catch (e) {}
+    /* 已经在根页面（公交首页 / 线路选择页）：两次返回才退桌面。
+       第一次只提示「再按一次返回退出」，2 秒内再按才真的退。 */
+    if (Date.now() - lastBackAt < 2000) {
+      lastBackAt = 0;
+      if (bridge && bridge.exitApp) {
+        try { bridge.exitApp(); return true; } catch (e) {}
+      }
+      return false;
     }
-    return false;
+    lastBackAt = Date.now();
+    setStatus("再按一次返回退出");
+    return true;
   }
 
   /* ------------------------------------------------------------ 线路页 */

@@ -2674,9 +2674,12 @@ console.log('✓ 收藏进详情通过：芯片显示「已过收藏站 · 距�
       }
       if (exitLog.length !== beforeExit2) stage5b.push('详情页返回时退出了 App');
 
-      // ③ 首页再返回 → 才退出 App
+      // ③ 首页按第一次返回 → 只提示「再按一次返回退出」，不退出
       window.cdBusBackView();
-      if (exitLog.length !== beforeExit2 + 1) stage5b.push('首页返回没有退出 App');
+      if (exitLog.length !== beforeExit2) stage5b.push('首页第一次返回就退出了 App（应只提示）');
+      // ④ 2 秒内再按一次 → 才真正退出
+      window.cdBusBackView();
+      if (exitLog.length !== beforeExit2 + 1) stage5b.push('首页连按两次返回没有退出 App');
     }
   }
 
