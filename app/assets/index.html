@@ -8264,12 +8264,20 @@
     /* 搜索结果页 / 地铁页 / 设置页：这些是静态或本地列表，不用刷新 */
   }
 
-  window.cdBusResume = function () { resumeRefresh(); return true; };
+  window.cdBusResume = function () {
+    /* 从「安装未知应用」设置页返回：接着把下载好的包拉起来装 */
+    try { updResumeInstall(); } catch (e) {}
+    resumeRefresh();
+    return true;
+  };
 
   /* 部分 WebView 版本 resume 时不一定回调 onResume（比如只是切了应用内页面），
      用 visibilitychange 兜底；两条路都走 resumeRefresh，内部有 state.busy 防重入 */
   document.addEventListener && document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) resumeRefresh();
+    if (!document.hidden) {
+      try { updResumeInstall(); } catch (e) {}
+      resumeRefresh();
+    }
   });
 
   /* ------------------------------------------------------------ 流程 */
@@ -13355,6 +13363,10 @@
   var updTimer = null;
   var updLast = { latest: '', hasUpdate: false };
   var updSilent = true;   /* 本次检查是不是启动时的静默检查 */
+  /* 用户被引导去系统设置开「安装未知应用」权限。回来后要靠这个标记
+     自动接着拉起安装 —— ready 是终态只交付一次，回前台不会再有轮询事件，
+     不记这个标记，弹窗就永远停在「下载完成，正在打开安装…」且按钮禁用。 */
+  var updAwaitingInstall = false;
 
   function updEl(id) { return $(id); }
 
@@ -13477,15 +13489,14 @@
       var canInstall = false;
       try { canInstall = bridge && bridge.updateCanInstall ? Boolean(bridge.updateCanInstall()) : false; } catch (e) {}
       if (!canInstall) {
-        updSetState("需要在系统设置里允许「安装未知应用」");
-        showToast("请允许安装未知应用后重试", true);
+        updAwaitingInstall = true;   // 等用户从系统设置回来再接着装
+        updSetState("需要在系统设置里允许「安装未知应用」，开启后返回本 App 会自动继续");
+        showToast("请允许安装未知应用后返回本 App", true);
         try { if (bridge && bridge.updateOpenInstallPermission) bridge.updateOpenInstallPermission(); } catch (e2) {}
         return;
       }
       /* 已有权限 → 直接拉起安装 */
-      var ok = false;
-      try { ok = bridge && bridge.updateInstall ? Boolean(bridge.updateInstall()) : false; } catch (e3) {}
-      if (!ok) updSetState("拉起安装失败，请再点一次「下载并安装」");
+      updTryInstall();
       return;
     }
     if (state === "error") {
@@ -13608,6 +13619,7 @@
   function updCloseModal() {
     var modal = $("updModal");
     if (modal) modal.classList.add("hidden");
+    updAwaitingInstall = false;   // 主动关掉弹窗就不再自动接着装
   }
 
   function curVersionName() {
@@ -13663,6 +13675,57 @@
    * @param {string} [source] "gitee"（默认，国内）/ "github"。
    *   原生侧选中的源优先，全挂了会自动退到另一组。
    */
+  /**
+   * 拉起系统安装器（权限已确认时调用）。
+   * 返回是否成功发起；失败给出可重试的提示。
+   */
+  function updTryInstall() {
+    var ok = false;
+    try { ok = bridge && bridge.updateInstall ? Boolean(bridge.updateInstall()) : false; } catch (e) {}
+    if (ok) {
+      updAwaitingInstall = false;
+      var ms = $("updModalState");
+      if (ms) ms.textContent = "正在打开安装…";
+      updSetState("正在打开安装…");
+    } else {
+      updSetState("拉起安装失败，请再点一次「立即更新」");
+    }
+    return ok;
+  }
+
+  /**
+   * 用户从「安装未知应用」系统设置返回后调用（cdBusResume / visibilitychange）。
+   * 包还在、权限已开 → 自动接着拉起安装；权限没开 → 更新提示并再引导一次。
+   * 没有待安装的标记时什么都不做。
+   */
+  function updResumeInstall() {
+    if (!updAwaitingInstall) return;
+    if (!bridge || !bridge.updateCanInstall) return;
+    var can = false;
+    try { can = Boolean(bridge.updateCanInstall()); } catch (e) {}
+    if (!can) {
+      /* 权限还没开：保持在弹窗，提示用户继续 */
+      updSetState("还未开启「安装未知应用」，开启后返回本 App 会自动继续");
+      return;
+    }
+    /* 确认安装包还在（可能被系统清理/用户取消） */
+    var downloaded = false;
+    try {
+      if (bridge.updateDownloaded) {
+        var d = bridge.updateDownloaded();
+        downloaded = Boolean(d && JSON.parse(d).size > 0);
+      } else downloaded = true;   // 老 App 没这个方法，跳过检查
+    } catch (e) { downloaded = true; }
+    if (!downloaded) {
+      updAwaitingInstall = false;
+      updSetState("安装包已失效，请重新下载");
+      var g = $("updModalGo");
+      if (g) { g.disabled = false; g.textContent = "立即更新"; }
+      return;
+    }
+    updTryInstall();
+  }
+
   function updDownload(source) {
     if (!bridge || !bridge.updateDownload) return;
     updShowActions(false);
