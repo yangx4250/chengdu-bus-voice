@@ -322,9 +322,12 @@ public final class Updater {
             String name = versionedApkName(tag);
             String dl = base + "https://github.com/" + GH_REPO
                     + "/releases/latest/download/" + name;
-            /* GitHub 这个分支只拿得到 tag（靠 302 的 Location），没有更新说明。
-               更新说明优先来自 Gitee，取不到时弹窗只显示版本号。 */
-            return new Release(tag, dl, base.isEmpty() ? "github" : "proxy", "");
+            /* 更新说明：过去这个分支只拿 tag（302 Location），notes 恒为空串，
+               一旦 Gitee API 限流/被墙退到 GitHub 源，弹窗的「本版更新」就整块
+               消失，用户以为没写日志。现在直接调 GitHub API 按 tag 读 release body。
+               GitHub API 匿名可读且不限 Gitee 那种 403；失败就退回空串，不影响更新。 */
+            String notes = githubReleaseNotes(tag, base);
+            return new Release(tag, dl, base.isEmpty() ? "github" : "proxy", notes);
         } catch (Throwable e) {
             Log.w(TAG, "GitHub 检查失败（" + (base.isEmpty() ? "直连" : "代理") + "）", e);
             return null;
@@ -350,6 +353,34 @@ public final class Updater {
         r = checkFromGithubRedirect("https://ghfast.top/");
         if (r != null) return r;
         return checkFromGithubRedirect("");
+    }
+
+    /**
+     * 从 GitHub API 按 tag 读 release body（更新说明）。
+     * 走代理源时把代理前缀带上，直连时直接打 api.github.com。
+     * 任何失败都返回空串——这只是弹窗里锦上添花的说明，不该挡住更新检查。
+     */
+    private String githubReleaseNotes(String tag, String proxyBase) {
+        HttpURLConnection c = null;
+        try {
+            String api = "https://api.github.com/repos/" + GH_REPO + "/releases/tags/" + tag;
+            String url = (proxyBase == null || proxyBase.isEmpty()) ? api : proxyBase + api;
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(CONNECT_TIMEOUT);
+            c.setReadTimeout(READ_TIMEOUT);
+            c.setRequestMethod("GET");
+            c.setRequestProperty("User-Agent", "cdbus-updater");
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+            if (c.getResponseCode() != 200) return "";
+            String body = readAll(c.getInputStream());
+            org.json.JSONObject rel = new org.json.JSONObject(body);
+            return rel.optString("body", "");
+        } catch (Throwable e) {
+            Log.w(TAG, "读 GitHub 更新说明失败（不影响更新）：" + e.getMessage());
+            return "";
+        } finally {
+            if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+        }
     }
 
     /** 版本检查结果。 */
