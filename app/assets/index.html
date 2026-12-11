@@ -9673,7 +9673,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "2.1.25";
+  var APP_FALLBACK_VERSION = "2.5.2";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -14635,5 +14635,54 @@
 })();
 </script>
 
+
+<!-- ── 静默使用统计（App 界面里不显示任何东西，只在后台打点） ─────
+     open          累计打开次数（每次启动 / 回到前台各一次）
+     uniq          累计安装数（同一台设备只计第一次）
+     day-YYYYMMDD  当天打开次数
+     dev-YYYYMMDD  当天活跃设备数（同一设备当天只计一次）
+     live-<10分钟桶> 近 10 分钟活跃，用来算「当前在线」
+     计数器是公开无账号服务，namespace 是随机串，别人猜不到才对得上。
+     localStorage 里只放设备标记和日期，不采集任何用户信息、不上传内容。 -->
+<script>
+(function () {
+  "use strict";
+  var NS = "cdbus-f47b5fed5d";
+  var BASE = "https://abacus.jasoncameron.dev/hit/" + NS + "/";
+
+  var LS = null;
+  try { LS = window.localStorage; LS.setItem("__t", "1"); LS.removeItem("__t"); } catch (e) { LS = null; }
+  function get(k) { try { return LS ? LS.getItem(k) : null; } catch (e) { return null; } }
+  function put(k, v) { try { if (LS) LS.setItem(k, v); } catch (e) {} }
+
+  function ping(k) {
+    try {
+      var im = new Image();
+      im.referrerPolicy = "no-referrer";
+      im.src = BASE + k + "?_=" + Date.now();
+    } catch (e) {}
+  }
+  function dayStr() {
+    var d = new Date();
+    return "" + d.getFullYear() + (d.getMonth() + 1 < 10 ? "0" : "") + (d.getMonth() + 1) + (d.getDate() < 10 ? "0" : "") + d.getDate();
+  }
+  function liveKey() { return "live-" + Math.floor(Date.now() / 600000); }   /* 10 分钟一格 */
+
+  function tick() {
+    ping("open");
+    ping(liveKey());
+    var t = dayStr();
+    if (get("cdbus_day") !== t) { put("cdbus_day", t); ping("day-" + t); ping("dev-" + t); }
+  }
+
+  if (LS && !get("cdbus_installed")) { put("cdbus_installed", "1"); ping("uniq"); }
+
+  tick();
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) tick();
+  });
+})();
+</script>
 </body>
 </html>
