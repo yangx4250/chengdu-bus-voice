@@ -81,6 +81,18 @@ fi
 echo "   混淆后 dex: $(stat -c %s "$OUT/dex/classes.dex") 字节（混淆前 $(find "$OUT/classes" -name '*.class' -printf '%s\n' | awk '{s+=$1} END {print s}') 字节的 class）"
 
 echo "== 3/5 打包资源 (aapt)"
+# 热更新密钥：从 keystore/hotupdate.key（已 gitignore）注入到 assets，
+# 打完包立刻删除，保证源码树和 git 里都不留明文密钥。
+KEY_FILE="$ROOT/keystore/hotupdate.key"
+[ -f "$KEY_FILE" ] || {
+  echo "!! 缺少热更新密钥 keystore/hotupdate.key（两行：AES_KEY / HMAC_KEY）"
+  echo "   密钥文件已在下载目录给你一份，放到 keystore/hotupdate.key 后再打包"
+  exit 1
+}
+cp "$KEY_FILE" "$APP/assets/hotupdate.key"
+cleanup_key() { rm -f "$APP/assets/hotupdate.key"; }
+trap cleanup_key EXIT
+
 aapt package -f \
   -M "$APP/AndroidManifest.xml" \
   -S "$APP/res" \

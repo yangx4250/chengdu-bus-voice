@@ -355,6 +355,65 @@ public final class BusBridge {
         updateData = data == null ? "{}" : data;
     }
 
+    /* ------------------------------------------------------------ 加密热更新 */
+
+    /** 热更新模块（由 MainActivity 注入）。 */
+    private volatile HotUpdate hotUpdate = null;
+    private volatile String hotState = "";
+    private volatile String hotData = "";
+
+    void setHotUpdate(HotUpdate h) {
+        this.hotUpdate = h;
+    }
+
+    /**
+     * 页面主动触发一次加密热更新检查（后台线程，结果用 hotUpdatePoll 拉）。
+     * 启动时的静默检查由 MainActivity 直接调 HotUpdate.autoApplyAsync()，不走这里。
+     */
+    @JavascriptInterface
+    public void hotUpdateCheck() {
+        final HotUpdate h = hotUpdate;
+        if (h == null) {
+            hotState = "error";
+            hotData = "{\"message\":\"热更新模块不可用\"}";
+            return;
+        }
+        hotState = "checking";
+        hotData = "{}";
+        new Thread(new Runnable() {
+            @Override public void run() {
+                JSONObject r = h.applySyncResult();
+                hotData = r.toString();
+                hotState = r.optBoolean("applied") ? "applied" : "idle";
+            }
+        }, "cdbus-hotcheck").start();
+    }
+
+    /** 页面轮询热更新结果。终态只交付一次。 */
+    @JavascriptInterface
+    public String hotUpdatePoll() {
+        String st = hotState;
+        String dt = hotData;
+        if ("applied".equals(st) || "error".equals(st) || "idle".equals(st)) {
+            hotState = "";
+            hotData = "";
+        }
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("state", st == null ? "" : st);
+            o.put("data", new org.json.JSONObject(dt == null || dt.isEmpty() ? "{}" : dt));
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"state\":\"\",\"data\":{}}";
+        }
+    }
+
+    /** 本地已应用的热更版本号（页面显示用）。 */
+    @JavascriptInterface
+    public int hotUpdateVersion() {
+        return hotUpdate == null ? 0 : hotUpdate.localVersion();
+    }
+
     @JavascriptInterface
     public void startWatchService(String payload) {
         try {

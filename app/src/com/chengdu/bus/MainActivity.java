@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
     private Speech speech;
     private BusBridge bridge;
     private Updater updater;
+    private HotUpdate hotUpdate;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -106,15 +107,40 @@ public final class MainActivity extends Activity {
                 }
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                /* 页面每次加载完都把已缓存的加密热更 bundle 重新注入一次，
+                   保证 App 重启、页面重建后热更内容仍然在（不是一次性的）。 */
+                if (hotUpdate != null) hotUpdate.injectLocal();
+            }
         });
 
         updater = new Updater(this);
         bridge = new BusBridge(this, speech);
         bridge.setUpdater(updater);
+        /* 加密热更新：Java 解密后把 JS 交回 WebView 执行。
+           注入必须走 evaluateJavascript，且只能在主线程、页面加载完成后。 */
+        final HotUpdate hot = new HotUpdate(this);
+        hotUpdate = hot;
+        hot.setInjector(new HotUpdate.Injector() {
+            @Override public void inject(final String js) {
+                web.post(new Runnable() {
+                    @Override public void run() {
+                        try { web.evaluateJavascript(js, null); }
+                        catch (Throwable e) { android.util.Log.w("CdBus", "热更 JS 注入失败", e); }
+                    }
+                });
+            }
+        });
+        bridge.setHotUpdate(hot);
         web.addJavascriptInterface(bridge, "AndroidBus");
 
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        /* 启动时静默检查一次热更；拿到新版会自动下载、验签、注入。
+           失败全吞掉，绝不影响正常启动。 */
+        hot.autoApplyAsync();
 
         /* 首次启动：把「定位 + 通知」合并成一次权限请求。
            以前是申请定位后紧接着申请通知，Android 不允许连续弹两个权限框，

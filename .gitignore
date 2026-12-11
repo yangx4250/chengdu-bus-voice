@@ -9,6 +9,11 @@ keystore/
 *.jks
 *.keystore
 
+# 热更新密钥：构建时注入 assets，绝不提交明文
+app/assets/hotupdate.key
+hotupdate/manifest.json
+hotupdate/*.bundle
+
 # 依赖与缓存
 node_modules/
 .cache/
