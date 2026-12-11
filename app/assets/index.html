@@ -10736,12 +10736,19 @@
   }
 
   function currentTabBtn() {
-    return view.name === "metro" ? $("tabMetro") : $("tabBus");
+    return view.name === "metroPick" || view.name === "metro" ? $("tabMetro") : $("tabBus");
   }
 
   (function bindTabbar() {
     var bar = $("tabbar"), pill = $("tabPill");
     var tb = $("tabBus"), tm = $("tabMetro");
+
+    /* 点击和滑动共用轨道入口，始终先到线路选择页。 */
+    function enterMetroTab() {
+      if (view.name === "metroPick") renderMetroPickList();
+      else openMetroPick();
+      moveTabPill(tm, true);
+    }
 
     /* 横向拖动：气泡跟手，松手吸附 */
     var drag = null, dragged = false;
@@ -10783,9 +10790,8 @@
           var rm = tm.getBoundingClientRect();
           var near = Math.abs(cx - (rb.left + rb.width / 2)) <=
                      Math.abs(cx - (rm.left + rm.width / 2)) ? tb : tm;
-          var target = near === tm ? "metro" : "home";
-          if (target === "metro" && view.name !== "metro") openMetro();
-          else if (target === "home" && view.name !== "home") showView("home");
+          if (near === tm) enterMetroTab();
+          else if (view.name !== "home") showView("home");
           else moveTabPill(near, true);
         }
         drag = null;
@@ -10802,11 +10808,7 @@
     };
     if (tm) tm.onclick = function () {
       if (dragged) return;
-      /* 点「轨道公交」→ 线路选择页；已经在地铁页/选择页时等于刷新 */
-      if (view.name === "metro") { openMetroPick(); moveTabPill(tm, true); return; }
-      if (view.name === "metroPick") { renderMetroPickList(); moveTabPill(tm, true); return; }
-      openMetroPick();
-      moveTabPill(tm, true);
+      enterMetroTab();
     };
     updateTabbar(view.name || "home");
     bindTabbarScrollHide();
