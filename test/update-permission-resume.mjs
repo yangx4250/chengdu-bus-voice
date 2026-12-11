@@ -18,7 +18,7 @@ function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 // 把三个函数放进一个可控上下文
 const ctx = {};
 const script = new vm.Script(
-  ['updTryInstall', 'updResumeInstall', 'updCloseModal'].map(source).join('\n')
+  ['updInstallPrompt', 'updTryInstall', 'updResumeInstall', 'updCloseModal'].map(source).join('\n')
   + '\nthis.f={updTryInstall,updResumeInstall,updCloseModal};'
 );
 function setup(opts) {
@@ -31,6 +31,7 @@ function setup(opts) {
       updateInstall: () => { calls.install++; return opts.installOk !== false; },
     },
     $: (id) => ({ textContent: '', disabled: false, classList: { add(){}, remove(){} } }),
+    updResetSourceRow: () => {},
     updSetState: (t) => calls.setState.push(t),
     showToast: (t) => calls.toast.push(t),
     JSON, Boolean,

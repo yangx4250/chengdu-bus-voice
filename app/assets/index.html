@@ -13490,7 +13490,7 @@
       try { canInstall = bridge && bridge.updateCanInstall ? Boolean(bridge.updateCanInstall()) : false; } catch (e) {}
       if (!canInstall) {
         updAwaitingInstall = true;   // 等用户从系统设置回来再接着装
-        updSetState("需要在系统设置里允许「安装未知应用」，开启后返回本 App 会自动继续");
+        updInstallPrompt("需要在系统设置里允许「安装未知应用」，开启后返回本 App 会自动继续", "开启安装权限");
         showToast("请允许安装未知应用后返回本 App", true);
         try { if (bridge && bridge.updateOpenInstallPermission) bridge.updateOpenInstallPermission(); } catch (e2) {}
         return;
@@ -13679,7 +13679,17 @@
    * 拉起系统安装器（权限已确认时调用）。
    * 返回是否成功发起；失败给出可重试的提示。
    */
+  function updInstallPrompt(text, buttonText) {
+    updResetSourceRow();
+    var ms = $("updModalState"), go = $("updModalGo");
+    if (ms) ms.textContent = text;
+    if (go) { go.disabled = false; go.textContent = buttonText; }
+    updSetState(text);
+  }
+
   function updTryInstall() {
+    /* 拉起安装前就清标记，避免 onResume 和 visibilitychange 重复拉安装器。 */
+    updAwaitingInstall = false;
     var ok = false;
     try { ok = bridge && bridge.updateInstall ? Boolean(bridge.updateInstall()) : false; } catch (e) {}
     if (ok) {
@@ -13688,7 +13698,8 @@
       if (ms) ms.textContent = "正在打开安装…";
       updSetState("正在打开安装…");
     } else {
-      updSetState("拉起安装失败，请再点一次「立即更新」");
+      updAwaitingInstall = true;
+      updInstallPrompt("拉起安装失败，请点「继续安装」重试", "继续安装");
     }
     return ok;
   }
@@ -13705,7 +13716,7 @@
     try { can = Boolean(bridge.updateCanInstall()); } catch (e) {}
     if (!can) {
       /* 权限还没开：保持在弹窗，提示用户继续 */
-      updSetState("还未开启「安装未知应用」，开启后返回本 App 会自动继续");
+      updInstallPrompt("还未开启「安装未知应用」，开启后返回本 App 会自动继续", "开启安装权限");
       return;
     }
     /* 确认安装包还在（可能被系统清理/用户取消） */
@@ -13718,9 +13729,7 @@
     } catch (e) { downloaded = true; }
     if (!downloaded) {
       updAwaitingInstall = false;
-      updSetState("安装包已失效，请重新下载");
-      var g = $("updModalGo");
-      if (g) { g.disabled = false; g.textContent = "立即更新"; }
+      updInstallPrompt("安装包已失效，请重新下载", "立即更新");
       return;
     }
     updTryInstall();
@@ -13860,6 +13869,15 @@
   /* 更新弹窗：立即更新 / 以后再说 */
   /* 「立即更新」不直接下载，先让用户选从哪儿下（国内 Gitee / 国外 GitHub） */
   $("updModalGo").onclick = function () {
+    if (updAwaitingInstall) {
+      var allowed = false;
+      try { allowed = bridge && bridge.updateCanInstall && Boolean(bridge.updateCanInstall()); } catch (e) {}
+      if (allowed) updResumeInstall();
+      else {
+        try { if (bridge && bridge.updateOpenInstallPermission) bridge.updateOpenInstallPermission(); } catch (e) {}
+      }
+      return;
+    }
     var g = $("updModalGo"), later = $("updModalLater");
     var row = $("updSrcRow"), tip = $("updSrcTip");
     if (row && row.classList.contains("hidden")) {

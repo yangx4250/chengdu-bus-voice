@@ -1,0 +1,116 @@
+/* 旧版更新安装权限恢复：独立 DOM/桥接适配，支持重复注入。 */
+(function () {
+  "use strict";
+  if (window.__cdBusInstallPermissionPatch) return;
+  var bus = window.AndroidBus;
+  if (!bus || !bus.updateCanInstall || !bus.updateInstall || !bus.updateDownloaded) return;
+  // 新整包已有完整状态机，避免两套恢复逻辑同时拉安装器。
+  try {
+    var version = JSON.parse(bus.updateVersion());
+    if (Number(version.code) >= 276) return;
+  } catch (e) {}
+  window.__cdBusInstallPermissionPatch = true;
+  var waiting = false, attempting = false, prompted = false;
+  var completed = "", dismissed = "";
+  var savedResume = window.cdBusResume;
+  var $ = function (id) { return document.getElementById(id); };
+  function visible() {
+    var modal = $("updModal");
+    return modal && !modal.classList.contains("hidden");
+  }
+  function packageInfo() {
+    try {
+      var d = JSON.parse(bus.updateDownloaded() || "null");
+      return d && d.size > 0 ? d : null;
+    } catch (e) { return null; }
+  }
+  function token(d) { return String(d.path) + "|" + d.size + "|" + d.mtime; }
+  function allowed() { try { return Boolean(bus.updateCanInstall()); } catch (e) { return false; } }
+  function message(text, label) {
+    var state = $("updModalState"), go = $("updModalGo"), later = $("updModalLater");
+    if (state && state.textContent === text && go && go.textContent === label && !go.disabled) return;
+    if (state) state.textContent = text;
+    ["updSrcRow", "updSrcTip"].forEach(function (id) {
+      var el = $(id); if (el) el.classList.add("hidden");
+    });
+    if (go) { go.classList.remove("hidden"); go.disabled = false; go.textContent = label; }
+    if (later) later.classList.remove("hidden");
+  }
+  function install() {
+    if (attempting) return;
+    var d = packageInfo();
+    if (!d) {
+      waiting = false; prompted = false;
+      message("安装包已失效，请重新下载", "立即更新");
+      return;
+    }
+    attempting = true;
+    waiting = false;
+    completed = token(d); // 先标记，防止 resume/visibilitychange 双重触发
+    var ok = false;
+    try { ok = Boolean(bus.updateInstall()); } catch (e) {}
+    attempting = false;
+    if (ok) message("已打开系统安装器；取消后可点「继续安装」", "继续安装");
+    else {
+      completed = "";
+      waiting = true;
+      message("打开安装失败，请点「继续安装」重试", "继续安装");
+    }
+  }
+  function recover() {
+    if (!visible()) {
+      if (waiting || prompted) {
+        var closed = packageInfo(); if (closed) dismissed = token(closed);
+      }
+      waiting = false; prompted = false;
+      return;
+    }
+    var state = $("updModalState");
+    var text = state ? state.textContent : "";
+    if (!waiting && /下载完成|正在打开安装/.test(text)) {
+      var d = packageInfo();
+      if (d && token(d) !== completed && token(d) !== dismissed) waiting = true;
+    }
+    if (!waiting || document.hidden) return;
+    if (allowed()) install();
+    else {
+      prompted = true;
+      message("请允许「安装未知应用」，开启后返回会自动继续", "开启安装权限");
+    }
+  }
+  // 捕获阶段拦截恢复按钮，避开旧版 onclick 重新下载的逻辑。
+  document.addEventListener("click", function (ev) {
+    var go = $("updModalGo"), later = $("updModalLater"), modal = $("updModal");
+    if (ev.target === later || ev.target === modal) {
+      var d = packageInfo(); if (d) dismissed = token(d);
+      waiting = false; prompted = false;
+      return;
+    }
+    if (!go || !(ev.target === go || go.contains(ev.target)) || (!waiting && !prompted)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    waiting = true;
+    if (allowed()) install();
+    else {
+      try { bus.updateOpenInstallPermission(); } catch (e) {
+        message("请在系统设置中开启安装权限后返回", "开启安装权限");
+      }
+    }
+  }, true);
+  window.cdBusResume = function () {
+    recover();
+    if (typeof savedResume === "function") return savedResume.apply(this, arguments);
+    return true;
+  };
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) recover(); });
+  // 旧版 ready 事件由闭包处理；观察弹窗状态即可，无需篡改桥对象或页面函数。
+  var modal = $("updModal");
+  if (modal && typeof MutationObserver !== "undefined") {
+    var queued = false;
+    new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
+      setTimeout(function () { queued = false; recover(); }, 0);
+    }).observe(modal, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  }
+  recover();
+})();
