@@ -9338,6 +9338,21 @@
     alight.eventText = info.eventText || "";
     alight.message = info.message || "";
     alight.fresh = Boolean(info.fresh);
+    /* 服务重启后事件号可能归零：先清旧进度，再合并原生已接管记录。
+       到站事件也要经过这一步，避免新一轮到站提醒被旧进度吞掉。 */
+    if (alight.event < alightSpeakEvent) {
+      alightSpeakEvent = 0;
+      alightSpeakAt = 0;
+      alightLastText = "";
+    }
+    /* 回前台去重：服务在后台/息屏期间播到第几号事件，它自己记着。
+       页面回前台前 JS 定时器是被冻结的，alightSpeakEvent 停在旧值，
+       不先对齐就会把服务刚念过的那句再念一遍（锁屏播了、进 App 又播）。 */
+    var nativeSpoken = Number(info.spokenEvent) || 0;
+    if (nativeSpoken > alightSpeakEvent) {
+      alightSpeakEvent = nativeSpoken;
+      alightSpeakAt = Date.now();
+    }
     if (alight.arrived) {
       // 到站就是终态：服务那边也停了定位和刷新，页面别再来回问。
       // 注意：这里必须在「播完到站那一句」之后再收尾，
@@ -9352,13 +9367,8 @@
       if (alightTimer) { clearInterval(alightTimer); alightTimer = null; }
       /* 到站播报之后立刻收尾：隐藏提醒条、移除首页卡片、清本地存储，
          并把「下车提醒」按钮恢复成可再次点开的状态。 */
-      alightArrivedCleanup();
+      alightArrivedCleanup(alight.event > 0 && nativeSpoken >= alight.event);
       return;
-    }
-    // 服务被系统重启后事件号会从头开始，旧进度必须一起归零，否则新提醒会被当成旧的吞掉
-    if (alight.event < alightSpeakEvent) {
-      alightSpeakEvent = 0;
-      alightLastText = "";
     }
     /* 分工：亮屏前台页面播（本函数只在页面可见时跑到这里），
        后台/息屏由 AlightService 播（它判断 frontAndScreenOn 后跳过前台）。
@@ -9385,7 +9395,7 @@
   }
 
   /* 到站后的自动收尾：效果等同用户点了「取消」，但提示语不同 */
-  function alightArrivedCleanup() {
+  function alightArrivedCleanup(keepNativeSpeech) {
     alightRunning = false;
     alight.remaining = -1;
     alight.distance = null;
@@ -9394,8 +9404,10 @@
     alight.message = "";
     if (alightTimer) { clearInterval(alightTimer); alightTimer = null; }
     try { localStorage.removeItem(ALIGHT_KEY); } catch (e) {}
-    /* 页面已经在到站后立刻收尾了，原生服务那边也停掉，别等它的 12 秒定时器 */
-    if (bridge && bridge.stopAlightService) {
+    /* 服务已接管到站语音时，保留它原有的 10 秒自动收尾，避免回前台
+       立即停服务、关闭 Speech，把正在合成或播放的到站语音截断。
+       前台由页面播报时仍立即结束服务。 */
+    if (!keepNativeSpeech && bridge && bridge.stopAlightService) {
       try { bridge.stopAlightService(); } catch (e) {}
     }
     alightDest = null;

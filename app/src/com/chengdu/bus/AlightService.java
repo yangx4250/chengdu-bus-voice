@@ -75,6 +75,15 @@ public final class AlightService extends Service implements LocationListener {
     private boolean autoCancelScheduled = false;
     private int event = 0;
     private String eventText = "";
+    /**
+     * 已由服务（后台/息屏）接管并提交播报的事件号，不代表音频播放完成。
+     *
+     * <p>页面在后台时 JS 定时器被系统冻结，它自己的 alightSpeakEvent 追不上
+     * event，回前台后会把服务已经念过的那句再念一次（用户反馈：锁屏播了，
+     * 进 App 又播一遍）。所以由服务把自己播到第几号事件写进 statusJson，
+     * 页面回前台先对齐再决定要不要开口。</p>
+     */
+    private int spokenEvent = 0;
     private double lastDistance = -1;
     private int lastRemaining = -1;
     private long lastFixAt = 0;
@@ -154,6 +163,7 @@ public final class AlightService extends Service implements LocationListener {
         autoCancelScheduled = false;   // 新一轮提醒：取消之前调度过的自动收尾
         event = 0;
         eventText = "";
+        spokenEvent = 0;
         lastDistance = -1;
         lastRemaining = -1;
         lastFixAt = 0;
@@ -384,6 +394,9 @@ public final class AlightService extends Service implements LocationListener {
            避免锁屏叠出两条（用户看到重复）。 */
         updateNotification(what + "（" + destName + "站）");
         if (speech != null) {
+            /* 先发布接管记录，异步合成期间回到页面也只同步进度、不重复提交。 */
+            spokenEvent = event;
+            publishStatus();
             speech.speak(text, new Speech.Callback() {
                 @Override
                 public void onResult(boolean spoken, String detail) {
@@ -416,6 +429,7 @@ public final class AlightService extends Service implements LocationListener {
             out.put("arrived", spokeArrive);
             out.put("event", event);
             out.put("eventText", eventText);
+            out.put("spokenEvent", spokenEvent);
             out.put("message", lastMessage);
             out.put("etaEpochMs", etaEpochMs > 0 ? etaEpochMs : JSONObject.NULL);
             out.put("fresh", lastFixAt > 0 && System.currentTimeMillis() - lastFixAt < 120000);
