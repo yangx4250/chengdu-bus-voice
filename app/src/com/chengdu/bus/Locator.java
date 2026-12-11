@@ -41,8 +41,16 @@ public final class Locator {
     private static final long TRUST_AGE_MS = 30 * 1000;
     private static final float TRUST_ACCURACY = 50f;
 
-    /** 实时定位拿到这个精度就收工 */
+    /** 实时定位拿到这个精度就立刻收工（高精度，GPS 收敛） */
     private static final float GOOD_ACCURACY = 30f;
+
+    /**
+     * 第一阶段短窗口：这段时间内拿到「够用」的定位就走，不再死等 GPS 收敛到 30 米。
+     * 公交站间距通常几百米，100 米精度足够判断「离哪个站最近」；
+     * 过去 NETWORK 1 秒就给 60 米的点，却因为 GPS 一直收敛不到 30 米而白等满 12 秒。
+     */
+    private static final long QUICK_MS = 2000;
+    private static final float DECENT_ACCURACY = 100f;
 
     /** 精度未知时的惩罚值（当作很差） */
     private static final float UNKNOWN_ACCURACY = 5000f;
@@ -84,14 +92,19 @@ public final class Locator {
         }
 
         final Location[] best = new Location[1];
-        final CountDownLatch latch = new CountDownLatch(1);
+        /* 两个门闩：goodLatch = 拿到 ≤30 米的高精度点；decentLatch = 拿到 ≤100 米的够用点。
+           先用短窗口等 decent，够用就走；否则再等满 timeout 博一个更准的点。 */
+        final CountDownLatch goodLatch = new CountDownLatch(1);
+        final CountDownLatch decentLatch = new CountDownLatch(1);
         LocationListener listener = new LocationListener() {
             @Override
             public void onLocationChanged(Location location) {
                 if (best[0] == null || accuracyOf(location) < accuracyOf(best[0])) {
                     best[0] = location;
                 }
-                if (accuracyOf(location) <= GOOD_ACCURACY) latch.countDown();
+                float acc = accuracyOf(location);
+                if (acc <= GOOD_ACCURACY) goodLatch.countDown();
+                if (acc <= DECENT_ACCURACY) decentLatch.countDown();
             }
 
             @Override
@@ -121,7 +134,16 @@ public final class Locator {
         }
 
         try {
-            latch.await(timeoutMs, TimeUnit.MILLISECONDS);
+            /* 第一阶段：短窗口内拿到「够用」(≤100米) 的点就返回，不再空等 GPS。
+               lastKnown 本身就是好点时，decent 门闩直接引爆。 */
+            long quick = Math.min(QUICK_MS, timeoutMs);
+            boolean decent = decentLatch.await(quick, TimeUnit.MILLISECONDS);
+            if (!decent && timeoutMs > quick) {
+                /* 短窗口没拿到够用点：继续等到超时，中途来了高精度点就提前结束。 */
+                goodLatch.await(timeoutMs - quick, TimeUnit.MILLISECONDS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } finally {
             try {
                 manager.removeUpdates(listener);

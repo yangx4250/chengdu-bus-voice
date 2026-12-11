@@ -2430,7 +2430,9 @@
         var res;
         try { res = JSON.parse(bridge.poll(id)); }
         catch (e) { reject(e); return; }
-        if (res.state === "running") { setTimeout(tick, 120); return; }
+        /* 40ms 轮询：网络请求本身几百毫秒，把间隔从 120ms 压到 40ms，
+           每次 rpc 平均省 40~80ms 等待，启动连查 4~5 个接口能省几百毫秒。 */
+        if (res.state === "running") { setTimeout(tick, 40); return; }
         if (res.state === "error") { reject(new Error(res.error || "查询失败")); return; }
         resolve(res.data);
       })();
@@ -8760,7 +8762,9 @@
     setLocbar("正在定位…");
     setStatus("定位中…");
     try {
-      fix = await locate(12000);
+      /* 6 秒上限：Java 端 2 秒内拿到 ≤100 米的够用点就返回，
+         6 秒只是信号极差时的兜底；过去死等 12 秒是最大的启动卡顿源。 */
+      fix = await locate(6000);
       lat = fix.lat;
       lng = fix.lng;
       /* 只留状态词，精度/来源/耗时是调试信息，不展示 */
