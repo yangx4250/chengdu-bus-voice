@@ -431,6 +431,29 @@ def check_env(need_tokens=True):
     return problems
 
 
+
+# 发版说明里可能夹着给开发自己看的内部条目，一旦发布就等于外泄。
+# 命中这些特征的行一律剔除，不留一行。
+_INTERNAL_MARKERS = ("内部", "未发布", "本地测试", "内部测试", "未上线",
+                     "internal:", "not for release", "todo")
+
+
+def scrub_notes(text: str) -> str:
+    """把说明里属于内部的行删掉，返回可直接公开的说明。"""
+    kept = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            if kept and kept[-1] != "":
+                kept.append("")
+            continue
+        if any(m in s.lower() for m in _INTERNAL_MARKERS):
+            continue
+        kept.append(line.rstrip())
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return "\n".join(kept)
+
 def main():
     ap = argparse.ArgumentParser(description="一键发版：GitHub + Gitee 同时发布")
     ap.add_argument("version", nargs="?", help="新的 versionName，如 1.3.2")
@@ -475,7 +498,9 @@ def main():
     if args.notes_file:
         with open(args.notes_file, encoding="utf-8") as f:
             notes = f.read()
-    if not notes:
+    # 内部说明行绝不跟着 Release 发出去
+    notes = scrub_notes(notes)
+    if not notes.strip():
         notes = f"v{args.version}"
 
     total = 7
