@@ -221,6 +221,43 @@ public final class BusBridge {
         return out.toString();
     }
 
+    /**
+     * 跨卸载稳定的设备指纹（只取单向哈希，不回传原始 ANDROID_ID）。
+     *
+     * <p>用途：统计「累计安装台数」时要「一台手机只算一台，卸载重装也算同一台」。
+     * JS 的 localStorage 卸载就清空，做不到；ANDROID_ID 在应用卸载重装后保持不变
+     * （只要设备没恢复出厂），是合适的稳定来源。绝不返回原值，只给 SHA-256 前 32 位，
+     * 避免把可关联的设备标识明文交给页面/网络。</p>
+     *
+     * <p>ANDROID_ID 在某些定制机可能返回空或全 0，此时退回一个由
+     * 机型+序列号派生的稳定值；再不行返回空串，页面端按「无法去重」跳过安装计数。</p>
+     */
+    @JavascriptInterface
+    public String deviceFingerprint() {
+        try {
+            /* ANDROID_ID 在同一签名应用卸载重装后保持不变（恢复出厂才会变），
+               是「一台手机只算一台」的稳定来源。 */
+            String id = android.provider.Settings.Secure.getString(
+                    activity.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+            if (id == null || id.isEmpty() || "9774d56d682e549c".equals(id)) {
+                // 9774... 是已知的通用假 ID，视为无效
+                String serial = android.os.Build.SERIAL;
+                if (serial != null && !serial.isEmpty() && !"unknown".equals(serial)) {
+                    id = serial + "|" + android.os.Build.MANUFACTURER + android.os.Build.MODEL;
+                }
+            }
+            if (id == null || id.isEmpty()) return "";
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 16; i++) sb.append(String.format("%02x", d[i])); // 前 16 字节 = 32 hex
+            return sb.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "读取设备指纹失败", e);
+            return "";
+        }
+    }
+
     /* ------------------------------------------------------------ 在线更新 */
 
     /**

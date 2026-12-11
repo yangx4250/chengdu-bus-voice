@@ -1,0 +1,84 @@
+<!-- ── 静默使用统计 v3（App 界面里不显示，只在后台打点） ─────────────
+     uniq          累计安装台数（按设备指纹去重，卸载重装也算同一台）
+     dev-YYYYMMDD  当天活跃设备数（按设备+日期去重）
+     live-<10分钟桶> 当前在线设备数（按设备+桶去重）
+     open/day-YYYYMMDD 打开次数（不去重，就是次数）
+     去重靠 abacus 的 key 打标：GET u-<指纹>-<维度> 返回 404 = 没计过 → HIT 计数 + HIT 打标；
+     返回 200 = 已计过 → 跳过。设备指纹来自原生 ANDROID_ID 哈希，跨卸载稳定。
+     不采集任何用户信息，不上传内容，只发计数请求。 -->
+<script>
+(function () {
+  "use strict";
+  var NS = "cdbus-64d47b122b";
+  var BASE = "https://abacus.jasoncameron.dev/";
+
+  var bridge = window.AndroidBus || null;
+  function fingerprint() {
+    try {
+      if (bridge && bridge.deviceFingerprint) return bridge.deviceFingerprint() || "";
+    } catch (e) {}
+    return "";
+  }
+
+  /* 发送计数（Image ping，最省事、不受 CORS 预检影响） */
+  function hit(key) {
+    try {
+      var im = new Image();
+      im.referrerPolicy = "no-referrer";
+      im.src = BASE + "hit/" + NS + "/" + key + "?_=" + Date.now();
+    } catch (e) {}
+  }
+
+  /* 查打标 key 是否已存在：404 = 未计过；200 = 已计过；其它按未计过处理 */
+  function exists(key, done) {
+    var settled = false;
+    function finish(v) { if (!settled) { settled = true; done(v); } }
+    try {
+      fetch(BASE + "get/" + NS + "/" + key + "?_=" + Date.now(), {
+        cache: "no-store", mode: "cors", credentials: "omit"
+      }).then(function (r) {
+        if (r.status === 404) finish(false);
+        else if (r.ok) finish(true);
+        else finish(false);
+      }).catch(function () { finish(false); });
+    } catch (e) { finish(false); }
+    setTimeout(function () { finish(false); }, 2500);   // 网络差时兜底，别一直等
+  }
+
+  /* 去重计数：只有打标 key 不存在时才 +1 并打标 */
+  function countOnce(markKey, countKey) {
+    exists(markKey, function (already) {
+      if (!already) { hit(countKey); hit(markKey); }
+    });
+  }
+
+  function dayStr() {
+    var d = new Date();
+    return "" + d.getFullYear()
+      + (d.getMonth() + 1 < 10 ? "0" : "") + (d.getMonth() + 1)
+      + (d.getDate() < 10 ? "0" : "") + d.getDate();
+  }
+  var bucket = function () { return Math.floor(Date.now() / 600000); };
+
+  function tick() {
+    hit("open");
+    var fp = fingerprint();
+    if (!fp) return;                       // 拿不到设备指纹就不做去重计数，避免污染
+    var day = dayStr(), bk = bucket();
+    /* 安装：设备指纹去重，卸载重装指纹不变 → 仍是同一台 */
+    countOnce("u-" + fp, "uniq");
+    /* 当天活跃 / 当前在线：设备+日期 / 设备+桶 去重 */
+    countOnce("u-" + fp + "-d" + day, "dev-" + day);
+    countOnce("u-" + fp + "-l" + bk, "live-" + bk);
+    hit("day-" + day);                     // 打开次数不去重
+  }
+
+  /* 指纹是同步桥方法，直接取；取不到时延后一帧再试一次（WebView 注入时机） */
+  if (fingerprint()) tick();
+  else setTimeout(function () { if (fingerprint()) tick(); }, 300);
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) tick();
+  });
+})();
+</script>
