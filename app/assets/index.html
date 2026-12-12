@@ -1728,7 +1728,7 @@
 
   /* 截图中的操作控件沿用底栏气泡的浅蓝磨砂材质，不改变布局和点击区域。 */
   .chip.dirchip, .chip.vchip, .chip.otherline, .navrow .navbtn, .gcell, #openRoute,
-  .bus, #rplan, #strategyRow .chip,
+  .bus, #rplan, #strategyRow .chip, .mtrow,
   #back, #pback, #rback, #mback, #drefresh, #mrefresh, #prefresh, #dfav {
     position: relative;
     background: linear-gradient(155deg,
@@ -1742,7 +1742,7 @@
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   .chip.dirchip::after, .chip.vchip::after, .chip.otherline::after, .navrow .navbtn::after, .gcell::after, #openRoute::after,
-  .bus::after, #rplan::after, #strategyRow .chip::after, #routeEntry::after, .searchgo::after,
+  .bus::after, #rplan::after, #strategyRow .chip::after, #routeEntry::after, .searchgo::after, .mtrow::after,
   #back::after, #pback::after, #rback::after, #mback::after, #drefresh::after, #mrefresh::after, #prefresh::after, #dfav::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .30;
     pointer-events: none;
@@ -1762,6 +1762,7 @@
   .chip.vchip .v1, .chip.vchip .v2,
   .chip.otherline, .navrow .navbtn, .gcell .gname, #openRoute,
   .bus .line-name, .bus .toward, #rplan, #strategyRow .chip,
+  .mtrow .mdir, .mtrow .mspan,
   #back, #pback, #rback, #mback, #prefresh, #dfav {
     text-shadow: 0 1px 0 rgba(255, 255, 255, .95),
                  0 -1px 0 rgba(23, 62, 99, .42),
@@ -1787,6 +1788,7 @@
   html[data-mode="dark"] #openRoute,
   html[data-mode="dark"] .bus .line-name, html[data-mode="dark"] .bus .toward,
   html[data-mode="dark"] #rplan, html[data-mode="dark"] #strategyRow .chip,
+  html[data-mode="dark"] .mtrow .mdir, html[data-mode="dark"] .mtrow .mspan,
   html[data-mode="dark"] #back, html[data-mode="dark"] #pback, html[data-mode="dark"] #rback, html[data-mode="dark"] #mback,
   html[data-mode="dark"] #prefresh, html[data-mode="dark"] #dfav {
     text-shadow: 0 1px 0 rgba(255, 255, 255, .85),
@@ -1813,7 +1815,7 @@
   }
   html[data-mode="dark"] .chip.dirchip, html[data-mode="dark"] .chip.vchip, html[data-mode="dark"] .chip.otherline,
   html[data-mode="dark"] .navrow .navbtn, html[data-mode="dark"] .gcell, html[data-mode="dark"] #openRoute,
-  html[data-mode="dark"] .bus, html[data-mode="dark"] #rplan, html[data-mode="dark"] #strategyRow .chip,
+  html[data-mode="dark"] .bus, html[data-mode="dark"] #rplan, html[data-mode="dark"] #strategyRow .chip, html[data-mode="dark"] .mtrow,
   html[data-mode="dark"] #back, html[data-mode="dark"] #pback, html[data-mode="dark"] #rback, html[data-mode="dark"] #mback,
   html[data-mode="dark"] #drefresh, html[data-mode="dark"] #mrefresh, html[data-mode="dark"] #prefresh, html[data-mode="dark"] #dfav {
     background: linear-gradient(155deg,
@@ -1821,7 +1823,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .chip.dirchip, .chip.vchip, .chip.otherline, .navrow .navbtn, .gcell, #openRoute,
-      .bus, #rplan, #strategyRow .chip, #back, #pback, #rback, #mback, #drefresh, #mrefresh, #prefresh, #dfav { transition: none; }
+      .bus, #rplan, #strategyRow .chip, .mtrow, #back, #pback, #rback, #mback, #drefresh, #mrefresh, #prefresh, #dfav { transition: none; }
     .chip.dirchip:active, .chip.vchip:active, .chip.otherline:active, .navrow .navbtn:active, .gcell:active, #openRoute:active,
       .bus:active, .bus.tap:active, #rplan:active, #strategyRow .chip:active, #back:active, #pback:active, #rback:active, #mback:active,
       #drefresh:active, #mrefresh:active, #prefresh:active, #dfav:active { transform: none; }
