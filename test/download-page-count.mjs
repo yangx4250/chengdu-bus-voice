@@ -36,9 +36,9 @@ await check('打开页面、查版本和恢复前台不计下载', async () => {
   try { t.w.document.dispatchEvent(new t.w.Event('visibilitychange')); await settle(); assert.equal(t.counts().length, 0); }
   finally { t.close(); }
 });
-await check('点击下载只加一次 Gitee 计数，仍跳到原 APK 地址', async () => {
+await check('点击下载只加一次Gitee计数，仍跳到原APK地址', async () => {
   const t = await setup(gitee);
-  try { t.w.document.getElementById('dl').click(); await settle(); assert.equal(t.counts().length,1); assert.equal(t.navigated[0],gitee); assert.equal(t.counts()[0].opts.keepalive,true); }
+  try { t.w.document.getElementById('dl').click(); await settle(); assert.equal(t.counts().length,1); assert.equal(t.navigated[0],gitee); assert.equal(t.counts()[0].opts.keepalive,true); assert.equal(t.counts()[0].opts.method,'GET'); }
   finally { t.close(); }
 });
 await check('手动下载链接计入，短时双击去重，后续主动重试可再次计数', async () => {
@@ -52,7 +52,7 @@ await check('手动下载链接计入，短时双击去重，后续主动重试�
     assert.equal(t.counts().length,2);
   } finally { t.close(); }
 });
-await check('GitHub 兜底下载不记入 Gitee 计数', async () => {
+await check('GitHub兜底不记入Gitee下载计数', async () => {
   const t = await setup(github);
   try { t.w.document.getElementById('dl').click(); await settle(); assert.equal(t.counts().length,0); assert.equal(t.navigated[0],github); }
   finally { t.close(); }
@@ -71,7 +71,7 @@ if (process.argv[2]) {
   const loader = code.slice(start,code.indexOf('\n  function render()',start));
   await check('面板读同一个计数器，404为零，403/网络错误不伪报零', async () => {
     for (const [status,body,want] of [[200,{value:7},7],[404,null,0],[403,null,null],[200,{value:'bad'},null]]) {
-      const c = vm.createContext({DOWNLOAD_COUNTER:'https://abacus.jasoncameron.dev/get/cdbus-download-page-v1/gitee-start-total', fetch:async u=>{assert.ok(u.includes('/get/cdbus-download-page-v1/gitee-start-total')); return {status,ok:status===200,json:async()=>body};}});
+      const c = vm.createContext({DOWNLOAD_COUNTER:'https://abacus.jasoncameron.dev/get/cdbus-file-d6a83b68ea-download/gitee-start-total', fetch:async u=>{assert.ok(u.includes('/get/cdbus-file-d6a83b68ea-download/gitee-start-total')); return {status,ok:status===200,json:async()=>body};}});
       vm.runInContext(loader,c); const r = await c.loadDownloadStarts();
       if (want===null) assert.equal(r.state,'error'); else { assert.equal(r.state,'ok'); assert.equal(r.total,want); }
     }

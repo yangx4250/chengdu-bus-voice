@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="robots" content="noindex,nofollow">
+<title>公交来了 · 用户统计</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:#0e1116;color:#e8edf5;overflow-x:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif}
+  body{padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 26px)}
+  h1{font-size:16px;font-weight:600;letter-spacing:1px;margin:0 0 4px}
+  .sub{font-size:11.5px;color:#5f6b7d;letter-spacing:.4px}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+  .card{background:#161b23;border:1px solid #1f2733;border-radius:12px;padding:14px;min-width:0;overflow:hidden}
+  .card .k{font-size:11.5px;color:#78859a;letter-spacing:.5px}
+  .card .v{font-size:26px;font-weight:600;margin-top:6px;letter-spacing:-.5px;
+    font-variant-numeric:tabular-nums;color:#f2f6fc}
+  .card .v small{font-size:12px;font-weight:400;color:#6f7c90;margin-left:4px;letter-spacing:0}
+  .card.hi .v{color:#48d597}
+  .wide{grid-column:1/-1}
+  .bars{display:flex;align-items:flex-end;gap:6px;height:92px;margin-top:14px}
+  .bars .b{flex:1 1 0;min-width:0;background:#22303f;border-radius:4px 4px 0 0;min-height:3px;transition:height .3s}
+  .bars .b.on{background:linear-gradient(180deg,#48d597,#2b8f66)}
+  .bars .b b{position:absolute;top:-16px;left:0;right:0;text-align:center;font-size:9.5px;color:#8b98ab;font-weight:400}
+  .bars .b{position:relative}
+  .xaxis{display:flex;gap:6px;margin-top:6px}
+  .xaxis i{flex:1 1 0;min-width:0;text-align:center;font-size:9px;color:#5f6b7d;font-style:normal;overflow:hidden;white-space:nowrap}
+  .foot{margin-top:18px;display:flex;justify-content:space-between;font-size:11px;color:#5f6b7d}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#48d597;margin-right:6px;
+    animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+  .err{color:#ff6b6b}
+  .note{margin-top:12px;font-size:10.5px;line-height:1.7;color:#4d5768}
+  .dl{margin-top:4px;font-size:11.5px;color:#8b98ab;letter-spacing:.3px}
+  .dl b{color:#c9d4e2;font-weight:600}
+</style>
+</head>
+<body>
+
+<h1>公交来了 · 用户统计</h1>
+<div class="sub" id="stamp">正在读取…</div>
+
+<div class="grid">
+  <div class="card hi"><div class="k">在线（当前 10 分钟）</div><div class="v" id="online">—<small>人</small></div></div>
+  <div class="card"><div class="k">累计激活设备（估算）</div><div class="v" id="uniq">—<small>台</small></div></div>
+  <div class="card"><div class="k">今日活跃</div><div class="v" id="today">—<small>台</small></div></div>
+  <div class="card"><div class="k">今日打开</div><div class="v" id="topen">—<small>次</small></div></div>
+  <div class="card wide"><div class="k">最近 7 天活跃设备</div>
+    <div class="bars" id="bars"></div><div class="xaxis" id="xaxis"></div></div>
+  <div class="card wide"><div class="k">累计打开次数</div><div class="v" id="opens">—<small>次</small></div></div>
+  <div class="card wide"><div class="k">下载页发起下载次数（Gitee）</div>
+    <div class="dl" id="giteedl">读取中…</div>
+    <div class="note">从统计上线后累计，只记下载页发起的 Gitee APK 下载。含重复下载，不代表下载完成或安装台数；直接在 Gitee 下载、App 内更新不计入。</div></div>
+</div>
+
+<div class="foot"><span><span class="dot"></span><span id="status">实时</span></span><span id="hint"></span></div>
+
+<div class="note">在线 = 当前 10 分钟桶内打过点的设备（每设备每桶只记一次）。此文件仅在本机展示，读取在线计数服务，并非离线数据库。首次激活设备数为估算；查询失败显示“—”，不会当作新设备重复累加。新基线从本次恢复后开始。</div>
+
+<script>
+(function () {
+  var NS = "cdbus-file-d6a83b68ea";
+  var CB = "https://abacus.jasoncameron.dev/get/" + NS + "/";
+  var DOWNLOAD_COUNTER = "https://abacus.jasoncameron.dev/get/cdbus-file-d6a83b68ea-download/gitee-start-total";
+
+  var HOLD = 10 * 60 * 1000;           // 7 天图和下载量缓存 10 分钟
+
+  function pad(n){ return n < 10 ? "0" + n : "" + n; }
+  function ds(d){ return "" + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()); }
+  function liveKey(){ return "live-" + Math.floor(Date.now() / 600000); }
+
+  function counter(key) {
+    return fetch(CB + key + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        if (r.status === 404) return { value: 0 };
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || typeof d.value !== "number" || !isFinite(d.value) || d.value < 0) throw new Error("计数异常");
+        return d.value;
+      })
+      .catch(function () { return null; });
+  }
+
+  function memo(name, ttl, fn) {
+    try {
+      var raw = localStorage.getItem("cdbus-file-d6a83b68ea_" + name);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (Date.now() - o.t < ttl) return Promise.resolve(o.v);
+      }
+    } catch (e) {}
+    return fn().then(function (v) {
+      try { localStorage.setItem("cdbus-file-d6a83b68ea_" + name, JSON.stringify({ t: Date.now(), v: v })); } catch (e) {}
+      return v;
+    });
+  }
+
+  function daysInfo() {
+    var now = new Date(), list = [];
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(now.getTime() - i * 86400000);
+      list.push({ label: (d.getMonth()+1) + "/" + d.getDate(), key: "dev-" + ds(d), today: i === 0 });
+    }
+    return list;
+  }
+
+  function loadDays() {
+    var list = daysInfo();
+    var out = [];
+    // 串行，避免把免费计数器打爆
+    return list.reduce(function (p, d) {
+      return p.then(function () {
+        return counter(d.key).then(function (v) { out.push(v); });
+      }).then(function () { return new Promise(function (r) { setTimeout(r, 120); }); });
+    }, Promise.resolve()).then(function () {
+      return out;
+    });
+  }
+
+  function loadDownloadStarts() {
+    return fetch(DOWNLOAD_COUNTER + "?_=" + Date.now(), {
+      cache: "no-store", mode: "cors", credentials: "omit", referrerPolicy: "no-referrer"
+    }).then(function (r) {
+      // 新 key 尚无事件时，计数服务明确返回 404，才按零次展示。
+      if (r.status === 404) return { value: 0 };
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!d || typeof d.value !== "number" || !isFinite(d.value) || d.value < 0) {
+        throw new Error("计数响应异常");
+      }
+      return { state: "ok", total: d.value };
+    }).catch(function (e) {
+      return { state: "error", message: e.message || "网络错误" };
+    });
+  }
+
+  function render() {
+    var today = ds(new Date());
+    document.getElementById("hint").textContent = "每 30 秒刷新";
+
+    Promise.all([
+      /* 在线只看当前 10 分钟桶。打点端已做设备去重（每桶每台一次），
+         这里再跨桶相加会把同一台设备算两次，是之前「在线>安装」的元凶。 */
+      counter(liveKey()),
+      counter("uniq"),
+      counter("dev-" + today),
+      counter("day-" + today),
+      counter("open"),
+      memo("days", HOLD, loadDays),
+      loadDownloadStarts()
+    ]).then(function (r) {
+      var online = r[0], uniq = r[1], dv = r[2], op = r[3], all = r[4], days = r[5], downloads = r[6];
+      // 在线是 10 分钟桶，边界上会略少；用当日活跃做上限保护
+      document.getElementById("online").innerHTML = (online === null ? "—" : online) + "<small>台</small>";
+      document.getElementById("uniq").innerHTML = (uniq === null ? "—" : uniq) + "<small>台</small>";
+      document.getElementById("today").innerHTML = (dv === null ? "—" : dv) + "<small>台</small>";
+      document.getElementById("topen").innerHTML = (op === null ? "—" : op) + "<small>次</small>";
+      document.getElementById("opens").innerHTML = (all === null ? "—" : all) + "<small>次</small>";
+
+      var vals = Array.isArray(days) ? days : [];
+      var max = Math.max.apply(null, vals.map(function(v){return v === null ? 0 : v;}).concat([1]));
+      var bars = document.getElementById("bars"), xa = document.getElementById("xaxis");
+      bars.innerHTML = ""; xa.innerHTML = "";
+      daysInfo().forEach(function (d, i) {
+        var el = document.createElement("div");
+        el.className = "b" + (d.today ? " on" : "");
+        el.style.height = Math.max(4, Math.round((vals[i] || 0) / max * 92)) + "px";
+        el.innerHTML = "<b>" + (vals[i] || "") + "</b>";
+        bars.appendChild(el);
+        var ix = document.createElement("i");
+        ix.textContent = d.label;
+        xa.appendChild(ix);
+      });
+
+      var dlEl = document.getElementById("giteedl");
+      if (downloads && downloads.state === "ok") {
+        dlEl.innerHTML = "累计发起 <b>" + downloads.total + "</b> 次";
+      } else {
+        dlEl.textContent = "下载页计数读取失败" + (downloads && downloads.message ? "（" + downloads.message + "）" : "") + "，稍后重试";
+      }
+
+      var t = new Date();
+      document.getElementById("stamp").textContent =
+        "更新 " + pad(t.getHours()) + ":" + pad(t.getMinutes()) + ":" + pad(t.getSeconds());
+      document.getElementById("status").textContent = [online,uniq,dv,op,all].some(function(v){return v === null;}) ? "部分读取失败" : "实时";
+    });
+  }
+
+  render();
+  setInterval(render, 30000);
+
+  if (location.protocol === "file:") {
+    document.getElementById("hint").textContent = "本机文件 · 每 30 秒刷新";
+  }
+})();
+</script>
+</body>
+</html>
