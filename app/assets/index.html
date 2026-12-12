@@ -1924,6 +1924,35 @@
     .searchgo:active, #routeEntry:active { transform: none; }
   }
 
+  /* 站点卡片标题行 / 地铁图例行：改成浅色模式那种「白→浅蓝」渐变胶囊底，
+     和正文里 inline <b> 的高亮底同一质感。文字保持深色清晰、浮雕保留。
+     这两行原本是裸文字贴在卡/吸顶栏上，加一层淡渐变把它们托起来。 */
+  .bus .head {
+    background: linear-gradient(155deg,
+      rgba(255, 255, 255, .92), rgba(232, 244, 255, .72) 55%, rgba(243, 249, 255, .86));
+    border: 1px solid rgba(214, 234, 252, .78);
+    border-radius: 12px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92),
+      0 2px 8px rgba(49, 107, 167, .08);
+  }
+  #mlegend .mlg-item {
+    background: linear-gradient(155deg,
+      rgba(255, 255, 255, .92), rgba(232, 244, 255, .72) 55%, rgba(243, 249, 255, .86));
+    border: 1px solid rgba(214, 234, 252, .78);
+    border-radius: 999px;
+    padding: 3px 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92),
+      0 2px 8px rgba(49, 107, 167, .08);
+  }
+  html[data-mode="dark"] .bus .head,
+  html[data-mode="dark"] #mlegend .mlg-item {
+    background: linear-gradient(155deg,
+      rgba(223,240,255,.96), rgba(190,220,250,.90) 55%, rgba(216,236,255,.94));
+    border-color: rgba(200, 229, 255, .76);
+  }
+
   /* 极窄屏（<360dp）：进一步压缩间距，主按钮占满整行 */
   @media (max-width: 360px) {
     :root { --pad: 10px; }
