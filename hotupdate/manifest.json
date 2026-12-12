@@ -1,7 +1,7 @@
 {
-  "version": 5,
+  "version": 6,
   "minCode": 274,
-  "url": "https://gitee.com/yangxiao436426/chengdu-bus-voice/raw/main/hotupdate/bundle-5.bin",
-  "sha256": "393dffa7ac3b48a6720bb60c7ec5bc74bcb5c60e38a92c870574e47a61feea8a",
-  "signature": "O7KqZnoYNnFdTCBCJQtdEKskpSpHjorXZB9TIdLHHtA="
+  "url": "https://gitee.com/yangxiao436426/chengdu-bus-voice/raw/main/hotupdate/bundle-6.bin",
+  "sha256": "200fa9fbf12fa6ee8c2e72f50bf686d477547ce9f66b537a608162db047c903a",
+  "signature": "JRjskDi0LRFZRzWoSk7Vh5lLFdfkK+swlKfgT6/LemM="
 }
