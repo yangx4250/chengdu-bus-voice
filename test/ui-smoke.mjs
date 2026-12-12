@@ -21,6 +21,7 @@ function readSafe(rel) {
   }
 }
 const html = readFileSync(path.join(here, '..', 'app', 'assets', 'index.html'), 'utf-8');
+const trace = (...args) => { if (process.env.UI_SMOKE_TRACE === '1') console.log('[ui-smoke]', ...args); };
 const scriptStart = html.indexOf('<script>\n(function');
 const scriptEnd = html.indexOf('</script>', scriptStart);
 const script = html.slice(scriptStart + '<script>'.length, scriptEnd);
@@ -52,6 +53,10 @@ function makeElement(id = '') {
     dataset: {},
     checked: false,
     disabled: false,
+    value: '',
+    focus() { document.activeElement = this; },
+    blur() { if (document.activeElement === this) document.activeElement = document.body; },
+    contains(node) { return node === this || Array.from(this.children || []).some((child) => child.contains?.(node)); },
     children: [],
     onclick: null,
     onchange: null,
@@ -65,7 +70,8 @@ function makeElement(id = '') {
       this.children.push(node);
       return node;
     },
-    querySelectorAll() { return []; },
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; },
+    querySelectorAll(selector) { return queryTree(this, selector); },
     /* 属性桩：页面用 setAttribute / getAttribute 标记按钮（导航、下车提醒等） */
     attributes: {},
     setAttribute(k, v) { this.attributes[k] = String(v); },
@@ -114,6 +120,24 @@ function makeElement(id = '') {
   return el;
 }
 
+function queryTree(root, selector) {
+  const parts = String(selector).trim().split(/\s+/);
+  let contexts = [root];
+  for (const part of parts) {
+    const next = [];
+    const visit = (node) => {
+      for (const child of Array.from(node.children || [])) {
+        const id = (part.match(/^#([\w-]+)/) || [])[1];
+        const classes = [...part.matchAll(/\.([\w-]+)/g)].map((m) => m[1]);
+        if ((!id || child.id === id) && classes.every((c) => child.classList.contains(c))) next.push(child);
+        visit(child);
+      }
+    };
+    contexts.forEach(visit);
+    contexts = [...new Set(next)];
+  }
+  return contexts;
+}
 const elements = new Map();
 /* 根元素桩：页面用 document.documentElement.style.setProperty('--font-scale', …)
    控制字号，真实 WebView 里由 CSSOM 提供，桩里要手动实现。 */
@@ -124,12 +148,22 @@ const rootStyle = {
   removeProperty(k) { delete this.props[k]; },
 };
 const document = {
-  documentElement: { style: rootStyle },
+  documentElement: Object.assign(makeElement('html'), { style: rootStyle }),
+  body: makeElement('body'),
   getElementById(id) {
     if (!elements.has(id)) elements.set(id, makeElement(id));
     return elements.get(id);
   },
   createElement() { return makeElement(); },
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; },
+  querySelectorAll(selector) {
+    const match = String(selector).match(/^#([\w-]+)(?:\s+(.+))?$/);
+    if (match) {
+      const root = this.getElementById(match[1]);
+      return match[2] ? root.querySelectorAll(match[2]) : [root];
+    }
+    return [...new Set([...elements.values()].flatMap((root) => root.querySelectorAll(selector)))];
+  },
   addEventListener() {},
 };
 
@@ -699,8 +733,14 @@ const missingFns = [...new Set(used)].filter((n) => !defined.has(n) && !builtins
 // ---------------------------------------------------------------- 执行
 
 const errors = [];
-process.on('unhandledRejection', (err) => errors.push('unhandledRejection: ' + (err?.message ?? err)));
-process.on('uncaughtException', (err) => errors.push('uncaughtException: ' + err.message));
+process.on('unhandledRejection', (err) => {
+  console.error('✗ UI冒烟异步异常：', err?.stack || err);
+  process.exit(1);
+});
+process.on('uncaughtException', (err) => {
+  console.error('✗ UI冒烟未捕获异常：', err.stack || err);
+  process.exit(1);
+});
 
 /* 策略芯片：真实 WebView 里是 HTML 里的静态节点，element.children 返回
    HTMLCollection —— 有 length / 下标 / Symbol.iterator，但**没有 forEach**。
@@ -737,6 +777,7 @@ try {
 
 await new Promise((r) => setTimeout(r, 600));
 
+trace('脚本启动完成，检查首次弹窗');
 /* 首次打开：先弹许可协议，同意后才轮到使用说明。
    这里模拟真实路径：先点「我同意」，再等使用说明自动弹。 */
 {
@@ -829,7 +870,9 @@ await new Promise((r) => setTimeout(r, 600));
     return origStart.apply(this, arguments);
   };
   localStorage.removeItem('cdbus.lines3.36');
+  trace('开始线路模糊搜索36');
   await searchLines('36');
+  trace('线路模糊搜索36完成');
   window.AndroidBus.start = origStart;
 
   const hasPrefix = queries.some((q) => q === '360' || q === '369');
@@ -3019,18 +3062,30 @@ if (stage7.length) {
   process.exit(1);
 }
 {
-  /* 搜索结果卡片现在只显示线路名：方向、首末班都进线路页再看。
-     这里反过来断言「不再出现」这些信息，防止哪天又被加回去。 */
+  /* 搜索结果新增起始站/终点站帮助区分同号线路；首末班仍留在详情页。
+     对每张卡检查两条明确字段，不依赖具体箭头排版。 */
   const pickText = textOf(document.getElementById('plist'));
   if (/首班 \d{2}:\d{2} · 末班 \d{2}:\d{2}/.test(pickText)) {
     console.error('✗ UI 冒烟失败：搜索结果又显示首末班了：' + pickText.slice(0, 240));
     process.exit(1);
   }
-  if (/ → /.test(pickText)) {
-    console.error('✗ UI 冒烟失败：搜索结果又显示起终点方向了：' + pickText.slice(0, 240));
-    process.exit(1);
+  const resultCards = findByClass(document.getElementById('plist'), 'bus');
+  for (const card of resultCards) {
+    const endpoints = findByClass(card, 'pick-endpoints');
+    const labels = findByClass(card, 'endpoint-kind').map(textOf);
+    const names = findByClass(card, 'endpoint-name').map(textOf);
+    if (endpoints.length !== 1 || labels.join('|') !== '起始站|终点站' || names.length !== 2 || names.some((name) => !name)) {
+      console.error('✗ UI 冒烟失败：搜索结果缺少完整起终点字段：' + textOf(card).slice(0, 240));
+      process.exit(1);
+    }
+    /* 标题来自innerHTML，轻量桩不解析节点；从实际标题markup读取名称。 */
+    const routeName = ((card.__rawHtml || '').match(/class="line-name">([^<]+)<\/span>/) || [])[1]?.replace(/路$/, '');
+    if (names[0] !== routeName + '起' || names[1] !== routeName + '终') {
+      console.error('✗ UI 冒烟失败：搜索结果没有显示接口中的起终点：' + textOf(card).slice(0, 240));
+      process.exit(1);
+    }
   }
-  console.log('✓ 搜索结果只显示线路名：不含方向与首末班');
+  console.log('✓ 搜索结果显示接口起终点，首末班仍留在详情页');
 }
 console.log('✓ 包含匹配通过：输入 106 列出 P106 / T106 / 1060');
 
@@ -3067,6 +3122,7 @@ console.log('✓ 包含匹配通过：输入 106 列出 P106 / T106 / 1060');
   console.log('✓ 搜索历史通过：记录、点击重搜、清空');
 }
 
+trace('历史阶段完成，退出查询');
 // 退出查询后，自动刷新恢复
 document.getElementById('exitSearch').onclick();
 await new Promise((r) => setTimeout(r, 800));
@@ -3098,15 +3154,16 @@ document.getElementById('metroData').textContent = JSON.stringify(metroFixture);
 
 const stage8 = [];
 /* 现在底栏「轨道公交」先进线路选择页，点第一条线路才进地铁详情页 */
+trace('进入地铁线路选择阶段');
 document.getElementById('tabMetro').onclick();
 await new Promise((r) => setTimeout(r, 300));
 const pickRows = findByClass(document.getElementById('mpList'), 'mprow');
 if (!pickRows.length) stage8.push('线路选择页没有列出线路');
-else pickRows[0].onclick();
+else { trace('选中第一条地铁线路'); pickRows[0].onclick(); }
 await new Promise((r) => setTimeout(r, 500));
 const lineChips = textOf(document.getElementById('mlines'));
 if (!lineChips.includes('1号线')) stage8.push('地铁线路芯片没有 1号线：' + lineChips);
-if (!lineChips.includes('蓉2号线')) stage8.push('有轨电车线路芯片没有 蓉2号线：' + lineChips);
+if (!lineChips.includes('蓉2 主线')) stage8.push('有轨电车线路芯片没有 蓉2 主线：' + lineChips);
 
 const metroChips = findByClass(document.getElementById('mlines'), 'chip');
 if (!metroChips.length) stage8.push('地铁线路芯片为空');
@@ -3115,14 +3172,20 @@ else {
   await new Promise((r) => setTimeout(r, 400));
   const stationsHtml = textOf(document.getElementById('mlist'));
   if (!stationsHtml.includes('韦家碾')) stage8.push('选线路后没有列出站点：' + stationsHtml.slice(0, 120));
-  if (!stationsHtml.includes('换乘 1/2')) stage8.push('换乘站没有标注');
+  const transferBadges = findByClass(document.getElementById('mlist'), 'mttr');
+  if (!transferBadges.some((badge) => textOf(badge).startsWith('02|'))) stage8.push('天府广场未显示2号线换乘徽标');
 
-  const stationRows = findByClass(document.getElementById('mlist'), 'srow');
-  if (stationRows.length > 1) {
-    stationRows[1].onclick();
+  const stationRows = findByClass(document.getElementById('mlist'), 'mtrow2');
+  if (stationRows.length !== 3) stage8.push('轨道双轨站点行数量不正确：' + stationRows.length);
+  const stationName = stationRows[1] && findByClass(stationRows[1], 'mtnamebox')[0];
+  if (!stationName || typeof stationName.onclick !== 'function') stage8.push('站名未绑定到站抽屉入口');
+  else {
+    stationName.onclick();
     await new Promise((r) => setTimeout(r, 600));
-    const panelHtml = textOf(document.getElementById('mstation'));
-    if (!panelHtml) stage8.push('点站点后没有出现详情面板');
+    if (document.getElementById('msheet').classList.contains('hidden') || !textOf(document.getElementById('msheetBody')).includes('天府广场')) stage8.push('点站名后未打开对应站点的到站抽屉');
+    if (!document.body.classList.contains('metro-sheet-locked')) stage8.push('到站抽屉未锁住背景滚动');
+    document.getElementById('msheetClose').onclick();
+    if (!document.getElementById('msheet').classList.contains('hidden') || document.body.classList.contains('metro-sheet-locked')) stage8.push('关闭到站抽屉后未恢复滚动');
   }
 }
 
@@ -5168,18 +5231,14 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
 /* ---------------------- 深色 / 浅色模式 */
 {
   const fail = [];
-  if (!/id="modeSw"/.test(html)) fail.push('设置页没有浅色模式开关 #modeSw');
+  if (!/id="modeSelect"/.test(html)) fail.push('设置页没有外观模式选择器');
   if (!/id="setMode"/.test(html)) fail.push('设置页没有外观这一行 #setMode');
   if (!/function applyMode/.test(html)) fail.push('没有 applyMode()');
   if (!/function setMode/.test(html)) fail.push('没有 setMode()');
-  if (!/cdbus\.mode/.test(html)) fail.push('明暗设置没存 localStorage');
-  if (!/applyMode\(modeNow\(\)\)/.test(html)) fail.push('启动时没有应用已保存的明暗');
-
-  /* 默认浅色：modeNow 里只有明确存过 dark 才是深色 */
-  const modeFn = (html.match(/function modeNow\(\)[\s\S]*?\n  \}/) || [''])[0];
-  if (!/=== "dark"/.test(modeFn)) fail.push('modeNow 没有判断 dark');
-  if (/return "dark";\s*\n  \}/.test(modeFn)) fail.push('modeNow 的兜底还是深色（应默认浅色）');
-  if (!/return "light";/.test(modeFn)) fail.push('modeNow 的兜底不是浅色');
+  if (!/cdbus\.theme/.test(html)) fail.push('明暗设置没存 localStorage');
+  if (!/applyMode\(\);/.test(html)) fail.push('启动时没有应用主题');
+  if (!/function themePreference/.test(html) || !/return value === "light"/.test(html)) fail.push('缺少跟随系统默认偏好');
+  if (!/prefers-color-scheme: dark/.test(html) || !/cdBusSystemThemeChanged/.test(html)) fail.push('缺少系统主题监听');
 
   /* 两套配色都写在 CSS 里，缺一项就会有一块地方不跟着变 */
   const cssAll = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
@@ -5224,7 +5283,21 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
 
   /* 首屏前定明暗（head 里那段脚本），否则会先闪一下浅色再变深 */
   const head = html.slice(0, html.indexOf('<body'));
-  if (!/cdbus\.mode/.test(head)) fail.push('head 里没有首屏前定明暗的脚本');
+  if (!/cdbus\.theme/.test(head) || !/getSystemUiMode|prefers-color-scheme/.test(head)) fail.push('head里没有首屏前读取主题偏好和系统明暗');
+  const select = document.getElementById('modeSelect');
+  if (!select || typeof select.onchange !== 'function') fail.push('外观选择器没有绑定change');
+  else {
+    const change = (value) => { select.value = value; select.onchange.call(select); };
+    change('dark');
+    if (document.documentElement.getAttribute('data-mode') !== 'dark' || storage.get('cdbus.theme') !== 'dark') fail.push('手动深色未生效或未保存');
+    change('light');
+    if (document.documentElement.getAttribute('data-mode') !== null || storage.get('cdbus.theme') !== 'light') fail.push('手动浅色未生效或未保存');
+    change('system');
+    window.cdBusSystemThemeChanged('dark');
+    if (document.documentElement.getAttribute('data-mode') !== 'dark') fail.push('跟随系统切深色未生效');
+    window.cdBusSystemThemeChanged('light');
+    if (document.documentElement.getAttribute('data-mode') !== null || storage.get('cdbus.theme') !== 'system') fail.push('跟随系统切浅色未生效或覆盖主题偏好');
+  }
 
   /* 样式表里除了这两块定义，不能再有写死的深蓝灰 */
   const rest = cssAll.replace(lightBlock, '').replace(darkBlock, '');
@@ -5253,11 +5326,11 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   if (!/APPEARANCE_LIGHT_STATUS_BARS/.test(act)) fail.push('Android 11+ 没处理状态栏图标亮暗');
   if (!/SYSTEM_UI_FLAG_LIGHT_STATUS_BAR/.test(act)) fail.push('老版本没处理状态栏图标亮暗');
   /* 浅色要有浅底、深色要有深底，两边都得对上页面配色 */
-  if (!/#F4F6F9/.test(act)) fail.push('浅色状态栏颜色和页面底色对不上');
-  if (!/#0B1220/.test(act)) fail.push('深色状态栏颜色和页面底色对不上');
+  if (!/#EEF5FC/.test(act)) fail.push('浅色状态栏颜色和页面底色对不上');
+  if (!/#0D1520/.test(act)) fail.push('深色状态栏颜色和页面底色对不上');
   /* 启动时先按上次的选择刷一遍，别闪 */
   if (!/applySystemBar\(isLightModeSaved\(\)\)/.test(act)) fail.push('启动时没有先按保存的模式刷系统栏');
-  if (!/PREF_LIGHT/.test(act)) fail.push('明暗模式没存 SharedPreferences');
+  if (!/PREF_THEME/.test(act)) fail.push('明暗模式没存 SharedPreferences');
   /* WebView 底色也要跟着变（原来是写死深蓝） */
   if (/setBackgroundColor\(Color\.parseColor\("#0B1220"\)\)/.test(act)) {
     fail.push('WebView 底色还写死深蓝');
@@ -5267,9 +5340,9 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   if (!/public void setUiMode\(String mode\)/.test(br)) fail.push('BusBridge 没有 setUiMode(String)');
   if (!/@JavascriptInterface/.test(br)) fail.push('缺少 JavascriptInterface');
   /* 页面：切模式时调用 */
-  if (!/bridge\.setUiMode\(m\)/.test(html)) fail.push('页面切换明暗时没通知原生');
+  if (!/bridge\.setUiMode\(/.test(html)) fail.push('页面切换明暗时没通知原生');
   /* 老版本 App 没有这个方法，必须容错 */
-  const call = (html.match(/try \{[^}]{0,120}bridge\.setUiMode[^}]{0,40}\} catch \(e\) \{\}/) || [''])[0];
+  const call = (html.match(/try \{[^}]{0,120}bridge\.setUiMode[^}]{0,180}\} catch \(e\) \{\}/) || [''])[0];
   if (!call) fail.push('调用 setUiMode 没有 try/catch 兜底');
 
   if (fail.length) {
