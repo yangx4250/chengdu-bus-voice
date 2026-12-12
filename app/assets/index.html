@@ -1824,6 +1824,24 @@
       #drefresh:active, #mrefresh:active, #prefresh:active, #dfav:active { transform: none; }
   }
 
+  /* 首页搜索区外层卡片：浅色模式下比站名卡片「低三档」的浅蓝玻璃。
+     站名卡片中间档是 rgba(190,220,250,.48)，这里三档依次更淡，明度更高，
+     作为承载搜索框的背景层，让浮在上面的站名卡片更突出。
+     深色模式沿用原来的深卡，不动。 */
+  #searchCard {
+    background: linear-gradient(155deg,
+      rgba(238, 247, 255, .62), rgba(214, 232, 250, .38) 55%, rgba(228, 241, 254, .50));
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(145%);
+    border-color: rgba(210, 232, 252, .62);
+    box-shadow: 0 4px 15px rgba(49, 107, 167, .10),
+      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 3px rgba(50, 65, 85, .04);
+  }
+  #searchCard::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .18;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23808a98' opacity='.20' filter='url(%23n)' d='M0 0h100v100H0z'/%3E%3C/svg%3E");
+  }
   /* 首页搜索框 / 放大镜按钮 / 去哪儿横条：同款浅蓝磨砂，保持与底栏一致的材质。
      输入框是替换元素，::after 噪点层对它不生效，所以只给背景、描边与模糊，
      并单独写 focus 态，避免被 input:focus 的实色背景盖掉磨砂。 */
@@ -1889,6 +1907,13 @@
     background: linear-gradient(155deg,
       rgba(223,240,255,.96), rgba(190,220,250,.90) 55%, rgba(216,236,255,.94));
   }
+  /* 深色模式：外层搜索卡回到原来的深卡，别用浅蓝，暗底上会发白 */
+  html[data-mode="dark"] #searchCard {
+    background: var(--card);
+    border-color: var(--line);
+    box-shadow: none;
+  }
+  html[data-mode="dark"] #searchCard::after { opacity: .10; }
   @media (prefers-reduced-motion: reduce) {
     #line, .searchrow input, .searchgo, #routeEntry { transition: none; }
     .searchgo:active, #routeEntry:active { transform: none; }
@@ -2048,7 +2073,7 @@
   </header>
 
 
-  <section class="card" style="position:relative">
+  <section id="searchCard" class="card" style="position:relative">
     <div class="row searchrow">
       <input id="line" placeholder="线路号，如 16 或 2" autocomplete="off">
       <button id="go" class="searchgo" title="查询" aria-label="查询">
