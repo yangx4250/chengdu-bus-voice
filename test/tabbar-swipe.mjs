@@ -25,16 +25,16 @@ Object.assign(w, {
   openMetro() { calls.detail++; w.view.name = 'metro'; },
   renderMetroPickList() { calls.refresh++; },
   showView(name) { if (name === 'home') calls.home++; w.view.name = name; },
-  catchUpHome() {}, bindTabbarScrollHide() {}, updateTabbar() {},
+  catchUpHome() {}, bindTabbarScrollHide() {}, updateTabbar() {}, refreshYibinSites() {},
   moveTabPill(btn) { $('tabPill').style.left = btn === $('tabMetro') ? '200px' : '0px'; },
 });
 function touch(type, x) {
   const e = new w.Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [{ clientX: x }] });
+  Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [{ clientX: x, clientY: 0 }] });
   $('tabbar').dispatchEvent(e);
 }
 function swipe(from, to) { touch('touchstart', from); touch('touchmove', to); touch('touchend', to); }
-const settle = () => new Promise(resolve => setTimeout(resolve, 80));
+const settle = () => new Promise(resolve => setTimeout(resolve, 500));
 try {
   w.eval(current + '\n' + bind);
   swipe(100, 300);

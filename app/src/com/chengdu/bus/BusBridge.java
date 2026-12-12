@@ -109,6 +109,8 @@ public final class BusBridge {
 
     /** 成都地铁公开接口（限流/公告）。不依赖城市表，固定打成都。 */
     private final MetroClient metro = new MetroClient();
+    /** 宜宾智轨公开只读接口；与用户当前公交城市无关。 */
+    private final YibinArtClient yibinArt = new YibinArtClient();
 
     BusBridge(MainActivity activity, Speech speech) {
         this.activity = activity;
@@ -1049,7 +1051,8 @@ public final class BusBridge {
                 && !"location".equals(method) && !"permissions".equals(method)
                 && !"synth".equals(method) && !"synthwav".equals(method)
                 && !"appInfo".equals(method) && !"backend".equals(method)
-                && !"navApps".equals(method)) {
+                && !"navApps".equals(method)
+                && !"yibinTrains".equals(method) && !"yibinSites".equals(method)) {
             throw new IllegalArgumentException("西昌只支持附近实时车辆、线路详情和换乘规划");
         }
         switch (method) {
@@ -1126,6 +1129,10 @@ public final class BusBridge {
                 }
                 return mg ? mgClientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5))
                           : clientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5));
+            case "yibinTrains":
+                return yibinArt.trains(args.optString("lineName", "T1线"));
+            case "yibinSites":
+                return yibinArt.stations();
             case "metroLimits":
                 /* 车站限流：官方 H5 自己在用的公开接口，无需登录 */
                 return metro.limitStations();
