@@ -75,4 +75,27 @@ await test('累计补丁保留权限恢复，显示日志后仍可打开权限�
   can = true; t.w.cdBusResume(); t.w.document.dispatchEvent(new t.w.Event('visibilitychange'));
   await settle(); assert.equal(installs,1);
 });
+await test('截图场景2.5.5升级3.0.0，接口日志为空仍显示用户提供的四条日志', async t => {
+  t.$('updModalVer').textContent = '版本 v3.0.0（当前 2.5.5）';
+  t.apply(); await settle();
+  const expected300 = fs.readFileSync(new URL('../release-notes-3.0.0.md', import.meta.url), 'utf8').trim().split('\n').map(x => x.replace(/^-\s*/, ''));
+  assert.deepEqual([...t.$('updModalNotes').querySelectorAll('li')].map(e => e.textContent), expected300);
+  assert.equal(t.$('updModalNotes').classList.contains('hidden'), false);
+});
+await test('旧日志补丁已注入时新版仍可接管，不被旧布尔标记挡住', async t => {
+  t.w.__cdBusReleaseNotesPatch = true;
+  t.$('updModalVer').textContent = '版本 v3.0.0（当前 2.5.5）';
+  t.apply(); t.apply(); await settle();
+  assert.equal(t.w.__cdBusReleaseNotesPatchVersion, 7);
+  assert.equal(t.$('updModalNotes').querySelectorAll('li').length, 4);
+  t.$('updModalNotes').textContent = ''; t.$('updModalNotes').classList.add('hidden');
+  await settle(); assert.equal(t.$('updModalNotes').querySelectorAll('li').length, 4);
+});
+await test('3.0.0预发布不冒用正式日志，原接口有效日志优先', async t => {
+  t.$('updModalVer').textContent = '版本 v3.0.0-beta（当前 2.5.5）'; t.apply(); await settle();
+  assert.equal(t.$('updModalNotes').textContent, '');
+  const box = t.$('updModalNotes'); box.textContent = '服务器正式说明'; box.classList.remove('hidden');
+  t.$('updModalVer').textContent = '版本 v3.0.0（当前 2.5.5）'; await settle();
+  assert.equal(box.textContent, '服务器正式说明');
+});
 console.log(`国内静态日志热更新回归通过：${passed} 项，无网络请求、无线上统计写入`);

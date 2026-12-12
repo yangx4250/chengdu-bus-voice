@@ -1,8 +1,14 @@
 /* 国内日志兜底：已审核的公开说明随加密补丁下发，不从 file:// 页面额外跨域请求。 */
 (function () {
   "use strict";
-  if (window.__cdBusReleaseNotesPatch) return;
+  if (window.__cdBusReleaseNotesPatchVersion >= 7) return;
   var notes = {
+    "3.0.0": [
+      "UI 重构，界面改为液态玻璃。",
+      "接入宜宾智轨实时到站信息。",
+      "增加深／浅色模式跟随系统切换。",
+      "修复已知问题，提升用户体验。"
+    ],
     "2.5.3": [
       "修复下车提醒在后台/锁屏播报后，回到 App 又重复播报一次的问题",
       "优化打开速度：定位不再空等 GPS 收敛，附近站点显示更快",
@@ -28,10 +34,11 @@
   var box = document.getElementById("updModalNotes");
   if (!modal || !version || !box) return;
   window.__cdBusReleaseNotesPatch = true;
+  window.__cdBusReleaseNotesPatchVersion = 7;
   var ownVersion = "", ownText = "";
 
   function render() {
-    if (modal.classList.contains("hidden")) return;
+    if (window.__cdBusReleaseNotesPatchVersion !== 7 || modal.classList.contains("hidden")) return;
     // 只匹配「版本 v目标（当前 x）」开头的目标版本，绝不按当前版本配日志。
     var match = /^\s*版本\s+[vV]?(\d+\.\d+\.\d+)(?![\d.\w-])/.exec(version.textContent || "");
     var target = match ? match[1] : "";

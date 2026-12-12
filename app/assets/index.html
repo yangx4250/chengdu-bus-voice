@@ -14731,6 +14731,12 @@
     return out;
   }
 
+  /** 已审核的3.0.0日志兜底。旧客户端另由热更新补丁提供同一份版本映射。 */
+  function updFallbackNotes(latest) {
+    var version = String(latest || "").replace(/^[vV]/, "");
+    if (version !== "3.0.0") return "";
+    return "- UI 重构，界面改为液态玻璃。\n- 接入宜宾智轨实时到站信息。\n- 增加深／浅色模式跟随系统切换。\n- 修复已知问题，提升用户体验。";
+  }
   /** 填更新日志；没有说明就整块隐藏（老版本接口没这个字段） */
   function updRenderNotes(notes) {
     var box = $("updModalNotes");
@@ -14742,7 +14748,7 @@
       return;
     }
     var html = '<div class="un-title">本版更新</div><ul>';
-    lines.forEach(function (t) { html += "<li>" + t + "</li>"; });
+    lines.forEach(function (t) { html += "<li>" + escHtml(t) + "</li>"; });
     html += "</ul>";
     box.innerHTML = html;
     box.classList.remove("hidden");
@@ -14751,7 +14757,7 @@
   function updOpenModal(latest, notes) {
     var modal = $("updModal");
     if (!modal) return;
-    updRenderNotes(notes);
+    updRenderNotes(updNoteLines(notes).length ? notes : updFallbackNotes(latest));
     var ver = $("updModalVer");
     if (ver) ver.textContent = "版本 " + latest + "（当前 " + curVersionName() + "）";
     var st = $("updModalState");
