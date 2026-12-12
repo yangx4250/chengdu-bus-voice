@@ -9,10 +9,19 @@
   if (!bus || typeof window.fetch !== "function") return;
   window.__cdBusStatsHotfixV6 = true;
   var originalFetch = window.fetch.bind(window);
+  var reuseCurrentCounter = false;
+  try {
+    var scripts = document.scripts || [];
+    for (var i = 0; i < scripts.length; i++) {
+      var source = scripts[i].textContent || "";
+      if (source.indexOf('var NS = "cdbus-file-d6a83b68ea"') >= 0 && source.indexOf('var pending = {}, completed = {}') >= 0 && window.__cdBusStatsStarted) reuseCurrentCounter = true;
+    }
+  } catch (e) {}
   function isStatsURL(value) {
     try {
       var url = new URL(String(value || ""), window.location.href);
       if (url.hostname === "bus-stats.bus-admin.workers.dev") return true;
+      if (reuseCurrentCounter && url.pathname.indexOf('/cdbus-file-d6a83b68ea/') >= 0) return false;
       return url.hostname === "abacus.jasoncameron.dev" && /^\/(get|hit)\/cdbus-(?!download-page)(?!file-[^/]+-download\/)[^/]+\//.test(url.pathname);
     } catch (e) { return false; }
   }
@@ -67,6 +76,7 @@
       return value;
     } catch (e) { return ""; }
   }};
+  if (reuseCurrentCounter) { window.__HOT_STATS_NS__ = "cdbus-file-d6a83b68ea"; return; }
   /* 新统计单独持有原fetch，绕过对旧脚本的网络拦截。 */
   (function (fetch) {
 
