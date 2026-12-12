@@ -132,7 +132,7 @@ const win = dom.window;
 {
   const root = doc.documentElement;
   const cs = (k) => dom.window.getComputedStyle(root).getPropertyValue(k).trim();
-  const sw = doc.getElementById('modeSw');
+  const sw = doc.getElementById('modeSelect');
   const row = doc.getElementById('setMode');
   const lum = (hex) => {
     const v = String(hex).replace('#', '');
@@ -150,10 +150,10 @@ const win = dom.window;
   const initial = { bg: cs('--bg'), card: cs('--card'), text: cs('--text') };
   if (lum(initial.bg) < 0.5) fail.push('默认底色不是浅色：' + initial.bg);
   if (lum(initial.text) > 0.5) fail.push('默认文字不是深色：' + initial.text);
-  if (!sw || sw.checked !== true) fail.push('默认浅色时开关不是打开状态');
+  if (!sw || sw.value !== 'system') fail.push('默认外观未跟随系统');
 
-  if (!sw) fail.push('设置页没有「浅色模式」开关 #modeSw');
-  else if (typeof sw.onchange !== 'function') fail.push('#modeSw 没绑 onchange');
+  if (!sw) fail.push('设置页没有外观选择 #modeSelect');
+  else if (typeof sw.onchange !== 'function') fail.push('#modeSelect 没绑 onchange');
   if (!row || typeof row.onclick !== 'function') fail.push('#setMode 整行点不了');
 
   const snap = () => ({
@@ -162,17 +162,17 @@ const win = dom.window;
   });
 
   /* 切到深色 */
-  sw.checked = false; sw.onchange.call(sw);
+  sw.value = 'dark'; sw.onchange.call(sw);
   const dark = snap();
   if (root.getAttribute('data-mode') !== 'dark') fail.push('切不到深色');
-  if (dom.window.localStorage.getItem('cdbus.mode') !== 'dark') fail.push('深色没写进 localStorage');
+  if (dom.window.localStorage.getItem('cdbus.theme') !== 'dark') fail.push('深色没写进 localStorage');
   if (lum(dark.bg) > 0.1) fail.push('深色模式的底色不够深：' + dark.bg);
 
   /* 切回浅色 */
-  sw.checked = true; sw.onchange.call(sw);
+  sw.value = 'light'; sw.onchange.call(sw);
   const light = snap();
   if (root.getAttribute('data-mode')) fail.push('切不回浅色');
-  if (dom.window.localStorage.getItem('cdbus.mode') !== 'light') fail.push('浅色没写进 localStorage');
+  if (dom.window.localStorage.getItem('cdbus.theme') !== 'light') fail.push('浅色没写进 localStorage');
 
   for (const [name, p] of [['深色', dark], ['浅色', light]]) {
     for (const [k, v] of Object.entries(p)) {
@@ -184,12 +184,15 @@ const win = dom.window;
     if (cr(p.muted, p.card) < 3) fail.push(name + '模式次要文字对比度太低');
   }
 
-  /* 整行点击要能来回切 */
+  /* 点整行聚焦外观选择器，不再意外切换主题。 */
   const before = root.getAttribute('data-mode');
+  let focused = false;
+  const originalFocus = sw.focus;
+  sw.focus = () => { focused = true; };
   row.onclick();
-  if (root.getAttribute('data-mode') === before) fail.push('点整行没有切换明暗');
-  row.onclick();
-  if (root.getAttribute('data-mode') !== before) fail.push('点整行第二次没切回去');
+  sw.focus = originalFocus;
+  if (!focused) fail.push('点整行没有聚焦外观选择器');
+  if (root.getAttribute('data-mode') !== before) fail.push('点整行意外切换了主题');
 }
 
 /* 播报念法：线路号逐位读数字，716 → 七幺六 */

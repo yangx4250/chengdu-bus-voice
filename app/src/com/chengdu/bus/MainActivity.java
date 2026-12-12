@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
 
         speech = new Speech(this);
 
-        /* 先按上次的明暗把系统栏刷一次，避免启动瞬间状态栏是黑的、页面却是白的 */
+        /* 首帧按主题偏好刷系统栏；默认读取手机当前明暗，避免启动闪色。 */
         applySystemBar(isLightModeSaved());
 
         web = new WebView(this);
@@ -113,6 +113,7 @@ public final class MainActivity extends Activity {
                 /* 页面每次加载完都把已缓存的加密热更 bundle 重新注入一次，
                    保证 App 重启、页面重建后热更内容仍然在（不是一次性的）。 */
                 if (hotUpdate != null) hotUpdate.injectLocal();
+                notifySystemTheme();
             }
         });
 
@@ -319,11 +320,13 @@ public final class MainActivity extends Activity {
 
     /**
      * 系统字体大小变化时不做任何事：App 字号由内部「设置 → 字体大小」控制。
-     * 保留该方法是为了把事件消化掉，避免 Activity 被重建、页面重新加载。
+     * 不重建 Activity、不重载页面；系统明暗变化仍同步给当前页面。
      */
     @Override
     public void onConfigurationChanged(android.content.res.Configuration cfg) {
         super.onConfigurationChanged(cfg);
+        applySystemBar(isLightModeSaved());
+        notifySystemTheme();
     }
 
     @Override
@@ -341,6 +344,8 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         VISIBLE = true;
+        applySystemBar(isLightModeSaved());
+        notifySystemTheme();
         // 从后台回到前台：让页面立刻刷新一次当前页面（不管停在哪一页）
         notifyResume();
     }
@@ -390,18 +395,35 @@ public final class MainActivity extends Activity {
        上一次的选择存在 SharedPreferences，启动时先按它刷一遍，避免闪一下深色。 */
 
     private static final String PREFS = "cdbus";
-    private static final String PREF_LIGHT = "light";
+
+    private static final String PREF_THEME = "theme";
+
+    public String getSystemUiMode() {
+        int night = getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return night == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+    }
 
     private boolean isLightModeSaved() {
-        try {
-            return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_LIGHT, true);
-        } catch (Exception e) {
-            return true;                      /* App 默认浅色 */
-        }
+        String preference = "system";
+        try { preference = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_THEME, "system"); }
+        catch (Exception ignored) {}
+        return "light".equals(preference) || (!"dark".equals(preference) && !"dark".equals(getSystemUiMode()));
+    }
+
+    private void notifySystemTheme() {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                String mode = getSystemUiMode();
+                web.evaluateJavascript("window.cdBusSystemThemeChanged && window.cdBusSystemThemeChanged('" + mode + "')", null);
+            }
+        });
     }
 
     private static int barColor(boolean light) {
-        return Color.parseColor(light ? "#F4F6F9" : "#0B1220");
+        return Color.parseColor(light ? "#EEF5FC" : "#0D1520");
     }
 
     /** 把状态栏/导航栏刷成当前界面模式。必须在 UI 线程。 */
@@ -441,13 +463,14 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /** 页面切明暗时调这里：立即生效并记下来，下次启动直接用。 */
-    public void setUiMode(boolean light) {
+    /** 保存主题偏好；system 每次按当前手机外观解析，旧 light 布尔值不再锁住主题。 */
+    public void setUiMode(String mode) {
+        String preference = "light".equals(mode) || "dark".equals(mode) ? mode : "system";
         try {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_LIGHT, light).apply();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(PREF_THEME, preference).apply();
         } catch (Exception e) {
             Log.w("CdBus", "保存明暗模式失败", e);
         }
-        applySystemBar(light);
+        applySystemBar(isLightModeSaved());
     }
 }

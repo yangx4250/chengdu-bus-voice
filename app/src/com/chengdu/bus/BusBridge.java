@@ -741,11 +741,17 @@ public final class BusBridge {
         });
     }
 
-    /** 页面把当前明暗模式告诉原生：状态栏/导航栏的颜色和图标亮暗要跟着变。 */
+    /** 系统配置是唯一来源，避免WebView媒体查询受App主题影响形成循环。 */
+    @JavascriptInterface
+    public String getSystemUiMode() {
+        return activity.getSystemUiMode();
+    }
+
+    /** 页面传入 system/light/dark，状态栏和导航栏同步该偏好。 */
     @JavascriptInterface
     public void setUiMode(String mode) {
         try {
-            activity.setUiMode(!"dark".equalsIgnoreCase(mode == null ? "" : mode.trim()));
+            activity.setUiMode(mode == null ? "system" : mode.trim().toLowerCase(java.util.Locale.ROOT));
         } catch (Exception e) {
             Log.w(TAG, "设置系统栏失败", e);
         }
