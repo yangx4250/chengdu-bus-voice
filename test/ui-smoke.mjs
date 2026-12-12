@@ -3348,7 +3348,7 @@ console.log('✓ 锁屏通知通过：默认开、可关闭、测试通知可用
 
 // ---------------------------------------------------------------- 第十一阶段：去哪儿（路线规划）
 const stage11 = [];
-if (!/VIEWS = \["home", "detail", "metro", "diag", "pick", "route"\]/.test(html)) {
+if (!/VIEWS = \[[^\]]*"route"[^\]]*\]/.test(html)) {
   stage11.push('VIEWS 里没有 route（去哪儿页未注册）');
 }
 if (!document.getElementById('routeEntry') || !document.getElementById('openRoute')) {
@@ -4473,7 +4473,7 @@ const stage29 = [];
     };
     let missing = 0;
     for (const ln of data.lines) {
-      if (ln.id === 'M-TR') continue;              // 都江堰专线官网没有数据
+      if (ln.id === 'M-TR' || ln.source === 'yibin-art') continue; // 无官方首末班数据的线路不伪造时间
       const t = ln.times;
       if (!Array.isArray(t) || !t.length) {
         missing++;
@@ -4481,7 +4481,7 @@ const stage29 = [];
         continue;
       }
       /* 环线（from == to）只给一条「全线」，其余必须是双向两条 */
-      const wantTwo = String(ln.from || '') !== String(ln.to || '');
+      const wantTwo = !ln.loop && String(ln.from || '') !== String(ln.to || '');
       if (wantTwo && t.length !== 2) {
         stage29.push(ln.name + '：双向线路只有 ' + t.length + ' 条首末班（应为 2）');
       }
@@ -6098,7 +6098,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const noComment = String(html).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   /* ① 刷新时不重选车：selectedBusId 还在就沿用原 index */
   const lbStart = noComment.indexOf('async function loadMatrix(options) {');
-  const lb = lbStart >= 0 ? noComment.slice(lbStart, lbStart + 3200) : '';
+  const lbTail = lbStart >= 0 ? noComment.slice(lbStart + 'async function loadMatrix(options) {'.length) : '';
+  const nextFunction = lbTail.search(/\n  (?:async )?function /);
+  const lb = lbStart >= 0 ? noComment.slice(lbStart, nextFunction >= 0
+    ? lbStart + 'async function loadMatrix(options) {'.length + nextFunction : noComment.length) : '';
   if (!/if \(view\.selectedBusId\)/.test(lb)) {
     fail.push('刷新时没有保住当前查看的车（selectedBusId）');
   }
