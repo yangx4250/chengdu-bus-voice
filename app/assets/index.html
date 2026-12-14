@@ -264,8 +264,9 @@
      再往左 gap/2 处。所以 left 只减半个间距，再靠 translateX(-50%) 居中。
      （以前多减了一个 50%，整块跑到了上一站的站名底下 —— 截图里的错位就是这个。） */
   .chips.vertical .chip.hasbus-between .busmark {
-    /* 车在两站之间：落在「上一站圆点 ↔ 本站圆点」的正中（layoutLchipsTrack 算的 --bus-x） */
-    left: var(--bus-x, calc(var(--beat-gap) / -2));
+    /* 车在两站之间：圆点在各自芯片中心，所以「半个间距」就是两圆点正中。
+       量出来的 --bus-x 会受内边距/字号影响偏右，这里直接用半间距更稳。 */
+    left: calc(var(--beat-gap) / -2);
     top: 0;
     font-size: 13px;
   }
@@ -749,6 +750,13 @@
   .mprow { display: flex; align-items: center; gap: 14px;
     padding: 16px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
   .mprow:active { background: var(--card2); }
+  /* M-TR 无实时到站提示 */
+  .mpwarn { display: inline-flex; align-self: flex-start; margin-top: 5px;
+    font-size: 11px; line-height: 1.3; padding: 2px 8px; border-radius: 999px;
+    color: #8a5a13; background: linear-gradient(155deg, rgba(255,240,193,.9), rgba(232,194,95,.35));
+    border: 1px solid rgba(214,170,70,.55); }
+  html[data-mode="dark"] .mpwarn { color: #f4d895;
+    background: linear-gradient(155deg, #4a3d24, #352c1a); border-color: #7a6534; }
   /* 线路原色作为玻璃染色层，高光与弧面阴影独立叠加，字号和点击区域不变。 */
   .mpbadge { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
     position: relative; isolation: isolate;
@@ -876,7 +884,10 @@
   @keyframes mspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
   /* 刷新按钮：点下去图标转一圈 */
-  .marr-ico { display: inline-block; font-size: 15px; }
+  /* 到站信息里的刷新按钮和地铁顶栏用同一个 SVG 图标；保留文字与旋转动画。 */
+  .marr-ico { display: inline-block; width: 15px; height: 15px; vertical-align: -3px;
+    fill: currentColor; flex: 0 0 auto; }
+  #marrRefresh { display: inline-flex; align-items: center; gap: 5px; }
   #marrRefresh.loading { pointer-events: none; opacity: .7; }
   #marrRefresh.loading .marr-ico { animation: marrSpin .8s linear infinite; }
   @keyframes marrSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -1635,7 +1646,10 @@
   .guidemodal { position: fixed; inset: 0; background: rgba(4,8,16,.78); z-index: 80;
     display: flex; align-items: center; justify-content: center; padding: 18px; }
   .guidemodal.hidden { display: none; }
-  .guidemodal .gmbox { width: 100%; max-width: 460px; max-height: 86vh; overflow-y: auto;
+  /* flex 列布局：头部固定、内容区滚动、按钮区普通块固定底部。
+     不用 sticky —— Android WebView 对 sticky+blur 会渲染出压在按钮上的横线。 */
+  .guidemodal .gmbox { width: 100%; max-width: 460px; max-height: 86vh;
+    display: flex; flex-direction: column; overflow: hidden;
     background: var(--card); border: 1px solid var(--line); border-radius: 18px;
     padding: 18px; }
   .guidemodal .gmhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
@@ -1643,15 +1657,18 @@
   .guidemodal .gmtext { min-width: 0; }
   .guidemodal .gmtitle { font-size: var(--fs-lg); font-weight: 700; }
   .guidemodal .gmsub { font-size: var(--fs-sm); color: var(--muted); margin-top: 3px; }
-  /* 说明变长后按钮要一直看得见：粘在弹窗底部，滚到哪都能点到 */
-  .guidemodal .gmbtns { display: flex; gap: 10px; margin-top: 14px; padding-top: 10px;
-    position: sticky; bottom: -18px; background: var(--card); }
+  /* 按钮区是 flex 底部普通块，不滚动、不 sticky，杜绝 WebView 合成层横线。 */
+  .guidemodal .gmbtns { display: flex; gap: 10px; margin-top: 14px; padding: 10px 0 0;
+    flex: 0 0 auto; background: transparent; }
+  /* 弹窗内长内容区单独滚动（协议正文、说明列表等） */
+  .guidemodal .gmbox > .eulatext, .guidemodal .gmbox > .gmlist,
+  .guidemodal .gmbox > .fontlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .guidemodal .gmbtns button { flex: 1; padding: 12px; font-size: var(--fs); }
   .guidemodal .gmprimary { background: var(--accent); color: #fff; border-color: var(--accent);
     font-weight: 600; }
   .guidemodal .gmghost { background: transparent; color: var(--muted); border-color: var(--line); }
   /* 许可协议正文：可滚动，字号小一点，链接用主题色 */
-  .eulatext { max-height: 52vh; overflow-y: auto; font-size: var(--fs-sm);
+  .eulatext { overflow-y: auto; font-size: var(--fs-sm);
     line-height: 1.75; color: var(--text2); }
   .eulatext p { margin: 0 0 10px; }
   .eulatext p:last-child { margin-bottom: 0; }
@@ -2370,6 +2387,13 @@
     text-shadow: 0 1px 0 rgba(255,255,255,.85), 0 1px 2px rgba(23,62,99,.16); }
   .poiitem .paddr { flex: none; font-size: var(--fs-sm); line-height: 1.5;
     white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; color: #40596f; }
+  /* 距离标签：按距离排序后让人一眼看出远近 */
+  .poiitem .pdist { align-self: flex-start; flex: none; font-size: 12px; line-height: 1.4;
+    padding: 2px 9px; border-radius: 999px; color: #175c98;
+    background: linear-gradient(155deg, rgba(214,235,255,.9), rgba(168,208,246,.5));
+    border: 1px solid rgba(110,168,222,.5); white-space: nowrap; }
+  html[data-mode="dark"] .poiitem .pdist { color: #c7e5ff;
+    background: linear-gradient(155deg, #294968, #1c334c); border-color: #4a7aa8; }
   .poiitem:active { background: linear-gradient(155deg, rgba(207,231,252,.90), rgba(182,213,244,.68));
     box-shadow: inset 0 1px 4px rgba(49,107,167,.18); }
   .poiitem.on, #diag .fontopt.on { border-color: #498ed0;
@@ -2417,26 +2441,26 @@
   .guidemodal { background: rgba(20,44,66,.36);
     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .guidemodal .gmbox {
-    background: linear-gradient(155deg, rgba(237,247,255,.97), rgba(210,232,252,.94) 55%, rgba(229,244,255,.97));
-    -webkit-backdrop-filter: blur(22px) saturate(145%); backdrop-filter: blur(22px) saturate(145%);
-    border: 1px solid rgba(200,229,255,.86); border-radius: 24px;
-    box-shadow: 0 18px 54px rgba(26,61,94,.24), inset 0 1px 0 rgba(255,255,255,.88);
-    overflow-x: hidden;
+    /* 真机 WebView 对半透明+模糊+inset 高光渲染会在按钮区画出横线/阴影。
+       弹窗统一用不透明实色，去掉模糊和所有内高光。 */
+    background: #edf7ff;
+    border: 1px solid #bcd9f0; border-radius: 24px;
+    overflow: hidden;
   }
   .guidemodal .gmtitle { color: var(--text); text-shadow: 0 1px 0 rgba(255,255,255,.75); }
   .guidemodal .gmsub { line-height: 1.45; overflow-wrap: anywhere; }
-  .guidemodal .gmbtns { z-index: 2; gap: 8px; flex-wrap: wrap;
-    background: linear-gradient(180deg, rgba(226,241,254,.96), rgba(216,235,253,.99));
-    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
-    border-radius: 0 0 16px 16px; }
-  .guidemodal .gmbtns button { min-width: 0; flex: 1 1 100px; white-space: normal; line-height: 1.4; }
+  .guidemodal .gmbtns { z-index: 3; gap: 8px; flex-wrap: wrap;
+    background: transparent; }
+  .guidemodal .gmbtns button { min-width: 0; flex: 1 1 100px; white-space: normal; line-height: 1.4;
+    box-shadow: none; -webkit-box-shadow: none; }
   .guidemodal .gmprimary, .guidemodal .gmbtns button.primary {
-    background: linear-gradient(155deg, #4f9cda, #2769b2); color: #fff; border: 1px solid #7cb6e4;
-    box-shadow: 0 4px 12px rgba(34,93,151,.22), inset 0 1px 0 rgba(255,255,255,.35); }
+    background: #3d86c8; color: #fff; border: 1px solid #3d86c8; box-shadow: none; }
   .guidemodal .gmghost, .guidemodal .gmbtns button.ghost {
-    background: linear-gradient(155deg, rgba(255,255,255,.6), rgba(190,220,250,.42));
-    color: #40596f; border: 1px solid rgba(141,185,220,.45);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.72); }
+    background: #f4faff; color: #40596f; border: 1px solid #a9cbe4; box-shadow: none;
+    border-radius: 999px; }
+  /* 导航弹层的选项按钮也走圆角（以前是直角方块，用户截图） */
+  .guidemodal #dnavpickList .navbtn { border-radius: 14px; }
+  #dnavpick .gmbtns button { border-radius: 999px; }
   .guidemodal .fontopt, .guidemodal .fontprev, .guidemodal .gdemo {
     background: linear-gradient(155deg, rgba(255,255,255,.44), rgba(190,220,250,.32));
     border-color: rgba(141,185,220,.4); }
@@ -2444,18 +2468,17 @@
   .guidemodal .fontopt .fname { min-width: 0; overflow-wrap: anywhere; }
   .guidemodal .fontopt .fscale { white-space: nowrap; }
   html[data-mode="dark"] .guidemodal { background: rgba(3,9,17,.64); }
-  html[data-mode="dark"] .guidemodal .gmbox { background: var(--glass-dark-card);
-    border-color: var(--glass-dark-edge); box-shadow: 0 18px 54px rgba(0,0,0,.48), inset 0 1px 0 rgba(196,225,246,.12); }
-  html[data-mode="dark"] .guidemodal .gmtitle { text-shadow: var(--glass-dark-emboss); }
-  html[data-mode="dark"] .guidemodal .gmbtns { background: linear-gradient(180deg, rgba(25,40,58,.97), rgba(18,30,45,.99)); }
+  html[data-mode="dark"] .guidemodal .gmbox { background: #1c2c3d; border-color: #3a5570; box-shadow: none; }
+  html[data-mode="dark"] .guidemodal .gmtitle { text-shadow: none; }
+  html[data-mode="dark"] .guidemodal .gmbtns { background: transparent; }
   html[data-mode="dark"] .guidemodal .gmprimary,
   html[data-mode="dark"] .guidemodal .gmbtns button.primary {
-    background: linear-gradient(155deg, #376b9b, #21496e); color: #edf7ff; border-color: #75aeda; }
+    background: #2f5f8c; color: #edf7ff; border-color: #2f5f8c; box-shadow: none; }
   html[data-mode="dark"] .guidemodal .gmghost,
   html[data-mode="dark"] .guidemodal .gmbtns button.ghost,
   html[data-mode="dark"] .guidemodal .fontopt,
   html[data-mode="dark"] .guidemodal .fontprev,
-  html[data-mode="dark"] .guidemodal .gdemo { background: var(--glass-dark); color: var(--text2); border-color: var(--glass-dark-edge); }
+  html[data-mode="dark"] .guidemodal .gdemo { background: #22364a; color: var(--text2); border-color: #3a5570; box-shadow: none; }
   html[data-mode="dark"] .guidemodal .fontopt.on { border-color: #75b8ee; box-shadow: inset 0 0 0 1px rgba(117,184,238,.35); }
 
   /* 全页遗漏补齐：路线结果、收藏/提醒、城市选择和轨道抽屉。 */
@@ -2492,6 +2515,15 @@
   .plan .segmode.mode-bus { background: linear-gradient(155deg, rgba(173,214,252,.6), rgba(110,170,232,.24)); color: #175c98; }
   .plan .segmode.metro { background: linear-gradient(155deg, rgba(185,239,218,.7), rgba(98,197,157,.24)); color: #12603d; }
   .plan .segmode.walk { background: linear-gradient(155deg, rgba(255,240,193,.8), rgba(232,194,95,.25)); color: #79560e; }
+  /* 站内换乘提示：夹在两段地铁之间，浅绿强调「不用出站」 */
+  .plan .segtransfer, .plan .segtransfer-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    margin: 2px 0; padding: 6px 10px; border-radius: 12px;
+    background: linear-gradient(155deg, rgba(205,246,229,.82), rgba(140,214,182,.42));
+    border: 1px solid rgba(96,190,150,.55); color: #12603d; font-size: var(--fs-sm); }
+  .plan .segtransfer .trtag, .plan .segtransfer-row .trtag { flex: 0 0 auto; font-weight: 700; font-size: 11px;
+    padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.72);
+    border: 1px solid rgba(96,190,150,.6); }
+  .plan .segtransfer .trtext, .plan .segtransfer-row .trtext { min-width: 0; overflow-wrap: anywhere; }
   .segwalknav, .mabtn, .mcur-r, .msheet-x, .cityhead input, #cityClose, #settingsBtn,
   .mexit .mref, .mexit .mtag, .dwatchstop, .selbar button {
     background: var(--glass-surface); border: 1px solid var(--glass-border);
@@ -2539,6 +2571,19 @@
   html[data-mode="dark"] .plan .segmode.mode-bus { background: linear-gradient(155deg, #294968, #1c334c); color: #c7e5ff; }
   html[data-mode="dark"] .plan .segmode.metro { background: linear-gradient(155deg, #285044, #18372e); color: #a8eccb; }
   html[data-mode="dark"] .plan .segmode.walk { background: linear-gradient(155deg, #51452a, #392f1b); color: #f4d895; }
+  html[data-mode="dark"] .plan .segtransfer, html[data-mode="dark"] .plan .segtransfer-row { background: linear-gradient(155deg,#20463a,#173229);
+    border-color: #3d6f5b; color: #a8eccb; }
+  /* 公交同站换乘：用蓝色区分地铁的绿色 */
+  .plan .segtransfer-row.samespot { background: linear-gradient(155deg, rgba(200,228,255,.86), rgba(140,190,240,.44));
+    border-color: rgba(88,150,214,.6); color: #175c98; }
+  .plan .segtransfer-row.samespot .trtag { background: rgba(255,255,255,.76);
+    border-color: rgba(88,150,214,.62); color: #175c98; }
+  html[data-mode="dark"] .plan .segtransfer-row.samespot { background: linear-gradient(155deg,#23405c,#182e44);
+    border-color: #3f6a94; color: #c7e5ff; }
+  html[data-mode="dark"] .plan .segtransfer-row.samespot .trtag { background: rgba(24,46,68,.92);
+    border-color: #4f7fae; color: #d8ecff; }
+  html[data-mode="dark"] .plan .segtransfer .trtag, html[data-mode="dark"] .plan .segtransfer-row .trtag { background: rgba(27,59,48,.9);
+    border-color: #4d8672; color: #c6f5dd; }
   @media (max-width: 360px) {
     .plan .segreq { grid-template-columns: auto minmax(0,1fr); }
     .plan .segcount, .plan .segwalknav { grid-column: 2; justify-self: end; }
@@ -2681,6 +2726,24 @@
   </div>
 </div>
 
+<!-- 首次开启盯站/下车提醒时的后台设置引导：不同机型给不同路径，只弹一次 -->
+<div id="bgTipModal" class="guidemodal hidden" style="z-index:88">
+  <div class="gmbox">
+    <div class="gmhead">
+      <div class="gmicon">🔋</div>
+      <div class="gmtext">
+        <div class="gmtitle">让提醒在锁屏后也能工作</div>
+        <div class="gmsub">只需设置一次，之后不会再提示</div>
+      </div>
+    </div>
+    <div class="gmsub" id="bgTipText" style="white-space:pre-wrap;line-height:1.6"></div>
+    <div class="gmbtns">
+      <button id="bgTipLater" class="gmghost">知道了</button>
+      <button id="bgTipSettings" class="gmprimary">去设置</button>
+    </div>
+  </div>
+</div>
+
 <div id="fabSpeak" class="hidden">🔊</div>
 
 <!-- 乘车码：固定左下角，贴边隐藏只露三分之一，点一下跳天府通乘车码 -->
@@ -2779,7 +2842,7 @@
     <button id="cityClose" class="iconbtn">✕</button>
   </div>
   <div id="cityList" class="citylist"></div>
-  <div class="cityfoot">数据来自车来了 + 掌上公交 + 西昌（月城公交实时）；标灰的城市暂无实时公交</div>
+  <div class="cityfoot">数据来自车来了 + 掌上公交 + 西昌（月城公交实时）；四川 21 个市州都能查实时到站</div>
 </div>
 
 <!-- 发现新版本时的弹窗：比 toast 显眼，且能直接点「立即更新」 -->
@@ -2917,6 +2980,8 @@
         <div class="btns"><button id="lockNotifyPerm">检查通知权限 / 去开启</button></div>
         <div class="btns"><button id="lockNotifyWatchCh">打开盯站通知设置</button></div>
         <div class="btns"><button id="lockNotifyAlightCh">打开下车提醒通知设置</button></div>
+        <div class="btns"><button id="speechNotificationTest">测试语音播报</button></div>
+        <div class="dhead">播报使用通知音量，部分手机与铃声音量合并。锁屏通知权限和后台运行权限需要分别开启。</div>
         <div id="lockNotifyInfo" class="dhead">小米/荣耀：点上面两个按钮，把「在锁定屏幕上」改成显示、并打开声音和震动。锁屏看不到时先来这里检查。</div>
       </div>
       <div class="setcard">
@@ -2930,9 +2995,13 @@
         <div class="dhead">盯站不播报时用它确认服务是否在跑。</div>
       </div>
       <div class="setcard">
-        <div class="setcardtitle">电池优化</div>
-        <div class="btns"><button id="dBattery">加入电池优化白名单</button></div>
-        <div class="dhead">息屏不播报，多半是系统清了后台。加入白名单后锁屏再试。</div>
+        <div class="setcardtitle">后台运行与机型设置</div>
+        <div id="backgroundStatus" class="dhead" style="white-space:pre-wrap">正在读取后台状态…</div>
+        <div id="backgroundGuide" class="dhead" style="white-space:pre-wrap"></div>
+        <div class="btns"><button id="dBackgroundRefresh">重新检查状态</button></div>
+        <div class="btns"><button id="dBackgroundApp">打开本应用后台／电池设置</button></div>
+        <div class="btns"><button id="dBattery">申请标准电池优化豁免</button></div>
+        <div class="dhead">标准电池豁免、厂商后台管理、通知权限相互独立。应用被冻结时自身也会停，恢复后的时间间隙只作线索，不能据此判定冻结。</div>
       </div>
     </div>
   </div>
@@ -2951,12 +3020,6 @@
           <div class="kv"><span>数据来源</span><span>车来了 · 掌上公交 · 月城公交（西昌）· 成都地铁（实时列车）· OpenStreetMap</span></div>
           <div class="kv"><span>官网</span><span class="aboutlinks">
             <a class="aboutlink" id="linkWebsite" href="https://yangx4250.github.io/chengdu-bus-voice/">yangx4250.github.io/chengdu-bus-voice/</a>
-          </span></div>
-          <!-- 项目地址：两个平台放一行，点一下用系统浏览器打开 -->
-          <div class="kv"><span>项目地址</span><span class="aboutlinks">
-            <a class="aboutlink" id="linkGitee" href="https://gitee.com/yangxiao436426/chengdu-bus-voice">Gitee（国内）</a>
-            <span class="aboutsep">·</span>
-            <a class="aboutlink" id="linkGithub" href="https://github.com/yangx4250/chengdu-bus-voice">GitHub</a>
           </span></div>
           <div class="kv" style="border:none"><span>说明</span><span>到站时间为预测，仅供参考。</span></div>
         </div>
@@ -3060,6 +3123,7 @@
       <span class="chip" data-st="2">少换乘</span>
       <span class="chip" data-st="1">少步行</span>
       <span class="chip" data-st="3">公交优先</span>
+      <span class="chip" data-st="4">地铁优先</span>
     </div>
     <!-- POI 候选悬浮层：放在 rtop 内，top:100% 锚定整个输入区下沿 -->
     <div id="poiBox" class="hidden"></div>
@@ -3677,11 +3741,24 @@
       return run.split("").map(function (ch) { return DIGIT_SPEECH[ch]; }).join("");
     });
   }
+  /* 线路名统一带且只带一个「路」。
+     上游（掌上公交 / 车来了）回的名字**本身就以「路」结尾**（15路、16路），
+     以前各处直接再拼一个「路」，列表里就成「15路路」「彩灯会专线路」
+     （用户截图）。所有显示位置统一走这里；专线/号线这类以「线」结尾的
+     也不再追加。 */
+  function luName(name) {
+    var t = String(name == null ? "" : name).trim();
+    if (!t) return "";
+    if (/[路线]$/.test(t)) return t;
+    return t + "路";
+  }
+  window.cdBusLuName = luName;
+
   /* 播报用的线路名（自带「路」；已经带「路/线」的不重复加） */
   function lineSpeech(name) {
     var spoken = speakDigits(String(name == null ? "" : name).trim());
     if (!spoken) return "公交";
-    return /[路线]$/.test(spoken) ? spoken : spoken + "路";
+    return luName(spoken);
   }
 
   function speak(text, force) {
@@ -3742,10 +3819,12 @@
       return getDetail(d.lineId).catch(function () { return null; });
     }));
     details.forEach(function (detail, idx) {
-      if (!detail) return;
       var dir = pending[idx];
+      if (!detail) { dir._timeTried = false; return; }
       if (detail.firstTime) dir.firstTime = detail.firstTime;
       if (detail.lastTime) dir.lastTime = detail.lastTime;
+      /* 还是空：解除标记，下次进这条线还能再补一次（否则一次失败就永远未知） */
+      if (!dir.firstTime || !dir.lastTime) dir._timeTried = false;
     });
     return directions;
   }
@@ -4012,8 +4091,7 @@
     return { text: "" };
   }
   function lineLabel(line) {
-    var name = String((line && line.name) || "");
-    return /[路线]$/.test(name) ? name : name + "路";
+    return luName(line && line.name);
   }
 
   /* 模糊搜索：接口一次只回 8 条，短数字前缀就并行展开（输入 2 → 查 20…29）
@@ -4364,7 +4442,11 @@
   async function getDetail(lineId) {
     var key = "cdbus.ld." + cityId() + "." + lineId;
     var hit = cacheGet(key);
-    if (hit && Date.now() - hit.at < 3 * 86400000) return hit.data;
+    /* 缓存里首末班是空的就别用：以前把「首末班未知」这个结果缓存了 3 天，
+       首末班数据源修好之后旧缓存还在，方向芯片一直显示未知（用户反馈 15路）。 */
+    var cachedHasTime = hit && hit.data &&
+      String(hit.data.firstTime || "").trim() && String(hit.data.lastTime || "").trim();
+    if (hit && Date.now() - hit.at < 3 * 86400000 && cachedHasTime) return hit.data;
     var data = await rpc("detail", { lineId: lineId });
     var slim = {
       lineId: data.lineId,
@@ -4504,7 +4586,7 @@
        播报按钮全部取消，一个站的所有线路一屏列全。 */
     var gname = document.createElement("div");
     gname.className = "gname";
-    gname.textContent = name + "路";
+    gname.textContent = luName(name);
     cell.appendChild(gname);
 
     cell.onclick = function () {
@@ -4526,7 +4608,7 @@
         /* 招呼站共用 stationId/站名，靠坐标才能定位到「我这一站」 */
         nearLat: fx1.lat,
         nearLng: fx1.lng,
-        title: name + "路 · " + useName
+        title: luName(name) + " · " + useName
       });
     };
 
@@ -4922,7 +5004,7 @@
       await refresh(false);
     } else {
       $("list").innerHTML = '<div class="empty">已切到「' + dirLabel(detail) + '」，点下面的站名查看到站</div>';
-      setStatus(detail.name + "路 " + dirLabel(detail));
+      setStatus(luName(detail.name) + " " + dirLabel(detail));
     }
   }
 
@@ -5250,11 +5332,11 @@
       if (!target) { setStatus("先选一个站再导航", true); return; }
     }
     var lat = Number(target.lat), lng = Number(target.lng);
-    if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) {
-      setStatus("这一站没有坐标，无法导航", true);
+    if (!target.searchOnly && !navCoordValid(target)) {
+      setStatus("这一站没有有效坐标，请在地图中搜索站名", true);
       return;
     }
-    if (!bridge || !bridge.navigate) { setStatus("导航需要在 App 里用", true); return; }
+    if (!bridge || (!bridge.navigate && !bridge.navigateTarget)) { setStatus("导航需要在 App 里用", true); return; }
     var res = null;
     try {
       /* 带上我的位置：原生侧用来算距离（导航一律步行，v1.0.33 起不再切换驾车） */
@@ -5263,10 +5345,21 @@
         fromLat = state.fix.lat;
         fromLng = state.fix.lng;
       }
-      res = JSON.parse(bridge.navigate(appId || "", lat, lng, target.name, fromLat, fromLng));
+      if (bridge.navigateTarget) {
+        res = JSON.parse(bridge.navigateTarget(JSON.stringify({ appId: appId || "", lat: lat, lng: lng,
+          name: target.name, coordType: target.coordType || "wgs84", fromLat: fromLat, fromLng: fromLng,
+          searchOnly: !!target.searchOnly, query: target.query || "" })));
+      } else {
+        if (target.searchOnly || target.coordType === "gcj02") {
+          setStatus("请安装新版以使用规划坐标导航或地图站名搜索", true); return;
+        }
+        res = JSON.parse(bridge.navigate(appId || "", lat, lng, target.name, fromLat, fromLng));
+      }
     } catch (e) { res = null; }
     if (!res) { setStatus("导航失败", true); return; }
-    if (res.ok) {
+    if (res.ok && res.mode === "search") {
+      setStatus("已在" + (res.label || "地图") + "搜索「" + target.name + "」，请核对站点后选择步行路线");
+    } else if (res.ok) {
       var modeText = res.mode === "walk" ? "步行" : "驾车";   // 正常情况下恒为步行
       var distText = res.distance >= 0 ? "（约 " + res.distance + " 米）" : "";
       setStatus("正在用" + (res.label || "地图") + modeText + "导航到 " + target.name +
@@ -5421,13 +5514,17 @@
     btns.appendChild(renderAlightBtn(target));
   }
 
-  /* 地图选择弹层：列出已装的地图 App + 系统地图兜底，点谁就用谁导航 */
+  /* 地图选择弹层：列出已装的地图 App，点谁就用谁导航（不再提供「系统地图」兜底） */
   var navPickOpen = false;
   /* 外部指定的导航目标（地铁/有轨站面板用），用完即清 */
   var navPickTarget = null;
 
   function openNavPickFor(target) {
-    if (!target || !isFinite(Number(target.lat)) || !isFinite(Number(target.lng))) {
+    if (target && target.searchOnly && target.name) {
+      navPickTarget = { name: target.name, searchOnly: true, query: target.query, isMetro: true };
+      openNavPick(target.name); return;
+    }
+    if (!target || !navCoordValid(target)) {
       setStatus("这个站点没有坐标，无法导航", true);
       return;
     }
@@ -5435,7 +5532,7 @@
       setStatus("这个站点没有坐标，无法导航", true);
       return;
     }
-    navPickTarget = { lat: Number(target.lat), lng: Number(target.lng),
+    navPickTarget = { lat: Number(target.lat), lng: Number(target.lng), coordType: target.coordType || "wgs84",
                       name: target.name || "地铁站", isMetro: true };
     openNavPick(navPickTarget.name);
   }
@@ -5454,18 +5551,21 @@
       var list = $("dnavpickList");
       if (!list) return;
       list.innerHTML = "";
-      var total = apps.length + 1;
+      /* 一个地图 App 都没装：弹层里会空着（「系统地图」兜底已按用户要求取消） */
+      if (!apps.length) {
+        setStatus("没找到已安装的地图 App，先装一个再导航", true);
+        return;
+      }
+      var total = apps.length;
       list.style.gridTemplateRows = "repeat(" + Math.ceil(total / 3) + ", auto)";
       apps.forEach(function (app) {
         list.appendChild(makeNavPickBtn(app.id, app.label));
       });
-      /* 一个都没装或想用系统选择器：始终给「系统地图」兜底 */
-      list.appendChild(makeNavPickBtn("geo", "系统地图"));
       var title = $("dnavpickTitle");
       if (title) {
         var nm = stationName || (navPickTarget && navPickTarget.name) ||
           (state.station && state.station.name) || "公交站";
-        title.textContent = "导航到 " + nm;
+        title.textContent = (navPickTarget && navPickTarget.searchOnly ? "在地图中搜索 " : "导航到 ") + nm;
       }
       box.className = "guidemodal";
       navPickOpen = true;
@@ -5977,8 +6077,32 @@
   /* 每辆车的贴站状态：{ order, hits } —— 记录「当前目标站」和连续贴近次数。
      hits 用来做防抖：GPS 单次抖动不能让它一下子跳到站头上。 */
   var busStopState = {};
+  /** 这一站的时间片（矩阵 times[] 里按 order 存的那一条）。 */
+  function sliceAtOrder(bus, order) {
+    var times = (bus && bus.times) || [];
+    for (var i = 0; i < times.length; i++) {
+      if (Number(times[i].order) === Number(order)) return times[i];
+    }
+    return null;
+  }
+
+  /**
+   * 这一站现在算不算「已到站」——**和时间列 chipWhenText 用同一套判据**：
+   * 先看「到过站」记忆，再看这一站时间片的距离/ETA。
+   * 车标和文字共用它，才不会出现「文字写已到站、🚌 还停在路上」。
+   */
+  function stationArrivedNow(bus, order) {
+    if (!bus || !isFinite(order) || order <= 0) return false;
+    if (hasEverArrived(bus, order)) return true;
+    var s = sliceAtOrder(bus, order);
+    return s ? isReallyArrived(s, order) : false;
+  }
+
   function busChipPlacement(bus) {
-    var order = Number(bus && bus.order);
+    /* 车标位置用 moveTo（车正开往的站）：
+       掌上公交的 order 是「车当前所在站」，直接当开往站画会偏一站。
+       没有 moveTo 的数据源（车来了/西昌）仍用 order，行为不变。 */
+    var order = Number(bus && (bus.moveTo || bus.order));
     if (!isFinite(order) || order <= 0) return { atOrder: null, between: null };
 
     /* 语义：order 是「车正在开往的那一站」，不是「已经在的那一站」。
@@ -5991,14 +6115,6 @@
          ③ 已在站上时，要 >80 米才移开 —— 避免在站牌附近反复闪。
        没有距离数据时退回「源站 distanceToWaitStn」，再没有就保守算已到。 */
     var key = String(bus.busId || bus.plate || "?");
-    var toTarget = busDistToOrder(bus, order);
-    var hasDist = true;
-    if (toTarget === null) {
-      var d = Number(bus.distanceMeters);
-      if (isFinite(d) && d >= 0) toTarget = d;
-      else { toTarget = null; hasDist = false; }
-    }
-
     var st = busStopState[key];
     /* 目标站变了（数据源说车开往下一站了）→ 计数清零重新确认 */
     if (!st || Number(st.order) !== order) {
@@ -6006,11 +6122,39 @@
       busStopState[key] = st;
     }
 
-    if (!hasDist) {
-      /* 完全没距离信息：保守认为已经在目标站（避免把车画丢） */
-      st.onStop = true;
-      st.hits = 2;
+    /* ① 时间列判定「已到站」→ 🚌 必须贴在站头上。
+       以前这里只认 GPS 距离：掌上公交的矩阵车辆没有 lat/lng、也没有车级
+       distanceMeters，busDistToOrder 返回 null → 一律画在两站之间，
+       于是文字写着「已到站」、🚌 却还停在路上（用户连续两次反馈）。
+       现在改用 stationArrivedNow，和文字列同一套判据。 */
+    if (stationArrivedNow(bus, order)) {
+      st.onStop = true; st.hits = 2;
       return { atOrder: order, between: null };
+    }
+    /* ② 掌上公交：车当前所在站（bus.order）已到站、还没开到下一站 → 贴当前站 */
+    var curOrder = Number(bus && bus.order);
+    if (isFinite(curOrder) && curOrder > 0 && curOrder !== order &&
+        stationArrivedNow(bus, curOrder)) {
+      return { atOrder: curOrder, between: null };
+    }
+
+    /* ③ 距离：GPS → 该站时间片的距离 → 车级距离 → 都没有就按在途画 */
+    var toTarget = busDistToOrder(bus, order);
+    var hasDist = true;
+    if (toTarget === null) {
+      var sl = sliceAtOrder(bus, order);
+      var d = (sl && sl.distanceMeters !== null && sl.distanceMeters !== undefined)
+        ? Number(sl.distanceMeters) : NaN;
+      if (!isFinite(d) || d < 0) d = Number(bus.distanceMeters);
+      if (isFinite(d) && d >= 0) toTarget = d;
+      else { toTarget = null; hasDist = false; }
+    }
+
+    if (!hasDist) {
+      /* 没有距离信息：车还没到站（车来了/掌上公交都会先有站序），
+         按「在途」画在上一站与目标站之间。以前这里当作已到站，
+         🚌 会直接钉在目标站上，看起来像车已经到了（用户截图反馈）。 */
+      return { atOrder: null, between: { from: order - 1, to: order } };
     }
 
     /* 时间列已经判定「已到站」（车确实贴过这一站）时，🚌 就固定在站头上，
@@ -6034,6 +6178,12 @@
       }
     }
 
+    /* 已经贴到站（≤5 米）就别再等两次确认：这时候车其实已经进站，
+       🚌 必须立刻归位，否则看起来「到站了图标还停在路上」。 */
+    if (toTarget <= 5) {
+      st.onStop = true; st.hits = 2;
+      return { atOrder: order, between: null };
+    }
     if (toTarget <= ARRIVE_ON_STATION_M) {
       st.hits++;
       if (st.hits >= 2) {          /* 连续两次都贴近 → 认定进站 */
@@ -6065,15 +6215,43 @@
     return info;
   }
 
+  /* 方向芯片是否高亮 —— 统一一处，两个渲染函数共用。
+     不同数据源方向 id 格式不同（掌上公交「16路|0」，E交通数字 id），
+     所以按「点击下标 → 多个 id → 起终点站名」逐级判断，最后兜底第一条，
+     保证任何数据源都有且只有一条高亮。 */
+  function dirChipActive(dir, di, list, lv) {
+    var v = view || {};
+    if (typeof v.activeDirIdx === "number" && v.activeDirIdx >= 0
+        && v.activeDirIdx === di && list.length > 1) return true;
+    var ids = [v.routeDirId, v.lineId, lv && lv.lineId, lv && lv.routeDirId];
+    var id = String(dir.lineId == null ? "" : dir.lineId);
+    for (var i = 0; i < ids.length; i++) {
+      if (ids[i] !== undefined && ids[i] !== null && ids[i] !== "" && String(ids[i]) === id) return true;
+    }
+    /* 起终点都对得上也算当前方向（E交通/掌上公交给的方向文字） */
+    if (lv && lv.startSn && lv.endSn && String(dir.startSn || "") === String(lv.startSn)
+        && String(dir.endSn || "") === String(lv.endSn)) return true;
+    return false;
+  }
+  /* 一个方向都没命中时，把第一条当当前方向，避免「全部不高亮」 */
+  function dirChipFallback(list) {
+    if (!list || !list.length) return -1;
+    for (var i = 0; i < list.length; i++) {
+      if (dirChipActive(list[i], i, list, state.lineView)) return i;
+    }
+    return 0;
+  }
+
   function renderLineDirections() {
     var box = $("ddirs");
     if (!box) return;
     box.innerHTML = "";
     var lv = state.lineView;
     if (!lv || !lv.directions || lv.directions.length < 2) return;
-    lv.directions.forEach(function (dir) {
+    var activeIdx = dirChipFallback(lv.directions);
+    lv.directions.forEach(function (dir, li) {
       var chip = document.createElement("div");
-      chip.className = "chip dirchip" + (dir.lineId === lv.lineId ? " on" : "");
+      chip.className = "chip dirchip" + (li === activeIdx ? " on" : "");
       /* 第一行方向，第二行这一方向的首末班（各方向不一样，得分开显示） */
       var nameEl = document.createElement("span");
       nameEl.className = "dirname";
@@ -6282,16 +6460,49 @@
   }
   window.cdBusChipWhenSegments = chipWhenSegments;
 
+  /** 某辆车在这一站的时间片。 */
+  function busSliceAt(bus, order) {
+    var times = (bus && bus.times) || [];
+    for (var i = 0; i < times.length; i++) {
+      if (Number(times[i].order) === Number(order)) return times[i];
+    }
+    return null;
+  }
+
+  /**
+   * 站名条这一列该用哪辆车的时间。
+   *
+   * 用户手动点过车 → 只跟那一辆（他就是要看这辆车的预测）。
+   * 否则 → **每站取最先到的那辆车**。
+   * 以前无条件跟「当前选中车」，而一辆车只覆盖它前方一段站：
+   * 掌上公交里 川H00103D 只有 13~22 站、川H00189D 只有 25~38 站，
+   * 于是站名条要么前半条空、要么后半条空（用户截图：换向后只有第一辆车有时间）。
+   */
+  function busForStation(order) {
+    var list = view.buses || (state.lineView && state.lineView.buses) || [];
+    if (!list.length) return null;
+    if (view.userPickedBus) return list[view.index] || list[0] || null;
+    var best = null, bestEta = Infinity, bestDist = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var sl = busSliceAt(list[i], order);
+      if (!sl) continue;
+      var eta = Number(sl.etaSeconds);
+      var dist = Number(sl.distanceMeters);
+      var hasE = isFinite(eta) && eta > 0;
+      var hasD = isFinite(dist) && dist >= 0;
+      if (!hasE && !hasD) continue;
+      var score = hasE ? eta : 1e9 + dist;
+      if (score < bestEta) { bestEta = score; best = list[i]; }
+    }
+    return best || list[view.index] || list[0] || null;
+  }
+
   function chipWhenText(station) {
     var lv = state.lineView;
     if (!lv) return "";
-    var bus = (view.buses || [])[view.index] || (lv.buses || [])[0];
+    var bus = busForStation(station.order);
     if (!bus) return "";
-    var t = null;
-    var times = bus.times || [];
-    for (var i = 0; i < times.length; i++) {
-      if (Number(times[i].order) === Number(station.order)) { t = times[i]; break; }
-    }
+    var t = busSliceAt(bus, station.order);
     /* 已过：源站说过了，且这一站没有真实预测 */
     var hasPred = false;
     if (t) {
@@ -6857,7 +7068,7 @@
           : (a.preStartTime ? "待发车 " + a.preStartTime : "暂无实时车辆"));
       var hot = !ended && isUrgent(a);
       card.innerHTML =
-        '<div class="head"><span class="line-name">' + (a.lineName || "") + "路</span>" +
+        '<div class="head"><span class="line-name">' + luName(a.lineName) + "</span>" +
         '<span class="toward">往 ' + (a.toward || "") + "</span></div>" +
         '<div class="eta' + (hot ? " hot" : "") + '">' + text + "</div>" +
         '<div class="meta">' + (ended ? "该线路不在运营时段" : describe(a)) + "</div>";
@@ -6869,7 +7080,7 @@
           stationId: a.stationId || stop.stationId,
           stationName: a.stationName || stop.name,
           fromOrder: a.stationOrder || 1,
-          title: (a.lineName || "") + "路 · " + (stop.name || "")
+          title: luName(a.lineName) + " · " + (stop.name || "")
         });
       };
       box.appendChild(card);
@@ -6920,6 +7131,8 @@
     }
     view.lineId = opts.lineId;
     view.routeDirId = opts.routeDirId || "";
+    /* 换线路/换目标站：不能沿用上一条线点的方向下标 */
+    view.activeDirIdx = -1;
     /* 方向是不是数据源（matrix）自己给的。西昌没有 lines 接口，
        必须靠 matrix；这个标记用来挡住 loadDetailDirections 的空结果把方向清掉。 */
     view.directionsFromSource = false;
@@ -6934,6 +7147,7 @@
     view.data = null;
     view.index = 0;
     view.selectedBusId = opts.busId || null;
+    view.userPickedBus = Boolean(opts.busId);
     view.highlightBusId = opts.busId || null;   /* 进页面时高亮和显示同一辆 */
     if (!view.highlightBusId) view.highlightBusId = undefined;
     /* 进页时把到站表滚到「当前站」：从首页车辆点进来时 scroll 为 true，
@@ -7011,9 +7225,9 @@
     if (!view.directions || !view.directions.length) return;
     /* 当前方向：西昌这类数据源的 view.lineId 是「1|开往」合成串，
        真正的方向 ID 在 view.routeDirId 里，两个都算 */
-    var activeId = String(view.routeDirId || view.lineId || "");
-    view.directions.forEach(function (dir) {
-      var on = String(dir.lineId) === activeId || String(dir.lineId) === String(view.lineId);
+    var activeIdx2 = dirChipFallback(view.directions);
+    view.directions.forEach(function (dir, di) {
+      var on = di === activeIdx2;
       var chip = document.createElement("div");
       chip.className = "chip dirchip" + (on ? " on" : "");
       /* 第一行方向，第二行这一方向的首末班（各方向不一样，得分开显示）。
@@ -7028,6 +7242,7 @@
       chip.appendChild(timeEl);
       if (!on && view.directions.length > 1) {
         chip.onclick = function () {
+          view.activeDirIdx = di;
           switchDetailDirection(dir.lineId, dir.routeDirId || dir.lineId);
         };
       }
@@ -7065,7 +7280,15 @@
       view.highlightBusId = undefined;
       view.fromOrder = st ? st.order : 1;
       if (st) { view.stationName = st.name; view.stationId = st.stationId; }
-      $("dtitle").textContent = detail.name + "路 · " + (view.stationName || "");
+      /* state.station 必须一起换掉：两个方向的站序是两套编号
+         （15路 往杨家浩六队 的「妇幼保健院（南）」是第 9 站，
+          往湿地公园的「妇幼保健院」是第 29 站）。以前只改 view 不改
+          state.station，loadMatrix 按 order=9 去新方向里找，命中「泰华医院」，
+          站名条就滚到第 9 站一片空白（用户截图：换向后没时间）。
+          scrollOnLoad 也要清掉，否则站名条会去对准「离我最近」的站而不是这一站。 */
+      if (st) state.station = st;
+      view.scrollOnLoad = false;
+      $("dtitle").textContent = luName(detail.name) + " · " + (view.stationName || "");
       renderDetailDirections();
       await loadMatrix();
       /* loadMatrix 只更新 chips 上的 🚌（busesOnly 路径依赖已有车标），
@@ -7105,7 +7328,10 @@
       /* ① 用户当前选中的站（按站序在最新数据里找同站，换掉旧对象） */
       if (state.station) {
         for (var cs0 = 0; cs0 < allStations.length; cs0++) {
-          if (Number(allStations[cs0].order) === Number(state.station.order)) {
+          /* 站序相同还要站名相同才算同一站：换方向后站序会撞到**别的站**，
+             只按 order 匹配会把选中站换成隔壁站（见 switchDetailDirection 注释）。 */
+          if (Number(allStations[cs0].order) === Number(state.station.order) &&
+              String(allStations[cs0].name || "") === String(state.station.name || "")) {
             curStation = allStations[cs0];
             break;
           }
@@ -7202,6 +7428,8 @@
         view.index = nearestIndex;
       }
       if (buses[view.index]) view.selectedBusId = buses[view.index].busId;
+      /* 自动挑的车不算「用户选的」：站名条该按每站最先到的车显示 */
+      if (!view.userPickedBus && view.index !== undefined) view.userPickedBus = false;
       view.firstTime = data.line.firstTime || "";
       view.lastTime = data.line.lastTime || "";
       var totalStations = (data.stations || []).length;
@@ -7478,6 +7706,7 @@
         if (!hitBus) { hitIdx = i; hitBus = bus; }   /* 兜底：退回闭包值 */
         view.index = hitIdx;
         view.selectedBusId = hitBus.busId;
+        view.userPickedBus = true;    /* 用户手动点过车：站名条只跟这一辆 */
         view.highlightBusId = hitBus.busId;   /* 只有主动点车号才切高亮 */
         /* 换车后站名条那一列的「几分几秒」是这辆车自己的预测，必须立刻重算：
            走轻量路径（只换文字和 🚌，不重建 DOM、不动横向滚动）。
@@ -7762,7 +7991,7 @@
       arrivals.forEach(function (a) { if (!byName[String(a.lineName)]) byName[String(a.lineName)] = a; });
 
       if (!names.length) {
-        names = arrivals.map(function (a) { return a.lineName + "路"; });
+        names = arrivals.map(function (a) { return luName(a.lineName); });
       }
 
       var seen = {};
@@ -8845,7 +9074,7 @@
     }
     bar.className = "selbar";
 
-    var label = state.detail.name + "路";
+    var label = luName(state.detail.name);
     if (state.station) {
       label += " · " + state.station.name + " · 往 " + (state.detail.endSn || "");
     } else {
@@ -8888,7 +9117,7 @@
     renderFavs();
     updateFavStar();
     updateSelbar();
-    setStatus(idx >= 0 ? "已取消收藏" : "已收藏 " + fav.lineName + "路");
+    setStatus(idx >= 0 ? "已取消收藏" : "已收藏 " + luName(fav.lineName));
   }
 
   function toggleStationFav(fav) {
@@ -8909,7 +9138,7 @@
      只有老数据（没有 lineId）才退回「这一站所有线路」的列表页。 */
   async function openStationView(fav) {
     if (fav && fav.lineId) {
-      setStatus("正在加载 " + (fav.lineName || "") + "路…");
+      setStatus("正在加载 " + luName(fav.lineName) + "…");
       try {
         await openDetail({
           lineId: fav.lineId,
@@ -8919,9 +9148,9 @@
           stationName: fav.stationName || "",
           fromOrder: fav.order || 1,
           scroll: true,
-          title: (fav.lineName || "") + "路 · " + (fav.stationName || "")
+          title: luName(fav.lineName) + " · " + (fav.stationName || "")
         });
-        setStatus("已回到 " + (fav.lineName || "") + "路 · " + (fav.stationName || ""));
+        setStatus("已回到 " + luName(fav.lineName) + " · " + (fav.stationName || ""));
       } catch (err) {
         setStatus(err.message || "加载失败", true);
       }
@@ -8992,7 +9221,7 @@
     /* 显示「哪条线 · 往哪个方向」，同一站的不同方向一眼能分清。
        老收藏没有线路信息才退回「点看全部线路」。 */
     if (fav.lineName) {
-      sub.textContent = fav.lineName + "路" + (fav.toward ? " · 往 " + fav.toward : " · 这一站");
+      sub.textContent = luName(fav.lineName) + (fav.toward ? " · 往 " + fav.toward : " · 这一站");
     } else {
       sub.textContent = "站点收藏 · 点看全部线路";
     }
@@ -9064,7 +9293,7 @@
       head.className = "fl";
       head.appendChild(makePinButton(fav));
       var headText = document.createElement("span");
-      headText.textContent = fav.lineName + "路";
+      headText.textContent = luName(fav.lineName);
       head.appendChild(headText);
 
 
@@ -9129,7 +9358,7 @@
           stationName: fav.stationName,
           fromOrder: fav.order,
           fromFavorite: true,
-          title: fav.lineName + "路 · " + fav.stationName
+          title: luName(fav.lineName) + " · " + fav.stationName
         });
       };
 
@@ -9467,7 +9696,7 @@
    * 规则：
    *   1. 用户手动选过城市（manual）→ 不动，只在提示条里说明「已锁定 XX」；
    *   2. 定位能确定城市 → 用它；
-   *   3. 定位到没有实时数据的地方（德阳/广元/广安/阿坝/甘孜/凉山）→ 提示条如实说明，
+   *   3. 定位到没有节点的城市（现在 21 个市州都有节点，正常不会遇到）→ 提示条如实说明，
    *      并给出可替代的区县节点；默认城市保持不变，免得界面突然空白。
    */
   async function resolveCityForPosition(lat, lng, fix) {
@@ -9540,9 +9769,15 @@
 
   /* 由网关数据源登记的城市名 → 车来了节点，用于城市选择页的提示 */
   function nodeNoteOf(item) {
+    /* 21 个市州全部有实时数据了，正常情况下不会走到 covered=false 那一支；
+       留着是给以后新加、暂时没节点的城市兜底。 */
     if (item.covered === false) return item.note || "暂无实时数据";
     if (item.transitOnly) return item.note || "有实时车辆 · 无线路搜索";
-    return item.level === "county" ? "区县节点" : "市本级";
+    if (item.level === "county") return "区县节点";
+    /* 掌上公交节点：车来了没有，但广元/德阳/广安/甘孜/阿坝实测有实时 */
+    if (/^mg-/.test(String(item.cityId || ""))) return "实时到站（掌上公交）";
+    if (/^xc-/.test(String(item.cityId || ""))) return "实时车辆（月城公交）";
+    return "市本级";
   }
 
   /* 城市选择页是独立覆盖层（z-index 70），不在 viewStack 里。
@@ -9738,7 +9973,7 @@
   var watch = { on: false, target: null, timer: null, lastSpoken: 0, lastUrgent: false };
 
   function watchLabel(t) {
-    return t.lineName + "路 · " + t.stationName + (t.toward ? " · 往 " + t.toward : "");
+    return luName(t.lineName) + " · " + t.stationName + (t.toward ? " · 往 " + t.toward : "");
   }
 
   /* 首页的「当前盯站」卡片：点一下进详情 */
@@ -9756,7 +9991,7 @@
 
     var title = document.createElement("div");
     title.className = "wc-title";
-    title.textContent = "盯站中 · " + watch.target.lineName + "路";
+    title.textContent = "盯站中 · " + luName(watch.target.lineName);
 
     var sub = document.createElement("div");
     sub.className = "wc-sub";
@@ -9782,7 +10017,7 @@
         stationId: t.stationId,
         stationName: t.stationName,
         fromOrder: t.order,
-        title: t.lineName + "路 · " + t.stationName
+        title: luName(t.lineName) + " · " + t.stationName
       });
     };
 
@@ -9804,6 +10039,8 @@
       lineId: target.lineId, lineName: target.lineName,
       stationId: target.stationId, stationName: target.stationName,
       toward: target.toward || "", order: target.order,
+      cityId: target.cityId || cityId(), city: target.city || cityName(),
+      routeDirId: target.routeDirId == null ? "" : String(target.routeDirId),
       lat: target.lat || 0, lng: target.lng || 0
     });
   }
@@ -9846,6 +10083,7 @@
     setStatus("盯站中 · " + watchLabel(target) + " · 每 15 秒");
     repaintWatchState();      // 站名高亮、「📌 已盯站」按钮立即更新，不等轮询
     startBackgroundWatch();   // 交给前台服务，后台也能播
+    showBackgroundTip();      // 首次开启时提示放开后台限制（按机型）
   }
 
   /* 立即重画当前页面的站点行（详情页/车辆页），用于图标状态即时反馈 */
@@ -9883,8 +10121,8 @@
     repaintWatchState();   // 站名高亮、「📌 已盯站」按钮一起恢复
   }
 
-  /* 30 秒一刷；同一辆车只在 10 分钟 / 5 分钟 / 2 站 各播一次 */
-  var watchMarks = { busId: "", ten: false, five: false, two: false, arrived: false, depart: false };
+  /* 30 秒一刷；同一辆车只在 10 分钟 / 5 分钟 / 2 站 / 1 站 各播一次 */
+  var watchMarks = { busId: "", ten: false, five: false, two: false, one: false, arrived: false, depart: false };
 
   /* 回前台去重：后台/锁屏期间由 WatchService 播过的节点，会记在它的 statusJson 里。
      页面接手前台播报前先把这些标记同步过来，否则同一节点会再念一遍
@@ -9897,11 +10135,12 @@
     /* 只有盯的是同一辆车才同步；换了车就各算各的 */
     if (String(watchMarks.busId) !== String(st.spokeBusId)) {
       watchMarks = { busId: String(st.spokeBusId), ten: false, five: false,
-                     two: false, arrived: false, depart: false };
+                     two: false, one: false, arrived: false, depart: false };
     }
     if (st.spoke10m) watchMarks.ten = true;
     if (st.spoke5m) watchMarks.five = true;
     if (st.spoke2s) watchMarks.two = true;
+    if (st.spoke1s) watchMarks.one = true;
     if (st.spokeArrived) watchMarks.arrived = true;
     if (st.spokeDepart) watchMarks.depart = true;
     return st;
@@ -9961,7 +10200,7 @@
        后台/锁屏时的播报仍由 WatchService 负责（两条路径互不依赖）。 */
     if (first && !document.hidden) {
       if (String(first.busId || "") !== watchMarks.busId) {
-        watchMarks = { busId: String(first.busId || ""), ten: false, five: false, two: false, arrived: false, depart: false };
+        watchMarks = { busId: String(first.busId || ""), ten: false, five: false, two: false, one: false, arrived: false, depart: false };
       }
       /* etaSeconds 可能是 null（数站模式没有 ETA）—— Number(null)===0，
          直接判 etaF===0 会误报「已到站」。保留原始 null，交给统一判定处理。 */
@@ -10022,6 +10261,7 @@
           watchMarks.ten = true;    // 到站后不再补播前面的节点
           watchMarks.five = true;
           watchMarks.two = true;
+          watchMarks.one = true;
           speak(headF + "已到站，请上车。", true);
           /* 车到了就结束盯站：不再盯下一辆。
              延迟 10 秒让语音播完（含开头 0.5 秒缓冲），再收掉页面状态和服务。 */
@@ -10034,7 +10274,13 @@
            而如果连 5 分钟都跳过了，10 分钟那档又永远补不上。
            现在只挑当前最紧急的一档播，播过的档标记为已播，
            不会倒着补播更宽松的档（那没有信息量）。 */
-        if (awayF > 0 && awayF <= 2 && !watchMarks.two) {
+        if (awayF === 1 && !watchMarks.one) {
+          watchMarks.one = true;
+          watchMarks.two = true;
+          watchMarks.ten = true;
+          watchMarks.five = true;
+          speak(headF + "还有一站到站。", true);
+        } else if (awayF === 2 && !watchMarks.two) {
           watchMarks.two = true;
           watchMarks.ten = true;      /* 更宽松的档不再播 */
           watchMarks.five = true;
@@ -10077,6 +10323,44 @@
   /* ------------------------------------------------------------ 车辆二级页 */
 
   /* 两点球面距离（米），用于在车辆页找「离我最近的站点」 */
+  /* WGS84 → GCJ-02（与 Java 侧 Geo.wgsToGcj 同一算法）。
+     候选地点坐标是 GCJ-02，而当前定位是 WGS84，直接比会差约 500 米，
+     近距离候选的先后顺序会错，所以先统一到 GCJ-02 再算距离。 */
+  function wgs84ToGcj02(lat, lng) {
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return { lat: lat, lng: lng };
+    var PI = Math.PI, A = 6378245.0, EE = 0.00669342162296594323;
+    function tLat(x, y) {
+      var r = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+      r += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+      r += (20.0 * Math.sin(y * PI) + 40.0 * Math.sin(y / 3.0 * PI)) * 2.0 / 3.0;
+      r += (160.0 * Math.sin(y / 12.0 * PI) + 320 * Math.sin(y * PI / 30.0)) * 2.0 / 3.0;
+      return r;
+    }
+    function tLng(x, y) {
+      var r = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+      r += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+      r += (20.0 * Math.sin(x * PI) + 40.0 * Math.sin(x / 3.0 * PI)) * 2.0 / 3.0;
+      r += (150.0 * Math.sin(x / 12.0 * PI) + 300.0 * Math.sin(x / 30.0 * PI)) * 2.0 / 3.0;
+      return r;
+    }
+    var dLat = tLat(lng - 105.0, lat - 35.0), dLng = tLng(lng - 105.0, lat - 35.0);
+    var radLat = lat / 180.0 * PI, magic = Math.sin(radLat);
+    magic = 1 - EE * magic * magic;
+    var sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180.0) / ((A * (1 - EE)) / (magic * sqrtMagic) * PI);
+    dLng = (dLng * 180.0) / ((A / sqrtMagic) * Math.cos(radLat) * PI);
+    return { lat: lat + dLat, lng: lng + dLng };
+  }
+
+  /* 候选地点离我多远（米）；没有定位或地点缺坐标时返回 -1。 */
+  function poiDistanceMeters(poi, me) {
+    if (!poi || !me) return -1;
+    var lat = Number(poi.lat), lng = Number(poi.lng);
+    if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return -1;
+    return geoDistanceMeters(me.lat, me.lng, lat, lng);
+  }
+
   function geoDistanceMeters(lat1, lng1, lat2, lng2) {
     var R = 6371000;
     var dLat = (lat2 - lat1) * Math.PI / 180;
@@ -10187,6 +10471,7 @@
     refreshAlightChips();
     startAlightTimer();
     if (view.name === "detail" && view.data) renderTimes({ scroll: false });
+    showBackgroundTip();
   }
 
   /* 取消/结束后要同时重画**站名条**：橙色状态是挂在 #lchips 的 chip 上的，
@@ -10416,7 +10701,7 @@
         stationId: dest.stationId,
         stationName: dest.name,
         fromOrder: dest.order || 1,
-        title: (alightLine.lineName ? alightLine.lineName + "路 · " : "") + (dest.name || "下车提醒")
+        title: (alightLine.lineName ? luName(alightLine.lineName) + " · " : "") + (dest.name || "下车提醒")
       });
     };
     card.appendChild(main);
@@ -10557,6 +10842,7 @@
     startAlightTimer();
     renderMetroAlightBar();
     if (state.metroStationShown) showMetroStation(state.metroStationShown);
+    showBackgroundTip();
   }
 
   function stopMetroAlight() {
@@ -11842,6 +12128,13 @@
         : (line.from || "") + " — " + (line.to || "");
       info.appendChild(name);
       info.appendChild(sub);
+      /* M-TR（都江堰）不在成都地铁实时接口里，明确标出，避免用户以为没刷出来。 */
+      if (line.id === "M-TR") {
+        var warn = document.createElement("span");
+        warn.className = "mpwarn";
+        warn.textContent = "无实时到站";
+        info.appendChild(warn);
+      }
       row.appendChild(info);
 
       row.onclick = function () {
@@ -13310,7 +13603,7 @@
         '<div class="mcur-top">' +
           '<div><div class="mcur-l">当前车站' + escHtml(dirText) + '</div>' +
           '<div class="mcur-n">' + escHtml(st.name) + '</div></div>' +
-          '<div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div>' +
+          '<div class="mcur-r" id="marrRefresh"><svg class="marr-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg> 刷新数据</div>' +
         '</div>' +
         /* 下车提醒按钮放在卡片里（用户要求），不再单独占底部一块 */
         '<div id="mdrawerBtns"></div>' +
@@ -13722,7 +14015,7 @@
           '<div class="mcur-n">' + escHtml(st.name) + '</div>' +
           (transfer ? '<div class="mcur-l" style="margin-top:4px">换乘 ' + transfer.join("/") + '</div>' : '') +
           '</div>' +
-          '<div class="mcur-r" id="marrRefresh"><span class="marr-ico">⟳</span> 刷新数据</div>' +
+          '<div class="mcur-r" id="marrRefresh"><svg class="marr-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg> 刷新数据</div>' +
         '</div>' +
         '<div id="mdrawerBtns"></div>' +
       '</div>' +
@@ -13752,7 +14045,7 @@
             : (a.etaSeconds !== null ? describe(a)
               : (a.preStartTime ? "待发车 " + a.preStartTime : "暂无实时车辆"));
           html += '<div class="marr-t" style="font-size:13px;font-weight:400">' +
-            escHtml(a.lineName) + "路　" + text + "</div>";
+            escHtml(luName(a.lineName)) + "　" + text + "</div>";
         });
         html += "</div>";
       });
@@ -13912,16 +14205,42 @@
       box.className = "";
       return;
     }
-    pois.forEach(function (poi) {
+    /* 按离我由近到远排。候选坐标是 GCJ-02，先把当前定位（WGS84）转成同一坐标系。
+       没有定位、或地点缺坐标时保持原有相关性顺序，不打乱。 */
+    var me = null;
+    var fix = state && state.fix;
+    if (fix && isFinite(fix.lat) && isFinite(fix.lng) && (fix.lat || fix.lng)) {
+      me = wgs84ToGcj02(Number(fix.lat), Number(fix.lng)) || { lat: fix.lat, lng: fix.lng };
+    }
+    var ordered = (pois || []).map(function (poi, i) {
+      return { poi: poi, i: i, d: me ? poiDistanceMeters(poi, me) : -1 };
+    });
+    if (me) {
+      ordered.sort(function (a, b) {
+        /* 缺坐标的排到最后，其余按距离升序；距离相同保持原顺序 */
+        var da = a.d < 0 ? Number.MAX_SAFE_INTEGER : a.d;
+        var db = b.d < 0 ? Number.MAX_SAFE_INTEGER : b.d;
+        if (da !== db) return da - db;
+        return a.i - b.i;
+      });
+    }
+    ordered.forEach(function (entry) {
+      var poi = entry.poi;
       var item = document.createElement("div");
       item.className = "poiitem";
       var nm = document.createElement("span");
       nm.className = "pname";
       nm.textContent = poi.name;
+      item.appendChild(nm);
+      if (entry.d >= 0) {
+        var dist = document.createElement("span");
+        dist.className = "pdist";
+        dist.textContent = entry.d >= 1000 ? (entry.d / 1000).toFixed(1) + " 公里" : Math.round(entry.d) + " 米";
+        item.appendChild(dist);
+      }
       var ad = document.createElement("span");
       ad.className = "paddr";
       ad.textContent = poi.address || "";
-      item.appendChild(nm);
       item.appendChild(ad);
       if (role === "start") {
         item.onclick = function () { chooseStart(poi, item); };
@@ -14076,6 +14395,11 @@
           || (Number(a.walkingDistance) || 0) - (Number(b.walkingDistance) || 0)
           || (Number(a.duration) || 0) - (Number(b.duration) || 0);
       }
+      if (st === "4") {
+        var aMetro = (a.segments || []).some(function (sg) { return sg.mode === "metro"; }) ? 1 : 0;
+        var bMetro = (b.segments || []).some(function (sg) { return sg.mode === "metro"; }) ? 1 : 0;
+        return bMetro - aMetro || (Number(a.duration) || 0) - (Number(b.duration) || 0);
+      }
       if (st === "3") {
         /* 公交优先：不坐地铁的方案排前面 */
         var am = (a.segments || []).some(function (sg) { return sg.mode === "metro"; }) ? 1 : 0;
@@ -14111,7 +14435,8 @@
       var data = await rpc("transit", {
         from: { lat: fromLat, lng: fromLng, name: fromName },
         dest: { lat: dest.lat, lng: dest.lng, name: dest.name },
-        strategy: routeState.strategy
+        /* 地铁优先是本地策略，用已验证的推荐接口获取候选后排序。 */
+        strategy: routeState.strategy === "4" ? "0" : routeState.strategy
       });
       var list = sortPlans((data && data.transits) || [], routeState.strategy);
       if (!list.length) {
@@ -14123,7 +14448,11 @@
       list.forEach(function (plan, idx) {
         box.appendChild(renderPlan(plan, idx, dest, { name: fromName, lat: fromLat, lng: fromLng }));
       });
-      setStatus("找到 " + list.length + " 套方案");
+      var hasMetro = list.some(function (plan) {
+        return (plan.segments || []).some(function (seg) { return seg.mode === "metro"; });
+      });
+      setStatus("找到 " + list.length + " 套方案" + (routeState.strategy === "4"
+        ? (hasMetro ? " · 地铁方案优先" : " · 本次未找到地铁方案，显示其他可用路线") : ""));
     } catch (e) {
       box.innerHTML = '<div class="empty">规划失败：' + (e.message || "请重试") + '</div>';
       setStatus("规划失败", true);
@@ -14140,44 +14469,130 @@
    * 我们按段在方案里的位置判断：最后一站是终点，中间是下一段的起点。
    */
   /** 按「线路 id + 站名」从线路详情里查站点坐标（给规划页的导航按钮兜底用）。 */
-  function resolveStopCoord(lineId, stopName) {
+  function navCoordValid(point) {
+    if (!point || point.lat == null || point.lng == null || point.lat === "" || point.lng === "") return false;
+    var lat = Number(point.lat), lng = Number(point.lng);
+    return isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && lat !== 0 && lng !== 0;
+  }
+  function routeStopKey(name) {
+    return String(name || "").trim().replace(/\s+/g, "").replace(/[（(](?:公交站|地铁站)[）)]$/, "")
+      .replace(/(?:公交站|地铁站|站)$/, "");
+  }
+  function resolveStopCoord(lineId, stopName, mode, lineName) {
+    if (mode === "metro") {
+      var lines = (loadMetroData().lines || []), matches = [];
+      var lineMatch = String(lineName || "").match(/(?:地铁)?(\d+)号线/);
+      lines.forEach(function (line) {
+        if (lineMatch && String(line.id) !== lineMatch[1]) return;
+        (line.stations || []).forEach(function (st) {
+          if (routeStopKey(st.name) === routeStopKey(stopName) && navCoordValid(st)) matches.push(st);
+        });
+      });
+      if (matches.length) {
+        var first = matches[0];
+        var ambiguous = matches.some(function (st) { return Math.abs(st.lat - first.lat) > .002 || Math.abs(st.lng - first.lng) > .002; });
+        if (!ambiguous) return Promise.resolve({ lat: Number(first.lat), lng: Number(first.lng), coordType: "wgs84" });
+      }
+      return Promise.resolve(null);
+    }
     if (!lineId) return Promise.resolve(null);
     return getDetail(lineId).then(function (detail) {
       var sts = (detail && detail.stations) || [];
-      var key = metroNameKey(stopName);
-      for (var i = 0; i < sts.length; i++) {
-        if (metroNameKey(sts[i].name) !== key) continue;
-        if (isFinite(Number(sts[i].lat)) && isFinite(Number(sts[i].lng))
-            && Number(sts[i].lat) && Number(sts[i].lng)) {
-          return { lat: Number(sts[i].lat), lng: Number(sts[i].lng) };
-        }
-      }
-      return null;
+      var matches = sts.filter(function (st) { return routeStopKey(st.name) === routeStopKey(stopName) && navCoordValid(st); });
+      if (!matches.length) return null;
+      var first = matches[0];
+      if (matches.some(function (st) { return Math.abs(st.lat - first.lat) > .002 || Math.abs(st.lng - first.lng) > .002; })) return null;
+      return { lat: Number(first.lat), lng: Number(first.lng), coordType: "wgs84" };
     }).catch(function () { return null; });
   }
 
   function walkNavTarget(plan, seg, dest, origin) {
-    var segs = (plan && plan.segments) || [];
-    var i = segs.indexOf(seg);
+    var segs = (plan && plan.segments) || [], i = segs.indexOf(seg);
     if (i < 0) return null;
-    /* 往后找第一个非步行段 → 它的上车站就是要走到的目标 */
     for (var k = i + 1; k < segs.length; k++) {
       var nx = segs[k];
       if (!nx || nx.mode === "walk") continue;
-      var lat = Number(nx.fromLat), lng = Number(nx.fromLng);
-      if (isFinite(lat) && isFinite(lng) && lat && lng) {
-        return { name: nx.from || "上车站", lat: lat, lng: lng };
-      }
-      /* 接口没给上车站坐标：按「线路 + 站名」反查一次（异步，这里先返回占位，
-         按钮点的时候再取真实坐标）。导航按钮本身照样显示。 */
-      return { name: nx.from || "上车站", lineId: nx.lineId || "", needLookup: true };
+      var target = { name: nx.from || "上车站", lat: nx.fromLat, lng: nx.fromLng,
+        coordType: nx.fromCoordType || "gcj02", mode: nx.mode, lineId: nx.lineId || "", lineName: nx.name || "" };
+      if (navCoordValid(target)) return target;
+      target.needLookup = true;
+      return target;
     }
-    /* 后面没有公共交通段了 = 最后一段步行，导航到目的地 */
-    if (dest && isFinite(Number(dest.lat)) && isFinite(Number(dest.lng))
-        && Number(dest.lat) && Number(dest.lng)) {
-      return { name: dest.name || "目的地", lat: Number(dest.lat), lng: Number(dest.lng) };
+    if (dest && dest.name) return { name: dest.name, lat: dest.lat, lng: dest.lng,
+      coordType: dest.coordType || "gcj02", searchOnly: !navCoordValid(dest), query: cityName() + " " + dest.name };
+    return null;
+  }
+
+  function openWalkNavigation(target) {
+    if (!target.needLookup) { openNavPickFor(target); return Promise.resolve(); }
+    setStatus("正在查找「" + target.name + "」站点坐标…");
+    return resolveStopCoord(target.lineId, target.name, target.mode, target.lineName).then(function (point) {
+      if (point) openNavPickFor({ name: target.name, lat: point.lat, lng: point.lng, coordType: point.coordType });
+      else {
+        setStatus("站点坐标缺失，将在地图中按名称搜索，请核对站点");
+        openNavPickFor({ name: target.name, searchOnly: true,
+          query: cityName() + " " + target.name + (target.mode === "metro" ? " 地铁站" : " 公交站") });
+      }
+    });
+  }
+
+  /* 站内换乘判定。
+     关键：站名相同就视为同一物理站，站内换乘步行再长（如高升桥 336 米）也不用出站。
+     因此不能拿步行距离当门槛——距离只用于展示。
+     规则：地铁 →（可夹若干步行段）→ 地铁，且前段下车站名 == 后段上车站名。
+     站名不同则可能是出站换乘，不标记。 */
+  function intraTransferInfo(segs, si) {
+    if (!segs || si < 0 || si >= segs.length) return null;
+    var cur = segs[si];
+    var walkM = 0, k;
+    /* 情况一：当前是步行段，前后都是地铁；步行总和即换乘步行距离 */
+    if (cur.mode === "walk") {
+      var p = si - 1;
+      while (p >= 0 && segs[p].mode === "walk") p--;
+      var j = si + 1;
+      while (j < segs.length && segs[j].mode === "walk") j++;
+      var prior = p >= 0 ? segs[p] : null;
+      var after = j < segs.length ? segs[j] : null;
+      if (!prior || prior.mode !== "metro" || !after || after.mode !== "metro") return null;
+      if (routeStopKey(prior.to || "") !== routeStopKey(after.from || "")) return null;
+      for (k = p + 1; k < j; k++) walkM += Number(segs[k].walkDistance || 0);
+      return { station: prior.to || after.from || "", walk: walkM, first: p + 1, last: j - 1 };
+    }
+    /* 情况二：当前是地铁，紧邻上一段也是地铁（无步行段） */
+    if (cur.mode === "metro" && si > 0 && segs[si - 1].mode === "metro") {
+      if (routeStopKey(segs[si - 1].to || "") === routeStopKey(cur.from || "")) {
+        return { station: segs[si - 1].to || cur.from || "", walk: 0, first: si, last: si };
+      }
     }
     return null;
+  }
+  /* 同站换乘判定（公交）。
+     用户口径：不用过马路才算同站换乘。
+     所以只认「紧邻两段公交 + 前段下车站名 == 后段上车站名 + 中间没有步行段」。
+     中间夹了步行段说明可能要走过街天桥/斑马线，不标，避免误导。 */
+  function sameStopBusTransfer(segs, si) {
+    if (!segs || si <= 0 || si >= segs.length) return null;
+    var cur = segs[si], prev = segs[si - 1];
+    if (!cur || cur.mode !== "bus" || !prev || prev.mode !== "bus") return null;
+    var a = routeStopKey(prev.to || ""), b = routeStopKey(cur.from || "");
+    if (!a || a !== b) return null;
+    return { station: prev.to || cur.from || "", walk: 0, first: si, last: si, kind: "bus" };
+  }
+
+  /* 兼容旧名。 */
+  function intraTransferStation(segs, si) {
+    var info = intraTransferInfo(segs, si);
+    if (!info) return "";
+    /* 只在步行段那一行标注，避免同一换乘重复两条 */
+    return si === info.first && segs[si].mode === "walk" ? info.station : "";
+  }
+  /* 兼容旧名：紧邻两段地铁同站。 */
+  function isIntraMetroTransfer(prev, cur) {
+    if (!prev || !cur) return false;
+    if (prev.mode !== "metro" || cur.mode !== "metro") return false;
+    var from = routeStopKey(prev.to || "");
+    var to = routeStopKey(cur.from || "");
+    return !!from && from === to;
   }
 
   function renderPlan(plan, idx, dest, origin) {
@@ -14204,7 +14619,42 @@
 
     var segsBox = document.createElement("div");
     segsBox.className = "segs";
-    (plan.segments || []).forEach(function (seg) {
+    var segList = plan.segments || [];
+    segList.forEach(function (seg, si) {
+      var trInfo = intraTransferInfo(segList, si);
+      if (!trInfo) trInfo = sameStopBusTransfer(segList, si);
+      var isTransferRow = !!trInfo && si === trInfo.first;
+      function transferLine() {
+        var isBus = trInfo.kind === "bus";
+        var t = document.createElement("div");
+        t.className = "segreq segtransfer-row" + (isBus ? " samespot" : "");
+        var tag = document.createElement("span");
+        tag.className = "trtag";
+        tag.textContent = isBus ? "同站换乘" : "站内换乘";
+        var txt = document.createElement("span");
+        txt.className = "trtext";
+        if (isBus) {
+          txt.textContent = trInfo.station + " · 不用过马路，在同一站换乘";
+        } else {
+          var meters = trInfo.walk > 0 ? " · 换乘步行约 " + fmtWalk(trInfo.walk) : "";
+          txt.textContent = trInfo.station + meters + " · 不用出站，按站内指示牌换乘";
+        }
+        t.appendChild(tag); t.appendChild(txt);
+        return t;
+      }
+      /* 步行段本身就是换乘通道：这一行改为「站内换乘」并带上步行距离。 */
+      if (isTransferRow && seg.mode === "walk") {
+        segsBox.appendChild(transferLine());
+        return;
+      }
+      /* 紧邻两段地铁、中间没有步行段：在地铁行前插一条提示。 */
+      if (isTransferRow && seg.mode === "metro") {
+        segsBox.appendChild(transferLine());
+      }
+      /* 紧邻两段公交同站、中间没有步行段（不用过马路）：在公交行前插一条提示。 */
+      if (isTransferRow && seg.mode === "bus") {
+        segsBox.appendChild(transferLine());
+      }
       var row = document.createElement("div");
       row.className = "segreq";
       if (seg.mode === "walk") {
@@ -14226,17 +14676,7 @@
           navBtn.textContent = "导航";
           navBtn.onclick = function (ev) {
             if (ev && ev.stopPropagation) ev.stopPropagation();
-            if (navTo.needLookup) {
-              /* 上车站坐标缺失：按线路详情里的站名找一次 */
-              resolveStopCoord(navTo.lineId, navTo.name).then(function (c) {
-                if (c) openNavPickFor({ name: navTo.name, lat: c.lat, lng: c.lng });
-                else setStatus("拿不到「" + navTo.name + "」的坐标，无法导航", true);
-              }, function () {
-                setStatus("拿不到「" + navTo.name + "」的坐标，无法导航", true);
-              });
-              return;
-            }
-            openNavPickFor({ name: navTo.name, lat: navTo.lat, lng: navTo.lng });
+            openWalkNavigation(navTo);
           };
           row.appendChild(navBtn);
         }
@@ -14342,7 +14782,7 @@
       box.appendChild(row);
     }
     uniqLines.forEach(function (line) {
-      addRow(String(line.name) + "路",
+      addRow(luName(line.name),
         (line.startSn || "") + " → " + (line.endSn || ""),
         "线路", function () {
           hideSuggest();
@@ -14927,7 +15367,7 @@
     if (id === "setPageAbout") { fillAbout(); updRefreshCurrent(); }
     if (id === "setPageGuide") renderGuide();
     if (id === "setPageFont") renderFontPage();
-    if (id === "setPageDiag") { renderHeartbeatInfo(); syncLockNotifySwitch(); }
+    if (id === "setPageDiag") { renderHeartbeatInfo(); syncLockNotifySwitch(); renderBackgroundSupport(); }
   }
   /* 首次打开：进入首页后弹一次使用说明 */
   $("eulaAgree").onclick = function () {
@@ -14967,11 +15407,13 @@
   /* 首次打开：等定位/首页渲染完再弹，避免和首屏加载抢焦点。
      注意 view.name 初始是 undefined（只在 showView 里赋值），
      所以用「没有打开任何二级页」来判断当前在首页。 */
-  /* 启动时静默检查更新：等首屏加载完（定位 + 附近站点）再查，
-     避免和首屏请求抢带宽。查不到就静默，不影响任何功能。 */
+  /* 启动时静默检查更新：原来等 6 秒才发起，加上原生侧串行试 4 个更新源，
+     用户看到弹窗往往要十几秒甚至更久。
+     现在两处一起提速：这里 800ms 就发起（检查是个几 KB 的短请求，
+     不会和首屏抢带宽），原生侧改成 4 个源并行竞速 + 短超时。 */
   setTimeout(function () {
     if (bridge && bridge.updateCheck) updCheck(false);
-  }, 6000);
+  }, 800);
 
   /* 协议优先：没同意过就先弹协议，同意后再走使用说明那套 */
   if (!eulaSeen()) {
@@ -15069,6 +15511,71 @@
   };
   $("diagBack").onclick = function () { backFromDiag(); };
   $("aboutBack").onclick = function () { backFromDiag(); };
+  function renderBackgroundSupport() {
+    var status = $("backgroundStatus"), guide = $("backgroundGuide");
+    if (!status || !guide) return;
+    if (!bridge || !bridge.backgroundStatus) {
+      status.textContent = "请安装支持后台诊断的新版本";
+      guide.textContent = "在本应用系统设置中检查后台运行、电池优化、自启动和通知权限。";
+      return;
+    }
+    try {
+      var s = JSON.parse(bridge.backgroundStatus());
+      var lines = ["机型：" + (s.manufacturer || "") + " / " + (s.brand || "") + " · Android API " + s.sdk];
+      lines.push("标准电池豁免：" + (s.batteryExemptKnown ? (s.batteryExempt ? "已允许" : "未允许") : "未确认"));
+      lines.push("系统后台限制：" + (s.backgroundRestrictedKnown ? (s.backgroundRestricted ? "已限制" : "未限制") : "未确认"));
+      lines.push("通知总开关：" + (s.notificationsEnabledKnown ? (s.notificationsEnabled ? "已开启" : "已关闭") : "未确认"));
+      lines.push("通知权限：" + (s.notificationPermission ? "已授予" : "未授予"));
+      lines.push("通知音量：" + (s.volume >= 0 ? s.volume + " / " + s.maxVolume : "未确认"));
+      lines.push("厂商后台／冻结规则：需手动核对");
+      status.textContent = lines.join("\n");
+      guide.textContent = s.guide || "请检查本应用的电池与后台管理设置。";
+    } catch (e) { status.textContent = "后台状态读取失败，请到系统应用设置核对"; }
+  }
+  /* 首次开启盯站/下车提醒时，按机型提示放开后台限制，只弹一次。
+     读不到机型时用通用文案；任何情况下都不阻塞提醒功能本身。 */
+  var BG_TIP_KEY = "cdbus.bg.tip.shown";
+  function bgTipShown() { try { return localStorage.getItem(BG_TIP_KEY) === "1"; } catch (e) { return true; } }
+  function markBgTipShown() { try { localStorage.setItem(BG_TIP_KEY, "1"); } catch (e) {} }
+  function bgTipTextFor(status) {
+    var family = (status && status.deviceFamily) || "";
+    var map = {
+      xiaomi: "检测到小米手机：请到 设置 → 应用设置 → 应用管理 → 公交来了 → 省电策略，选择“无限制”，并在自启动管理中允许本应用。锁屏后盯站和下车提醒才不会中断。",
+      redmi: "检测到 Redmi 手机：请到 设置 → 应用设置 → 应用管理 → 公交来了 → 省电策略，选择“无限制”，并在自启动管理中允许本应用。",
+      poco: "检测到 POCO 手机：请到 设置 → 应用设置 → 应用管理 → 公交来了 → 省电策略，选择“无限制”，并在自启动管理中允许本应用。",
+      honor: "检测到荣耀手机：请到 设置 → 应用 → 应用启动管理 → 公交来了，改为手动管理并允许“后台运行 / 自启动 / 关联启动”，再在电池设置里关闭省电模式。",
+      huawei: "检测到华为手机：请到 设置 → 应用和服务 → 应用启动管理 → 公交来了，改为手动管理并允许“后台运行 / 自启动 / 关联启动”。",
+      oppo: "检测到 OPPO 手机：请到 设置 → 应用 → 应用管理 → 公交来了 → 耗电管理，允许后台活动，并允许自启动。",
+      oneplus: "检测到一加手机：请到 设置 → 应用 → 应用管理 → 公交来了 → 电池使用，允许后台活动，并允许自启动。",
+      realme: "检测到 realme 手机：请到 设置 → 应用 → 应用管理 → 公交来了 → 耗电管理，允许后台活动，并允许自启动。",
+      vivo: "检测到 vivo 手机：请到 设置 → 电池 → 后台耗电管理 → 公交来了，选择允许后台高耗电，并允许自启动。",
+      iqoo: "检测到 iQOO 手机：请到 设置 → 电池 → 后台耗电管理 → 公交来了，选择允许后台高耗电，并允许自启动。",
+      samsung: "检测到三星手机：请到 设置 → 电池和设备维护 → 电池 → 后台使用限制，把公交来了移出“休眠 / 深度休眠应用”，并加入“从不休眠应用”。"
+    };
+    if (map[family]) return map[family];
+    return "要让锁屏后仍能收到到站播报，请在系统设置里允许本应用后台运行、关闭对它的电池优化，并允许通知。不同品牌菜单名称不一样，本应用设置页可直接跳转到系统设置。";
+  }
+  function showBackgroundTip() {
+    if (bgTipShown()) return;
+    var st = null;
+    try { st = bridge && bridge.backgroundStatus ? JSON.parse(bridge.backgroundStatus()) : null; } catch (e) {}
+    var text = $("bgTipText"), modal = $("bgTipModal");
+    if (!text || !modal) { markBgTipShown(); return; }
+    text.textContent = bgTipTextFor(st) + "\n\n提示：这些是系统设置，需你手动开启；已开启后本提示不会再出现。可在 设置 → 后台诊断 重新查看状态。";
+    modal.classList.remove("hidden");
+    markBgTipShown();
+  }
+  $("bgTipLater").onclick = function () { $("bgTipModal").classList.add("hidden"); };
+  $("bgTipSettings").onclick = function () {
+    $("bgTipModal").classList.add("hidden");
+    if (bridge && bridge.openBackgroundAppSettings) { try { bridge.openBackgroundAppSettings(); } catch (e) {} }
+  };
+  $("dBackgroundRefresh").onclick = renderBackgroundSupport;
+  $("dBackgroundApp").onclick = function () {
+    if (!bridge || !bridge.openBackgroundAppSettings) { setStatus("请在App内打开系统应用设置", true); return; }
+    try { bridge.openBackgroundAppSettings(); } catch (e) {}
+  };
+
   $("dBattery").onclick = function () {
     if (!bridge || !bridge.requestIgnoreBatteryOptimization) {
       setStatus("要在 App 里才能设置", true);
@@ -15172,6 +15679,11 @@
     try { bridge.openAlightChannelSettings(); } catch (e) { /* 忽略 */ }
   };
 
+  $("speechNotificationTest").onclick = function () {
+    if (!bridge || !bridge.testSpeak) { setStatus("请在App内测试语音", true); return; }
+    try { bridge.testSpeak(); } catch (e) { setStatus("语音测试启动失败", true); }
+  };
+
   $("dWatchDiag").onclick = function () {
     if (!bridge || !bridge.toggleWatchDiag) {
       setStatus("要在 App 里才能用", true);
@@ -15223,7 +15735,7 @@
     var order = Number((picked && picked.order) || view.fromOrder);
     if (!stationName) { setStatus("还没有选站点", true); return; }
 
-    var text = lineName + "路，" + stationLabel(stationName);
+    var text = luName(lineName) + "，" + stationLabel(stationName);
     var bus = (view.buses || [])[view.index];
     var slice = null;
     if (bus) {
@@ -15493,7 +16005,7 @@
   /* 地铁入口已挪到悬浮底栏（#tabMetro），这里不再有 #openMetro 按钮 */
   /* 关于页的项目地址：用 location.href 触发 WebView 的
      shouldOverrideUrlLoading，它会把非 file:// 的链接交给系统浏览器打开。 */
-  ["linkWebsite", "linkGitee", "linkGithub"].forEach(function (id) {
+  ["linkWebsite"].forEach(function (id) {
     var a = $(id);
     if (!a) return;
     a.onclick = function (ev) {
