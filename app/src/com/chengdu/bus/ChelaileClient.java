@@ -459,14 +459,8 @@ public final class ChelaileClient {
                                     rs.put("to", to == null ? "" : to.optString("name", ""));
                                     /* 上下车坐标：规划结果里的「导航」按钮要用
                                        （官方也是每段步行给一个导航入口） */
-                                    if (from != null) {
-                                        rs.put("fromLat", from.optDouble("lat", 0));
-                                        rs.put("fromLng", from.optDouble("lng", 0));
-                                    }
-                                    if (to != null) {
-                                        rs.put("toLat", to.optDouble("lat", 0));
-                                        rs.put("toLng", to.optDouble("lng", 0));
-                                    }
+                                    putTransitStopCoordinates(rs, "from", from);
+                                    putTransitStopCoordinates(rs, "to", to);
                                     rs.put("viaNum", ln.optInt("via_num", 0));
                                     rs.put("duration", ln.optInt("duration", 0));
                                     segsOut.put(rs);
@@ -482,6 +476,40 @@ public final class ChelaileClient {
         JSONObject result = new JSONObject();
         result.put("transits", out);
         return result;
+    }
+
+    /** 规划接口请求 gcj，以下明确字段对返回的站点坐标也按 GCJ-02 使用。 */
+    private static void putTransitStopCoordinates(JSONObject out, String prefix,
+                                                   JSONObject stop) throws Exception {
+        if (stop == null) return;
+        double[][] candidates = {
+                {stop.optDouble("lat", Double.NaN), stop.optDouble("lng", Double.NaN)},
+                {Double.NaN, Double.NaN},
+                {stop.optDouble("latitude", Double.NaN), stop.optDouble("longitude", Double.NaN)}
+        };
+        Object location = stop.opt("location");
+        if (location instanceof String) {
+            String[] pair = ((String) location).split(",", -1);
+            if (pair.length == 2) {
+                try {
+                    // location 的约定格式固定为 "lng,lat"，不推测或交换顺序。
+                    candidates[1][0] = Double.parseDouble(pair[1].trim());
+                    candidates[1][1] = Double.parseDouble(pair[0].trim());
+                } catch (NumberFormatException ignored) {
+                    // 空值/非数值无效，继续检查明确命名的字段对。
+                }
+            }
+        }
+        for (double[] coordinate : candidates) {
+            double lat = coordinate[0], lng = coordinate[1];
+            if (Double.isNaN(lat) || Double.isInfinite(lat)
+                    || Double.isNaN(lng) || Double.isInfinite(lng)
+                    || lat == 0 || lng == 0 || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+            out.put(prefix + "Lat", lat);
+            out.put(prefix + "Lng", lng);
+            out.put(prefix + "CoordType", "gcj02");
+            return;
+        }
     }
 
     private static String fmt(double v) {

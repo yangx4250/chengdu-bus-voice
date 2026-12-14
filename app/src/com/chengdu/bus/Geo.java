@@ -47,6 +47,16 @@ public final class Geo {
         return new double[]{lat + dLat, lng + dLng};
     }
 
+    /** GCJ-02 → WGS84，迭代反解，避免规划POI再转一次造成双重偏移。 */
+    public static double[] gcjToWgs(double lat, double lng) {
+        double a = lat, b = lng;
+        for (int i = 0; i < 8; i++) {
+            double[] shifted = wgsToGcj(a, b);
+            a -= shifted[0] - lat; b -= shifted[1] - lng;
+        }
+        return new double[]{a, b};
+    }
+
     /** GCJ-02 → BD-09（百度） */
     public static double[] gcjToBd(double lat, double lng) {
         double x = lng, y = lat;

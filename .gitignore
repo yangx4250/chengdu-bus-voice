@@ -39,3 +39,5 @@ ios/**/DerivedData/
 ios/**/*.xcuserdatad/
 ios/**/xcuserdata/
 .DS_Store
+keystore/amap.key
+sdk/amap/

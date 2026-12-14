@@ -54,6 +54,14 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
 
         speech = new Speech(this);
+        /* 清理上一测试版误加的独立播报渠道；盯站沿用自己的常驻通知。 */
+        try {
+            android.app.NotificationManager manager = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (manager != null) {
+                manager.cancel(2010);
+                if (Build.VERSION.SDK_INT >= 26) manager.deleteNotificationChannel("cdbus_speech_banner_v1");
+            }
+        } catch (Throwable ignored) {}
 
         /* 首帧按主题偏好刷系统栏；默认读取手机当前明暗，避免启动闪色。 */
         applySystemBar(isLightModeSaved());
@@ -254,6 +262,16 @@ public final class MainActivity extends Activity {
             } catch (Exception ignored) {
             }
         }
+    }
+
+    /** 只打开本应用设置，不尝试静默修改厂商私有后台策略。 */
+    void openBackgroundAppSettings() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try { startActivity(BackgroundSupport.appSettings(MainActivity.this)); }
+                catch (Throwable e) { toastOnUi("请在系统应用设置中打开公交来了的电池与后台管理"); }
+            }
+        });
     }
 
     private void toastOnUi(final String text) {

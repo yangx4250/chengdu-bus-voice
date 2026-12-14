@@ -61,9 +61,9 @@ public final class Speech {
     private volatile String lastResult = "还没播过";
     private MediaPlayer player;
 
-    /** 播报音频属性：语音内容 + 无障碍用途，息屏/后台时比普通媒体优先级高。 */
+    /** 单变量实验：只将原有语音用途切到通知音量，其余播放流程保持稳定版。 */
     private static final AudioAttributes SPEECH_ATTRS = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build();
 
@@ -81,7 +81,7 @@ public final class Speech {
         try {
             AudioManager am = audioManager();
             if (am == null) return false;
-            int r = am.requestAudioFocus(null, AudioManager.STREAM_MUSIC,
+            int r = am.requestAudioFocus(null, AudioManager.STREAM_NOTIFICATION,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
             return r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
         } catch (Throwable e) {

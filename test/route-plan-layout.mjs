@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
-const start=html.indexOf('  function renderPlan(');
+const start=html.indexOf('  /* 站内换乘判定。');
 const end=html.indexOf('  /* ------------------------------------------------------------ 搜索实时候选',start);
 assert.ok(start>=0&&end>start);
 const dom=new JSDOM('<main id="fixture"></main>',{runScripts:'outside-only'});
 try{
  const w=dom.window;let nav=0,detail=0;
- Object.assign(w,{fmtDuration:()=> '1 小时 45 分',fmtWalk:m=>m+' 米',walkNavTarget:()=>({name:'上车站',lat:30.6,lng:104.1}),openNavPickFor:()=>nav++,openDetail:()=>detail++});
+ Object.assign(w,{routeStopKey:n=>String(n||'').trim().replace(/[（(][^）)]*[）)]$/,'').replace(/站$/,''),fmtDuration:()=> '1 小时 45 分',fmtWalk:m=>m+' 米',walkNavTarget:()=>({name:'上车站',lat:30.6,lng:104.1}),openWalkNavigation:()=>nav++,openDetail:()=>detail++});
  w.eval(html.slice(start,end));
  const plan={duration:6300,transferCount:4,walkingDistance:1500,segments:[
   {mode:'walk',walkDistance:514},

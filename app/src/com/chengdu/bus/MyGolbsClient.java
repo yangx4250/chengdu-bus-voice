@@ -1,5 +1,7 @@
 package com.chengdu.bus;
 
+import android.util.Log;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -330,8 +332,18 @@ public final class MyGolbsClient {
                 outStations.put(item);
             }
         }
+        /* 首末班在 firstLast[] 里：广元的 beginTime/endTime 恒为空字符串，
+           只读它们两个方向都会显示「首末班未知」（用户截图）。 */
         String first = data.optString("beginTime", "");
         String last = data.optString("endTime", "");
+        JSONArray firstLast = data.optJSONArray("firstLast");
+        if (firstLast != null && firstLast.length() > 0) {
+            JSONObject fl = firstLast.optJSONObject(0);
+            if (fl != null) {
+                if (first.trim().isEmpty()) first = fl.optString("first", "");
+                if (last.trim().isEmpty()) last = fl.optString("last", "");
+            }
+        }
         JSONObject out = new JSONObject();
         out.put("lineId", lineId);
         out.put("name", data.optString("routeName", name));
@@ -351,6 +363,48 @@ public final class MyGolbsClient {
         return out;
     }
 
+    /** CMD=104 不可用时的兜底：用附近车辆(103)的站序 × 平均站间时间估算。 */
+    private JSONArray estimateFromNearby(String lineId, JSONObject station,
+                                         String name, int dir, int order) throws Exception {
+        JSONArray out = new JSONArray();
+        try {
+            JSONObject near = nearby(station.optDouble("lat", 0), station.optDouble("lng", 0), 50);
+            JSONArray stops = near.optJSONArray("stops");
+            if (stops == null) return out;
+            int targetOrder = order;
+            for (int i = 0; i < stops.length(); i++) {
+                JSONObject stop = stops.optJSONObject(i);
+                if (stop == null) continue;
+                String sid = stop.optString("stationId", "");
+                if (!sid.isEmpty() && !sid.equals(station.optString("stationId", ""))) continue;
+                JSONArray arrivals = stop.optJSONArray("arrivals");
+                if (arrivals == null) continue;
+                for (int j = 0; j < arrivals.length(); j++) {
+                    JSONObject a = arrivals.optJSONObject(j);
+                    if (a == null || !name.equals(a.optString("lineName", ""))) continue;
+                    int away = a.optInt("stationsAway", -1);
+                    if (away < 0) continue;
+                    JSONObject item = new JSONObject();
+                    String plate = a.optString("plate", a.optString("busId", ""));
+                    item.put("busId", plate); item.put("plate", plate);
+                    item.put("stationsAway", away);
+                    item.put("etaSeconds", estimateEtaSeconds(away));
+                    item.put("distanceMeters", -1);
+                    item.put("estimated", true);
+                    out.put(item);
+                }
+            }
+        } catch (Exception e) { Log.w("CdBusMyGolbs", "本地估时失败", e); }
+        return out;
+    }
+
+    /** 本地估时：站数 × 每站平均秒数。只在官方预测不可用时使用，并标注「预计」。 */
+    static int estimateEtaSeconds(int stationsAway) {
+        if (stationsAway <= 0) return 0;
+        /* 市区公交每站约 2 分钟（含停靠），与全国常见均值一致；仅作粗略参考。 */
+        return stationsAway * 120;
+    }
+
     /** 到站：CMD=104，把 mygolbs 的车辆和预测映射成和车来了 arrivals 相同的结构。 */
     public JSONArray arrivals(String lineId, JSONObject station) throws Exception {
         String name = lineId;
@@ -365,7 +419,14 @@ public final class MyGolbsClient {
         p.put("LINENAME", name);
         p.put("DIRECTION", String.valueOf(dir == 1 ? 2 : 1));
         p.put("STATIONORDER", String.valueOf(order));
-        JSONObject data = cmd(p);
+        JSONObject data;
+        try { data = cmd(p); }
+        catch (Exception e) {
+            /* 部分城市（如广元）的 CMD=104 预测接口服务端 500 不可用。
+               退到 CMD=103（附近车辆）拿站序，用本地估时兜底，不返回空。 */
+            Log.w("CdBusMyGolbs", "到站预测接口不可用，改用本地估时：" + e.getMessage());
+            return estimateFromNearby(lineId, station, name, dir, order);
+        }
 
         /* list[]：每辆车的当前位置，index 就是车所在的站序（和 CMD=103 的 stationOrder 同量纲）。
            按车牌建索引，给下面的预测补上「车当前在第几站」。 */
@@ -402,8 +463,23 @@ public final class MyGolbsClient {
                 item.put("plate", plate);
                 /* order = 车当前所在站序（不是距目标站站数），和车来了语义一致 */
                 item.put("order", curOrder);
+                /* 车标位置：掌上公交 order 是「车当前所在站」，车来了语义是
+                   「车正开往的站」。单独给 moveTo，前端画 🚌 用它，
+                   卡片上的「当前在第 N 站」仍读 order，两边都不偏。 */
+                item.put("moveTo", curOrder + 1);
                 item.put("stationsAway", Math.max(0, order - curOrder));
-                item.put("distanceMeters", f.optInt("busToStationDistance", -1));
+                /* 到本站的米数：上游常给 0 或缺失。这里三级兜底：
+                   ① busToStationDistance；② 若本站就是车的下一站，用车辆列表里
+                   的「到下一站拟合距离」；③ 车已经在本站 → 0（可立即贴站）。 */
+                int distM = f.optInt("busToStationDistance", -1);
+                if (distM <= 0) {
+                    if (order == curOrder) distM = 0;
+                    else if (order == curOrder + 1) {
+                        Double nd = busDist.get(plate);
+                        if (nd != null && nd > 0) distM = (int) Math.round(nd);
+                    }
+                }
+                item.put("distanceMeters", distM);
                 /* 分钟级数据先换秒，再统一加 15 秒偏移 */
                 item.put("etaSeconds", etaMin > 0 ? (etaMin * 60) : JSONObject.NULL);
                 item.put("arrivalAt", JSONObject.NULL);
@@ -425,17 +501,35 @@ public final class MyGolbsClient {
     public JSONObject stationMatrix(String lineId, int fromOrder, int window) throws Exception {
         JSONObject detail = lineDetail(lineId);
         JSONArray all = detail.getJSONArray("stations");
+        /* 掌上公交每次只能查一个站。以前串行发 80 个请求必然超时（时间全空），
+        /* 必须查**整条线路**，不能只从选中站往后。
+           以前 targets 从 fromOrder 开始取：选中第 23 站时只查 23~38，
+           站名条往前滑到 3~9 站全是空白（用户截图：「换向后只有第一辆车有时间」）。
+           每站一次请求，38 站 / 8 并发约 5 批，代价可以接受。 */
         List<JSONObject> targets = new ArrayList<>();
-        for (int i = 0; i < all.length() && targets.size() < window; i++) {
+        for (int i = 0; i < all.length(); i++) {
             JSONObject st = all.optJSONObject(i);
-            if (st != null && st.optInt("order", 0) >= fromOrder) targets.add(st);
+            if (st != null) targets.add(st);
         }
         if (targets.isEmpty()) throw new ApiException("这条线路上没有可查询的站点");
 
         LinkedHashMap<String, JSONObject> buses = new LinkedHashMap<>();
         LinkedHashMap<String, java.util.TreeMap<Integer, JSONObject>> times = new LinkedHashMap<>();
-        for (JSONObject st : targets) {
-            JSONArray arr = arrivals(lineId, st);
+        /* 并发查（最多 6 路）：单站失败不影响整体，和车来了矩阵同一策略。 */
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(Math.min(8, Math.max(1, targets.size())));
+        java.util.List<java.util.concurrent.Future<JSONArray>> futures = new ArrayList<>();
+        for (final JSONObject st : targets) {
+            futures.add(pool.submit(new java.util.concurrent.Callable<JSONArray>() {
+                @Override public JSONArray call() throws Exception {
+                    try { return arrivals(lineId, st); } catch (Exception e) { return new JSONArray(); }
+                }
+            }));
+        }
+        for (int fi = 0; fi < targets.size(); fi++) {
+            JSONObject st = targets.get(fi);
+            JSONArray arr;
+            try { arr = futures.get(fi).get(); } catch (Exception e) { continue; }
             for (int k = 0; k < arr.length(); k++) {
                 JSONObject bus = arr.optJSONObject(k);
                 if (bus == null) continue;
@@ -446,6 +540,7 @@ public final class MyGolbsClient {
                     meta.put("busId", key);
                     meta.put("plate", bus.optString("plate"));
                     meta.put("order", bus.optInt("order"));
+                    meta.put("moveTo", bus.optInt("moveTo", bus.optInt("order") + 1));
                     buses.put(key, meta);
                     times.put(key, new java.util.TreeMap<Integer, JSONObject>());
                 }
@@ -453,11 +548,14 @@ public final class MyGolbsClient {
                 slice.put("order", st.optInt("order"));
                 slice.put("name", st.optString("name"));
                 slice.put("etaSeconds", bus.optInt("etaSeconds", -1));
+                /* 车到这一站的米数：前端画 🚌 / 显示距离要用 */
+                slice.put("distanceMeters", bus.optInt("distanceMeters", -1));
                 slice.put("arrivalAt", bus.opt("arrivalAt"));
                 times.get(key).put(st.optInt("order"), slice);
             }
         }
 
+        try { pool.shutdown(); } catch (Throwable ignored) {}
         int terminusOrder = all.optJSONObject(all.length() - 1).optInt("order", 0);
         int queriedFrom = targets.get(0).optInt("order", 0);
         int queriedTo = targets.get(targets.size() - 1).optInt("order", 0);

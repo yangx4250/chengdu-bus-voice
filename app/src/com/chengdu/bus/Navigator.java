@@ -196,6 +196,34 @@ public final class Navigator {
         }
     }
 
+    /** 新版规划页明确传坐标系；旧navigate桥保持WGS84语义。 */
+    JSONObject navigatePoint(String appId, double lat, double lng, String name, String coordType,
+                             double fromLat, double fromLng) throws Exception {
+        if (!Double.isFinite(lat) || !Double.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180
+                || (lat == 0 && lng == 0)) throw new IllegalArgumentException("目标坐标无效");
+        if ("gcj02".equals(coordType)) {
+            double[] wgs = Geo.gcjToWgs(lat, lng); lat = wgs[0]; lng = wgs[1];
+        }
+        return navigate(appId, lat, lng, name, fromLat, fromLng);
+    }
+
+    /** 无坐标时仅做名称搜索，由用户在地图中核对目标，不伪造坐标导航。 */
+    JSONObject searchPlace(String appId, String query) throws Exception {
+        if (query == null || query.trim().isEmpty()) throw new IllegalArgumentException("地点名称为空");
+        String encoded = URLEncoder.encode(query.trim(), "UTF-8");
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + encoded));
+        String label = "系统地图";
+        for (Target t : TARGETS) {
+            if (t.id.equals(appId) && installed(t.pkg)) { intent.setPackage(t.pkg); label = t.label; break; }
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { activity.startActivity(intent); }
+        catch (Exception e) {
+            intent.setPackage(null); activity.startActivity(intent); label = "系统地图";
+        }
+        return new JSONObject().put("ok", true).put("mode", "search").put("label", label);
+    }
+
     /** 两点距离（米）；没有有效起点时返回 -1。 */
     static int distanceMeters(double lat1, double lng1, double lat2, double lng2) {
         if (Double.isNaN(lat1) || Double.isNaN(lng1)) return -1;

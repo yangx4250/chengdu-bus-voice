@@ -122,11 +122,12 @@ public final class AlightService extends Service implements LocationListener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_PRIME.equals(intent.getAction())) {
+            if (RUNNING) return START_STICKY;
             /* 预热：只发常驻通知，让系统生成这个渠道。不定位、不播报。 */
             destName = "";
             startForeground(NOTIFICATION_ID, buildNotification("通知已就绪，可在系统设置里开启锁屏显示"));
             handler.postDelayed(new Runnable() {
-                @Override public void run() { stopSelf(); }
+                @Override public void run() { if (!RUNNING) stopSelf(); }
             }, 3000);
             return START_NOT_STICKY;
         }

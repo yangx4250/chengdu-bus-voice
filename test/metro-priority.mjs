@@ -1,0 +1,9 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';import{JSDOM}from'jsdom';
+const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
+function fn(name){const m=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(html);assert.ok(m);return html.slice(m.index,html.indexOf('\n  }',m.index)+4)}
+const dom=new JSDOM('<div id="routeBox"></div>');let lastRequest,status;const fixture=[{id:'bus',duration:100,segments:[{mode:'bus'}]},{id:'slowMetro',duration:500,segments:[{mode:'metro'}]},{id:'fastMetro',duration:200,segments:[{mode:'walk'},{mode:'metro'}]}];
+const c={routeState:{strategy:'4',dest:{name:'武侯祠',lat:30.64,lng:104.04},start:{lat:30.8,lng:103.8,name:'起点'}},state:{fix:null},$:id=>dom.window.document.getElementById(id),rpc:async(m,p)=>{lastRequest=p;return{transits:fixture}},setStatus:s=>status=s,renderPlan:p=>{const el=dom.window.document.createElement('div');el.textContent=p.id;return el}};vm.createContext(c);vm.runInContext(fn('sortPlans')+'\n'+fn('planRoute'),c);
+const sorted=c.sortPlans(fixture,'4');assert.deepEqual(Array.from(sorted,p=>p.id),['fastMetro','slowMetro','bus']);assert.equal(fixture[0].id,'bus');assert.equal(c.sortPlans(fixture,'3')[0].id,'bus');assert.equal(c.sortPlans(fixture,'0')[0].id,'bus');await c.planRoute();assert.equal(lastRequest.strategy,'0');assert.equal(c.$('routeBox').firstChild.textContent,'fastMetro');assert.match(status,/地铁方案优先/);
+c.rpc=async()=>({transits:[fixture[0]]});await c.planRoute();assert.match(status,/未找到地铁方案/);assert.equal(c.$('routeBox').firstChild.textContent,'bus');
+const page=new JSDOM(html);const chips=page.window.document.querySelectorAll('#strategyRow [data-st]');assert.equal(chips.length,5);assert.equal(page.window.document.querySelector('[data-st="4"]').textContent,'地铁优先');
+console.log('PASS 地铁优先排序、同类耗时、旧策略不变、推荐接口候选、无地铁保留其他路线、第五选项');dom.window.close();page.window.close();

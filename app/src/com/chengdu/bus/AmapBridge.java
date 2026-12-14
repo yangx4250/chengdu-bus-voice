@@ -1,0 +1,128 @@
+package com.chengdu.bus;
+
+import android.content.Context;
+
+import com.amap.api.services.busline.BusStationItem;
+import com.amap.api.services.core.LatLonPoint;
+import com.amap.api.services.core.PoiItem;
+import com.amap.api.services.poisearch.PoiResult;
+import com.amap.api.services.poisearch.PoiSearch;
+import com.amap.api.services.route.BusPath;
+import com.amap.api.services.route.BusRouteResult;
+import com.amap.api.services.route.BusStep;
+import com.amap.api.services.route.RouteBusLineItem;
+import com.amap.api.services.route.RouteBusWalkItem;
+import com.amap.api.services.route.RouteSearch;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.List;
+
+/**
+ * 高德搜索/规划桥接。只做 POI 搜索和公交路径规划，实时到站仍走车来了。
+ * 输出结构与 ChelaileClient.searchPois / transit 保持一致，前端无需感知数据源。
+ * key 从 AndroidManifest 的 meta-data 读取，绑定包名+SHA1。
+ */
+final class AmapBridge {
+    private final Context context;
+
+    AmapBridge(Context context) { this.context = context.getApplicationContext(); }
+
+    static boolean available(Context context) {
+        try {
+            String key = key(context);
+            return key != null && key.length() > 10;
+        } catch (Throwable e) { return false; }
+    }
+
+    private static String key(Context context) {
+        try {
+            android.content.pm.ApplicationInfo info = context.getPackageManager()
+                    .getApplicationInfo(context.getPackageName(), android.content.pm.PackageManager.GET_META_DATA);
+            if (info == null || info.metaData == null) return null;
+            return info.metaData.getString("com.amap.api.v2.apikey");
+        } catch (Throwable e) { return null; }
+    }
+
+    /** POI 搜索：返回 [{name,address,lat,lng}]，与车来了结构一致。 */
+    JSONArray searchPois(String keyword) throws Exception {
+        if (keyword == null || keyword.trim().isEmpty()) return new JSONArray();
+        PoiSearch.Query query = new PoiSearch.Query(keyword.trim(), "", "");
+        query.setPageSize(20);
+        query.setPageNum(0);
+        PoiSearch search = new PoiSearch(context, query);
+        PoiResult result = search.searchPOI();
+        JSONArray out = new JSONArray();
+        if (result == null || result.getPois() == null) return out;
+        for (PoiItem item : result.getPois()) {
+            String name = item.getTitle();
+            if (name == null || name.isEmpty()) continue;
+            JSONObject p = new JSONObject();
+            p.put("name", name);
+            p.put("address", safe(item.getSnippet()));
+            LatLonPoint pos = item.getLatLonPoint();
+            if (pos != null) { p.put("lat", pos.getLatitude()); p.put("lng", pos.getLongitude()); }
+            out.put(p);
+        }
+        return out;
+    }
+
+    /** 公交路径规划：返回 {transits:[...]}，与车来了结构一致。 */
+    JSONObject transit(double fromLat, double fromLng, String fromName,
+                       double destLat, double destLng, String destName) throws Exception {
+        RouteSearch routeSearch = new RouteSearch(context);
+        LatLonPoint from = new LatLonPoint(fromLat, fromLng);
+        LatLonPoint to = new LatLonPoint(destLat, destLng);
+        RouteSearch.FromAndTo fat = new RouteSearch.FromAndTo(from, to);
+        RouteSearch.BusRouteQuery query = new RouteSearch.BusRouteQuery(fat, 0, "成都", 0);
+        BusRouteResult result = routeSearch.calculateBusRoute(query);
+        JSONObject out = new JSONObject();
+        JSONArray plans = new JSONArray();
+        if (result != null && result.getPaths() != null) {
+            for (BusPath path : result.getPaths()) {
+                JSONObject plan = new JSONObject();
+                plan.put("duration", Math.round(path.getDuration() / 60f)); // 秒 → 分钟
+                plan.put("walkingDistance", Math.round(path.getWalkDistance()));
+                plan.put("tag", "");
+                JSONArray segs = new JSONArray();
+                int rideCount = 0;
+                List<BusStep> steps = path.getSteps();
+                if (steps != null) {
+                    for (BusStep step : steps) {
+                        RouteBusWalkItem walk = step.getWalk();
+                        if (walk != null && walk.getDistance() > 0) {
+                            JSONObject ws = new JSONObject();
+                            ws.put("mode", "walk");
+                            ws.put("walkDistance", Math.round(walk.getDistance()));
+                            segs.put(ws);
+                        }
+                        RouteBusLineItem line = step.getBusLine();
+                        if (line != null) {
+                            rideCount++;
+                            JSONObject sg = new JSONObject();
+                            String lineName = safe(line.getBusLineName());
+                            String type = safe(line.getBusLineType());
+                            boolean metro = lineName.contains("地铁") || type.contains("地铁");
+                            sg.put("mode", metro ? "metro" : "bus");
+                            sg.put("name", lineName);
+                            sg.put("viaNum", Math.max(0, line.getPassStationNum()));
+                            BusStationItem dep = line.getDepartureBusStation();
+                            BusStationItem arr = line.getArrivalBusStation();
+                            sg.put("from", dep == null ? "" : safe(dep.getBusStationName()));
+                            sg.put("to", arr == null ? "" : safe(arr.getBusStationName()));
+                            segs.put(sg);
+                        }
+                    }
+                }
+                plan.put("transferCount", Math.max(0, rideCount - 1));
+                plan.put("segments", segs);
+                plans.put(plan);
+            }
+        }
+        out.put("transits", plans);
+        return out;
+    }
+
+    private static String safe(String s) { return s == null ? "" : s; }
+}

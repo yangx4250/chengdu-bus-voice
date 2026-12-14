@@ -75,6 +75,7 @@ public final class WatchService extends Service {
     private static volatile boolean spoke10m = false;
     private static volatile boolean spoke5m = false;
     private static volatile boolean spoke2s = false;
+    private static volatile boolean spoke1s = false;
     private static volatile boolean spokeArrived = false;
     /** 起点站发车提醒：盯的站离起点 1~3 站时，起点一有车发出就播一次。 */
     private static volatile boolean spokeDepart = false;
@@ -116,6 +117,7 @@ public final class WatchService extends Service {
             out.put("spoke10m", spoke10m);
             out.put("spoke5m", spoke5m);
             out.put("spoke2s", spoke2s);
+            out.put("spoke1s", spoke1s);
             out.put("spokeArrived", spokeArrived);
             out.put("spokeDepart", spokeDepart);
         } catch (Exception ignored) {
@@ -157,7 +159,7 @@ public final class WatchService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        speech = new Speech(this);
+        /* 首条前台通知优先；TTS 引擎绑定放到 startForeground 之后。 */
         wake = new WakeKeeper(this);
         createChannel();
     }
@@ -169,13 +171,14 @@ public final class WatchService extends Service {
             return START_NOT_STICKY;
         }
         if (intent != null && ACTION_PRIME.equals(intent.getAction())) {
+            if (RUNNING) return START_STICKY;
             /* 预热：createChannel() 已在 onCreate 调用；这里只发常驻通知，
                让系统在通知设置里生成这个渠道，用户才能去开「锁屏显示」。
                不启动 ticker、不定位、不播报。 */
             startForeground(NOTIFICATION_ID,
                     buildNotification("通知已就绪，可在系统设置里开启锁屏显示"));
             handler.postDelayed(new Runnable() {
-                @Override public void run() { stopSelf(); }
+                @Override public void run() { if (!RUNNING) stopSelf(); }
             }, 3000);
             return START_NOT_STICKY;
         }
@@ -212,10 +215,12 @@ public final class WatchService extends Service {
         spoke10m = false;
         spoke5m = false;
         spoke2s = false;
+        spoke1s = false;
         spokeArrived = false;
         lastMessage = BusText.lineLabel(lineName) + " · " + stationName + " · 盯站中";
 
         startForeground(NOTIFICATION_ID, buildNotification(lastMessage));
+        if (speech == null) speech = new Speech(this);
         /* 息屏后 CPU 休眠会冻结 Handler 定时器 → 拿唤醒锁保活 */
         if (wake != null) { wake.acquire(); WAKE_HELD = wake.held(); }
         RUNNING = true;
@@ -306,6 +311,10 @@ public final class WatchService extends Service {
         } else {
             builder = new Notification.Builder(this);
         }
+        /* Android 12+ 默认可延后前台服务通知；盯站点击后应直接给出可见反馈。 */
+        if (Build.VERSION.SDK_INT >= 31) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        }
         return builder
                 .setContentTitle(BusText.lineLabel(lineName) + " · " + stationName)
                 .setContentText(text)
@@ -392,6 +401,7 @@ public final class WatchService extends Service {
                         spoke10m = true;
                         spoke5m = true;
                         spoke2s = true;
+                        spoke1s = true;
                         updateNotification(stationName + " · 已到站，请上车");
                         announce("已到站，请上车");
                         finishAndStop(10 * 1000);
@@ -409,6 +419,7 @@ public final class WatchService extends Service {
                 spoke10m = false;
                 spoke5m = false;
                 spoke2s = false;
+                spoke1s = false;
                 spokeArrived = false;
                 spokeDepart = false;
             }
@@ -422,8 +433,8 @@ public final class WatchService extends Service {
             }
             updateNotification(detail.isEmpty() ? "等待车辆" : detail);
 
-            /* 播报规则：四个节点各播一次，绝不重复
-                 ① 10 分钟 ② 5 分钟 ③ 2 站 ④ 已到站
+            /* 播报规则：五个节点各播一次，绝不重复
+                 ① 10 分钟 ② 5 分钟 ③ 2 站 ④ 1 站 ⑤ 已到站
                到站判定（方案 D，与前端一致）：
                  - eta 明确为 0（上游真给了 0，不是 -1）→ 到站；
                  - 有真实距离（distanceMeters >= 0）→ 30 米内才算到站，远了不算；
@@ -484,6 +495,7 @@ public final class WatchService extends Service {
                     spoke10m = true;   // 标记为已播，防止后续 tick 再补
                     spoke5m = true;
                     spoke2s = true;
+                    spoke1s = true;
                     updateNotification(stationName + " · 已到站，请上车");
                     announce("已到站，请上车");
                     finishAndStop(10 * 1000);  // 留 10 秒让语音播完再停（含开头 0.5 秒缓冲）
@@ -493,7 +505,13 @@ public final class WatchService extends Service {
                    以前 10/5/2 站各判一次，ETA 从 700 秒直接跳到 200 秒时会
                    连播两句（前一句已经过时）；跳过 5 分钟档时 10 分钟那档
                    又永远补不上。现在只播当前最紧急的一档。 */
-                if (away > 0 && away <= 2 && !spoke2s) {
+                if (away == 1 && !spoke1s) {
+                    spoke1s = true;
+                    spoke2s = true;
+                    spoke10m = true;
+                    spoke5m = true;
+                    announce("还有一站到站");
+                } else if (away == 2 && !spoke2s) {
                     spoke2s = true;
                     spoke10m = true;      /* 更宽松的档不再播 */
                     spoke5m = true;

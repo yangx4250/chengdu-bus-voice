@@ -63,6 +63,8 @@
         android:allowBackup="false"
         android:debuggable="false"
         android:networkSecurityConfig="@xml/network_security_config">
+        <!-- 高德 Android key：构建时从 keystore/amap.key 注入，源码里只留占位符 -->
+        <meta-data android:name="com.amap.api.v2.apikey" android:value="__AMAP_KEY__" />
 
         <activity
             android:name=".MainActivity"

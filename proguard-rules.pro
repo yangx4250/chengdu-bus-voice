@@ -52,3 +52,8 @@
 # 保留 R8 的优化，但别做过于激进的类内联（WebView 回调偶尔依赖）
 -optimizationpasses 3
 -allowaccessmodification
+
+# ---- 7. 高德搜索/规划 SDK（内部反射，必须整体保留）----
+-keep class com.amap.api.** { *; }
+-dontwarn com.amap.api.**
+-keep class com.chengdu.bus.AmapBridge { *; }

@@ -42,8 +42,15 @@ rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex"
 
 echo "== 1/5 编译 Java (javac)"
+# 高德 SDK：纯 Java jar（搜索/规划），不依赖 so。有则一起编译。
+AMAP_CP=""
+# search jar 已内含所需 core 类，不能同时加 core jar（类重复会让 R8 失败）
+for j in "$ROOT/sdk/amap/search-9.7.1.jar"; do
+  [ -f "$j" ] && AMAP_CP="$AMAP_CP:$j"
+done
+[ -n "$AMAP_CP" ] && echo "   高德SDK: ${AMAP_CP#:}"
 find "$APP/src" -name '*.java' > "$OUT/sources.txt"
-if ! javac -nowarn -source 8 -target 8 -bootclasspath "$SDK" \
+if ! javac -nowarn -source 8 -target 8 -bootclasspath "$SDK" -cp "${AMAP_CP#:}" \
       -d "$OUT/classes" @"$OUT/sources.txt" > "$OUT/javac.log" 2>&1; then
   echo "!! javac 失败"; grep -E "error:" "$OUT/javac.log" | head -10; exit 1
 fi
@@ -71,9 +78,15 @@ R8JAR=$(find_r8) || {
   exit 1
 }
 if [ -n "$R8JAR" ]; then R8_CMD=(java -cp "$R8JAR" com.android.tools.r8.R8); else R8_CMD=(r8); fi
+# SDK jar 也作为程序输入一起转 dex（R8 会裁剪未用类），并用 -keep 保留高德反射类。
+AMAP_INPUTS=""
+for j in "$ROOT/sdk/amap/search-9.7.1.jar"; do
+  [ -f "$j" ] && AMAP_INPUTS="$AMAP_INPUTS $j"
+done
 if ! "${R8_CMD[@]}" --release --lib "$SDK" --min-api 24 \
      --output "$OUT/dex" \
      --pg-conf "$RULES" \
+     $AMAP_INPUTS \
      $(find "$OUT/classes" -name '*.class') > "$OUT/r8.log" 2>&1; then
   echo "!! r8 失败"; tail -20 "$OUT/r8.log"; exit 1
 fi
@@ -90,7 +103,22 @@ KEY_FILE="$ROOT/keystore/hotupdate.key"
   exit 1
 }
 cp "$KEY_FILE" "$APP/assets/hotupdate.key"
-cleanup_key() { rm -f "$APP/assets/hotupdate.key"; }
+# 高德 key 注入 manifest（占位符替换），打完包还原，源码树不留明文。
+AMAP_KEY_FILE="$ROOT/keystore/amap.key"
+MANIFEST="$APP/AndroidManifest.xml"
+MANIFEST_BAK="$OUT/AndroidManifest.xml.orig"
+cp "$MANIFEST" "$MANIFEST_BAK"
+if [ -f "$AMAP_KEY_FILE" ]; then
+  AMAP_KEY=$(head -n 1 "$AMAP_KEY_FILE" | tr -d '\r\n')
+  sed -i "s/__AMAP_KEY__/$AMAP_KEY/" "$MANIFEST"
+else
+  echo "   ! 无 keystore/amap.key，高德功能将不可用（其余功能正常）"
+  sed -i 's/__AMAP_KEY__/MISSING_AMAP_KEY/' "$MANIFEST"
+fi
+cleanup_key() {
+  rm -f "$APP/assets/hotupdate.key"
+  [ -f "$MANIFEST_BAK" ] && cp "$MANIFEST_BAK" "$MANIFEST"
+}
 trap cleanup_key EXIT
 
 aapt package -f \

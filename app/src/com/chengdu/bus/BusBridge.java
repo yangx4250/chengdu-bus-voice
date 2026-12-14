@@ -111,6 +111,8 @@ public final class BusBridge {
     private final MetroClient metro = new MetroClient();
     /** 宜宾智轨公开只读接口；与用户当前公交城市无关。 */
     private final YibinArtClient yibinArt = new YibinArtClient();
+    private volatile AmapBridge amap;
+    private volatile boolean amapChecked;
 
     BusBridge(MainActivity activity, Speech speech) {
         this.activity = activity;
@@ -464,6 +466,7 @@ public final class BusBridge {
             intent.putExtra("stationId", args.optString("stationId"));
             intent.putExtra("stationName", args.optString("stationName"));
             intent.putExtra("toward", args.optString("toward"));
+            intent.putExtra("routeDirId", args.optString("routeDirId", ""));
             intent.putExtra("order", args.optInt("order", 1));
             intent.putExtra("lat", args.optDouble("lat", 0));
             intent.putExtra("lng", args.optDouble("lng", 0));
@@ -589,6 +592,14 @@ public final class BusBridge {
             Log.w(TAG, "申请电池优化白名单失败", e);
         }
     }
+
+    @JavascriptInterface
+    public String backgroundStatus() {
+        return BackgroundSupport.status(activity).toString();
+    }
+
+    @JavascriptInterface
+    public void openBackgroundAppSettings() { activity.openBackgroundAppSettings(); }
 
     /** 启动/停止后台心跳测试（每 30 秒播一次）。返回最新状态 JSON。 */
     @JavascriptInterface
@@ -1020,6 +1031,22 @@ public final class BusBridge {
         }
     }
 
+    /** 明确坐标系的规划导航；坐标缺失时按名称交给地图搜索。 */
+    @JavascriptInterface
+    public String navigateTarget(String payload) {
+        try {
+            JSONObject args = new JSONObject(payload == null ? "{}" : payload);
+            if (args.optBoolean("searchOnly", false))
+                return navigator.searchPlace(args.optString("appId"), args.optString("query")).toString();
+            return navigator.navigatePoint(args.optString("appId"), args.optDouble("lat"),
+                    args.optDouble("lng"), args.optString("name"), args.optString("coordType", "wgs84"),
+                    args.optDouble("fromLat", Double.NaN), args.optDouble("fromLng", Double.NaN)).toString();
+        } catch (Exception e) {
+            try { return new JSONObject().put("ok", false).put("error", String.valueOf(e.getMessage())).toString(); }
+            catch (Exception ignored) { return "{\"ok\":false}"; }
+        }
+    }
+
     /** 同步拿「最后一次已知位置」，只用于界面先显示；要新定位请调 start("location")。 */
     @JavascriptInterface
     public String location() {
@@ -1040,6 +1067,17 @@ public final class BusBridge {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    private AmapBridge amap() {
+        if (!amapChecked) {
+            amapChecked = true;
+            if (AmapBridge.available(activity)) {
+                try { amap = new AmapBridge(activity); }
+                catch (Throwable e) { Log.w(TAG, "高德桥初始化失败，回退原数据源", e); }
+            }
+        }
+        return amap;
     }
 
     private Object dispatch(String method, JSONObject args) throws Exception {
@@ -1068,9 +1106,17 @@ public final class BusBridge {
             case "stations":
                 return mg ? mgClientFor(args).searchStations(args.optString("key"))
                           : clientFor(args).searchStations(args.optString("key"));
-            case "pois":
+            case "pois": {
+                AmapBridge am = amap();
+                if (am != null) {
+                    try {
+                        JSONArray r = am.searchPois(args.optString("key"));
+                        if (r != null && r.length() > 0) return r;
+                    } catch (Throwable e) { Log.w(TAG, "高德POI失败，回退车来了", e); }
+                }
                 if (mg) return new JSONArray();   // 掌上公交没有 POI 搜索
                 return clientFor(args).searchPois(args.optString("key"));
+            }
             case "transit": {
                 JSONObject from = args.optJSONObject("from");
                 JSONObject dest = args.optJSONObject("dest");
@@ -1082,6 +1128,14 @@ public final class BusBridge {
                             args.optString("strategy", "0"));
                 }
                 if (mg) throw new IllegalArgumentException("该城市暂不支持跨城换乘规划");
+                AmapBridge am = amap();
+                if (am != null) {
+                    try {
+                        JSONObject r = am.transit(from.optDouble("lat"), from.optDouble("lng"), from.optString("name"),
+                                dest.optDouble("lat"), dest.optDouble("lng"), dest.optString("name"));
+                        if (r != null && r.optJSONArray("transits") != null && r.optJSONArray("transits").length() > 0) return r;
+                    } catch (Throwable e) { Log.w(TAG, "高德规划失败，回退车来了", e); }
+                }
                 return clientFor(args).transit(
                         from.optDouble("lat"), from.optDouble("lng"), from.optString("name"),
                         dest.optDouble("lat"), dest.optDouble("lng"), dest.optString("name"),

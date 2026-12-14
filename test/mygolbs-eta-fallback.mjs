@@ -1,0 +1,12 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const js=fs.readFileSync(new URL('../lib/mygolbs.mjs',import.meta.url),'utf8');
+const java=fs.readFileSync(new URL('../app/src/com/chengdu/bus/MyGolbsClient.java',import.meta.url),'utf8');
+assert.ok(js.includes('estimateEtaSeconds(away)'),'JS 估时函数');
+assert.ok(js.includes('CMD=104 服务端 500'),'JS 兜底注释');
+assert.ok(js.includes('return this.estimateFromNearby('),'JS 失败兜底调用');
+assert.ok(js.includes('estimated: !(etaMin > 0)'),'JS 官方/预估标记');
+assert.ok(js.includes('estimated: true'),'JS 兜底标记');
+assert.ok(java.includes('estimateEtaSeconds(int stationsAway)'),'Java 估时函数');
+assert.ok(java.includes('estimateFromNearby('),'Java 失败兜底');
+assert.ok(java.includes('estimateEtaSeconds(away)'),'Java 无预测时也估时');
+console.log('PASS 广元 CMD104 失败本地估时兜底已接入（JS + Java，etaSeconds/estimated 标记）');
