@@ -925,12 +925,13 @@ public final class XichangClient {
             throw new IllegalArgumentException("这条线路没有站点数据");
         }
 
-        /* 目标站：从 fromOrder 起往后的 window 个 */
+        /* 目标站：**整条线路**都要查，不能只从 fromOrder 往后。
+           以前选中第 4 站就只算 4~20，站名条往前滑到 2、3 站全空白；
+           而且每条线的车辆预测范围不同，缩窗后大片没时间（用户反馈西昌没时间）。 */
         List<JSONObject> targets = new ArrayList<JSONObject>();
-        int cap = window > 0 ? window : 80;
-        for (int i = 0; i < all.length() && targets.size() < cap; i++) {
+        for (int i = 0; i < all.length(); i++) {
             JSONObject st = all.optJSONObject(i);
-            if (st != null && st.optInt("order", 0) >= fromOrder) targets.add(st);
+            if (st != null) targets.add(st);
         }
         if (targets.isEmpty()) throw new IllegalArgumentException("这条线路上没有可查询的站点");
 
@@ -973,12 +974,27 @@ public final class XichangClient {
                 slice.put("passed", order < busOrder);
                 slice.put("arrivalAt", JSONObject.NULL);
                 slice.put("etaSeconds", JSONObject.NULL);
+                /* 车就在这一站：距离直接给 0。
+                   前端按「到站距离 ≤50 米」判「已到站」，以前这里什么都不给，
+                   选中车所在的那一站反而是空白（截图里 5 路的第 2/4/9/13/22 站）。 */
+                if (order == busOrder) {
+                    slice.put("distanceMeters", 0);
+                    slice.put("etaSeconds", 0);
+                    slice.put("arrived", true);
+                }
                 if (order >= busOrder && pts != null) {
                     double meters = legMeters(pts, v.optDouble("lat", 0), v.optDouble("lng", 0),
                             busOrder, order);
                     double speed = v.optDouble("speedKmh", 0);
                     if (meters > 0 && speed >= 5) {
                         slice.put("etaSeconds", (int) Math.round(meters / (speed * 1000.0 / 3600.0)));
+                        slice.put("distanceMeters", (int) Math.round(meters));
+                    } else if (order > busOrder) {
+                        /* 停站（speed<5）或现场算不出距离：按站差估算，别整条横条空白。
+                           每站按 120 秒估（和广元 CMD104 不可用时的兜底同一口径），
+                           并标 estimated，界面知道这是推算值。 */
+                        slice.put("etaSeconds", (order - busOrder) * 120);
+                        slice.put("estimated", true);
                     }
                 }
                 slices.put(slice);
