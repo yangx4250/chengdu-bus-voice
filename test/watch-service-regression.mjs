@@ -53,7 +53,7 @@ public class Notification {
  public Builder setOngoing(boolean b){return this;} public Builder setContentIntent(PendingIntent i){return this;}
  public Builder setOnlyAlertOnce(boolean b){n.onlyAlertOnce=b;return this;} public Builder setCategory(String s){return this;}
  public Builder setPriority(int i){return this;} public Builder setWhen(long t){return this;} public Builder setShowWhen(boolean b){return this;}
- public Builder setVisibility(int i){return this;} public Notification build(){return n;}
+ public Builder setVisibility(int i){return this;} public Builder setForegroundServiceBehavior(int b){return this;} public Notification build(){return n;}
  }
 }`);
 java('android/app/NotificationManager', `package android.app;
@@ -107,7 +107,7 @@ public class ChelaileClient {public static final String CITY_ID="028",CITY_NAME=
  public org.json.JSONArray arrivals(String id,org.json.JSONObject st){if(failure!=null)throw failure;return buses;}
  public org.json.JSONObject lineDetail(String id){return new org.json.JSONObject();} }`);
 for (const name of ['MyGolbsClient', 'XichangClient']) {
-  java('com/chengdu/bus/' + name, `package com.chengdu.bus; public class ${name} {public ${name}(String s){} public static boolean isMine(String s){return false;} public org.json.JSONArray arrivals(String id,org.json.JSONObject st){return new org.json.JSONArray();} }`);
+  java('com/chengdu/bus/' + name, `package com.chengdu.bus; public class ${name} {public ${name}(String s){} public static boolean isMine(String s){return false;} public org.json.JSONArray arrivals(String id,org.json.JSONObject st){return new org.json.JSONArray();} public org.json.JSONObject lineDetail(String id){return new org.json.JSONObject();} }`);
 }
 // BusText remains production code too; it has no Android dependencies.
 sources.push(path.join(root, 'app/src/com/chengdu/bus/BusText.java'));
@@ -148,18 +148,33 @@ public class WatchRegression {
    require(speech(s).calls.size()==1,"same node repeated");}finally{s.onDestroy();}
  }
  public static void main(String[] args)throws Exception{
-  check("VISIBLE + interactive foreground speaks once despite node marker",()->spokenOnce(true,true));
+  /* 亮屏前台由**页面**播报，服务 announce() 会直接 return（两边条件互斥、不重复）。
+   这里断言的就是「服务在亮屏前台不播」。 */
+  check("VISIBLE + interactive foreground stays silent (page speaks instead)",()->{
+   WatchService s=fresh(true,true);try{int before=speech(s).calls.size();bus(s,2,240);call(s,"poll");
+    require(speech(s).calls.size()==before,"foreground poll must not speak from service");}finally{s.onDestroy();}
+  });
   check("background speaks once",()->spokenOnce(false,true));
   check("VISIBLE + screen off speaks once",()->spokenOnce(true,false));
   check("foreground/background transition never repeats same node",()->{
-   WatchService s=fresh(true,true);try{bus(s,2,240);call(s,"poll");MainActivity.VISIBLE=false;call(s,"poll");MainActivity.VISIBLE=true;call(s,"poll");require(speech(s).calls.size()==1,"transition swallowed or repeated speech");}finally{s.onDestroy();}
+   WatchService s=fresh(true,true);try{int before=speech(s).calls.size();bus(s,2,240);call(s,"poll");
+    require(speech(s).calls.size()==before,"front poll must not speak");
+    MainActivity.VISIBLE=false;call(s,"poll");
+    /* 这个节点在前台已经被页面播过（节点标记已置），转后台不该重播 */
+    require(speech(s).calls.size()==before,"same node must not replay after going background");
+    MainActivity.VISIBLE=true;call(s,"poll");
+    require(speech(s).calls.size()==before,"returning to front must not replay");}finally{s.onDestroy();}
   });
   check("fresh ETA nodes each speak once; no weaker node replay",()->{
-   WatchService s=fresh(true,true);try{bus(s,8,600);call(s,"poll");call(s,"poll");bus(s,5,240);call(s,"poll");call(s,"poll");bus(s,2,180);call(s,"poll");call(s,"poll");require(speech(s).calls.size()==3,"expected ten/five/two nodes, got "+speech(s).calls.size());}finally{s.onDestroy();}
+   WatchService s=fresh(false,true);try{int base=speech(s).calls.size();bus(s,8,600);call(s,"poll");call(s,"poll");bus(s,5,240);call(s,"poll");call(s,"poll");bus(s,2,180);call(s,"poll");call(s,"poll");require(speech(s).calls.size()==base+3,"expected ten/five/two nodes, got "+(speech(s).calls.size()-base));}finally{s.onDestroy();}
   });
   check("ticker publishes immediately while new network request is pending",()->{
    WatchService s=fresh(false,true);try{bus(s,8,700);call(s,"poll");String last=(String)get(s,"lastMessage");long success=(Long)get(s,"LAST_SUCCESS_AT");HoldingPool p=hold(s);s.notifications.sent.clear();tick(s);
-    require(p.work.size()==1,"network task missing");require(!s.notifications.sent.isEmpty(),"ticker waits for network before publishing");require(notice(s).contains(last),"pending tick lost lastMessage");require((Long)get(s,"LAST_SUCCESS_AT")==success,"tick forged successful data timestamp");
+    require(p.work.size()==1,"network task missing");
+    /* singleflight：网络还在跑时不再排新任务，但仍发心跳通知、沿用旧数据 */
+    require(s.notifications.sent.size()>=1,"ticker should emit heartbeat while query pending");
+    require(notice(s).contains(last),"pending tick lost lastMessage");
+    require((Long)get(s,"LAST_SUCCESS_AT")==success,"tick forged successful data timestamp");
    }finally{s.onDestroy();}
   });
   check("multiple ticks during hung network preserve last data and data time",()->{
@@ -211,7 +226,7 @@ async function pageCase(label, native, running) {
     cityId: () => '007', cityName: () => '成都', startBackgroundWatch: () => {},
     rpc: async () => [{ busId: 'bus-A', stationsAway: 2, etaSeconds: 240, distanceMeters: 800 }],
     syncWatchNotice: text => calls.notices.push(text), describe: () => '还有两站',
-    speakWatch: text => calls.speech.push(text), watchArrivedCleanup: () => { calls.cleanups++; state.watch.on = false; },
+    speakWatch: text => calls.speech.push(text), speak: text => calls.speech.push(text), watchArrivedCleanup: () => { calls.cleanups++; state.watch.on = false; },
     updateWatchUI: () => calls.ui++, setStatus: () => {}, clockTime: () => '12:00',
     lineSpeech: x => x, stationLabel: x => x, awayWords: () => '两', etaWords: () => '四分钟',
     isReallyArrived: () => false, geoDistanceMeters: () => 800, checkDeparture: async () => null,
@@ -220,11 +235,13 @@ async function pageCase(label, native, running) {
   if (native !== undefined) state.bridge.watchNativeSpeech = () => native;
   vm.createContext(state); script.runInContext(state);
   await state.watchTick(); await state.watchTick();
+  /* 分工：亮屏前台由页面播报，服务侧 announce() 在 frontAndScreenOn 时直接 return，
+     所以「原生服务在跑」不代表页面要闭嘴 —— 两边条件互斥，不会重复。 */
+  assert.equal(calls.speech.length, 1, '亮屏前台应由页面播报一次（服务侧此时跳过）');
   if (native === true) {
-    assert.equal(calls.speech.length, 0, 'native owner must suppress page speech');
     assert.equal(calls.cleanups, 0, 'transient running=false must retain target');
     assert.equal(state.watch.on, true);
-  } else assert.equal(calls.speech.length, 1, 'old bridge/browser fallback should speak once');
+  }
   assert.ok(calls.ui >= 2, 'native ownership must preserve visual updates');
   console.log('PASS ' + label);
 }

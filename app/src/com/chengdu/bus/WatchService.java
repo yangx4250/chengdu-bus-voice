@@ -39,10 +39,18 @@ public final class WatchService extends Service {
     /** 网络请求必须离开主线程（Android 会抛 NetworkOnMainThreadException）。 */
     private final java.util.concurrent.ExecutorService netPool =
             java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** 上一轮轮询是否还在跑（singleflight）：防止慢网时任务在单线程池里无限堆积。 */
+    private final java.util.concurrent.atomic.AtomicBoolean pollInFlight =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
     /** 盯站的城市。启动时从 Intent 带入，服务重启时从 SharedPreferences 恢复。 */
     private String cityId = ChelaileClient.CITY_ID;
     private String cityName = ChelaileClient.CITY_NAME;
     private ChelaileClient client = new ChelaileClient();
+    /* 广元/德阳/广安/甘孜/阿坝走掌上公交、西昌走月城公交，后台盯站必须和前台
+       一样分流。以前这里只有 ChelaileClient，setCity("mg-deyang") 在车来了里
+       落空后仍停在成都节点，于是这些城市一进后台就永远「查询失败」。 */
+    private MyGolbsClient mgClient;
+    private XichangClient xcClient;
     private WakeKeeper wake;
     private Speech speech;
 
@@ -83,8 +91,17 @@ public final class WatchService extends Service {
 
     /* 给「后台播报自检」面板用的运行状态 */
     private static volatile boolean RUNNING = false;
+    /** 服务是不是因为「到站」自己收尾了。页面只认这个标记来清盯站，
+        running=false 本身可能只是「还没起来」，不能当成结束。 */
+    private static volatile boolean FINISHED_ARRIVED = false;
     private static volatile String LAST_SPEAK = "还没播过";
     private static volatile long LAST_TICK_AT = 0;
+    /* 最近一次**成功拿到数据**的时刻。和 LAST_TICK_AT（每轮轮询时刻）分开：
+       网络卡住时 tick 仍会推进 LAST_TICK_AT，如果拿它当数据时间，
+       界面会显示「刚更新」而屏幕上其实是几分钟前的旧数据。 */
+    private static volatile long LAST_SUCCESS_AT = 0;
+    /** pollInFlight 的静态镜像：statusJson() 是 static，读不到实例字段。 */
+    private static volatile boolean POLL_IN_FLIGHT = false;
     private static volatile long LAST_SPEAK_AT = 0;
     private static volatile boolean WAKE_HELD = false;
     /** 诊断模式：每次轮询都出声，用来确认服务到底有没有在跑。 */
@@ -107,8 +124,11 @@ public final class WatchService extends Service {
         JSONObject out = new JSONObject();
         try {
             out.put("running", RUNNING);
+            out.put("finishedArrived", FINISHED_ARRIVED);
+            out.put("pollInFlight", POLL_IN_FLIGHT);
             out.put("lastMessage", LAST_SPEAK);
             out.put("lastTickAt", LAST_TICK_AT);
+            out.put("lastSuccessAt", LAST_SUCCESS_AT);
             out.put("lastSpeakAt", LAST_SPEAK_AT);
             out.put("wakeHeld", WAKE_HELD);
             out.put("diag", DIAG_SPEAK);
@@ -132,7 +152,20 @@ public final class WatchService extends Service {
             if (wake != null) { wake.acquire(); WAKE_HELD = wake.held(); }
             LAST_TICK_AT = System.currentTimeMillis();
             /* poll() 里有 HTTP 请求，必须放到后台线程；
-               之前直接在主线程跑 → NetworkOnMainThreadException，盯站永远查不到数据。 */
+               之前直接在主线程跑 → NetworkOnMainThreadException，盯站永远查不到数据。
+
+               加防重入：单线程池是无界队列，网速慢时一次 poll 可能超过 15 秒
+               （连查详情 + 到站，各有十几秒超时），每 15 秒又塞一个任务进去，
+               队列会无限堆积 —— 播报越来越滞后，还特别费电。 */
+            if (!pollInFlight.compareAndSet(false, true)) {
+                /* 上一轮网络请求还没回来：**只发心跳通知**，不排新的网络任务。
+                   通知沿用上一次的数据，并标出数据是什么时候拿到的 ——
+                   既不会让队列堆积，用户也能看出「还在查、只是数据旧」。 */
+                notifyWithDataAge();
+                handler.postDelayed(this, INTERVAL_MS);
+                return;
+            }
+            POLL_IN_FLIGHT = true;
             netPool.execute(new Runnable() {
                 @Override
                 public void run() {
@@ -140,9 +173,16 @@ public final class WatchService extends Service {
                         poll();
                     } catch (Throwable e) {
                         Log.w(TAG, "tick 异常（继续跑）", e);
+                    } finally {
+                        pollInFlight.set(false);
+                        POLL_IN_FLIGHT = false;
                     }
                 }
             });
+            /* 投递后立刻刷一次通知：网络慢时 poll() 要几秒才回来，
+               这期间通知不能一直停在上一轮的内容上（用户会以为服务没动）。
+               poll() 拿到新数据后会再覆盖一次，这里只是保底。 */
+            notifyWithDataAge();
             /* 诊断模式：每轮都念一句，用来区分「服务没跑」和「服务跑了但没触发播报」 */
             if (DIAG_SPEAK && speech != null) {
                 speech.speak("盯站服务第 " + (++diagCount) + " 次轮询", new Speech.Callback() {
@@ -159,8 +199,11 @@ public final class WatchService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        /* 首条前台通知优先；TTS 引擎绑定放到 startForeground 之后。 */
+        /* 首条前台通知优先；TTS 引擎绑定放到 startForeground 之后。
+           Speech 只在这里构造（很轻，不绑引擎），任何入口都能直接用；
+           以前只在 onStartCommand 里懒创建，预热/自检路径拿到的是 null。 */
         wake = new WakeKeeper(this);
+        if (speech == null) speech = new Speech(this);
         createChannel();
     }
 
@@ -200,6 +243,11 @@ public final class WatchService extends Service {
                 cityName = ChelaileClient.cityNameOf(wantedCity);
             }
             client = new ChelaileClient().setCity(cityId);
+            if (MyGolbsClient.isMine(cityId)) {
+                mgClient = new MyGolbsClient(cityId);
+            } else if (XichangClient.isMine(cityId)) {
+                xcClient = new XichangClient(cityId);
+            }
             if (lineId == null) lineId = "";
             if (lineName == null) lineName = "";
             if (stationId == null) stationId = "";
@@ -224,6 +272,7 @@ public final class WatchService extends Service {
         /* 息屏后 CPU 休眠会冻结 Handler 定时器 → 拿唤醒锁保活 */
         if (wake != null) { wake.acquire(); WAKE_HELD = wake.held(); }
         RUNNING = true;
+        FINISHED_ARRIVED = false;
         handler.removeCallbacks(ticker);
         handler.post(ticker);
         return START_STICKY;
@@ -311,9 +360,12 @@ public final class WatchService extends Service {
         } else {
             builder = new Notification.Builder(this);
         }
-        /* Android 12+ 默认可延后前台服务通知；盯站点击后应直接给出可见反馈。 */
+        /* Android 12+ 默认可延后前台服务通知；盯站点击后应直接给出可见反馈。
+           这里用字面量 1（= FOREGROUND_SERVICE_IMMEDIATE）而不是引用常量：
+           常量要求编译目标 ≥ API 31，用低版本 android.jar 编译会直接报
+           「cannot find symbol」，而值本身是稳定的。 */
         if (Build.VERSION.SDK_INT >= 31) {
-            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+            builder.setForegroundServiceBehavior(1);
         }
         return builder
                 .setContentTitle(BusText.lineLabel(lineName) + " · " + stationName)
@@ -326,6 +378,21 @@ public final class WatchService extends Service {
                    默认按「私密」处理，不设 PUBLIC 的话锁屏上只显示「已隐藏内容」。 */
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .build();
+    }
+
+    /** 只有数据没有新进展时发的心跳通知：正文附「数据 HH:mm:ss」，不覆盖 lastMessage。 */
+    private void notifyWithDataAge() {
+        if (lastMessage == null) return;
+        String text = lastMessage;
+        if (LAST_SUCCESS_AT > 0) {
+            text = lastMessage + "（数据 "
+                    + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.CHINA)
+                        .format(new java.util.Date(LAST_SUCCESS_AT))
+                    + "）";
+        }
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        manager.notify(NOTIFICATION_ID, buildNotification(text));
     }
 
     private void updateNotification(String text) {
@@ -358,7 +425,9 @@ public final class WatchService extends Service {
         }
 
         try {
-            JSONArray buses = client.arrivals(lineId, station);
+            JSONArray buses = arrivalsOf(lineId, station);
+            /* 走到这里才算真正拿到了数据，数据时间戳在这记 */
+            LAST_SUCCESS_AT = System.currentTimeMillis();
 
             /* 盯的是**这一辆车**，所以按 busId 找，不能只取 buses[0]。
                关键原因：车开过本站后，数据层会把「已过站」的车整辆丢掉
@@ -548,6 +617,7 @@ public final class WatchService extends Service {
                     // 清掉保存的目标，App 重启后不会又自动盯上
                     getSharedPreferences("cdbus_watch", MODE_PRIVATE).edit().clear().apply();
                     RUNNING = false;
+                    FINISHED_ARRIVED = true;
                     WAKE_HELD = false;
                     LAST_SPEAK = "已到站，盯站自动结束";
                     LAST_SPEAK_AT = System.currentTimeMillis();
@@ -618,9 +688,23 @@ public final class WatchService extends Service {
      * stationsAway 就是「刚发出的车现在离起点几站」。0 站＝还在起点没走，
      * 1~3 站＝刚发车不久。拿不到数据返回 null（不播，避免误报）。</p>
      */
+    /** 后台盯站的到站查询：按城市分流到对应数据源，和 BusBridge 一致。 */
+    private JSONArray arrivalsOf(String wantLineId, JSONObject station) throws Exception {
+        if (mgClient != null) return mgClient.arrivals(wantLineId, station);
+        if (xcClient != null) return xcClient.arrivals(wantLineId, station);
+        return client.arrivals(wantLineId, station);
+    }
+
+    /** 后台盯站的线路详情：同上。 */
+    private JSONObject lineDetailOf(String wantLineId) throws Exception {
+        if (mgClient != null) return mgClient.lineDetail(wantLineId);
+        if (xcClient != null) return xcClient.lineDetail(wantLineId);
+        return client.lineDetail(wantLineId);
+    }
+
     private Depart checkDeparture() {
         try {
-            JSONArray stations = client.lineDetail(lineId).optJSONArray("stations");
+            JSONArray stations = lineDetailOf(lineId).optJSONArray("stations");
             if (stations == null || stations.length() == 0) return null;
             JSONObject start = stations.getJSONObject(0);
             JSONObject target = new JSONObject();
@@ -629,7 +713,7 @@ public final class WatchService extends Service {
             target.put("name", start.optString("name"));
             target.put("lat", start.optDouble("lat", 0));
             target.put("lng", start.optDouble("lng", 0));
-            JSONArray buses = client.arrivals(lineId, target);
+            JSONArray buses = arrivalsOf(lineId, target);
             if (buses == null || buses.length() == 0) return null;
             JSONObject first = buses.getJSONObject(0);
             int away = first.optInt("stationsAway", -1);

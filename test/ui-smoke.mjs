@@ -1424,7 +1424,9 @@ if (!stationChips.length) {
 {
   await new Promise((r) => setTimeout(r, 300));   // 等 refreshLineBuses 的 await 落地
   const lchips = document.getElementById('lchips');
-  const withBus = findByClass(lchips, 'hasbus');
+  /* 车可能停在本站（hasbus），也可能刚驶离、画在两站之间（hasbus-between），
+     两种都算「挂上了」；以前只认 hasbus，到站距离 20 米这类情况会误报。 */
+  const withBus = findByClass(lchips, 'hasbus').concat(findByClass(lchips, 'hasbus-between'));
   if (!withBus.length) {
     stage2.push('线路页没有把 🚌 挂到任何站上');
   } else {
@@ -1535,7 +1537,8 @@ if (!stationChips.length) {
       const pickText = textOf(pickList);
       if (!/高德地图/.test(pickText)) stage2.push('地图选择层缺少高德：' + pickText);
       if (!/百度地图/.test(pickText)) stage2.push('地图选择层缺少百度：' + pickText);
-      if (!/系统地图/.test(pickText)) stage2.push('地图选择层缺少系统地图兜底：' + pickText);
+      /* 用户要求取消「系统地图」兜底，只列已装的地图 App */
+      if (/系统地图/.test(pickText)) stage2.push('地图选择层不该再有系统地图：' + pickText);
       if (navLog.length !== beforeNav) stage2.push('只是打开选择层就调起了导航');
       const pickBtns = findByClass(pickList, 'navbtn');
       if (!pickBtns.length) stage2.push('地图选择层没有按钮');
@@ -5052,19 +5055,28 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
     fail.push('busChipPlacement 没有导出（无法验证贴站行为）');
   } else {
     window.cdBusResetBusStopState && window.cdBusResetBusStopState();
-    /* 没有任何距离信息 → 保守认为已在那站 */
+    /* 没有任何距离信息 → 按「在途」画在上一站与目标站之间。
+       （以前保守当成已到站，🚌 会直接钉在目标站上，看起来像车已经到了。） */
     const a = place({ busId: 'a1', order: 40 });
-    if (a.atOrder !== 40) fail.push('无距离信息时没贴 order 站：' + JSON.stringify(a));
+    if (a.atOrder !== null || !a.between || a.between.to !== 40) {
+      fail.push('无距离信息时应画在两站之间：' + JSON.stringify(a));
+    }
     /* 还有 160 米 → 画在 39→40 之间（用户截图场景） */
     const b = place({ busId: 'b1', order: 40, distanceMeters: 160 });
     if (b.atOrder !== null || !b.between || b.between.to !== 40) {
       fail.push('还有 160 米时没画在两站之间：' + JSON.stringify(b));
     }
-    /* 防抖：第一次 0 米还不贴站，第二次才贴 */
+    /* 0 米 = 车已经在这一站，必须立刻贴站（用户反馈：到站了图标还停在路上）。
+       防抖只针对 5~50 米的临界区，见下面 d1/d2。 */
     const c1 = place({ busId: 'c1', order: 40, distanceMeters: 0 });
-    if (c1.atOrder !== null) fail.push('第一次贴近就贴站了（缺防抖）：' + JSON.stringify(c1));
+    if (c1.atOrder !== 40) fail.push('0 米时应立即贴站：' + JSON.stringify(c1));
     const c2 = place({ busId: 'c1', order: 40, distanceMeters: 0 });
     if (c2.atOrder !== 40) fail.push('连续两次贴近仍没贴站：' + JSON.stringify(c2));
+    /* 临界区防抖：第一次 30 米先不贴，第二次才贴 */
+    const d1 = place({ busId: 'd1', order: 12, distanceMeters: 30 });
+    if (d1.atOrder !== null) fail.push('临界区第一次就贴站了（缺防抖）：' + JSON.stringify(d1));
+    const d2 = place({ busId: 'd1', order: 12, distanceMeters: 30 });
+    if (d2.atOrder !== 12) fail.push('临界区连续两次仍没贴站：' + JSON.stringify(d2));
     /* 贴站后要明显驶离（>80米）才移开 */
     const c3 = place({ busId: 'c1', order: 40, distanceMeters: 60 });
     if (c3.atOrder !== 40) fail.push('60 米就移开了（滞回不足）：' + JSON.stringify(c3));
@@ -5363,14 +5375,20 @@ const stage21 = [];
   if (!fetchBody) {
     stage21.push('找不到 fetchLatest()');
   } else {
-    const giteePos = fetchBody.indexOf('checkFromGitee()');
-    const proxyPos = fetchBody.indexOf('gh-proxy.com');
-    const ghPos = fetchBody.indexOf('checkFromGithubRedirect("")');
-    if (giteePos < 0) {
+    /* 检查更新现在是 4 个源**并行竞速**（谁先回用谁），不再有先后顺序，
+       只要求：Gitee 在候选里、代理和直连也在候选里，且走了 CompletionService。 */
+    if (fetchBody.indexOf('checkFromGitee()') < 0) {
       stage21.push('fetchLatest 没有调用 checkFromGitee');
-    } else {
-      if (proxyPos >= 0 && proxyPos < giteePos) stage21.push('GitHub 代理排在 Gitee 之前');
-      if (ghPos >= 0 && ghPos < giteePos) stage21.push('GitHub 直连排在 Gitee 之前');
+    }
+    if (fetchBody.indexOf('gh-proxy.com') < 0) {
+      stage21.push('fetchLatest 缺少 GitHub 代理源');
+    }
+    if (!/CompletionService/.test(fetchBody)) {
+      stage21.push('fetchLatest 没有并行竞速（缺 CompletionService）');
+    }
+    if (/checkFromGithubRedirect\(""\)/.test(fetchBody) === false &&
+        fetchBody.indexOf('proxies') < 0) {
+      stage21.push('fetchLatest 缺少 GitHub 直连兜底');
     }
   }
 
@@ -6470,16 +6488,20 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* 界面：列车条 + 渲染 + 30 秒刷新 + 切线路重拉 */
   if (!/id="mtrain"/.test(h)) fail.push('地铁页没有 #mtrain 容器');
   if (!/function loadMetroTrains/.test(h)) fail.push('没有 loadMetroTrains');
-  if (!/function renderMetroTrainMarks/.test(h)) fail.push('没有 renderMetroTrainMarks');
-  if (!/setInterval\(loadMetroTrains, 30000\)/.test(h)) {
-    fail.push('列车位置没有 30 秒刷新');
+  /* 旧函数 renderMetroTrainMarks 已在 d1353d7 删除（改成双轨视图后它找不到节点），
+     现在由 applyMetroTrainsToTrack 把车贴到轨道外侧。 */
+  if (!/function applyMetroTrainsToTrack/.test(h)) fail.push('没有 applyMetroTrainsToTrack');
+  if (/function renderMetroTrainMarks/.test(h)) fail.push('已废弃的 renderMetroTrainMarks 又回来了');
+  if (!/setInterval\(function \(\) \{ loadMetroTrains\(\); \}, 10000\)/.test(h)) {
+    fail.push('列车位置没有 10 秒刷新');
   }
   const sel = (h.match(/function selectMetroLine\(line\)[\s\S]{0,700}/) || [''])[0];
   if (!/loadMetroTrains\(\)/.test(sel)) fail.push('切线路没重新拉列车');
   /* 没车时要隐藏，不能留空框 */
-  const fn = (h.match(/function renderMetroTrainBar\(\)[\s\S]{0,900}/) || [''])[0];
-  if (!/metroTrains\.length[\s\S]{0,120}classList\.add\("hidden"\)/.test(fn)) {
-    fail.push('没车时没有隐藏 #mtrain');
+  /* 顶部在途列车列表已按用户要求取消，renderMetroTrainBar 恒清空并隐藏 */
+  const fn = (h.match(/function renderMetroTrainBar\(\)[\s\S]{0,600}/) || [''])[0];
+  if (!/classList\.add\("hidden"\)/.test(fn)) {
+    fail.push('#mtrain 没有隐藏（顶部列表已取消）');
   }
 
   if (fail.length) {
@@ -6505,13 +6527,14 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('拖完松手会被当成点击（会误触发播报）');
   }
   /* 定位方式必须是 left/top，bottom 写死会和拖动打架 */
-  const fabRule = (h.match(/#fabSpeak \{[\s\S]{0,320}/) || [''])[0];
+  /* 规则块比较长（渐变/阴影一堆），窗口要够大，否则 touch-action 被截断误报 */
+  const fabRule = (h.match(/#fabSpeak \{[\s\S]{0,900}?\}/) || [''])[0];
   if (/bottom:/.test(fabRule)) fail.push('#fabSpeak 还在用 bottom 定位（拖动会与它冲突）');
   if (!/touch-action:\s*none/.test(fabRule)) fail.push('#fabSpeak 没禁用手势滚动，拖不动');
 
   /* ② 详情页吸顶区压缩：内边距/间距要比原来小 */
   const dtop = (h.match(/#dtop \{[\s\S]{0,220}/) || [''])[0];
-  if (!/padding:\s*0 14px 4px/.test(dtop)) fail.push('#dtop 内边距没压缩');
+  if (!/padding:\s*0 14px \d+px/.test(dtop)) fail.push('#dtop 内边距没压缩（应保持 0 14px Npx 的紧凑写法）');
   const dh = (h.match(/\.detail-head \{[\s\S]{0,160}/) || [''])[0];
   if (!/margin-bottom:\s*4px/.test(dh)) fail.push('.detail-head 下边距没压缩');
 
@@ -6542,10 +6565,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const iTop = h.indexOf('id="homeTop"');
   const iHeader = h.indexOf('class="homehead"', iTop);
   const iSearch = h.indexOf('id="line"', iTop);
-  const iMetro = h.indexOf('id="metroEntry"', iTop);
+  /* 地铁入口已挪到悬浮底栏（#tabMetro），#homeTop 里现在只剩标题栏 + 搜索卡 */
   const iClose = h.indexOf('/#homeTop', iTop);
-  if (!(iTop < iHeader && iHeader < iSearch && iSearch < iMetro && iMetro < iClose)) {
-    fail.push('标题栏/搜索/入口没被 #homeTop 完整包住');
+  if (!(iTop < iHeader && iHeader < iSearch && iSearch < iClose)) {
+    fail.push('标题栏/搜索没被 #homeTop 完整包住');
   }
 
   /* ①.5 吸顶不能被根滚动属性破坏：

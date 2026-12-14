@@ -750,7 +750,7 @@
   .mprow { display: flex; align-items: center; gap: 14px;
     padding: 16px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
   .mprow:active { background: var(--card2); }
-  /* M-TR 无实时到站提示 */
+  /* M-TR 没有到站数据时的提示 */
   .mpwarn { display: inline-flex; align-self: flex-start; margin-top: 5px;
     font-size: 11px; line-height: 1.3; padding: 2px 8px; border-radius: 999px;
     color: #8a5a13; background: linear-gradient(155deg, rgba(255,240,193,.9), rgba(232,194,95,.35));
@@ -4430,12 +4430,16 @@
 
   /* 同号线路的所有方向：缓存 1 天 */
   async function getDirections(lineName) {
-    var key = "cdbus.dir." + lineName;
+    /* key 必须带城市：德阳和广元都有「1路」，只按线路名缓存会拿到别城的方向，
+       点下去用别城的 lineId 查询。 */
+    var key = "cdbus.dir." + cityId() + "." + lineName;
     var hit = cacheGet(key);
     if (hit && Date.now() - hit.at < 86400000) return hit.list;
     var list = await loadDirections(lineName);
-    cacheSet(key, { at: Date.now(), list: list });
-    return list;
+    /* 空结果不缓存：网络抖动一次就把「没有方向」钉死一整天，
+       站点卡再也补不上线。 */
+    if (list && list.length) cacheSet(key, { at: Date.now(), list: list });
+    return list || [];
   }
 
   /* 线路详情（站点表很少变）：缓存 3 天，换向时只多 1 次到站请求 */
@@ -6460,6 +6464,30 @@
   }
   window.cdBusChipWhenSegments = chipWhenSegments;
 
+  /**
+   * 这一站这辆车的「紧迫度」：统一折算成秒，越小越先到。
+   *
+   * 以前这里拿 `eta > 0` 和 `1e9 + 距离` 两种不同量纲直接比大小，结果：
+   *   ① 车就在本站（etaSeconds=0、distanceMeters=0）被判成「没有预测」，
+   *      只要有第二辆车，站名条永远选下一辆，看不到「已到站」；
+   *   ② distanceMeters 是 null 时 Number(null)===0 又被当成「0 米」，
+   *      空数据的车反而压过真有 350 米的车。
+   * 现在：空值一律跳过；已到站给 -1（最优先）；有 ETA 用 ETA；
+   * 只有距离时按 5 m/s 估秒数。
+   */
+  function sliceUrgency(sl) {
+    if (!sl) return Infinity;
+    var eRaw = sl.etaSeconds;
+    var dRaw = sl.distanceMeters;
+    var hasE = eRaw !== null && eRaw !== undefined && eRaw !== "" && isFinite(Number(eRaw));
+    var hasD = dRaw !== null && dRaw !== undefined && dRaw !== "" && isFinite(Number(dRaw)) && Number(dRaw) >= 0;
+    if (hasD && Number(dRaw) <= ARRIVE_ON_STATION_M) return -1;   /* 车已在这站 */
+    if (hasE && Number(eRaw) >= 0) return Number(eRaw);
+    if (hasE && Number(eRaw) > 0) return Number(eRaw);
+    if (hasD) return Number(dRaw) / 5;                            /* 只给距离：按 5 m/s 估 */
+    return Infinity;
+  }
+
   /** 某辆车在这一站的时间片。 */
   function busSliceAt(bus, order) {
     var times = (bus && bus.times) || [];
@@ -6481,18 +6509,20 @@
   function busForStation(order) {
     var list = view.buses || (state.lineView && state.lineView.buses) || [];
     if (!list.length) return null;
-    if (view.userPickedBus) return list[view.index] || list[0] || null;
-    var best = null, bestEta = Infinity, bestDist = Infinity;
+    if (view.pickedBusId) {
+      for (var pi = 0; pi < list.length; pi++) {
+        if (String(list[pi].busId || list[pi].plate || "") === view.pickedBusId) return list[pi];
+      }
+      /* 用户点的那辆车已经跑完/下线：退出单选，回到每站取最先到的车 */
+      view.pickedBusId = "";
+    }
+    var best = null, bestScore = Infinity;
     for (var i = 0; i < list.length; i++) {
       var sl = busSliceAt(list[i], order);
       if (!sl) continue;
-      var eta = Number(sl.etaSeconds);
-      var dist = Number(sl.distanceMeters);
-      var hasE = isFinite(eta) && eta > 0;
-      var hasD = isFinite(dist) && dist >= 0;
-      if (!hasE && !hasD) continue;
-      var score = hasE ? eta : 1e9 + dist;
-      if (score < bestEta) { bestEta = score; best = list[i]; }
+      var score = sliceUrgency(sl);
+      if (!isFinite(score)) continue;   /* 这一站这辆车没有任何预测，跳过 */
+      if (score < bestScore) { bestScore = score; best = list[i]; }
     }
     return best || list[view.index] || list[0] || null;
   }
@@ -7139,7 +7169,8 @@
     view.lineName = opts.lineName;
     view.stationId = opts.stationId;
     view.stationName = opts.stationName;
-    view.fromOrder = opts.fromOrder;
+    var optsOrder = Number(opts.fromOrder);
+    view.fromOrder = (isFinite(optsOrder) && optsOrder > 0) ? optsOrder : 1;
     /* 通用站名（招呼站）要按坐标区分是哪一个，带上用户位置 */
     view.nearLat = typeof opts.nearLat === "number" ? opts.nearLat : null;
     view.nearLng = typeof opts.nearLng === "number" ? opts.nearLng : null;
@@ -7147,7 +7178,7 @@
     view.data = null;
     view.index = 0;
     view.selectedBusId = opts.busId || null;
-    view.userPickedBus = Boolean(opts.busId);
+    view.pickedBusId = opts.busId ? String(opts.busId) : "";
     view.highlightBusId = opts.busId || null;   /* 进页面时高亮和显示同一辆 */
     if (!view.highlightBusId) view.highlightBusId = undefined;
     /* 进页时把到站表滚到「当前站」：从首页车辆点进来时 scroll 为 true，
@@ -7288,6 +7319,8 @@
           scrollOnLoad 也要清掉，否则站名条会去对准「离我最近」的站而不是这一站。 */
       if (st) state.station = st;
       view.scrollOnLoad = false;
+      /* 换向 = 换了一批车，上一方向点中的那辆车在这边不存在 */
+      view.pickedBusId = "";
       $("dtitle").textContent = luName(detail.name) + " · " + (view.stationName || "");
       renderDetailDirections();
       await loadMatrix();
@@ -7428,8 +7461,14 @@
         view.index = nearestIndex;
       }
       if (buses[view.index]) view.selectedBusId = buses[view.index].busId;
-      /* 自动挑的车不算「用户选的」：站名条该按每站最先到的车显示 */
-      if (!view.userPickedBus && view.index !== undefined) view.userPickedBus = false;
+      /* 自动挑的车不算「用户选的」：pickedBusId 指向的车若已不在列表里就清掉 */
+      if (view.pickedBusId) {
+        var pickedAlive = false;
+        for (var pj = 0; pj < buses.length; pj++) {
+          if (String(buses[pj].busId || buses[pj].plate || "") === view.pickedBusId) { pickedAlive = true; break; }
+        }
+        if (!pickedAlive) view.pickedBusId = "";
+      }
       view.firstTime = data.line.firstTime || "";
       view.lastTime = data.line.lastTime || "";
       var totalStations = (data.stations || []).length;
@@ -7706,7 +7745,10 @@
         if (!hitBus) { hitIdx = i; hitBus = bus; }   /* 兜底：退回闭包值 */
         view.index = hitIdx;
         view.selectedBusId = hitBus.busId;
-        view.userPickedBus = true;    /* 用户手动点过车：站名条只跟这一辆 */
+        /* 记下用户亲手点的那辆车：换向/刷新时按 id 找回来，找不到就自动退出
+           「只看这一辆」模式（以前只置 true 永不复位，点过一次车之后
+           换方向、从同站其它返回，站名条都还卡在单车上，大片空白）。 */
+        view.pickedBusId = String(hitBus.busId || hitBus.plate || "");
         view.highlightBusId = hitBus.busId;   /* 只有主动点车号才切高亮 */
         /* 换车后站名条那一列的「几分几秒」是这辆车自己的预测，必须立刻重算：
            走轻量路径（只换文字和 🚌，不重建 DOM、不动横向滚动）。
@@ -8848,7 +8890,11 @@
       var leftAlready = Number(station.order) === Number(bus.order) &&
         busOrderExpired && !hasRealPrediction;
       var passed = basePassed || leftAlready;
-      var hot = t && !passed && t.etaSeconds >= 0 && t.etaSeconds <= 150;
+      /* null >= 0 在 JS 里成立（null 转 0），所以必须先排空值：
+         以前掌上公交没预测的行全被标红，显示红色的「—」「800 米」「已到站」。 */
+      var hotEta = (t && t.etaSeconds !== null && t.etaSeconds !== undefined && t.etaSeconds !== "")
+        ? Number(t.etaSeconds) : NaN;
+      var hot = t && !passed && isFinite(hotEta) && hotEta >= 0 && hotEta <= 150;
       /* 用统一判定：有米数看米数，没米数连续确认；eta=null 绝不当成 0。
          t 里带的是「这辆车到本站」的切片（含 distanceMeters/etaSeconds），
          传它而不是 bus 本身，才能拿到本站的距离。 */
@@ -9749,11 +9795,16 @@
       var drop = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && (k.indexOf("cdbus.lines5.") === 0 || k.indexOf("cdbus.lines4.") === 0 || k.indexOf("cdbus.stns1.") === 0 || k.indexOf("cdbus.ld.") === 0)) {
+        if (k && (k.indexOf("cdbus.lines5.") === 0 || k.indexOf("cdbus.lines4.") === 0
+            || k.indexOf("cdbus.stns1.") === 0 || k.indexOf("cdbus.ld.") === 0
+            || k.indexOf("cdbus.dir.") === 0)) {
           drop.push(k);
         }
       }
       drop.forEach(function (k) { localStorage.removeItem(k); });
+      /* 内存缓存也要清：cacheGet 先查 memCache，只删 localStorage 时
+         刚切过城市仍会命中上一座城市的线路/站点。 */
+      try { memCache = {}; } catch (e2) {}
     } catch (e) {}
   }
 
@@ -10187,7 +10238,10 @@
          页面这边也要跟着收，否则回前台还显示「盯站中」。
          后台在息屏时轮询变稀，车可能直接开过站（数据源会把已过站的车丢掉），
          服务侧已按 busId 追踪兜住，这里同步它的结果。 */
-      if (stSync && stSync.running === false && watch.on) {
+      /* 只有服务**明确因为到站收尾**才清盯站。
+         以前只看 running===false：服务还在启动中（RUNNING 默认 false）、
+         或刚被系统重启还没进入循环时，页面就误判「已结束」把盯站清掉。 */
+      if (stSync && stSync.finishedArrived === true && watch.on) {
         watchArrivedCleanup();
         return;
       }
@@ -14690,7 +14744,15 @@
           bn.className = "segtext segb";
           bn.textContent = seg.name + "（" + seg.from + " → " + seg.to + "）";
           bn.onclick = function () {
-            openDetail({ lineId: seg.lineId, lineName: seg.name, title: seg.name + " · " + dest.name });
+            /* 必须带上上车站：openDetail 只拿 lineId 时 view.fromOrder 是
+               undefined，服务端按默认 1 站算，车辆全被判「已过本站」，
+               顶栏也没有「下一班 X 分钟」。 */
+            openDetail({
+              lineId: seg.lineId,
+              lineName: seg.name,
+              stationName: seg.from,
+              title: seg.name + " · " + (seg.from || dest.name)
+            });
           };
         } else {
           bn.textContent = seg.name + "（" + seg.from + " → " + seg.to + "）";

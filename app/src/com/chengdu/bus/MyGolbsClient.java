@@ -274,7 +274,8 @@ public final class MyGolbsClient {
                         String nearText = line.optString("neartext", "");
                         int eta = parseEta(nearText);
                         int away = parseAway(nearText);
-                        arr.put("stationsAway", away);
+                        /* 未知就留 null：前端 Number(null)===0，写 0 会被当成到站 */
+                        arr.put("stationsAway", away >= 0 ? away : JSONObject.NULL);
                         arr.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
                         arr.put("arrived", nearText.contains("即将到站") || away == 0);
                         own.put(arr);
@@ -457,7 +458,17 @@ public final class MyGolbsClient {
                 int away = parseAway(f.optString("busToStationTips", ""));
                 if (f.has("busToStationCount")) away = f.optInt("busToStationCount", away);
                 int etaMin = f.optInt("busToStationTime", -1);
-                int curOrder = busOrder.containsKey(plate) ? busOrder.get(plate) : Math.max(0, order - away);
+                int curOrder;
+                if (busOrder.containsKey(plate)) {
+                    curOrder = busOrder.get(plate);
+                } else if (away >= 0) {
+                    curOrder = Math.max(0, order - away);
+                } else {
+                    /* 站数未知、车辆列表里也没这辆车：这一条预测没法定位，跳过。
+                       以前用 Math.max(0, order - 0) 得到 order 本身，于是
+                       「order == curOrder」→ 距离给 0 → 界面判成已到站。 */
+                    continue;
+                }
                 JSONObject item = new JSONObject();
                 item.put("busId", plate);
                 item.put("plate", plate);
@@ -632,12 +643,16 @@ public final class MyGolbsClient {
 
     /** 从 neartext / busToStationTips 里抠站数，如「3站」→ 3。 */
     private static int parseAway(String text) {
-        if (text == null) return 0;
+        /* 解析不出来必须返回 -1（未知），不能返回 0。
+           0 站在全链路里的含义是「车已到站」：neartext 不含「N站」
+           （如「等待发车」「已过站」）时会被当成到站，后台盯站直接播
+           「已到站」并结束，前端也会显示 0 米。 */
+        if (text == null) return -1;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*站").matcher(text);
         if (m.find()) {
             try { return Integer.parseInt(m.group(1)); } catch (Exception ignored) {}
         }
-        return 0;
+        return -1;
     }
 
     /** 从 neartext 里抠分钟数，如「5分钟」→ 300 秒。 */

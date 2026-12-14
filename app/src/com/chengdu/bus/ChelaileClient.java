@@ -13,7 +13,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -1170,7 +1169,10 @@ public final class ChelaileClient {
         Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
         SecretKeySpec key = new SecretKeySpec(AES_KEY.getBytes(StandardCharsets.UTF_8), "AES");
         cipher.init(Cipher.DECRYPT_MODE, key);
-        byte[] plain = cipher.doFinal(Base64.getDecoder().decode(base64));
+        /* 必须用 android.util.Base64：java.util.Base64 是 API 26 才有的类，
+           minSdk 24（Android 7.0）上用会 NoClassDefFoundError 直接闪退。
+           编译能过是因为 sdk/android.jar 是 API 33 的 jar，含这个类。 */
+        byte[] plain = cipher.doFinal(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
         return new String(plain, StandardCharsets.UTF_8);
     }
 
@@ -1191,25 +1193,32 @@ public final class ChelaileClient {
     }
 
     private static String httpGet(String url) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setRequestMethod("GET");
-        conn.setConnectTimeout(12000);
-        conn.setReadTimeout(15000);
-        conn.setRequestProperty("User-Agent", UA);
-        conn.setRequestProperty("xweb_xhr", "1");
-        conn.setRequestProperty("Content-Type", "text");
-        conn.setRequestProperty("Accept", "*/*");
-        conn.setRequestProperty("Referer", "https://servicewechat.com/wx71d589ea01ce3321/814/page-frame.html");
-        conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9");
-        int code = conn.getResponseCode();
-        InputStream stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
-        if (stream == null) throw new ApiException("HTTP " + code);
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        byte[] chunk = new byte[8192];
-        int read;
-        while ((read = stream.read(chunk)) > 0) buffer.write(chunk, 0, read);
-        stream.close();
-        conn.disconnect();
-        return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+        HttpURLConnection conn = null;
+        InputStream stream = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(12000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("User-Agent", UA);
+            conn.setRequestProperty("xweb_xhr", "1");
+            conn.setRequestProperty("Content-Type", "text");
+            conn.setRequestProperty("Accept", "*/*");
+            conn.setRequestProperty("Referer", "https://servicewechat.com/wx71d589ea01ce3321/814/page-frame.html");
+            conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9");
+            int code = conn.getResponseCode();
+            stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+            if (stream == null) throw new ApiException("HTTP " + code);
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int read;
+            while ((read = stream.read(chunk)) > 0) buffer.write(chunk, 0, read);
+            return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            /* 读超时/中途抛异常时也要关：以前只在正常路径 close，
+               网络抖动一次就漏一个连接和流，长时间轮询会积累 socket。 */
+            if (stream != null) try { stream.close(); } catch (Throwable ignored) {}
+            if (conn != null) try { conn.disconnect(); } catch (Throwable ignored) {}
+        }
     }
 }

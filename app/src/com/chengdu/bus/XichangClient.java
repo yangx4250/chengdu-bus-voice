@@ -243,7 +243,11 @@ public final class XichangClient {
      * <p>所以 nearby() 里每条记录都登记一次，详情页拿到合成串时先换回数字 ID。</p>
      */
     /** 线路名 → 该线路在附近数据里出现过的方向 ID（上下行）。换向按钮用它配对。 */
-    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.LinkedHashSet<String>>
+    /* 值必须是并发安全集合：这张表被多个网络线程同时写（附近/到站查询都会登记方向），
+       以前用 LinkedHashSet，check-then-act 双建会互相覆盖丢方向；
+       另一线程 addAll 迭代时被 add 还会抛 ConcurrentModificationException，
+       表现是换向芯片偶发少一个方向。 */
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.Set<String>>
             dirsByName = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** 站表缓存：routeDirId → [时间戳, 站表 JSON]。换向要连查两个方向，缓存省一半请求。 */
@@ -359,12 +363,11 @@ public final class XichangClient {
             if (!routeDir.isEmpty()) {
                 routeDirByLineId.put(lineName + "|" + f[b + 10].trim(), routeDir);
                 routeDirByLineId.put(f[b + 2].trim(), routeDir);
-                java.util.LinkedHashSet<String> ids = dirsByName.get(lineName);
-                if (ids == null) {
-                    ids = new java.util.LinkedHashSet<>();
-                    dirsByName.put(lineName, ids);
-                }
-                ids.add(routeDir);
+                /* 不用 λ：这里用的 -source 8 + android.jar bootclasspath 对
+                   Function 泛型推断不稳定，改用显式 putIfAbsent，语义一样且原子。 */
+                java.util.Set<String> ids2 = java.util.concurrent.ConcurrentHashMap.newKeySet();
+                java.util.Set<String> prev2 = dirsByName.putIfAbsent(lineName, ids2);
+                (prev2 != null ? prev2 : ids2).add(routeDir);
             }
             arr.put("targetOrder", (int) parseDouble(f[b + 5]));
             arr.put("plate", f[b + 0].trim());
@@ -879,8 +882,8 @@ public final class XichangClient {
         String name = curDetail.optString("name", "");
         java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
         ids.add(cur);
-        java.util.LinkedHashSet<String> known = dirsByName.get(name);
-        if (known != null) ids.addAll(known);
+        java.util.Set<String> known = dirsByName.get(name);
+        if (known != null) ids.addAll(known);   /* 并发 Set，迭代安全 */
         if (ids.size() < 2) {
             try {
                 int base = Integer.parseInt(cur);

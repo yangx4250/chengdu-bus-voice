@@ -57,18 +57,20 @@ await check('宜宾坐标识别为宜宾', async () => {
   assert.equal(city.cityId, '193');
 });
 
-await check('德阳定位返回无数据，并给出可用替代节点', async () => {
+/* 21 个市州现在全部有实时数据（2025-12 实测）：德阳走掌上公交节点、
+   凉山州府西昌走月城公交源，都不再是「无数据」。 */
+await check('德阳定位命中掌上公交节点', async () => {
   const info = await client.resolveCityByGeo({ lat: 31.1289, lng: 104.3979 });
-  assert.equal(info.covered, false, '德阳应标记为无数据');
+  assert.equal(info.covered, true, '德阳已有实时数据');
   assert.equal(info.name, '德阳');
-  assert.ok(Array.isArray(info.fallback) && info.fallback.length > 0, '应给出可用替代节点');
-  assert.equal(info.fallback[0].name, '广汉');
+  assert.equal(info.cityId, 'mg-deyang');
 });
 
-await check('西昌定位返回无数据', async () => {
+await check('西昌定位命中月城公交源', async () => {
   const info = await client.resolveCityByGeo({ lat: 27.8945, lng: 102.2644 });
-  assert.equal(info.covered, false);
+  assert.equal(info.covered, true, '凉山西昌已有实时数据');
   assert.equal(info.name, '凉山');
+  assert.equal(info.cityId, 'xc-xichang');
 });
 
 await check('岳池定位可用（广安下辖区县节点）', async () => {
@@ -81,9 +83,11 @@ await check('城市注册表覆盖统计符合实测', async () => {
   const summary = coverageSummary();
   assert.equal(summary.total, 21, '四川应有 21 个市州');
   assert.ok(summary.full.length >= 14, '市本级有数据的应不少于 14 个');
-  assert.deepEqual(summary.none.sort(), ['凉山', '广元', '阿坝'].sort(), '完全无数据的应是这三个');
-  assert.ok(summary.partial.includes('德阳'));
-  assert.ok(summary.partial.includes('广安'));
+  /* 21 个市州全部有实时数据（车来了 14 + 掌上公交 5 + 西昌 1），
+     不再有「完全无数据」的市州；眉山市区无独立节点，退到仁寿。 */
+  assert.deepEqual(summary.none, [], '不应再有完全无数据的市州');
+  assert.ok(summary.full.length >= 20, '至少 20 个市州有完整数据');
+  assert.ok(summary.partial.includes('眉山'));
 });
 
 await check('同名异地节点没有被误收（东兴/沙湾）', async () => {

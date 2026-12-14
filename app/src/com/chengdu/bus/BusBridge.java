@@ -143,7 +143,10 @@ public final class BusBridge {
                     Object result = dispatch(targetMethod, args);
                     task.data = result instanceof JSONArray ? result.toString() : String.valueOf(result);
                     task.state = "ok";
-                } catch (Exception e) {
+                } catch (Throwable e) {
+                    /* 必须 catch Throwable：NoClassDefFoundError / StackOverflowError
+                       这类 Error 以前会直接逃出线程池，task.state 永远停在 running，
+                       前端 40ms 轮询一直转、界面一直「加载中」。 */
                     Log.w(TAG, "查询失败 " + targetMethod, e);
                     task.error = e.getMessage() == null ? e.toString() : e.getMessage();
                     task.state = "error";

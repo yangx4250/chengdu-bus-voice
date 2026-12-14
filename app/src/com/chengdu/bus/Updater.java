@@ -361,8 +361,13 @@ public final class Updater {
             });
         }
         try {
+            /* 每个任务最多等 CHECK_READ_TIMEOUT + 余量；整体再兜一个总时限，
+               避免某个源卡住把「检查更新」拖成几十秒。 */
+            long deadline = System.currentTimeMillis() + (CHECK_READ_TIMEOUT + 2000L) * 2;
             for (int i = 0; i < proxies.length + 1; i++) {
-                java.util.concurrent.Future<Release> f = cs.poll(CHECK_READ_TIMEOUT + 500,
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) break;
+                java.util.concurrent.Future<Release> f = cs.poll(left,
                         java.util.concurrent.TimeUnit.MILLISECONDS);
                 if (f == null) break;
                 Release r;
@@ -393,8 +398,11 @@ public final class Updater {
             String api = "https://api.github.com/repos/" + GH_REPO + "/releases/tags/" + tag;
             String url = (proxyBase == null || proxyBase.isEmpty()) ? api : proxyBase + api;
             c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(CONNECT_TIMEOUT);
-            c.setReadTimeout(READ_TIMEOUT);
+            /* 这是「检查更新」竞速任务里的一步，必须用检查专用短超时。
+               原来拿下载的 15s/30s，代理源一旦慢，整个竞速任务被 cs.poll(6500ms)
+               判成超时 → 明明查到新版本却报「所有更新源都不可达」。 */
+            c.setConnectTimeout(CHECK_CONNECT_TIMEOUT);
+            c.setReadTimeout(CHECK_READ_TIMEOUT);
             c.setRequestMethod("GET");
             c.setRequestProperty("User-Agent", "cdbus-updater");
             c.setRequestProperty("Accept", "application/vnd.github+json");
