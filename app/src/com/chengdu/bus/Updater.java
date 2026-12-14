@@ -68,6 +68,11 @@ public final class Updater {
     /** 下载超时。整包 700KB 左右，30 秒足够；慢网也不至于卡死。 */
     private static final int CONNECT_TIMEOUT = 15000;
     private static final int READ_TIMEOUT = 30000;
+    /* 「检查有没有新版本」是打开 App 就要出结果的动作，不能按下载的超时来等。
+       实测 Gitee 0.5s 就有响应，给 4s/6s 足够，四个源一起竞速最坏 6s 出结果
+       （原来是串行 4 个源 × 15s+30s，最坏能拖到 3 分钟，弹窗自然「半天不出来」）。 */
+    private static final int CHECK_CONNECT_TIMEOUT = 4000;
+    private static final int CHECK_READ_TIMEOUT = 6000;
 
     /** 进度回调（在后台线程调用，页面自己转主线程）。 */
     public interface Listener {
@@ -230,8 +235,8 @@ public final class Updater {
                当前 1.6.6 却显示已是最新」。Gitee 单页上限 100，当前 28 条一页够用。 */
             String url = "https://gitee.com/api/v5/repos/" + GT_REPO + "/releases?page=1&per_page=100";
             conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(CONNECT_TIMEOUT);
-            conn.setReadTimeout(READ_TIMEOUT);
+            conn.setConnectTimeout(CHECK_CONNECT_TIMEOUT);
+            conn.setReadTimeout(CHECK_READ_TIMEOUT);
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "cdbus-updater");
             if (conn.getResponseCode() != 200) return null;
@@ -298,8 +303,8 @@ public final class Updater {
             String url = base + "https://github.com/" + GH_REPO + "/releases/latest";
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(CONNECT_TIMEOUT);
-            conn.setReadTimeout(READ_TIMEOUT);
+            conn.setConnectTimeout(CHECK_CONNECT_TIMEOUT);
+            conn.setReadTimeout(CHECK_READ_TIMEOUT);
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "cdbus-updater");
             int code = conn.getResponseCode();
@@ -338,21 +343,43 @@ public final class Updater {
 
     /** 按 Gitee → 代理 → GitHub 直连的顺序检查。 */
     private Release fetchLatest() {
-        /* 首次检测固定走 Gitee —— 国内直连可用（实测 0.5s），
-           不依赖第三方代理，也不需要梯子。后面的代理/GitHub 只是兜底。 */
-        Log.i(TAG, "首次检测：Gitee");
-        Release r = checkFromGitee();
-        if (r != null) {
-            Log.i(TAG, "Gitee 命中：" + r.tag);
-            return r;
+        /* 四个源**同时**发起，谁先给出结果就用谁。
+           以前是串行：Gitee 不通就等 15s 连接超时，再换代理、再等一次、再换……
+           最坏要几分钟，弹窗「打开半天不出来」。
+           Gitee 正常情况下 0.5s 就回，竞速后用户基本感知不到等待。 */
+        final java.util.concurrent.ExecutorService pool2 =
+                java.util.concurrent.Executors.newFixedThreadPool(4);
+        final java.util.concurrent.CompletionService<Release> cs =
+                new java.util.concurrent.ExecutorCompletionService<>(pool2);
+        final String[] proxies = { "https://gh-proxy.com/", "https://ghfast.top/", "" };
+        cs.submit(new java.util.concurrent.Callable<Release>() {
+            @Override public Release call() { return checkFromGitee(); }
+        });
+        for (final String base : proxies) {
+            cs.submit(new java.util.concurrent.Callable<Release>() {
+                @Override public Release call() { return checkFromGithubRedirect(base); }
+            });
         }
-        Log.w(TAG, "Gitee 不可用，退到 GitHub 代理");
-
-        r = checkFromGithubRedirect("https://gh-proxy.com/");
-        if (r != null) return r;
-        r = checkFromGithubRedirect("https://ghfast.top/");
-        if (r != null) return r;
-        return checkFromGithubRedirect("");
+        try {
+            for (int i = 0; i < proxies.length + 1; i++) {
+                java.util.concurrent.Future<Release> f = cs.poll(CHECK_READ_TIMEOUT + 500,
+                        java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (f == null) break;
+                Release r;
+                try { r = f.get(); } catch (Throwable e) { continue; }
+                if (r != null) {
+                    Log.i(TAG, "更新源命中：" + r.source + " " + r.tag);
+                    return r;
+                }
+            }
+            Log.w(TAG, "所有更新源都不可达");
+            return null;
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            return null;
+        } finally {
+            try { pool2.shutdownNow(); } catch (Throwable ignored) {}
+        }
     }
 
     /**
