@@ -13064,6 +13064,27 @@
    *
    * 参数按 2026-12-08 抓官方 HAR 实测：轮询 10 秒、站号 60~130 秒跳变一次。
    */
+  /**
+   * 同一辆车在轨道上只能有一个车标。
+   *
+   * 终点站分支用「车号」做 key，区间分支用「车号或 区间」做 key，
+   * 一辆车从区间开进终点站时，两条路径的 key 不一致，旧元素如果没被
+   * 回收就会在轨道上留下残影（实测两辆终点车每次刷新各多一个：
+   * 20 辆车画出 22 个，再刷变 24 个）。
+   * 这里在插入新车标前，按车号把同车的旧元素全部摘掉。
+   */
+  function dropTrainMarkByNo(layer, trainNo) {
+    var no = String(trainNo || "");
+    if (!layer || !layer.children) return;
+    for (var i = layer.children.length - 1; i >= 0; i--) {
+      var el = layer.children[i];
+      if (!el || !el.className) continue;
+      if (String(el.className).indexOf("mttrain") < 0) continue;
+      if (String(el.getAttribute ? (el.getAttribute("data-train") || "") : "") !== no) continue;
+      layer.removeChild(el);
+    }
+  }
+
   function applyMetroTrainsToTrack() {
     var box = document.querySelector("#mlist .mtrack");
     if (!box) return;
@@ -13114,9 +13135,64 @@
       return 1200;
     }
 
+    /* 支线站名 → 支线圈点元素。
+       支线站（1号线广都/五根松、2号线支线等）存在 line.branch.stations 里，
+       不在主线站表，所以 idxByName 查不到。以前查不到就 return，
+       支线上的车标整辆消失（用户反馈「车还没过站，车标就没了」）。 */
+    function branchDotOf(name) {
+      var br = metroLine && metroLine.branch;
+      if (!br || !br.stations || !br.stations.length) return null;
+      var key = metroNameKey(name);
+      var n = -1;
+      for (var bi = 0; bi < br.stations.length; bi++) {
+        if (metroNameKey(br.stations[bi].name) === key) { n = bi; break; }
+      }
+      if (n < 0) return null;
+      /* 支线左右各画一遍（.mbranchL / .mbranchR），取左轨那组 */
+      var dots = box.querySelectorAll(".mbranchL .mb-dot");
+      if (!dots || !dots[n]) dots = box.querySelectorAll(".mbranch .mb-dot");
+      return dots && dots[n] ? dots[n] : null;
+    }
+
+    /** 支线上的车：画在支线圈点（或两个支线站之间），不再整辆丢掉。 */
+    function drawBranchTrain(t, x, y) {
+      var key = t.trainNo || ("BR" + x + "_" + y);
+      alive[key] = 1;
+      var prev = metroTrainAnim[key];
+      if (prev && prev.el && prev.el.parentNode) {
+        prev.el.style.left = x + "px";
+        prev.el.style.top = y + "px";
+        prev.yA = y; prev.yB = y;
+        prev.data = t;
+        prev.el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
+        return;
+      }
+      dropTrainMarkByNo(layer, t.trainNo);
+      var el = document.createElement("span");
+      el.className = "mttrain2";
+      el.setAttribute("data-train", String(t.trainNo || ""));
+      el.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t), t);
+      el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
+      el.style.left = x + "px";
+      el.style.top = y + "px";
+      layer.appendChild(el);
+      metroTrainAnim[key] = { el: el, yA: y, yB: y, data: t, up: false };
+    }
+
     metroTrains.forEach(function (t) {
       var at = idxByName[metroNameKey(t.stationName)];
-      if (at === undefined) return;
+      if (at === undefined) {
+        /* 支线上的车：按支线圈点定位。
+           支线站不在主线站表，查不到就丢弃会让整辆车消失。 */
+        var bDot = branchDotOf(t.stationName);
+        if (bDot) {
+          var bRect = bDot.getBoundingClientRect();
+          drawBranchTrain(t,
+            (bRect.left + bRect.width / 2) - boxRect.left,
+            (bRect.top + bRect.height / 2) - boxRect.top);
+        }
+        return;
+      }
       /* 注意：nextStationName 为空时 metroNameKey 返回 ""，
          idxByName[""] 是 undefined —— 不能因此当成「已到终点」。
          只有接口真的没给下一站（null/undefined/空串）才算终点。 */
@@ -13163,8 +13239,10 @@
         var dotT = railT.querySelector(".mtdot");
         if (!dotT) return;
         var dotRectT = dotT.getBoundingClientRect();
+        dropTrainMarkByNo(layer, t.trainNo);
         var elT = document.createElement("span");
         elT.className = "mttrain2";
+        elT.setAttribute("data-train", String(t.trainNo || ""));
         elT.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t), t);
         elT.title = t.stationName + "（终点站）";
         var xT = (dotRectT.left + dotRectT.width / 2) - boxRect.left;
@@ -13244,8 +13322,10 @@
       /* 元素不在（首次或轨道重建） → 造一个，并立刻按已有进度定位，
          这样退出再进来车标停在原来的位置，而不是退回站点重新走。 */
       if (prev && prev.el && prev.el.parentNode) prev.el.parentNode.removeChild(prev.el);
+      dropTrainMarkByNo(layer, t.trainNo);
       var el = document.createElement("span");
       el.className = "mttrain2";
+      el.setAttribute("data-train", String(t.trainNo || ""));
       el.innerHTML = metroTrainIconHtml(metroLine, metroTrainOwnerLine(t), t);
       el.title = t.stationName + (t.nextStationName ? " → " + t.nextStationName : "");
       el.style.left = x + "px";
@@ -13270,6 +13350,23 @@
       if (a && a.el && a.el.parentNode) a.el.parentNode.removeChild(a.el);
       delete metroTrainAnim[k];
     });
+    /* 兜底去重：只保留 metroTrainAnim 里登记过、且仍然存活的元素。
+       终点站分支用的是「车号」做 key，而车在两站之间时用的是另一个 key，
+       同一辆车切换形态时如果旧元素没被登记回收，就会在轨道上留下残影
+       （实测成都西站/郫县西站两辆终点车会各多一个，20 辆画出 22 个）。 */
+    if (layer && layer.children) {
+      var keepEls = {};
+      Object.keys(metroTrainAnim).forEach(function (k) {
+        var a2 = metroTrainAnim[k];
+        if (a2 && a2.el) keepEls[a2.el] = 1;
+      });
+      for (var li = layer.children.length - 1; li >= 0; li--) {
+        var child = layer.children[li];
+        if (!child || !child.className) continue;
+        if (String(child.className).indexOf("mttrain") < 0) continue;
+        if (!keepEls[child]) layer.removeChild(child);
+      }
+    }
     Object.keys(metroTrainPos).forEach(function (k) {
       if (!alive[k]) delete metroTrainPos[k];
     });
@@ -13495,7 +13592,9 @@
         state.yibinError = "";
       } catch (e) {
         if (metroLine !== loadingLine) return;
-        metroTrains = []; metroTrainsAt = 0;
+        /* 智轨这条路一样：一次失败不该把已经显示的车标全抹掉。
+           有上一批车就保留，只在从没拿到过车时才显示空。 */
+        if (!metroTrains.length) { metroTrains = []; metroTrainsAt = 0; }
         state.yibinError = "智轨实时数据获取失败，请稍后刷新";
       }
       renderMetroTrainBar(); applyMetroTrainsToTrack(); renderMetroLegend(); setMetroUpdateStamp();
@@ -13506,11 +13605,23 @@
     try {
       var data = await rpc("metroTrains", { lineNo: lineNo });
       if (metroLine !== loadingLine || (view.name !== "metro" && view.name !== "metroPick")) return;
-      metroTrains = (data && data.trains) || [];
-      metroTrainsAt = Date.now();
+      /* 接口这一次没给车（空数组）不该把上一批车标抹掉：
+         官方接口偶尔会先返回 {$code:0, data:null} 的空壳，紧接着下一轮才有车。
+         清空会让车标整体消失几秒又跳回来（用户看到「车还没过站，车标都没了」）。
+         只有**确认拿到新列表**才替换；空列表保留旧数据，等下一轮再看。 */
+      var fresh = (data && data.trains) || [];
+      if (fresh.length) {
+        metroTrains = fresh;
+        metroTrainsAt = Date.now();
+      } else if (!metroTrains.length) {
+        metroTrainsAt = 0;      /* 从来没拿到过车，才真的显示「无」 */
+      }
     } catch (e) {
       if (metroLine !== loadingLine) return;
-      metroTrains = [];
+      /* 请求失败（超时/断网/服务端 5xx）保留上一批车标：
+         车还在跑，只是这一轮没查到，没理由把它们全部抹掉。
+         只有本来就没车时才清空。 */
+      if (!metroTrains.length) { metroTrains = []; metroTrainsAt = 0; }
     }
     renderMetroTrainBar();
     applyMetroTrainsToTrack();   /* 双轨视图：把车贴到轨道外侧 */
