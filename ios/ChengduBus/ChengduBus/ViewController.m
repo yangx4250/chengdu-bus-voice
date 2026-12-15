@@ -604,7 +604,8 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     for (NSURLQueryItem *it in extra ?: @[]) {
         NSUInteger idx = NSNotFound;
         for (NSUInteger i = 0; i < items.count; i++) {
-            if ([items[i].name isEqualToString:it.name]) { idx = i; break; }
+            NSURLQueryItem *cur = (NSURLQueryItem *)items[i];
+            if ([cur.name isEqualToString:it.name]) { idx = i; break; }
         }
         if (idx == NSNotFound) [items addObject:it];
         else items[idx] = it;
