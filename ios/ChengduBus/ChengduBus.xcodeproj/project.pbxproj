@@ -15,6 +15,9 @@
 		B1F000010000000000000006 /* guide in Resources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000006 /* guide */; };
 		B1F000010000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1F000020000000000000009 /* Assets.xcassets */; };
 		B1F00001000000000000000A /* ios-bridge.js in Resources */ = {isa = PBXBuildFile; fileRef = B1F00002000000000000000A /* ios-bridge.js */; };
+		B1F00001000000000000000B /* yibin-art.js in Resources */ = {isa = PBXBuildFile; fileRef = B1F00002000000000000000D /* yibin-art.js */; };
+		B1F00001000000000000000C /* tabbar-motion.js in Resources */ = {isa = PBXBuildFile; fileRef = B1F00002000000000000000E /* tabbar-motion.js */; };
+		B1F00001000000000000000D /* fonts in Resources */ = {isa = PBXBuildFile; fileRef = B1F00002000000000000000F /* fonts */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +33,9 @@
 		B1F000020000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B1F000020000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1F00002000000000000000A /* ios-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "ios-bridge.js"; sourceTree = "<group>"; };
+		B1F00002000000000000000D /* yibin-art.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "yibin-art.js"; sourceTree = "<group>"; };
+		B1F00002000000000000000E /* tabbar-motion.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "tabbar-motion.js"; sourceTree = "<group>"; };
+		B1F00002000000000000000F /* fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = fonts; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -80,6 +86,9 @@
 			children = (
 				B1F000020000000000000005 /* index.html */,
 				B1F00002000000000000000A /* ios-bridge.js */,
+				B1F00002000000000000000D /* yibin-art.js */,
+				B1F00002000000000000000E /* tabbar-motion.js */,
+				B1F00002000000000000000F /* fonts */,
 				B1F000020000000000000006 /* guide */,
 			);
 			path = www;
@@ -144,6 +153,9 @@
 			files = (
 				B1F000010000000000000009 /* Assets.xcassets in Resources */,
 				B1F00001000000000000000A /* ios-bridge.js in Resources */,
+				B1F00001000000000000000B /* yibin-art.js in Resources */,
+				B1F00001000000000000000C /* tabbar-motion.js in Resources */,
+				B1F00001000000000000000D /* fonts in Resources */,
 				B1F000010000000000000006 /* guide in Resources */,
 				B1F000010000000000000005 /* index.html in Resources */,
 			);
@@ -201,10 +213,10 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CURRENT_PROJECT_VERSION = 273;
+				CURRENT_PROJECT_VERSION = 301;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
-				MARKETING_VERSION = 2.5.1;
+				MARKETING_VERSION = 3.1.0;
 				OTHER_LDFLAGS = "-framework UIKit -framework Foundation -framework WebKit -framework CoreLocation -framework AVFoundation -framework UserNotifications";
 				PRODUCT_BUNDLE_IDENTIFIER = com.chengdu.bus.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -218,10 +230,10 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CURRENT_PROJECT_VERSION = 273;
+				CURRENT_PROJECT_VERSION = 301;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
-				MARKETING_VERSION = 2.5.1;
+				MARKETING_VERSION = 3.1.0;
 				OTHER_LDFLAGS = "-framework UIKit -framework Foundation -framework WebKit -framework CoreLocation -framework AVFoundation -framework UserNotifications";
 				PRODUCT_BUNDLE_IDENTIFIER = com.chengdu.bus.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";

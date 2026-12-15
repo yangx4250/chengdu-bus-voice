@@ -38,6 +38,20 @@ static long long CDEpochMs(void) {
     return (long long)([[NSDate date] timeIntervalSince1970] * 1000.0);
 }
 
+/* JS 侧 postMessage 的动作参数是数组（rpc 才是字典），这里统一取出文本参数。 */
+static NSString *CDActionText(id args) {
+    if ([args isKindOfClass:[NSArray class]]) {
+        NSArray *a = (NSArray *)args;
+        return a.count ? [a.firstObject description] : @"";
+    }
+    if ([args isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *d = (NSDictionary *)args;
+        id v = d[@"text"] ?: d.allValues.firstObject;
+        return v ? [v description] : @"";
+    }
+    return args ? [args description] : @"";
+}
+
 /* 车来了签名的基础参数（顺序严格对齐 Java BASE_PARAMS） */
 static NSArray<NSURLQueryItem *> *CDBaseParams(void) {
     return @[
@@ -117,6 +131,7 @@ static NSString * const kAESKey = @"FF32AE65FBFD19414EAAFF6291A54B42";
 static NSString * const kBusBase = @"https://web.chelaile.net.cn/api/bus/";
 static NSString * const kTransitBase = @"https://web.chelaile.net.cn/api/transfer/";
 static NSString * const kMetroBase = @"https://app.cdmetro.chengdurail.cn/op/";
+static NSString * const kYibinBase = @"https://www.shudaozhigui.com:19013";
 static NSString * const kBusUA =
     @"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
     @"Chrome/132.0.0.0 Safari/537.36 MicroMessenger/7.0.20.1781(0x6700143B) "
@@ -183,17 +198,24 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
 
 /* 页面加载前注入的同步值（appInfo/location/navApps 等同步方法从这里读） */
 - (NSString *)preloadSyncScript {
-    NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.5.1";
-    NSString *appInfo = [NSString stringWithFormat:@"{\"version\":\"%@\",\"platform\":\"ios\"}", ver];
+    NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"3.1.0";
+    NSString *build = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"301";
+    NSString *appInfo = [NSString stringWithFormat:
+      @"{\"version\":\"%@\",\"code\":%d,\"platform\":\"ios\",\"device\":\"%@\",\"ios\":\"%@\"}",
+      ver, [build intValue], [[UIDevice currentDevice] model],
+      [[UIDevice currentDevice] systemVersion]];
+    NSString *updInfo = [NSString stringWithFormat:@"{\"name\":\"%@\",\"code\":%d}",
+                         ver, [build intValue]];
     return [NSString stringWithFormat:
       @"window.__IOS_SYNC__={"
       @"appInfo:'%@',"
+      @"updateVersion:'%@',"
       @"backend:'chelaile',"
       @"navApps:'[]',"
       @"status:'',"
       @"location:'{\"lat\":0,\"lng\":0,\"stale\":true,\"provider\":\"none\"}',"
       @"citytable:'[]'"
-      @"};", appInfo];
+      @"};", appInfo, updInfo];
 }
 
 /* ============================================================
@@ -211,10 +233,11 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     }
     if (!msg) return;
     NSString *method = msg[@"method"];
-    NSDictionary *args = msg[@"args"] ?: @{};
+    id args = msg[@"args"] ?: @{};
 
     if ([method isEqualToString:@"rpc"]) {
-        [self handleRpc:args];
+        if (![args isKindOfClass:[NSDictionary class]]) return;
+        [self handleRpc:(NSDictionary *)args];
         return;
     }
     [self handleAction:method args:args];
@@ -286,6 +309,11 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     if ([method isEqualToString:@"metroStationNames"])
         return [self jsonString:[self metroStationNamesDictWithLineNo:[self str:p[@"lineNo"]] ?: @"01"]];
 
+    /* 宜宾智轨：页面自带的 YibinArt 模块负责解析和估算，这里只返回原始数据 */
+    if ([method isEqualToString:@"yibinTrains"])
+        return [self yibinTrainsWithLineName:[self str:p[@"lineName"]]];
+    if ([method isEqualToString:@"yibinSites"]) return [self yibinSites];
+
     /* 以下方法带 cityId（JS 已自动注入），当前 iOS 版统一走车来了接口 */
     NSString *cid = [self cidFromParams:p];
     if ([method isEqualToString:@"lines"]) return [self jsonString:[self searchKind:@"lines" key:[self str:p[@"key"]] cityId:cid]];
@@ -317,17 +345,15 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     return nil;
 }
 
-- (void)handleAction:(NSString *)method args:(NSDictionary *)args {
+- (void)handleAction:(NSString *)method args:(id)args {
     /* 说明：iOS 没有 Android 的前台常驻服务能力，盯站/下车提醒/心跳
        这些只在前台生效（后续可用 UNUserNotificationCenter 增强）。
        这里把无返回值动作都接住，避免 JS 侧报错；真正需要系统能力的
        先保持空实现或给出合理默认。 */
     if ([method isEqualToString:@"speak"]) {
-        NSString *text = args.allValues.firstObject ?: @"";
-        [self speak:text];
+        [self speak:CDActionText(args)];
     } else if ([method isEqualToString:@"note"]) {
-        NSString *text = args.allValues.firstObject ?: @"";
-        NSLog(@"[cdbus] note: %@", text);
+        NSLog(@"[cdbus] note: %@", CDActionText(args));
     } else if ([method isEqualToString:@"setView"]) {
         /* 视图切换由 JS 自己处理，原生无需动作 */
     } else if ([method isEqualToString:@"exitApp"]) {
@@ -345,6 +371,21 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
                                                UNAuthorizationOptionBadge)
                             completionHandler:^(BOOL granted, NSError *e) {}];
         });
+    } else if ([method isEqualToString:@"navigate"] &&
+               [args isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *d = (NSDictionary *)args;
+        double lat = [self dblv:d[@"lat"] def:0];
+        double lng = [self dblv:d[@"lng"] def:0];
+        if ((lat != 0 || lng != 0) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            NSString *urlString = [NSString stringWithFormat:
+                @"http://maps.apple.com/?daddr=%.6f,%.6f&dirflg=w", lat, lng];
+            NSURL *url = [NSURL URLWithString:urlString];
+            if (url) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+                });
+            }
+        }
     } else {
         /* 其余动作（startWatchService / startAlightService / 各类 test / 更新相关）
            iOS 端暂不实现系统级能力，静默接受即可。 */
@@ -546,6 +587,78 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     NSString *text = [[NSString alloc] initWithData:(gotData ?: [NSData data]) encoding:NSUTF8StringEncoding];
     if (!text) CDThrow(@"响应编码异常");
     return text;
+}
+
+/* 同步 POST JSON：宜宾智轨公开接口不需要车来了签名 */
+- (NSDictionary *)httpPostJSON:(NSString *)urlString body:(NSDictionary *)body {
+    BOOL isYibin = [urlString hasPrefix:kYibinBase];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
+    [req setHTTPMethod:@"POST"];
+    [req setValue:@"application/json; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
+    [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    [req setValue:@"CdBus-YibinArt/1.0" forHTTPHeaderField:@"User-Agent"];
+    [req setTimeoutInterval:12];
+    NSData *jsonBody = [NSJSONSerialization dataWithJSONObject:(body ?: @{}) options:0 error:nil];
+    [req setHTTPBody:(jsonBody ?: [NSData data])];
+
+    dispatch_semaphore_t sema = dispatch_semaphore_create(0);
+    __block NSData *gotData = nil;
+    __block NSError *gotErr = nil;
+    __block NSInteger status = 0;
+    NSURLSession *session = [NSURLSession sharedSession];
+    [[session dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *resp, NSError *e) {
+        gotData = d; gotErr = e;
+        status = [resp isKindOfClass:[NSHTTPURLResponse class]] ? ((NSHTTPURLResponse *)resp).statusCode : 0;
+        dispatch_semaphore_signal(sema);
+    }] resume];
+    dispatch_semaphore_wait(sema, DISPATCH_TIME_FOREVER);
+    if (gotErr) CDThrow(gotErr.localizedDescription ?: @"网络请求失败");
+    if (status != 200) CDThrow([NSString stringWithFormat:@"%@ HTTP %ld",
+                                isYibin ? @"宜宾智轨接口" : @"接口", (long)status]);
+    id obj = [NSJSONSerialization JSONObjectWithData:(gotData ?: [NSData data]) options:0 error:nil];
+    if (![obj isKindOfClass:[NSDictionary class]]) CDThrow(@"接口返回异常");
+    NSDictionary *res = (NSDictionary *)obj;
+    if (isYibin) {
+        if (res[@"status"] != nil && [res[@"status"] intValue] != 0) CDThrow(@"宜宾智轨接口返回失败");
+        if ([res[@"success"] respondsToSelector:@selector(boolValue)] && ![res[@"success"] boolValue]) {
+            CDThrow(@"宜宾智轨接口返回失败");
+        }
+    }
+    return res;
+}
+
+/* 宜宾智轨原始车辆：页面 YibinArt.prepareTrains 会按站的经纬度换算位置 */
+- (NSString *)yibinTrainsWithLineName:(NSString *)lineName {
+    NSString *name = lineName ?: @"";
+    NSDictionary *res = [self httpPostJSON:
+        [kYibinBase stringByAppendingString:@"/realTimeTram/v1/getTramStatus"]
+                                     body:@{ @"lineName": name }];
+    id data = res[@"data"];
+    NSArray *trams = nil;
+    if ([data isKindOfClass:[NSArray class]]) {
+        trams = (NSArray *)data;
+    } else if ([data isKindOfClass:[NSString class]]) {
+        NSData *d = [(NSString *)data dataUsingEncoding:NSUTF8StringEncoding];
+        id parsed = [NSJSONSerialization JSONObjectWithData:(d ?: [NSData data]) options:0 error:nil];
+        if ([parsed isKindOfClass:[NSArray class]]) trams = (NSArray *)parsed;
+    }
+    if (!trams) CDThrow(@"宜宾智轨车辆响应 data 不是数组");
+    long long now = CDEpochMs();
+    return [self jsonString:@{ @"source": @"yibin-art", @"lineNo": name,
+        @"lineName": name, @"trains": trams, @"trams": trams, @"count": @(trams.count),
+        @"updatedAt": @(now), @"staleAfterSeconds": @120 }];
+}
+
+/* 宜宾智轨线路/站序：返回 querySites 的 data.lineInfo 原始结构 */
+- (NSString *)yibinSites {
+    NSDictionary *res = [self httpPostJSON:
+        [kYibinBase stringByAppendingString:@"/travel/v2/querySites"] body:@{}];
+    id data = res[@"data"];
+    id lineInfo = [data isKindOfClass:[NSDictionary class]] ? ((NSDictionary *)data)[@"lineInfo"] : nil;
+    if (![lineInfo isKindOfClass:[NSArray class]]) CDThrow(@"宜宾智轨站序响应缺少 lineInfo");
+    long long now = CDEpochMs();
+    return [self jsonString:@{ @"source": @"yibin-art", @"lineInfo": lineInfo,
+        @"count": @([(NSArray *)lineInfo count]), @"updatedAt": @(now), @"cached": @NO }];
 }
 
 /* 取第一个完整 JSON 对象（跳过 **YGKJ... 广告前缀），处理字符串内括号 */

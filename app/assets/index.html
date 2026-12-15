@@ -11020,7 +11020,7 @@
   var diagTimer = null;
 
   /* 「关于」里的版本/环境信息；拿不到就用页面内常量兜底 */
-  var APP_FALLBACK_VERSION = "3.0.0";
+  var APP_FALLBACK_VERSION = "3.1.0";
 
   /* 设置主页「关于 ›」下面的版本号：直接显示 App 真实版本，别留「v—」 */
   function paintVersionSub() {
@@ -11041,9 +11041,16 @@
       info = bridge && bridge.appInfo ? JSON.parse(bridge.appInfo()) : null;
     } catch (e) { info = null; }
     if (info && info.version) {
-      verEl.textContent = "v" + info.version + "（" + info.code + "）";
-      envEl.textContent = (info.device || "") + " · Android " + (info.android || "") +
-        (info.sdk ? "（SDK " + info.sdk + "）" : "");
+      verEl.textContent = "v" + info.version +
+        ((info.code !== undefined && info.code !== null && info.code !== "")
+          ? "（" + info.code + "）" : "");
+      if (info.platform === "ios") {
+        envEl.textContent = (info.device || "iPhone") + " · iOS " +
+          (info.ios || "");
+      } else {
+        envEl.textContent = (info.device || "") + " · Android " + (info.android || "") +
+          (info.sdk ? "（SDK " + info.sdk + "）" : "");
+      }
     } else {
       verEl.textContent = "v" + APP_FALLBACK_VERSION;
       envEl.textContent = "网页预览模式";

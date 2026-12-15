@@ -24,8 +24,11 @@ ChengduBus/
     ├── SceneDelegate.{h,m} 场景生命周期
     ├── ViewController.{h,m} 核心：WKWebView + JS 桥接 + 网络请求
     ├── www/
-    │   ├── index.html      主界面（直接复用 Android 版单文件 UI）
+    │   ├── index.html      主界面（直接复用 Android 版单文件 UI，当前同步到 3.1.0）
     │   ├── ios-bridge.js   iOS JS 桥接适配层
+    │   ├── tabbar-motion.js 底栏气泡动效（与 Android 版同一份）
+    │   ├── yibin-art.js     宜宾智轨线路/车辆处理（与 Android 版同一份）
+    │   ├── fonts/           页面标题字体
     │   └── guide/          使用说明配图
     └── Assets.xcassets/     AppIcon
 ```

@@ -75,7 +75,7 @@
       return typeof v === "function" ? v() : v;
     };
   }
-  bridge.appInfo   = syncStr("appInfo",   JSON.stringify({ version: "2.5.1", platform: "ios" }));
+  bridge.appInfo   = syncStr("appInfo",   JSON.stringify({ version: "3.1.0", code: 301, platform: "ios" }));
   bridge.backend   = syncStr("backend",   "");
   bridge.navApps   = syncStr("navApps",   "[]");
   bridge.status    = syncStr("status",    "");
@@ -86,9 +86,8 @@
   bridge.alightStatus      = syncStr("alightStatus",      "{}");
   bridge.heartbeatStatus   = syncStr("heartbeatStatus",   "{}");
   bridge.ignoringBatteryOptimizations = syncStr("ignoringBatteryOptimizations", true);
-  bridge.updateVersion   = syncStr("updateVersion",   "");
+  bridge.updateVersion   = syncStr("updateVersion",   JSON.stringify({ name: "3.1.0", code: 301 }));
   bridge.updateCanInstall = syncStr("updateCanInstall", false);
-  bridge.updatePoll      = syncStr("updatePoll",      "");
   bridge.updateDownloaded = syncStr("updateDownloaded", "");
   bridge.lockNotifyOn    = syncStr("lockNotifyOn",    true);
   bridge.testLockNotify  = syncStr("testLockNotify",  "");
@@ -113,8 +112,28 @@
     };
   });
 
+  /* iOS 不能像 Android 一样在 App 内下载安装新包：更新检查立刻给出
+     “没有新版”，页面就不会每 250ms 一直轮询 updatePoll。 */
+  bridge.updatePoll = function () {
+    return JSON.stringify({ state: "checked", data: { hasUpdate: false, latest: "" } });
+  };
+  bridge.getSystemUiMode = function () {
+    try {
+      return (window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    } catch (e) { return "light"; }
+  };
+
   /* ---------- 有返回值但异步场景可给默认值的 ---------- */
-  bridge.navigate = function () { post("navigate", Array.prototype.slice.call(arguments)); };
+  /* 导航：真正打开系统地图交给原生，JS 侧同步返回一个结果给页面显示 */
+  bridge.navigate = function (appId, lat, lng, name, fromLat, fromLng) {
+    var ok = typeof lat === "number" && typeof lng === "number" &&
+      isFinite(lat) && isFinite(lng);
+    if (!ok) return JSON.stringify({ ok: false, error: "坐标无效" });
+    post("navigate", { appId: appId || "", lat: lat, lng: lng, name: name || "",
+      fromLat: fromLat, fromLng: fromLng });
+    return JSON.stringify({ ok: true, label: "系统地图", mode: "walk", distance: -1 });
+  };
   bridge.permissions = function () { return "true"; };
   bridge.udp = function () { post("udp", Array.prototype.slice.call(arguments)); };
 
