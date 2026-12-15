@@ -13,91 +13,57 @@ assert.ok(/#tabbar\.pill-settle #tabPill \{ animation: tabPillSettle \.52s/.test
 assert.ok(/@media \(prefers-reduced-motion: reduce\)[\s\S]{0,400}\.tabripple \{ animation: none/.test(html),
   'reduced-motion 要关掉涟漪');
 
-/* ② 行为：搭一个真 DOM 跑 motion 脚本 */
+/* ② 分工契约：motion 脚本只做形变，不能拦事件、不能写 translateX */
+/* 排除注释后检测：注释里写了「绝不能 stopImmediatePropagation」，不能误伤 */
+const motionCode=motion.split('\n').filter(l=>!/^\s*(\/\*|\*|\/\/)/.test(l)).join('\n');
+assert.ok(!/stopImmediatePropagation\s*\(/.test(motionCode),'motion 不能拦掉 bindTabbar 的切页事件');
+assert.ok(!/translateX\s*\(/.test(motionCode),'motion 不能写 translateX（会和 left 叠加出界）');
+assert.ok(/pill\.style\.transform\s*=\s*\n?\s*"scale\(/.test(motion),'motion 只做 scale/skew 形变');
+assert.ok(/bindTabbar\(\)/.test(html) && /Math\.max\(4, Math\.min\(drag\.width - drag\.pw - 4/.test(html),
+  '生产 bindTabbar 要有位移限位（负责不出界）');
+assert.ok(/__cdBusTabbarSwipePatch = true/.test(html),'新包要标记已接管，避免热更新补丁重装');
+
+/* ③ 行为：搭真 DOM 跑 motion 脚本，验证形变反馈 */
 const dom=new JSDOM(html,{url:'https://local/',runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window,doc=w.document;
-/* WebView/jsdom 没有布局：手工给出每个 tab 的位置尺寸 */
 const bar=doc.getElementById('tabbar'),pill=doc.getElementById('tabPill');
 const bus=doc.getElementById('tabBus'),metro=doc.getElementById('tabMetro');
-const geo={tabBus:{left:6,width:120},tabMetro:{left:130,width:150}};
-function layout(){
-  bar.getBoundingClientRect=()=>({left:0,top:0,width:282,height:64,right:282,bottom:64});
-  for(const [el,g] of [[bus,geo.tabBus],[metro,geo.tabMetro]]){
-    Object.defineProperty(el,'offsetLeft',{get:()=>g.left,configurable:true});
-    Object.defineProperty(el,'offsetWidth',{get:()=>g.width,configurable:true});
-    el.getBoundingClientRect=()=>({left:g.left,top:6,width:g.width,height:52,right:g.left+g.width,bottom:58});
-  }
-  let pl=6,pw=120;
-  pill.getBoundingClientRect=()=>({left:pl,top:6,width:pw,height:52,right:pl+pw,bottom:58});
+bar.getBoundingClientRect=()=>({left:0,top:0,width:282,height:64,right:282,bottom:64});
+for(const [el,g] of [[bus,{left:6,width:120}],[metro,{left:130,width:150}]]){
+  Object.defineProperty(el,'offsetLeft',{get:()=>g.left,configurable:true});
+  Object.defineProperty(el,'offsetWidth',{get:()=>g.width,configurable:true});
+  el.getBoundingClientRect=()=>({left:g.left,top:6,width:g.width,height:52,right:g.left+g.width,bottom:58});
 }
-layout();
+pill.getBoundingClientRect=()=>({left:6,top:6,width:120,height:52,right:126,bottom:58});
 w.eval(motion);
 assert.equal(bar.getAttribute('data-motion-bound'),'1','脚本要绑定到底栏');
 
-const ev=(type,init)=>{const e=new w.Event(type,{bubbles:true,cancelable:true});Object.assign(e,init);return e;};
 function touch(el,type,x,y){
-  const t={clientX:x,clientY:y};
-  /* 事件必须派发到真实元素上再冒泡到 document，否则 e.target 是 document，
-     inside() 判断不成立 */
-  el.dispatchEvent(ev(type,{touches:type==='touchend'?[]:[t]}));
+  const e=new w.Event(type,{bubbles:true,cancelable:true});
+  e.touches=type==='touchend'?[]:[{clientX:x,clientY:y}];
+  el.dispatchEvent(e);
 }
 /* 按下 → 压扁 */
 touch(bus,'touchstart',40,30);
 assert.ok(bar.classList.contains('pill-pressed'),'按下要有按压态');
-
-/* 横拖 → 跟手 + 拉长 + 拖动态 */
+/* 横拖 → 速度形变（scale + skew），但不含 translateX */
 touch(bus,'touchmove',60,30);
 touch(bus,'touchmove',150,31);
 assert.ok(bar.classList.contains('pill-dragging'),'横拖要进拖动态');
-assert.ok(!bar.classList.contains('pill-pressed'),'拖动时要退出按压态');
+assert.ok(!bar.classList.contains('pill-pressed'),'拖动时退出按压态');
 const tr=pill.style.transform;
-assert.ok(/translateX\(/.test(tr),'气泡要跟手平移：'+tr);
+assert.ok(!/translateX/.test(tr),'motion 不该写位移：'+tr);
 const sx=Number((/scale\(([\d.]+)\s*,/.exec(tr)||[])[1]);
 const sy=Number((/scale\([\d.]+\s*,\s*([\d.]+)\)/.exec(tr)||[])[1]);
-assert.ok(sx>1.000,'拖动要横向拉长：'+tr);
-assert.ok(sy<1.000,'拖动要纵向压扁：'+tr);
-assert.ok(/skewX\(/.test(tr),'拖动要有剪切倾斜：'+tr);
-
-/* 松手越过中线 → 切到另一个 tab 并回弹 */
-let metroClicked=0;
-metro.addEventListener('click',()=>{metroClicked++;});
+assert.ok(sx>1.000,'拖动横向拉长：'+tr);
+assert.ok(sy<1.000,'拖动纵向压扁：'+tr);
+assert.ok(/skewX\(/.test(tr),'拖动带剪切：'+tr);
+/* 松手 → 清形变 + 回弹（切页不归它） */
 touch(bus,'touchend');
-assert.equal(metroClicked,1,'拖到另一侧松手要替用户切 tab');
-assert.equal(pill.style.transform,'','松手后要清掉形变');
+assert.equal(pill.style.transform,'','松手要清掉形变');
 assert.ok(bar.classList.contains('pill-settle'),'松手要有回弹动画');
-assert.equal(pill.style.left,geo.tabMetro.left+'px','气泡要吸附到最近的 tab');
-assert.equal(pill.style.width,geo.tabMetro.width+'px','气泡宽度要跟目标 tab 一致');
 
-/* ②a 位移限位：拖到底栏外时气泡不能跟着跑出去（会被 overflow 裁掉） */
-{
-  const g2={tabBus:{left:6,width:120},tabMetro:{left:130,width:150}};
-  Object.assign(geo,g2);
-  layout();
-  bar.classList.remove('pill-settle','pill-dragging','pill-pressed');
-  touch(bus,'touchstart',40,30);
-  touch(bus,'touchmove',40+900,31);      // 往右狠拽 900px
-  const tr2=pill.style.transform;
-  const dx2=Number((/translateX\((-?[\d.]+)px\)/.exec(tr2)||[])[1]);
-  const center=geo.tabBus.left+geo.tabBus.width/2;
-  const lastCenter=geo.tabMetro.left+geo.tabMetro.width/2;
-  const moved=center+dx2;
-  assert.ok(isFinite(dx2),'应有位移：'+tr2);
-  assert.ok(moved<=lastCenter+22.5,'右拖不能越出最后一个 tab 中心+橡皮筋：'+moved+' > '+(lastCenter+22.5));
-  touch(bus,'touchend');
-  /* 往左狠拽也不能出界 */
-  bar.classList.remove('pill-settle','pill-dragging');
-  touch(metro,'touchstart',200,30);
-  touch(metro,'touchmove',200-900,31);
-  const tr3=pill.style.transform;
-  const dx3=Number((/translateX\((-?[\d.]+)px\)/.exec(tr3)||[])[1]);
-  const mc=geo.tabMetro.left+geo.tabMetro.width/2;
-  const firstCenter=geo.tabBus.left+geo.tabBus.width/2;
-  assert.ok(mc+dx3>=firstCenter-22.5,'左拖不能越出第一个 tab 中心-橡皮筋：'+(mc+dx3));
-  touch(metro,'touchend');
-  bar.classList.remove('pill-settle');
-}
-
-/* ②b 点击涟漪：非触摸的 pointerdown 要在落点生成一圈高光 */
+/* ④ 点击涟漪 */
 const pev=new w.Event('pointerdown',{bubbles:true,cancelable:true});
 Object.assign(pev,{pointerType:'mouse',clientX:70,clientY:30});
 metro.dispatchEvent(pev);
@@ -106,10 +72,10 @@ assert.ok(rp,'点击落点要生成涟漪节点');
 assert.ok(Number(parseFloat(rp.style.width))>0,'涟漪要有尺寸');
 doc.dispatchEvent(new w.Event('pointerup',{bubbles:true,cancelable:true}));
 
-/* ③ 纵向手势不抢页面滚动 */
+/* ⑤ 纵向手势让给页面滚动 */
 bar.classList.remove('pill-settle');
 touch(bus,'touchstart',40,30);
 touch(bus,'touchmove',40,80);
-assert.ok(!bar.classList.contains('pill-dragging'),'纵向手势不该进拖动态');
+assert.ok(!bar.classList.contains('pill-dragging'),'纵向手势不进拖动态');
 
-console.log('PASS 底栏液滴：跟手位移/速度形变/剪切/吸附切换/涟漪/纵向让位/reduced-motion');
+console.log('PASS 底栏液滴：形变反馈/剪切/涟漪/回弹/纵向让位，且不拦切页不写位移');
