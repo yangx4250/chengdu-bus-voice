@@ -523,14 +523,17 @@
        只有滑动（.pill-dragging）时才鼓起，见下面的规则。 */
     position: absolute; top: 5px; height: calc(100% - 10px);
     border-radius: 26px; pointer-events: none; z-index: 0;
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
-    backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200, 229, 255, .76);
-    box-shadow: 0 4px 15px rgba(49, 107, 167, .14),
-                inset 0 1px 0 rgba(255, 255, 255, .82),
-                inset 0 -1px 3px rgba(50, 65, 85, .06);
+    /* 干净亮白玻璃：高不透明白打底（不再半透明蓝混出灰），叠一层极淡蓝，
+       去掉原来那条暗色内阴影——它就是浅色下发闷发灰的元凶。 */
+    background: linear-gradient(165deg,
+      rgba(255, 255, 255, .96) 0%, rgba(244, 250, 255, .94) 55%, rgba(253, 255, 255, .97) 100%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, .95);
+    box-shadow: 0 4px 14px rgba(72, 130, 190, .13),
+                0 0 0 1px rgba(120, 175, 225, .14),
+                inset 0 1px 1px rgba(255, 255, 255, .98),
+                inset 0 -1px 1px rgba(150, 190, 225, .10);
     transform-origin: center;
     /* 液体质感：滑动用带回弹的曲线，位移/宽度同时收口，
        避免先到位再变宽的「两段式」僵硬感。 */
@@ -544,8 +547,8 @@
   /* 液滴顶部的湿润高光：一条窄的反光带，跟着气泡一起移动 */
   #tabPill::before {
     content: ""; position: absolute; left: 14%; right: 14%; top: 1px; height: 40%;
-    border-radius: inherit; pointer-events: none; opacity: .40;
-    background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,0) 92%);
+    border-radius: inherit; pointer-events: none; opacity: .65;
+    background: linear-gradient(180deg, rgba(255,255,255,1), rgba(255,255,255,0) 92%);
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
     mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   }
@@ -561,11 +564,13 @@
   #tabbar.pill-dragging #tabPill {
     top: -7px; height: calc(100% + 14px);
     border-radius: 30px;
-    box-shadow: 0 10px 26px rgba(28, 44, 62, .24),
-                inset 0 2px 2px rgba(255,255,255,.92),
-                inset 0 -2px 2px rgba(255,255,255,.45),
-                inset 2px 0 2px rgba(255,255,255,.3),
-                inset -2px 0 2px rgba(255,255,255,.3);
+    background: linear-gradient(165deg, #fff 0%, #f4faff 60%, #fff 100%);
+    box-shadow: 0 10px 26px rgba(72, 130, 190, .22),
+                0 0 0 1px rgba(120, 175, 225, .18),
+                inset 0 2px 2px rgba(255,255,255,1),
+                inset 0 -2px 2px rgba(150,190,225,.12),
+                inset 2px 0 2px rgba(255,255,255,.6),
+                inset -2px 0 2px rgba(255,255,255,.6);
   }
   /* 点击涟漪：指尖落点扩散一圈高光，像液面被点了一下 */
   .tabripple {
@@ -629,8 +634,9 @@
   .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px;
     white-space: nowrap; }
   /* 选中/未选中都不再画自己的底 —— 统一由 #tabPill 那块滑动玻璃表现 */
-  .tabbtn.on { color: #111; }
-  .tabbtn:not(.on) { color: var(--fg); opacity: .82; }
+  .tabbtn.on { color: #1c62a8; }   /* 选中用清爽的蓝，和白玻璃更搭 */
+  .tabbtn.on .tbicon { filter: drop-shadow(0 1px 2px rgba(40,110,180,.22)); }
+  .tabbtn:not(.on) { color: var(--fg); opacity: .72; }
   .tabbtn:active { transform: scale(.96); }
   /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
   /* 底部留白：首页要避开悬浮底栏；地铁页最后还有一行页脚说明，
