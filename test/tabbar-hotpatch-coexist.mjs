@@ -36,7 +36,7 @@ w.currentTabBtn=()=>w.view.name==='home'?bus:metro;
 w.updateTabbar=()=>{};
 w.bindTabbarScrollHide=()=>{};
 w.TAB_DROP_W=66;
-w.moveTabPill=(btn)=>{const g=btn===bus?geo.tabBus:geo.tabMetro;const dw=Math.min(66,g.width);pill.style.width=dw+'px';pill.style.left=(g.left+(g.width-dw)/2)+'px';};
+w.moveTabPill=(btn)=>{const g=btn===bus?geo.tabBus:geo.tabMetro;pill.style.width=g.width+'px';pill.style.left=g.left+'px';};
 w.requestAnimationFrame=cb=>cb();
 w.setTimeout=setTimeout;
 w.Date=Date;
@@ -54,7 +54,7 @@ ev(bus,'touchmove',100,1);
 ev(bus,'touchmove',220,2);   // 越过中线
 ev(bus,'touchend',220);
 assert.ok(navigations.includes('metro'),'向右滑必须切到轨道页（当前只能点击是回归）');
-const expLeft=geo.tabMetro.left+(geo.tabMetro.width-Math.min(66,geo.tabMetro.width))/2;
+const expLeft=geo.tabMetro.left;
 assert.equal(pill.style.left,expLeft+'px','气泡吸附到轨道 tab 正中');
 console.log('✓ 向右滑切到轨道页，气泡吸附');
 
