@@ -1973,6 +1973,16 @@
     box-shadow: 0 4px 15px rgba(49, 107, 167, .16),
       inset 0 0 0 1px rgba(73, 142, 208, .66), inset 0 1px 0 rgba(255,255,255,.82);
   }
+  /* 规划策略的选中态：浅色下跟未选中一样是白玻璃、只换一圈细描边，
+     几乎看不出选了哪一个（用户反馈「当前选择中的提示掉了」）。
+     选中项改铺浅蓝底 + 蓝字，和旁边白玻璃一眼区分开；深色保持原样。 */
+  html:not([data-mode="dark"]) #strategyRow .chip.on {
+    background: linear-gradient(160deg, #e9f3ff, #d6e9ff 55%, #eaf5ff);
+    border-color: #498ed0;
+    box-shadow: 0 4px 15px rgba(49, 107, 167, .16),
+      inset 0 0 0 1px rgba(73, 142, 208, .55);
+    color: #175c98;
+  }
   /* 文字浮雕：上方 1px 亮边受光，下方 1px 暗影沉入，配合浅蓝磨砂的立体感。
      只作用于控件里的文字/图标，不改行高、不改点击区域，也不影响正文。 */
   .chip.dirchip .dirname, .chip.dirchip .dirtime,
