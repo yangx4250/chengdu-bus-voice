@@ -1,13 +1,19 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
+const root = fileURLToPath(new URL('../', import.meta.url));
 const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
+/* 已发布的 3.1.0 页面：线上用户手机里还缓存着 v8 浅色热更时的页面 */
+const oldHtml = execFileSync('git', ['show', 'v3.1.0:app/assets/index.html'],
+  { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 const v8 = fs.readFileSync(new URL('../tools/hotpatch-light-v8.js', import.meta.url), 'utf8');
 const v9 = fs.readFileSync(new URL('../tools/hotpatch-v9-selected.js', import.meta.url), 'utf8');
 
-function computed(mode, patches) {
-  const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
+function inspect(source, mode, patches) {
+  const dom = new JSDOM(source, { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, d = w.document;
   try {
     if (mode) d.documentElement.setAttribute('data-mode', mode);
@@ -16,43 +22,6 @@ function computed(mode, patches) {
     const on = chips.find(c => c.classList.contains('on'));
     const off = chips.find(c => !c.classList.contains('on'));
     assert.ok(on && off, '策略行要有选中与未选中芯片');
-    const pick = e => {
-      const s = w.getComputedStyle(e);
-      return { bg: s.backgroundImage, border: s.borderTopColor, color: s.color };
-    };
-    return { on: pick(on), off: pick(off) };
-  } finally { dom.window.close(); }
-}
-
-/* 页面自带样式（不带热更）：浅色选中项要有明显区别 */
-const base = computed(null, []);
-assert.notEqual(base.on.bg, base.off.bg, '浅色未热更时选中态就要和未选中区分开');
-assert.notEqual(base.on.color, base.off.color, '浅色选中文字要变蓝');
-
-/* v8 是线上已经下发的浅色补丁：复现用户反馈——选中态被 !important 冲掉 */
-const broken = computed(null, [v8]);
-assert.equal(broken.on.bg, broken.off.bg, '复现：v8 浅色补丁会把选中态冲成白玻璃');
-assert.equal(broken.on.border, broken.off.border);
-
-/* v9 必须盖过 v8 的 !important，浅色选中项重新可见 */
-const fixed = computed(null, [v8, v9]);
-assert.notEqual(fixed.on.bg, fixed.off.bg, 'v9 后浅色选中项要恢复浅蓝底');
-assert.notEqual(fixed.on.color, fixed.off.color, 'v9 后浅色选中文字要恢复蓝色');
-assert.equal(fixed.off.bg, broken.off.bg, '未选中项保持原样');
-
-/* 深色模式不受 v8/v9 影响 */
-const darkBase = computed('dark', []);
-const darkFixed = computed('dark', [v8, v9]);
-assert.notEqual(darkFixed.on.bg, darkFixed.off.bg, '深色选中态仍要有区别');
-assert.deepEqual(darkFixed.on, darkBase.on, '深色选中态不应被热更改动');
-assert.deepEqual(darkFixed.off, darkBase.off, '深色未选中态不应被热更改动');
-
-/* 其他选中控件（方向/车辆芯片、收藏、盯站、下车提醒）的框也要回来 */
-function allBoxes(patches) {
-  const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
-  const w = dom.window, d = w.document;
-  try {
-    for (const p of patches) w.eval(p);
     const host = d.createElement('div');
     host.innerHTML =
       '<div class="chip dirchip on" id="tDirOn"></div>' +
@@ -66,29 +35,57 @@ function allBoxes(patches) {
         '<button class="navbtn alightbtn on" id="tAlightOn"></button>' +
       '</div>';
     d.body.appendChild(host);
-    const pick = id => {
-      const s = w.getComputedStyle(d.getElementById(id));
-      return { border: s.borderTopColor, color: s.color, shadow: s.boxShadow };
+    const pick = e => {
+      const s = w.getComputedStyle(e);
+      return { bg: s.backgroundImage, border: s.borderTopColor, color: s.color, shadow: s.boxShadow };
     };
+    const pickId = id => pick(d.getElementById(id));
     return {
-      dirOn: pick('tDirOn'), dirOff: pick('tDirOff'),
-      vOn: pick('tVOn'), vOff: pick('tVOff'),
-      favOn: pick('tFavOn'), favOff: pick('tFavOff'),
-      watchOn: pick('tWatchOn'), alightOn: pick('tAlightOn'),
+      strategyOn: pick(on), strategyOff: pick(off),
+      dirOn: pickId('tDirOn'), dirOff: pickId('tDirOff'),
+      vOn: pickId('tVOn'), vOff: pickId('tVOff'),
+      favOn: pickId('tFavOn'), favOff: pickId('tFavOff'),
+      watchOn: pickId('tWatchOn'), alightOn: pickId('tAlightOn'),
     };
   } finally { dom.window.close(); }
 }
-const boxesBroken = allBoxes([v8]);
-assert.equal(boxesBroken.dirOn.border, boxesBroken.dirOff.border, '复现：v8 把方向芯片选中框也冲掉');
-assert.equal(boxesBroken.vOn.border, boxesBroken.vOff.border, '复现：v8 把车辆芯片选中框也冲掉');
-const boxes = allBoxes([v8, v9]);
-assert.notEqual(boxes.dirOn.border, boxes.dirOff.border, '方向芯片选中框要恢复');
-assert.notEqual(boxes.vOn.border, boxes.vOff.border, '车辆芯片选中框要恢复');
-assert.notEqual(boxes.dirOn.shadow, boxes.dirOff.shadow, '方向芯片选中内描边要恢复');
-assert.notEqual(boxes.vOn.shadow, boxes.vOff.shadow, '车辆芯片选中内描边要恢复');
-assert.notEqual(boxes.favOn.border, boxes.favOff.border, '收藏按钮选中框要恢复');
-assert.notEqual(boxes.favOn.color, boxes.favOff.color, '收藏按钮选中文字要恢复');
-assert.notEqual(boxes.watchOn.border, boxes.favOff.border, '盯站按钮选中框要恢复');
-assert.notEqual(boxes.alightOn.border, boxes.favOff.border, '下车提醒按钮选中框要恢复');
 
-console.log('PASS 选中态：策略、方向、车辆、收藏、盯站、下车提醒的框都由 v9 恢复');
+function assertBoxes(r, label) {
+  assert.notEqual(r.strategyOn.bg, r.strategyOff.bg, label + '：策略芯片要恢复浅蓝底');
+  assert.notEqual(r.strategyOn.color, r.strategyOff.color, label + '：策略选中文字要变蓝');
+  assert.notEqual(r.dirOn.border, r.dirOff.border, label + '：方向芯片选中框要恢复');
+  assert.notEqual(r.dirOn.shadow, r.dirOff.shadow, label + '：方向芯片选中内描边要恢复');
+  assert.notEqual(r.vOn.border, r.vOff.border, label + '：车辆芯片选中框要恢复');
+  assert.notEqual(r.vOn.shadow, r.vOff.shadow, label + '：车辆芯片选中内描边要恢复');
+  assert.notEqual(r.favOn.border, r.favOff.border, label + '：收藏按钮选中框要恢复');
+  assert.notEqual(r.favOn.color, r.favOff.color, label + '：收藏按钮选中文字要恢复');
+  assert.notEqual(r.watchOn.border, r.favOff.border, label + '：盯站按钮选中框要恢复');
+  assert.notEqual(r.alightOn.border, r.favOff.border, label + '：下车提醒按钮选中框要恢复');
+}
+
+/* 新包基础样式（不带任何热更）：所有选中项自带框 */
+assertBoxes(inspect(html, null, []), '新包基础样式');
+
+/* 新包基础样式即使被旧热更 v8 注入，也要把框保住（用户安装新包时手机里
+   可能还缓存着 v8 热更） */
+assertBoxes(inspect(html, null, [v8]), '新包基础样式 + 旧热更 v8');
+
+/* 已发布旧页面 + 线上 v8：复现用户反馈——选中框被 !important 冲掉 */
+const broken = inspect(oldHtml, null, [v8]);
+assert.equal(broken.strategyOn.bg, broken.strategyOff.bg, '复现：v8 把策略选中态冲成白玻璃');
+assert.equal(broken.dirOn.border, broken.dirOff.border, '复现：v8 把方向芯片选中框冲掉');
+assert.equal(broken.vOn.border, broken.vOff.border, '复现：v8 把车辆芯片选中框冲掉');
+assert.equal(broken.favOn.border, broken.favOff.border, '复现：v8 把收藏按钮选中框冲掉');
+
+/* 旧页面 + v8 + v9 热更：全部选中框恢复 */
+assertBoxes(inspect(oldHtml, null, [v8, v9]), '旧页面 + v9');
+
+/* 深色模式不受 v8/v9 影响 */
+const darkBase = inspect(oldHtml, 'dark', []);
+const darkFixed = inspect(oldHtml, 'dark', [v8, v9]);
+assert.notEqual(darkFixed.strategyOn.bg, darkFixed.strategyOff.bg, '深色策略选中态仍要有区别');
+assert.deepEqual(darkFixed.strategyOn, darkBase.strategyOn, '深色策略选中态不应被热更改动');
+assert.deepEqual(darkFixed.strategyOff, darkBase.strategyOff, '深色策略未选中态不应被热更改动');
+assert.deepEqual(darkFixed.dirOn, darkBase.dirOn, '深色方向芯片选中态不应被热更改动');
+
+console.log('PASS 选中态：新包、旧版热更 v9、以及新包遇旧热更缓存，都能看到所有选中框');
