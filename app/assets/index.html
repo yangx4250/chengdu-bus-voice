@@ -18,16 +18,16 @@
        站名卡片中间档约 #dbe9f8，这里三档依次更淡：#eef6ff / #f4f9ff，
        纯白页底不再出现，而是带一点冷蓝，和磨砂控件同一色系。
        卡片、输入框仍保持更实、更亮，靠明度差分层。 */
-    --bg: #eef5fc;
-    --bg2: #f5f9fe;
+    --bg: #f4f7fb;
+    --bg2: #fafdff;
     --card: #ffffff;
-    --card2: #eaf1f9;
-    --line: #dfe9f4;
+    --card2: #eff3f8;
+    --line: #e3e8f0;
     --line2: #ccd2dd;
-    --press: #e7eaf0;
+    --press: #eceff4;
     --text: #10141c;
-    --text2: #333c4e;
-    --muted: #626d80;
+    --text2: #364156;
+    --muted: #667287;
     --muted2: #98a2b3;
     --accent: #3482ff;
     --on-accent: #ffffff;
@@ -1345,7 +1345,7 @@
     background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200,229,255,.76); color: #193750;
+    border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 4px 15px rgba(49,107,167,.14), inset 0 1px 0 rgba(255,255,255,.82), inset 0 -1px 3px rgba(50,65,85,.06);
     text-shadow: 0 1px 1px rgba(255,255,255,.8), 0 2px 3px rgba(23,62,99,.2); z-index: 45;
@@ -1373,7 +1373,7 @@
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid rgba(200,229,255,.76); border-left: 0;
-    color: #193750;
+    color: #1f2b3a;
     display: flex; align-items: center; gap: 7px;
     box-shadow: 0 4px 15px rgba(49,107,167,.14),
       inset 0 1px 0 rgba(255,255,255,.82), inset 0 -1px 3px rgba(50,65,85,.06); z-index: 44;
@@ -1948,14 +1948,14 @@
   .bus, #rplan, #strategyRow .chip, .mtrow,
   #back, #pback, #rback, #mback, #drefresh, #mrefresh, #prefresh, #dfav {
     position: relative;
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
+    background: linear-gradient(160deg,
+      rgba(255, 255, 255, .96), rgba(247, 251, 255, .92) 55%, rgba(255, 255, 255, .96));
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200, 229, 255, .76);
-    box-shadow: 0 4px 15px rgba(49, 107, 167, .14),
-      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 3px rgba(50, 65, 85, .06);
-    color: #193750;
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 4px 14px rgba(60, 90, 130, .10),
+      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .10);
+    color: #1f2b3a;
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   .chip.dirchip::after, .chip.vchip::after, .chip.otherline::after, .navrow .navbtn::after, .gcell::after, #openRoute::after,
@@ -1967,8 +1967,8 @@
   }
   .chip.dirchip:not(.on) { opacity: .82; }
   .chip.dirchip.on, .chip.vchip.on, #strategyRow .chip.on {
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
+    background: linear-gradient(160deg,
+      rgba(255, 255, 255, .96), rgba(247, 251, 255, .92) 55%, rgba(255, 255, 255, .96));
     border-color: #498ed0;
     box-shadow: 0 4px 15px rgba(49, 107, 167, .16),
       inset 0 0 0 1px rgba(73, 142, 208, .66), inset 0 1px 0 rgba(255,255,255,.82);
@@ -2010,23 +2010,23 @@
   html[data-mode="dark"] #prefresh, html[data-mode="dark"] #dfav {
     text-shadow: var(--glass-dark-emboss);
   }
-  .chip.dirchip .dirname, .chip.vchip .v1, .gcell .gname { color: #193750; }
+  .chip.dirchip .dirname, .chip.vchip .v1, .gcell .gname { color: #1f2b3a; }
   .chip.dirchip .dirtime, .chip.vchip .v2 { color: #40596f; }
   .chip.dirchip.on .dirname, .chip.vchip.on .v1, .chip.vchip.on .v2 { color: #175c98; }
   .navrow .navbtn.stationfav.on { border-color: #a17616; color: #79560e; }
   .navrow .navbtn.stationwatch.on { border-color: #278358; color: #12603d; }
   .navrow .navbtn.alightbtn.on { border-color: #ca565b; color: #a12832; }
   .navrow .navbtn.stationfav.on, .navrow .navbtn.stationwatch.on, .navrow .navbtn.alightbtn.on {
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
+    background: linear-gradient(160deg,
+      rgba(255, 255, 255, .96), rgba(247, 251, 255, .92) 55%, rgba(255, 255, 255, .96));
   }
   .chip.dirchip:active, .chip.vchip:active, .chip.otherline:active, .navrow .navbtn:active, .gcell:active, #openRoute:active,
   .bus:active, .bus.tap:active, #rplan:active, #strategyRow .chip:active,
   #back:active, #pback:active, #rback:active, #mback:active, #drefresh:active, #mrefresh:active, #prefresh:active, #dfav:active {
     transform: scale(.98);
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
-    box-shadow: 0 1px 6px rgba(49,107,167,.16), inset 0 1px 3px rgba(50,65,85,.09);
+    background: linear-gradient(160deg,
+      rgba(255, 255, 255, .96), rgba(247, 251, 255, .92) 55%, rgba(255, 255, 255, .96));
+    box-shadow: 0 1px 6px rgba(49,107,167,.16), inset 0 1px 2px rgba(150,185,220,.10);
   }
   html[data-mode="dark"] .chip.dirchip, html[data-mode="dark"] .chip.vchip, html[data-mode="dark"] .chip.otherline,
   html[data-mode="dark"] .navrow .navbtn, html[data-mode="dark"] .gcell, html[data-mode="dark"] #openRoute,
@@ -2048,13 +2048,12 @@
      作为承载搜索框的背景层，让浮在上面的站名卡片更突出。
      深色模式沿用原来的深卡，不动。 */
   #searchCard {
-    background: linear-gradient(155deg,
-      rgba(238, 247, 255, .62), rgba(214, 232, 250, .38) 55%, rgba(228, 241, 254, .50));
+    background: linear-gradient(160deg, rgba(255,255,255,.80), rgba(248,252,255,.66) 55%, rgba(255,255,255,.78));
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    border-color: rgba(210, 232, 252, .62);
+    border-color: rgba(255, 255, 255, .90);
     box-shadow: 0 4px 15px rgba(49, 107, 167, .10),
-      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 3px rgba(50, 65, 85, .04);
+      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .08);
   }
   #searchCard::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .18;
@@ -2065,58 +2064,56 @@
      输入框是替换元素，::after 噪点层对它不生效，所以只给背景、描边与模糊，
      并单独写 focus 态，避免被 input:focus 的实色背景盖掉磨砂。 */
   #line, .searchrow input {
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .82), rgba(190, 220, 250, .52) 55%, rgba(216, 236, 255, .70));
+    background: linear-gradient(160deg, rgba(255,255,255,.97), rgba(246,251,255,.94) 55%, rgba(255,255,255,.97));
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200, 229, 255, .76);
-    box-shadow: 0 4px 15px rgba(49, 107, 167, .14),
-      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 3px rgba(50, 65, 85, .06);
-    color: #193750;
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 4px 14px rgba(60, 90, 130, .10),
+      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .10);
+    color: #1f2b3a;
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   #line:focus, .searchrow input:focus {
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .90), rgba(190, 220, 250, .60) 55%, rgba(216, 236, 255, .78));
+    background: linear-gradient(160deg, #ffffff, rgba(240,248,255,.98) 55%, #ffffff);
     border-color: #498ed0;
     box-shadow: 0 4px 15px rgba(49, 107, 167, .16),
       inset 0 0 0 1px rgba(73, 142, 208, .66), inset 0 1px 0 rgba(255, 255, 255, .82);
-    color: #193750;
+    color: #1f2b3a;
   }
   #line::placeholder, .searchrow input::placeholder { color: #5a6b7d; }
   .searchrow input, #line { text-shadow: 0 1px 0 rgba(255, 255, 255, .95),
     0 -1px 0 rgba(23, 62, 99, .34); }
   .searchgo {
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
+    background: linear-gradient(160deg,
+      rgba(255, 255, 255, .96), rgba(247, 251, 255, .92) 55%, rgba(255, 255, 255, .96));
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200, 229, 255, .76);
-    box-shadow: 0 4px 15px rgba(49, 107, 167, .14),
-      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 3px rgba(50, 65, 85, .06);
-    color: #193750;
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 4px 14px rgba(60, 90, 130, .10),
+      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .10);
+    color: #1f2b3a;
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   .searchgo:active { transform: scale(.98);
-    box-shadow: 0 1px 6px rgba(49,107,167,.16), inset 0 1px 3px rgba(50,65,85,.09); }
+    box-shadow: 0 1px 6px rgba(49,107,167,.16), inset 0 1px 2px rgba(150,185,220,.10); }
   .searchgo .btn-icon {
     filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .95))
       drop-shadow(0 -1px 0 rgba(23, 62, 99, .34))
       drop-shadow(0 2px 2px rgba(23, 62, 99, .20)); }
   /* 去哪儿横条：整条磨砂，文字与「规划」按钮同款浮雕 */
   #routeEntry {
-    background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
+    background: linear-gradient(160deg,
+      rgba(255, 255, 255, .96), rgba(247, 251, 255, .92) 55%, rgba(255, 255, 255, .96));
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200, 229, 255, .76);
-    box-shadow: 0 4px 15px rgba(49, 107, 167, .14),
-      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 3px rgba(50, 65, 85, .06);
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 4px 14px rgba(60, 90, 130, .10),
+      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .10);
   }
-  #routeEntry .seltext { color: #193750;
+  #routeEntry .seltext { color: #1f2b3a;
     text-shadow: 0 1px 0 rgba(255, 255, 255, .95), 0 -1px 0 rgba(23, 62, 99, .42), 0 2px 2px rgba(23, 62, 99, .22); }
   #routeEntry:active { transform: scale(.99);
-    box-shadow: 0 1px 6px rgba(49,107,167,.16), inset 0 1px 3px rgba(50,65,85,.09); }
+    box-shadow: 0 1px 6px rgba(49,107,167,.16), inset 0 1px 2px rgba(150,185,220,.10); }
   html[data-mode="dark"] #line, html[data-mode="dark"] .searchrow input {
     background: var(--glass-dark);
     color: var(--text);
@@ -2358,7 +2355,7 @@
     text-shadow: 0 1px 0 rgba(255,255,255,.95), 0 -1px 0 rgba(23,62,99,.34);
     background: linear-gradient(155deg, rgba(223,240,255,.82), rgba(190,220,250,.52) 55%, rgba(216,236,255,.70));
     -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200,229,255,.76); color: #193750;
+    border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
     box-shadow: 0 4px 15px rgba(49,107,167,.14), inset 0 1px 0 rgba(255,255,255,.82);
   }
   .routepair input::placeholder { color: #5a6b7d; opacity: 1; }
@@ -2378,7 +2375,7 @@
     background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200,229,255,.76); color: #193750;
+    border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
     box-shadow: 0 4px 12px rgba(49,107,167,.12), inset 0 1px 0 rgba(255,255,255,.82);
     text-shadow: 0 1px 0 rgba(255,255,255,.85), 0 1px 2px rgba(23,62,99,.16);
     cursor: pointer;
@@ -2398,7 +2395,7 @@
   }
   #lineSuggest .sug { display: grid; grid-template-columns: auto minmax(0,1fr) auto;
     gap: 6px 10px; min-height: 48px; border-bottom-color: rgba(105,150,188,.18); }
-  #lineSuggest .sug-name { color: #193750; }
+  #lineSuggest .sug-name { color: #1f2b3a; }
   #lineSuggest .sug-sub { color: #40596f; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
   #lineSuggest .sug-kind { color: #175c98; font-size: 10px; padding: 2px 6px;
     border: 1px solid rgba(73,142,208,.24); border-radius: 999px; background: rgba(255,255,255,.35); }
@@ -2433,7 +2430,7 @@
     padding: 13px 14px; border-radius: 18px; }
   .poiitem .pname { flex: none; max-width: none; min-width: 0; font-size: var(--fs);
     line-height: 1.45; white-space: normal; overflow: visible; overflow-wrap: anywhere;
-    text-overflow: clip; color: #193750;
+    text-overflow: clip; color: #1f2b3a;
     text-shadow: 0 1px 0 rgba(255,255,255,.85), 0 1px 2px rgba(23,62,99,.16); }
   .poiitem .paddr { flex: none; font-size: var(--fs-sm); line-height: 1.5;
     white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; color: #40596f; }
