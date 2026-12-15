@@ -511,21 +511,28 @@
                 inset 1px 0 0 rgba(255, 255, 255, .22),
                 inset -1px 0 0 rgba(255, 255, 255, .22);
     transition: opacity .18s ease, transform .18s ease;
-    overflow: hidden;
+    /* 不能 hidden：选中的竖向液滴要上下鼓出长条（微信那种果冻效果），
+       hidden 会把鼓出的部分裁平。水平限位由 bindTabbar 的 Math.min/max 保证，
+       不需要靠 overflow 裁剪。 */
+    overflow: visible;
   }
   /* 顶部那道斜向高光：液态玻璃的标志性反光 */
   /* 选中气泡：一块独立的亮玻璃，在底栏里左右滑动（整颗底栏不跟着动） */
   #tabPill {
-    position: absolute; top: 5px; height: calc(100% - 10px);
-    border-radius: 26px; pointer-events: none; z-index: 0;
+    /* 竖向液滴：比长条高，上下各鼓出 9px，胶囊圆角；像微信选中态那滴果冻。 */
+    position: absolute; top: -9px; height: calc(100% + 18px);
+    border-radius: 999px; pointer-events: none; z-index: 0;
     background: linear-gradient(155deg,
-      rgba(223, 240, 255, .78), rgba(190, 220, 250, .48) 55%, rgba(216, 236, 255, .66));
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
-    backdrop-filter: blur(18px) saturate(145%);
-    border: 1px solid rgba(200, 229, 255, .76);
-    box-shadow: 0 4px 15px rgba(49, 107, 167, .14),
-                inset 0 1px 0 rgba(255, 255, 255, .82),
-                inset 0 -1px 3px rgba(50, 65, 85, .06);
+      rgba(226, 241, 255, .82), rgba(188, 219, 250, .52) 55%, rgba(214, 235, 255, .72));
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    /* 一圈高光描边：四面 inset 高光让液滴看起来立体、边缘发亮 */
+    border: 1.5px solid rgba(255, 255, 255, .62);
+    box-shadow: 0 6px 20px rgba(28, 60, 100, .22),
+                inset 0 2px 1.5px rgba(255, 255, 255, .90),
+                inset 0 -2px 2px rgba(255, 255, 255, .42),
+                inset 2px 0 1.5px rgba(255, 255, 255, .30),
+                inset -2px 0 1.5px rgba(255, 255, 255, .30);
     transform-origin: center;
     /* 液体质感：滑动用带回弹的曲线，位移/宽度同时收口，
        避免先到位再变宽的「两段式」僵硬感。 */
@@ -537,9 +544,9 @@
   }
   /* 液滴顶部的湿润高光：一条窄的反光带，跟着气泡一起移动 */
   #tabPill::before {
-    content: ""; position: absolute; left: 8%; right: 8%; top: 1px; height: 42%;
-    border-radius: inherit; pointer-events: none; opacity: .55;
-    background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0) 92%);
+    content: ""; position: absolute; left: 12%; right: 12%; top: 2px; height: 46%;
+    border-radius: inherit; pointer-events: none; opacity: .62;
+    background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,0) 92%);
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
     mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   }
@@ -551,7 +558,11 @@
   /* 按下 = 液滴被指尖压扁：横向鼓起、纵向压下去，松手回弹 */
   #tabbar.pill-pressed #tabPill { transform: scale(1.04, .88); }
   #tabbar.pill-dragging #tabPill {
-    box-shadow: 0 8px 24px rgba(28, 44, 62, .22), inset 0 1px 0 rgba(255,255,255,.9);
+    box-shadow: 0 10px 28px rgba(28, 44, 62, .28),
+                inset 0 2px 2px rgba(255,255,255,.95),
+                inset 0 -2px 2px rgba(255,255,255,.5),
+                inset 2px 0 2px rgba(255,255,255,.35),
+                inset -2px 0 2px rgba(255,255,255,.35);
   }
   /* 点击涟漪：指尖落点扩散一圈高光，像液面被点了一下 */
   .tabripple {
@@ -2295,13 +2306,19 @@
   }
   html[data-mode="dark"] #tabbar::before { opacity: .18; }
   html[data-mode="dark"] #tabPill {
-    background: var(--glass-dark-head);
-    border-color: rgba(146,199,241,.42);
-    box-shadow: var(--glass-dark-shadow);
+    background: linear-gradient(155deg, rgba(70,96,124,.96), rgba(30,46,64,.96) 60%, rgba(52,74,100,.96));
+    border: 1.5px solid rgba(168, 214, 250, .48);
+    box-shadow: 0 8px 26px rgba(0,0,0,.44),
+                inset 0 2px 2px rgba(210,236,255,.30),
+                inset 0 -2px 2px rgba(210,236,255,.12),
+                inset 2px 0 2px rgba(210,236,255,.10),
+                inset -2px 0 2px rgba(210,236,255,.10);
   }
   html[data-mode="dark"] #tabPill::after { opacity: .14; }
   html[data-mode="dark"] #tabbar.pill-dragging #tabPill {
-    box-shadow: 0 6px 20px rgba(0,0,0,.30), inset 0 1px 0 rgba(196,225,246,.16);
+    box-shadow: 0 10px 28px rgba(0,0,0,.5),
+                inset 0 2px 2px rgba(210,236,255,.34),
+                inset 0 -2px 2px rgba(210,236,255,.14);
   }
   html[data-mode="dark"] .tabbtn.on { color: #d8eeff; }
   html[data-mode="dark"] .tabbtn:not(.on) { color: #b4c6d8; }
