@@ -13037,6 +13037,10 @@
   /* 跨渲染保留的「这辆车这一区间跑了多久」。退出地铁页再进来时轨道 DOM 会
      整体重建，但进度不该跟着归零，否则车标会退回站点重新走一遍。 */
   var metroTrainPos = {};      /* key -> { from, to, since, travelMs } */
+  /* 最近一次把某辆车画在哪条轨、贴在哪一站。车停站期间接口可能已经
+     报出反方向下一站，此时要沿用进站那条轨，不能瞬间跳到对面；
+     这份状态必须独立于 DOM/anim 保留，否则每轮刷新就丢失。 */
+  var metroTrainRail = {};     /* key -> { station, arriveAt, railSel } */
   /* 真实 ETA 校准：trainNo -> { sec, at }（到「下一站」还剩多少秒）
      来自 direction-nearby-station 的 duration，比纯时间推算准得多。 */
   var metroEtaCalib = {};
@@ -13230,6 +13234,7 @@
         if (!railT) return;
         var keyT = t.trainNo || ("T" + at);
         alive[keyT] = 1;
+        metroTrainRail[keyT] = { station: at, arriveAt: at, railSel: railSelT };
         var prevT = metroTrainAnim[keyT];
         if (prevT && prevT.el && prevT.el.parentNode) {
           prevT.data = t;
@@ -13259,32 +13264,17 @@
           yB: (rectT.top + rectT.height / 2) - boxRect.top,
           since: now, travelMs: 1, data: t
         };
+        /* 终点站也要有进度记录：tickMetroTrainAnim 找不到进度会把车标
+           状态删掉，下一轮就认不出这辆车原先停在哪条轨。 */
+        metroTrainPos[keyT] = {
+          from: at, to: at, since: now, travelMs: 1,
+          dwellMs: METRO_DWELL_MS, trainNo: t.trainNo
+        };
         return;
       }
 
       var up = nx > at;                       /* 下一站更靠后 = 往下开 */
       var railSel = up ? ".mtrail.left" : ".mtrail.right";
-      var railA = rows[at].querySelector(railSel);
-      if (!railA) return;
-      var dotA = railA.querySelector(".mtdot");
-      if (!dotA) return;
-
-      var rowRectA = rows[at].getBoundingClientRect();
-      var rowRectB = rows[nx].getBoundingClientRect();
-      var dotRect = dotA.getBoundingClientRect();
-
-      /* 两个圆点的真实中心（相对轨道容器） */
-      var yA = (rowRectA.top + rowRectA.height / 2) - boxRect.top;
-      var yB = (rowRectB.top + rowRectB.height / 2) - boxRect.top;
-      var xDot = (dotRect.left + dotRect.width / 2) - boxRect.left;
-      /* 车标放在轨道外侧：左轨往左让、右轨往右让。
-         越行站（有六边形侧线）要再往外让 44px，否则车标会压在
-         越行轨道外面、和六边形叠在一起（用户截图）。 */
-      var off = 24;
-      if (rows[at] && rows[at].querySelector(".mtov")) off += 44;
-      var x = up ? (xDot - off) : (xDot + off);
-
-      /* 有车不再把圆点填实——实心只留给用户选中的那一侧 */
 
       var key = t.trainNo || (at + "|" + nx);
       var prev = metroTrainAnim[key];
@@ -13307,6 +13297,41 @@
       }
 
       var pos = metroTrainPos[key];
+
+      /* 车还停在站台（进度仍为 0）→ **沿用进站那条轨**，别提前切到对面。
+         轨道本来是纯按「下一站方向」选的：终点站的车刚进站、接口已经把
+         下一站（反方向）报出来了，车标就会瞬间跳到对面轨上，看起来像
+         「还没发车就跑到对面去了」（用户截图）。
+         这里用真实进度判断而不是拍时间：进度为 0 就是停在圆点上，
+         一旦开动（0.5/0.9）立刻按新方向切轨。 */
+      var stillAtStation = (metroTrainProgress(pos, now, t.trainNo) === 0);
+      var lastRail = metroTrainRail[key];
+      if (stillAtStation && lastRail &&
+          (lastRail.station === at || lastRail.arriveAt === at)) {
+        railSel = lastRail.railSel;
+      }
+      metroTrainRail[key] = { station: at, arriveAt: nx, railSel: railSel };
+
+      var railA = rows[at].querySelector(railSel);
+      if (!railA) return;
+      var dotA = railA.querySelector(".mtdot");
+      if (!dotA) return;
+
+      var rowRectA = rows[at].getBoundingClientRect();
+      var rowRectB = rows[nx].getBoundingClientRect();
+      var dotRect = dotA.getBoundingClientRect();
+
+      /* 两个圆点的真实中心（相对轨道容器） */
+      var yA = (rowRectA.top + rowRectA.height / 2) - boxRect.top;
+      var yB = (rowRectB.top + rowRectB.height / 2) - boxRect.top;
+      var xDot = (dotRect.left + dotRect.width / 2) - boxRect.left;
+      /* 车标放在轨道外侧：左轨往左让、右轨往右让。
+         越行站（有六边形侧线）要再往外让 44px，否则车标会压在
+         越行轨道外面、和六边形叠在一起（用户截图）。 */
+      var off = 24;
+      if (rows[at] && rows[at].querySelector(".mtov")) off += 44;
+      var onLeftRail = (railSel === ".mtrail.left");
+      var x = onLeftRail ? (xDot - off) : (xDot + off);
       var canReuse = prev && prev.el && prev.el.parentNode === layer;
       if (canReuse) {
         /* 同一次渲染周期内刷新：复用元素，只更新坐标 */
@@ -13370,6 +13395,9 @@
     Object.keys(metroTrainPos).forEach(function (k) {
       if (!alive[k]) delete metroTrainPos[k];
     });
+    Object.keys(metroTrainRail).forEach(function (k) {
+      if (!alive[k]) delete metroTrainRail[k];
+    });
 
     tickMetroTrainAnim();
     saveMetroTrainPos();      /* 位置变了就存一份，退出再进能接着算 */
@@ -13423,6 +13451,7 @@
 
   function metroTrainProgress(pos, now, trainNo) {
     if (!pos || !pos.travelMs) return 0;
+    if (pos.from === pos.to) return 0;      /* 终点站：一直停在圆点上 */
     /* 三档离散位置（不做平滑滑动）：
        0   = 停在站台圆点
        0.5 = 在途，放在两站正中间
@@ -13480,6 +13509,7 @@
   /** 换线路时用：把进度也一并扔掉（新线路的车号/区间完全不同）。 */
   function clearMetroTrainPos() {
     Object.keys(metroTrainPos).forEach(function (k) { delete metroTrainPos[k]; });
+    Object.keys(metroTrainRail).forEach(function (k) { delete metroTrainRail[k]; });
     if (!metroLine) return;
     try {
       var all = JSON.parse(localStorage.getItem(METRO_POS_STORE) || "{}") || {};
