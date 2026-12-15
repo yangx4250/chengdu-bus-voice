@@ -6,8 +6,9 @@ const motion=fs.readFileSync(new URL('../app/assets/tabbar-motion.js',import.met
 /* ① CSS：液滴质感要素齐备 */
 /* 微信式竖向液滴：上下鼓出长条、胶囊圆角、四壁高光描边，且不被裁切 */
 assert.ok(/#tabbar \{[\s\S]{0,1200}overflow:\s*visible/.test(html),'长条底栏不能裁掉鼓出的液滴');
-assert.ok(/#tabPill \{[\s\S]{0,200}top:\s*-9px[\s\S]{0,120}height:\s*calc\(100% \+ 18px\)/.test(html),
+assert.ok(/#tabPill \{[\s\S]{0,240}top:\s*-13px[\s\S]{0,160}height:\s*calc\(100% \+ 26px\)/.test(html),
   '液滴要上下鼓出长条');
+assert.ok(/#tabPill \{[\s\S]{0,320}width:\s*66px/.test(html),'液滴静止时就是窄果冻（固定宽度），不是扁椭圆');
 assert.ok(/#tabPill \{[\s\S]{0,400}border-radius:\s*999px/.test(html),'液滴要是竖向胶囊');
 assert.ok(/#tabPill \{[\s\S]{0,600}inset 0 2px[\s\S]{0,200}inset 0 -2px/.test(html),'液滴要有上下高光描边');
 assert.ok(/html\[data-mode="dark"\] #tabPill \{[\s\S]{0,400}border: 1.5px solid/.test(html),'深色模式液滴也要有高光描边');

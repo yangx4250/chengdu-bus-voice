@@ -36,6 +36,7 @@ function touch(type, x) {
 function swipe(from, to) { touch('touchstart', from); touch('touchmove', to); touch('touchend', to); }
 const settle = () => new Promise(resolve => setTimeout(resolve, 500));
 try {
+  w.TAB_DROP_W=66;
   w.eval(current + '\n' + bind);
   swipe(100, 300);
   assert.equal(w.view.name, 'metroPick'); assert.equal(calls.detail, 0); assert.equal(calls.pick, 1);

@@ -519,8 +519,10 @@
   /* 顶部那道斜向高光：液态玻璃的标志性反光 */
   /* 选中气泡：一块独立的亮玻璃，在底栏里左右滑动（整颗底栏不跟着动） */
   #tabPill {
-    /* 竖向液滴：比长条高，上下各鼓出 9px，胶囊圆角；像微信选中态那滴果冻。 */
-    position: absolute; top: -9px; height: calc(100% + 18px);
+    /* 竖向液滴：静止时就明显上下鼓出（各 13px），宽度由 JS 收窄成一颗竖向果冻，
+       不再是贴着长条的扁椭圆。 */
+    position: absolute; top: -13px; height: calc(100% + 26px);
+    width: 66px;   /* 竖向液滴固定宽度：宽高比 66:~60，静止就是立着的果冻 */
     border-radius: 999px; pointer-events: none; z-index: 0;
     background: linear-gradient(155deg,
       rgba(226, 241, 255, .82), rgba(188, 219, 250, .52) 55%, rgba(214, 235, 255, .72));
@@ -12020,10 +12022,16 @@
     /* 量不到尺寸（页面还没布局）就跳过，等下次 */
     if (!r.width) return;
     pill.style.transition = animate === false ? "none" : "";
-    /* offset 不包含 :active 的缩放，按下时也不会把气泡量小/量偏。 */
-    pill.style.left = (btn.offsetLeft || (r.left - br.left)) + "px";
-    pill.style.width = (btn.offsetWidth || r.width) + "px";
+    /* 微信式竖向液滴：宽度收窄成一颗果冻（不是铺满整个 tab），并在 tab 内居中。
+       tab 很宽（padding 48px），若气泡跟着 tab 一样宽就成了扁椭圆，
+       静止时看不出「竖着的液滴」，只有按下/滑动的 scale 才变大。 */
+    var btnW = btn.offsetWidth || r.width;
+    var btnL = btn.offsetLeft || (r.left - br.left);
+    /* 液滴是 CSS 固定的窄宽度；JS 只把它摆到 tab 正中，不写 width，
+       避免 moveTabPill / bindTabbar 两处宽度常量不一致。 */
+    pill.style.left = (btnL + (btnW - TAB_DROP_W) / 2) + "px";
   }
+  var TAB_DROP_W = 66;   /* 与 #tabPill 的 CSS width 一致 */
 
   /* --------------------------------------------- 滚动时收起底栏
 
@@ -12104,9 +12112,11 @@
         if (!drag.moved && Math.abs(dx) < 8) return;
         drag.moved = true;
         if (e.cancelable) e.preventDefault();
+        /* 限位仍按 tab 宽（更保守，不会出界），但气泡是窄液滴，
+           要在 tab 里居中显示，否则拖动时气泡会贴着 tab 左边缘。 */
         drag.next = Math.max(4, Math.min(drag.width - drag.pw - 4, drag.px + dx));
         pill.style.transition = "none";
-        pill.style.left = drag.next + "px";
+        pill.style.left = (drag.next + (drag.pw - Math.min(TAB_DROP_W, drag.pw)) / 2) + "px";
       }, { passive: false });
       bar.addEventListener("touchend", function (e) {
         if (!drag) return;
