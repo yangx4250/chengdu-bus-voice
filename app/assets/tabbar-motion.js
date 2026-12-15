@@ -121,10 +121,22 @@
       /* offsetWidth 为 0 说明还没排版（首帧/极旧 WebView）：仍要能进拖动态，
          只是不做跟手位移与吸附 —— 否则用户点一下什么反馈都没有。 */
       var hasLayout = base.offsetWidth > 0;
+      var bounds = null;
+      if (hasLayout) {
+        var list = tabs();
+        var first = list[0], last = list[list.length - 1];
+        if (first && last && last.offsetWidth) {
+          bounds = {
+            min: first.offsetLeft + first.offsetWidth / 2,
+            max: last.offsetLeft + last.offsetWidth / 2
+          };
+        }
+      }
       drag = {
         left: hasLayout ? base.offsetLeft : 0,
         width: base.offsetWidth,
         center: hasLayout ? base.offsetLeft + base.offsetWidth / 2 : 0,
+        bounds: bounds,
         lastX: x,
         lastT: now,
         vx: 0,
@@ -150,6 +162,18 @@
       pill.style.transform =
         " scale(" + (1 + stretch).toFixed(3) + "," + (1 - squash).toFixed(3) + ")";
       return;
+    }
+    /* 位移限位：气泡中心只能在「第一个 tab 中心 ~ 最后一个 tab 中心」之间移动。
+       以前直接 translateX(dx)，拖出底栏时气泡会被 overflow 裁掉一半，
+       看起来就是「滑到底栏外面去了」。越界部分按橡皮筋衰减，最多再探出 22px。 */
+    if (drag.bounds) {
+      var want = drag.center + dx;
+      var clamped = Math.min(drag.bounds.max, Math.max(drag.bounds.min, want));
+      if (clamped !== want) {
+        var over = want - clamped;
+        clamped += Math.max(-22, Math.min(22, over * 0.28));
+      }
+      dx = clamped - drag.center;
     }
     pill.style.transform =
       "translateX(" + dx.toFixed(2) + "px)" +

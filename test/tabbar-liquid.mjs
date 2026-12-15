@@ -68,6 +68,35 @@ assert.ok(bar.classList.contains('pill-settle'),'松手要有回弹动画');
 assert.equal(pill.style.left,geo.tabMetro.left+'px','气泡要吸附到最近的 tab');
 assert.equal(pill.style.width,geo.tabMetro.width+'px','气泡宽度要跟目标 tab 一致');
 
+/* ②a 位移限位：拖到底栏外时气泡不能跟着跑出去（会被 overflow 裁掉） */
+{
+  const g2={tabBus:{left:6,width:120},tabMetro:{left:130,width:150}};
+  Object.assign(geo,g2);
+  layout();
+  bar.classList.remove('pill-settle','pill-dragging','pill-pressed');
+  touch(bus,'touchstart',40,30);
+  touch(bus,'touchmove',40+900,31);      // 往右狠拽 900px
+  const tr2=pill.style.transform;
+  const dx2=Number((/translateX\((-?[\d.]+)px\)/.exec(tr2)||[])[1]);
+  const center=geo.tabBus.left+geo.tabBus.width/2;
+  const lastCenter=geo.tabMetro.left+geo.tabMetro.width/2;
+  const moved=center+dx2;
+  assert.ok(isFinite(dx2),'应有位移：'+tr2);
+  assert.ok(moved<=lastCenter+22.5,'右拖不能越出最后一个 tab 中心+橡皮筋：'+moved+' > '+(lastCenter+22.5));
+  touch(bus,'touchend');
+  /* 往左狠拽也不能出界 */
+  bar.classList.remove('pill-settle','pill-dragging');
+  touch(metro,'touchstart',200,30);
+  touch(metro,'touchmove',200-900,31);
+  const tr3=pill.style.transform;
+  const dx3=Number((/translateX\((-?[\d.]+)px\)/.exec(tr3)||[])[1]);
+  const mc=geo.tabMetro.left+geo.tabMetro.width/2;
+  const firstCenter=geo.tabBus.left+geo.tabBus.width/2;
+  assert.ok(mc+dx3>=firstCenter-22.5,'左拖不能越出第一个 tab 中心-橡皮筋：'+(mc+dx3));
+  touch(metro,'touchend');
+  bar.classList.remove('pill-settle');
+}
+
 /* ②b 点击涟漪：非触摸的 pointerdown 要在落点生成一圈高光 */
 const pev=new w.Event('pointerdown',{bubbles:true,cancelable:true});
 Object.assign(pev,{pointerType:'mouse',clientX:70,clientY:30});
