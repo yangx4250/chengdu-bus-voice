@@ -402,8 +402,13 @@ await check('西昌：剩余站数按「目标站序−车辆站序+1」算，�
       assert.ok(a.stationsAway === expect || (a.stationsAway === 1 && a.arrived),
         '站数公式不对：' + a.order + '→' + a.stationsAway + '（期望 ' + expect + '）');
     }
-    /* 停站（速率<5）不许给 ETA；给 0 或无穷都是假的 */
-    if (a.speedKmh < 5) assert.equal(a.etaSeconds, null, '停站时不该给 ETA');
+    /* 停站（速率<5）不给**精确** ETA（0 或无穷都是假的）；
+       但允许按站差 ×120 秒估算，并必须带 estimated 标记，
+       否则站名条整片空白（用户反馈西昌没时间）。 */
+    if (a.speedKmh < 5) {
+      if (a.estimated) assert.ok(a.etaSeconds > 0, '停站估算必须是正数');
+      else assert.equal(a.etaSeconds, null, '停站时不该给精确 ETA');
+    }
   }
 });
 

@@ -527,33 +527,58 @@
                 inset 0 1px 0 rgba(255, 255, 255, .82),
                 inset 0 -1px 3px rgba(50, 65, 85, .06);
     transform-origin: center;
-    transition: left .42s cubic-bezier(.22, 1.2, .36, 1),
-                width .42s cubic-bezier(.22, 1.2, .36, 1),
-                transform .16s ease, box-shadow .2s ease;
+    /* 液体质感：滑动用带回弹的曲线，位移/宽度同时收口，
+       避免先到位再变宽的「两段式」僵硬感。 */
+    transition: left .46s cubic-bezier(.34, 1.4, .5, 1),
+                width .46s cubic-bezier(.34, 1.4, .5, 1),
+                transform .22s cubic-bezier(.34, 1.4, .5, 1),
+                box-shadow .24s ease;
+    will-change: transform, left, width;
+  }
+  /* 液滴顶部的湿润高光：一条窄的反光带，跟着气泡一起移动 */
+  #tabPill::before {
+    content: ""; position: absolute; left: 8%; right: 8%; top: 1px; height: 42%;
+    border-radius: inherit; pointer-events: none; opacity: .55;
+    background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0) 92%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   }
   #tabPill::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .30;
     pointer-events: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23808a98' opacity='.20' filter='url(%23n)' d='M0 0h100v100H0z'/%3E%3C/svg%3E");
   }
-  #tabbar.pill-pressed #tabPill { transform: scale(.97, .93); }
+  /* 按下 = 液滴被指尖压扁：横向鼓起、纵向压下去，松手回弹 */
+  #tabbar.pill-pressed #tabPill { transform: scale(1.04, .88); }
   #tabbar.pill-dragging #tabPill {
-    transform: scale(1.035, .94);
-    box-shadow: 0 6px 20px rgba(28, 44, 62, .20), inset 0 1px 0 rgba(255,255,255,.85);
+    box-shadow: 0 8px 24px rgba(28, 44, 62, .22), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  /* 点击涟漪：指尖落点扩散一圈高光，像液面被点了一下 */
+  .tabripple {
+    position: absolute; border-radius: 50%; pointer-events: none; z-index: 0;
+    background: radial-gradient(circle, rgba(255,255,255,.85), rgba(190,222,255,.25) 55%, transparent 72%);
+    animation: tabRipple .62s cubic-bezier(.2,.7,.3,1) forwards;
+  }
+  @keyframes tabRipple {
+    0% { transform: scale(.25); opacity: .85; }
+    65% { opacity: .35; }
+    100% { transform: scale(1); opacity: 0; }
   }
   @keyframes tabPillSettle {
-    0% { transform: scale(1.035, .94); }
-    48% { transform: scale(.985, 1.035); }
-    76% { transform: scale(1.008, .99); }
+    0% { transform: scale(1.10, .82); }
+    38% { transform: scale(.94, 1.10); }
+    64% { transform: scale(1.045, .965); }
+    82% { transform: scale(.99, 1.015); }
     100% { transform: scale(1); }
   }
-  #tabbar.pill-settle #tabPill { animation: tabPillSettle .40s ease-out; }
+  #tabbar.pill-settle #tabPill { animation: tabPillSettle .52s cubic-bezier(.3,.9,.3,1); }
   .tabbtn .tbicon { transition: transform .26s cubic-bezier(.22, 1.2, .36, 1); }
   .tabbtn.on .tbicon { transform: translateY(-1px) scale(1.06); }
   @media (prefers-reduced-motion: reduce) {
     #tabPill { transition: none; }
     #tabbar.pill-settle #tabPill { animation: none; }
     #tabbar.pill-pressed #tabPill, #tabbar.pill-dragging #tabPill { transform: none; }
+    .tabripple { animation: none; opacity: 0; }
     .tabbtn, .tabbtn .tbicon { transition: none; }
   }
   #tabbar::before {
