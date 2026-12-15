@@ -15308,11 +15308,9 @@
         updSetState("有新版本 " + latest + srcName + "，可以下载安装");
         updShowActions(true);
         /* 静默检查发现新版 → 弹窗提醒（toast 太容易错过）。
-           「以后再说」过的同一版本不再自动弹，但手动检查仍会弹。 */
-        var skipped = updSkippedVersion();
-        if (!silent || skipped !== latest) {
-          updOpenModal(latest, data.notes || "");
-        }
+           用户这次关掉弹窗没更新，下次打开还要继续提醒 —— 不记住
+           「以后再说」的版本。手动检查同样会弹。 */
+        updOpenModal(latest, data.notes || "");
       } else {
         updSetState("已是最新版本");
         updShowActions(false);
@@ -15389,17 +15387,8 @@
     }
   }
 
-  /* 「以后再说」记在 localStorage：同一版本只主动弹一次，
-     用户下次手动点「检查更新」仍可看到。 */
-  var UPD_SKIP_KEY = "cdbus.updSkip";
-
-  function updSkippedVersion() {
-    try { return localStorage.getItem(UPD_SKIP_KEY) || ""; } catch (e) { return ""; }
-  }
-
-  function updSkipVersion(v) {
-    try { localStorage.setItem(UPD_SKIP_KEY, v || ""); } catch (e) {}
-  }
+  /* 更新提醒不再记录「以后再说」过的版本：这次没更新，下次打开
+     仍要提醒，直到用户真正装上新版。 */
 
   /**
    * 把 release 说明精简成「几条要点」塞进更新弹窗。
@@ -15767,8 +15756,7 @@
     updDownload("github");
   };
   $("updModalLater").onclick = function () {
-    /* 记住这个版本，同一版本不再自动弹 */
-    if (updLast.latest) updSkipVersion(updLast.latest);
+    /* 只关这一次，不记版本：这次没更新，下次打开仍会提醒。 */
     updStopPoll();
     updCloseModal();
   };

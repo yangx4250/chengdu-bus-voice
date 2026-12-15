@@ -4274,12 +4274,13 @@ const stage25 = [];
   if (!/updOpenModal/.test(checkedBlock.slice(0, 900))) {
     stage25.push('checked 分支里没有弹窗调用');
   }
-  /* 3) 「以后再说」要记住版本，同一版不再自动弹 */
-  if (!/updSkipVersion/.test(html)) stage25.push('没有记录「以后再说」的版本');
-  if (!/UPD_SKIP_KEY/.test(html)) stage25.push('没有 skip 的存储键');
-  /* 4) 手动检查时即使 skip 过也要弹 */
-  if (!/if \(!silent \|\| skipped !== latest\)/.test(html)) {
-    stage25.push('手动检查被 skip 记录挡住了（手动应总能弹）');
+  /* 3) 「以后再说」不能记住版本：这次没更新，下次打开仍要提醒 */
+  if (/updSkipVersion|UPD_SKIP_KEY|cdbus\.updSkip/.test(html)) {
+    stage25.push('更新弹窗仍会记住「以后再说」的版本，下次不会继续提醒');
+  }
+  /* 4) 静默发现新版必须直接弹窗，不能靠 skip 记录挡住 */
+  if (/updSkippedVersion/.test(html)) {
+    stage25.push('发现新版本前还在查 skip 记录（会被上次关闭挡住）');
   }
   /* 5) 立即更新要触发下载 */
   if (!/\$\("updModalGo"\)\.onclick/.test(html)) stage25.push('「立即更新」按钮没有绑定');
@@ -4292,9 +4293,10 @@ const stage25 = [];
   /* 两个源各自要能触发对应下载 */
   if (!/updDownload\("gitee"\)/.test(html)) stage25.push('缺少 Gitee 下载入口');
   if (!/updDownload\("github"\)/.test(html)) stage25.push('缺少 GitHub 下载入口');
-  /* 6) 以后再说要关闭并记 skip */
+  /* 6) 以后再说只关闭这一次，不记版本，下次打开还要弹 */
   const laterBlock = html.slice(html.indexOf('$("updModalLater").onclick'));
-  if (!/updSkipVersion/.test(laterBlock.slice(0, 300))) stage25.push('「以后再说」没有记 skip');
+  if (/updSkipVersion/.test(laterBlock.slice(0, 300))) stage25.push('「以后再说」仍在记 skip（下次会不再提醒）');
+  if (!/updStopPoll\(\)/.test(laterBlock.slice(0, 300))) stage25.push('「以后再说」没有停止轮询（关掉会被重新弹出）');
   if (!/updCloseModal/.test(laterBlock.slice(0, 300))) stage25.push('「以后再说」没有关闭弹窗');
   /* 7) 下载中弹窗要显示进度 */
   if (!/updModalBarFill/.test(html)) stage25.push('弹窗里没有进度条填充元素');
@@ -4305,7 +4307,7 @@ if (stage25.length) {
   for (const f of stage25) console.error('  - ' + f);
   process.exit(1);
 }
-console.log('✓ 更新弹窗通过：发现新版即弹、立即更新触发下载、以后再说记住版本、手动检查总能弹');
+console.log('✓ 更新弹窗通过：发现新版即弹、立即更新触发下载、以后再说只关一次、下次打开仍弹');
 
 console.log('✓ 下车提醒按钮通过：行内铃铛已移除、按钮排在盯站后、可开关且有高亮');
 
