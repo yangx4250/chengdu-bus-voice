@@ -35,6 +35,18 @@
     }
     return out;
   }
+  /** 取元素相对底栏的几何：优先 offset*，缺失时回退 rect（老 WebView/测试桩）。 */
+  function geom(el) {
+    var left = el.offsetLeft, width = el.offsetWidth;
+    if (!width && el.getBoundingClientRect) {
+      var r = el.getBoundingClientRect();
+      var br = bar.getBoundingClientRect();
+      left = r.left - (br.left || 0);
+      width = r.width;
+    }
+    return { left: left || 0, width: width || 0 };
+  }
+
   function activeTab() {
     var list = tabs();
     for (var i = 0; i < list.length; i++) {
@@ -45,7 +57,8 @@
   function nearestTab(centerX) {
     var list = tabs(), best = null, bestGap = Infinity;
     for (var i = 0; i < list.length; i++) {
-      var c = list[i].offsetLeft + list[i].offsetWidth / 2;
+      var g = geom(list[i]);
+      var c = g.left + g.width / 2;
       var gap = Math.abs(c - centerX);
       if (gap < bestGap) { bestGap = gap; best = list[i]; }
     }
@@ -54,10 +67,12 @@
 
   /** 把气泡摆到某个 tab 上（animate=false 时不做过渡）。 */
   function placePill(btn, animate) {
-    if (!pill || !btn || !btn.offsetWidth) return;
+    if (!pill || !btn) return;
+    var g = geom(btn);
+    if (!g.width) return;
     pill.style.transition = animate === false ? "none" : "";
-    pill.style.left = btn.offsetLeft + "px";
-    pill.style.width = btn.offsetWidth + "px";
+    pill.style.left = g.left + "px";
+    pill.style.width = g.width + "px";
   }
 
   function settle() {
@@ -118,24 +133,22 @@
       if (Math.abs(dx) < 4) return;
       var base = activeTab();
       if (!base) return;
-      /* offsetWidth 为 0 说明还没排版（首帧/极旧 WebView）：仍要能进拖动态，
-         只是不做跟手位移与吸附 —— 否则用户点一下什么反馈都没有。 */
-      var hasLayout = base.offsetWidth > 0;
+      var bg = geom(base);
+      /* 拿不到尺寸（首帧/极旧 WebView）：仍进拖动态，只做形变不做位移 */
+      var hasLayout = bg.width > 0;
       var bounds = null;
       if (hasLayout) {
         var list = tabs();
         var first = list[0], last = list[list.length - 1];
-        if (first && last && last.offsetWidth) {
-          bounds = {
-            min: first.offsetLeft + first.offsetWidth / 2,
-            max: last.offsetLeft + last.offsetWidth / 2
-          };
+        if (first && last) {
+          var fg = geom(first), lg = geom(last);
+          if (lg.width) bounds = { min: fg.left + fg.width / 2, max: lg.left + lg.width / 2 };
         }
       }
       drag = {
-        left: hasLayout ? base.offsetLeft : 0,
-        width: base.offsetWidth,
-        center: hasLayout ? base.offsetLeft + base.offsetWidth / 2 : 0,
+        left: bg.left,
+        width: bg.width,
+        center: hasLayout ? bg.left + bg.width / 2 : 0,
         bounds: bounds,
         lastX: x,
         lastT: now,
@@ -203,12 +216,10 @@
     bar.classList.remove("pill-pressed", "pill-dragging");
     if (wasDrag && target) {
       placePill(target, false);
-      /* 补丁（tools/hotpatch-tabbar-swipe.js）自己也实现滑动切换，
-         两边都切会连跳两页。补丁在就让它负责导航，这里只做视觉。 */
-      if (target !== base && !window.__cdBusTabbarSwipePatch) {
-        /* 先主动点，再设拦截标记。
-           顺序反过来的话，document 上的捕获监听会把我这一次 click 一起拦掉，
-           结果「滑过去了但没切 tab」。标记只用来吃掉浏览器随后补发的那一次。 */
+      /* 气泡位移已被本脚本独占（见下面的 stopImmediatePropagation），
+         热更新补丁收不到 touch 事件，切页只能由这里做。
+         先主动点，再设拦截标记吃掉浏览器随后补发的那一次 click。 */
+      if (target !== base) {
         try { target.click(); } catch (e) {}
         suppressClick = true;
         setTimeout(function () { suppressClick = false; }, 0);
@@ -220,15 +231,28 @@
   function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
 
   document.addEventListener("touchstart", function (e) {
-    if (e.touches && e.touches.length === 1) begin(e.target, e.touches[0].clientX, e.touches[0].clientY);
-    else cancelGesture();
+    /* document 捕获早于 bar 捕获：底栏手势在这里独占，
+       不让热更新补丁再驱动一次气泡（它改 left、我改 transform，两段叠加就出界）。 */
+    if (e.touches && e.touches.length === 1 && inside(e.target)) {
+      e.stopImmediatePropagation();
+      begin(e.target, e.touches[0].clientX, e.touches[0].clientY);
+    } else if (e.touches && e.touches.length === 1) {
+      begin(e.target, e.touches[0].clientX, e.touches[0].clientY);
+    } else cancelGesture();
   }, { capture: true, passive: true });
   document.addEventListener("touchmove", function (e) {
     if (!e.touches || e.touches.length !== 1) return;
+    if (start) e.stopImmediatePropagation();
     trackTo(e.touches[0].clientX, e.touches[0].clientY, now());
   }, { capture: true, passive: true });
-  document.addEventListener("touchend", function (e) { end(null, false); }, { capture: true, passive: true });
-  document.addEventListener("touchcancel", function () { end(null, true); }, { capture: true, passive: true });
+  document.addEventListener("touchend", function (e) {
+    if (start) e.stopImmediatePropagation();
+    end(null, false);
+  }, { capture: true, passive: true });
+  document.addEventListener("touchcancel", function (e) {
+    if (start) e.stopImmediatePropagation();
+    end(null, true);
+  }, { capture: true, passive: true });
 
   document.addEventListener("pointerdown", function (e) {
     if (!button(e.target)) return;
