@@ -1,0 +1,46 @@
+# Codemagic 云端 Mac 构建配置
+# 当前先配置「无签名 IPA」：不需要 Apple 开发者账号，构建成功后在
+# build/ios/ipa/ 下载 ChengduBus-unsigned.ipa。
+# 这种 IPA 还不能直接装到 iPhone，需要用签名工具/爱思助手等再签名，
+# 或者在 Codemagic 配好 Apple Developer 证书后改成签名构建。
+workflows:
+  ios-unsigned:
+    name: iOS 无签名 IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "ios/ChengduBus/ChengduBus.xcodeproj"
+        XCODE_SCHEME: "ChengduBus"
+    scripts:
+      - name: 查看 Xcode 与工程 scheme
+        script: |
+          xcodebuild -version
+          xcodebuild -list -project "$CM_BUILD_DIR/$XCODE_PROJECT"
+      - name: 构建无签名 IPA
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          rm -rf build/ios
+          mkdir -p build/ios
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/ios/ChengduBus.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/ChengduBus.xcarchive/Products/Applications/ChengduBus.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -qry ChengduBus-unsigned.ipa Payload
+          ls -lh ChengduBus-unsigned.ipa
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/ChengduBus.xcarchive
+      - /tmp/xcodebuild_logs/*.log

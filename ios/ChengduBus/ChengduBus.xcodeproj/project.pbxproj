@@ -19,9 +19,9 @@
 
 /* Begin PBXFileReference section */
 		B1F000020000000000000001 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
-		B1F000020000000000000001H /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
+		B1F00002000000000000000B /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
 		B1F000020000000000000002 /* SceneDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SceneDelegate.m; sourceTree = "<group>"; };
-		B1F000020000000000000002H /* SceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SceneDelegate.h; sourceTree = "<group>"; };
+		B1F00002000000000000000C /* SceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SceneDelegate.h; sourceTree = "<group>"; };
 		B1F000020000000000000003 /* ViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ViewController.m; sourceTree = "<group>"; };
 		B1F000020000000000000004 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		B1F000020000000000000005 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
@@ -46,6 +46,7 @@
 		B1F000040000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				B1F000020000000000000008 /* Info.plist */,
 				B1F000040000000000000002 /* ChengduBus */,
 				B1F000040000000000000003 /* Products */,
 			);
@@ -54,15 +55,13 @@
 		B1F000040000000000000002 /* ChengduBus */ = {
 			isa = PBXGroup;
 			children = (
-				B1F000020000000000000001H /* AppDelegate.h */,
+				B1F00002000000000000000B /* AppDelegate.h */,
 				B1F000020000000000000001 /* AppDelegate.m */,
-				B1F000020000000000000002H /* SceneDelegate.h */,
+				B1F00002000000000000000C /* SceneDelegate.h */,
 				B1F000020000000000000002 /* SceneDelegate.m */,
 				B1F000020000000000000003 /* ViewController.m */,
 				B1F000020000000000000004 /* main.m */,
-				B1F000020000000000000008 /* Info.plist */,
 				B1F000020000000000000009 /* Assets.xcassets */,
-				B1F00002000000000000000A /* ios-bridge.js */,
 				B1F000040000000000000004 /* www */,
 			);
 			path = ChengduBus;
@@ -80,6 +79,7 @@
 			isa = PBXGroup;
 			children = (
 				B1F000020000000000000005 /* index.html */,
+				B1F00002000000000000000A /* ios-bridge.js */,
 				B1F000020000000000000006 /* guide */,
 			);
 			path = www;
@@ -171,6 +171,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_TESTABILITY = YES;
@@ -186,6 +187,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
 				COPY_PHASE_STRIP = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -198,12 +200,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 273;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = ChengduBus/Info.plist;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
 				MARKETING_VERSION = 2.5.1;
+				OTHER_LDFLAGS = "-framework UIKit -framework Foundation -framework WebKit -framework CoreLocation -framework AVFoundation -framework UserNotifications";
 				PRODUCT_BUNDLE_IDENTIFIER = com.chengdu.bus.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -215,12 +217,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 273;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = ChengduBus/Info.plist;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
 				MARKETING_VERSION = 2.5.1;
+				OTHER_LDFLAGS = "-framework UIKit -framework Foundation -framework WebKit -framework CoreLocation -framework AVFoundation -framework UserNotifications";
 				PRODUCT_BUNDLE_IDENTIFIER = com.chengdu.bus.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
