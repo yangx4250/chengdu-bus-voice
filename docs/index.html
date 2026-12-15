@@ -181,7 +181,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #b18446; outline-offs
   var GITEE    = "https://gitee.com/api/v5/repos/yangxiao436426/chengdu-bus-voice/releases?page=1&per_page=100";
   var GITHUB   = "https://api.github.com/repos/" + GH_OWNER + "/" + GH_REPO + "/releases?per_page=100";
   // 最后兜底：两个接口都失败时用已知最新直链
-  var FALLBACK = "https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.0.0/chengdu-bus-latest.apk";
+  var FALLBACK = "https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/chengdu-bus-latest.apk";
 
   var btn  = document.getElementById("dl");
   var txt  = document.getElementById("dl-text");
@@ -272,7 +272,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #b18446; outline-offs
       .catch(function () {
         inflight = null;
         meta.innerHTML = '<span class="err">版本获取失败，将下载已知最新包</span>';
-        return { tag: "v3.0.0", url: FALLBACK, name: "chengdu-bus-latest.apk" };
+        return { tag: "v3.1.0", url: FALLBACK, name: "chengdu-bus-latest.apk" };
       });
     return inflight;
   }
