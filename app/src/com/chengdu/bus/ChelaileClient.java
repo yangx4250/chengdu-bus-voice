@@ -5,6 +5,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -1106,6 +1107,18 @@ public final class ChelaileClient {
                 /* 明确的「查无此项」不值得重试（业务上就是没有） */
                 String msg = e.getMessage() == null ? "" : e.getMessage();
                 if (msg.contains("无结果") || msg.contains("没有")) break;
+                if (attempt < RETRIES) {
+                    try { Thread.sleep(400L * (attempt + 1)); } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            } catch (IOException e) {
+                /* 连接/读超时、DNS 临时失败也属于「偶发失败」：
+                   以前只 catch ApiException，网络异常直接抛给页面，
+                   首页就停在「正在获取附近站点」十几秒后弹一段英文并停住。
+                   这类异常重试一次通常就能恢复。 */
+                last = e;
                 if (attempt < RETRIES) {
                     try { Thread.sleep(400L * (attempt + 1)); } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();

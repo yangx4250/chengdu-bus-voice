@@ -3475,6 +3475,53 @@
     });
   }
 
+  /** 给 rpc 加一个只影响调用方的等待上限：超时后重试，底层旧任务结果忽略。 */
+  function rpcWithTimeout(method, payload, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject(new Error("网络超时"));
+      }, timeoutMs || 9000);
+      rpc(method, payload).then(function (value) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(value);
+      }, function (err) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  /** 首页附近站点：偶发超时/网络错误自动重试一次，避免停十几秒后报错。 */
+  async function rpcNearbyWithRetry(lat, lng) {
+    var lastErr = null;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await rpcWithTimeout("nearby", { lat: lat, lng: lng, limit: 8 }, 9000);
+      } catch (err) {
+        lastErr = err;
+        if (attempt === 0) await new Promise(function (resolve) { setTimeout(resolve, 400); });
+      }
+    }
+    throw lastErr;
+  }
+
+  /** 把底层英文网络异常转成用户能看懂的提示，不把 Java/socket 原文直接甩到首页。 */
+  function friendlyErrorText(err, fallback) {
+    var msg = String((err && err.message) || err || "");
+    if (/timeout|timed out|connect|network|unreachable|resolve|host|socket|ssl|http\s*\d+|unknown|failed|exception/i.test(msg)) {
+      return "网络不太稳定，请稍后重试";
+    }
+    return msg || fallback || "加载失败";
+  }
+  window.__cdBusNearbyRetryV13 = true;
+
   /* ------------------------------------------------------------ 文案 */
 
   /* 预估时间按 30 秒粒度显示：90 秒 →「1分30秒」，600 秒 →「10分」。
@@ -9667,7 +9714,7 @@
     /* 卡片源仍用 homePageInfo（它带每条线的线路名和到站），
        物理站点接口只用来校验「同名站是不是真的在这儿」——
        它没有线路信息，直接拿来出卡片会有一堆空卡片。 */
-    var data = await rpc("nearby", { lat: lat, lng: lng, limit: 8 });
+    var data = await rpcNearbyWithRetry(lat, lng);
     /* 后台顺手记一份物理站点，供同名站校验用（失败不影响首页） */
     rpc("nearbyPhysical", { lat: lat, lng: lng }).then(function (phys) {
       state.physStops = (phys && phys.stops) || [];
@@ -10064,8 +10111,13 @@
     state.fix = fix;
     /* v1.0.15：进 App 不再自动念附近站点（原来一打开就播一串，太吵）。
        想听的时候点站点卡，仍会照常播报。 */
-    await refreshHome({ announce: false, budget: 18 });
-    startHomeAutoRefresh();
+    try {
+      await refreshHome({ announce: false, budget: 18 });
+    } finally {
+      /* 即使首次附近站点请求失败，也要启动定时刷新；以前失败后定时器不启动，
+         页面就永远停在「正在获取附近公交站…」，只能手动点刷新。 */
+      startHomeAutoRefresh();
+    }
   }
 
   var autoStarted = false;
@@ -10088,8 +10140,9 @@
     try {
       await task();
     } catch (err) {
-      setStatus(err.message || String(err), true);
-      if (!view.open) $("list").innerHTML = '<div class="empty">' + (err.message || "出错了") + "</div>";
+      var msg = friendlyErrorText(err, "出错了");
+      setStatus(msg, true);
+      if (!view.open) $("list").innerHTML = '<div class="empty">' + msg + "</div>";
     } finally {
       state.busy = false;
       $("go").disabled = false;
