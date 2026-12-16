@@ -28,6 +28,15 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - 给用户的安装包只保留一个：`/sdcard/Download/DSH-Go/gongjiao_laile.apk`，
   不再复制 cdbus.apk（删旧包时一并清掉）
 
+## iOS 维护策略
+
+- **默认只改安卓，不动 iOS。** 除非用户明确要求修改 iOS 或重新出 iOS 包，
+  不要修改 `ios/` 下的文件、不要把 `app/assets/index.html` 同步到 iOS，
+  也不要自动构建/上传 IPA。
+- iOS 当前发布版本冻结在 `3.1.0`（build 304）；用户说需要改 iOS 时再处理。
+- 因此 iOS 的 `www/index.html` 允许落后于安卓页面；未要求同步 iOS 时，
+  `ios-www-sync` 的同步检查不作为发版阻塞。
+
 ## 环境注意
 
 - proot 里没有 bubblewrap/Landlock，bash 必须用 `danger-full-access` 跑
