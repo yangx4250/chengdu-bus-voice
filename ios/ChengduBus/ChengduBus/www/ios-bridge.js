@@ -11,7 +11,8 @@
  *   2) rpc 走 start/poll：start 建一个任务（JS 侧同步建表），
  *      原生异步做完后调用 window.__cdBusResolve(taskId, json) 回填，
  *      poll 从表里读状态（running/ok/error），一次性交付；
- *   3) 无返回值的动作（speak/setView/openApp/…）直接 postMessage。
+ *   3) 无返回值的动作（speak/setView/…）直接 postMessage；
+ *      有返回值的（导航、天府通）同步返回结果，同时 postMessage 让原生执行。
  * ============================================================ */
 (function () {
   "use strict";
@@ -125,14 +126,83 @@
   };
 
   /* ---------- 有返回值但异步场景可给默认值的 ---------- */
-  /* 导航：真正打开系统地图交给原生，JS 侧同步返回一个结果给页面显示 */
+  /* 已安装的地图 App（原生 preloadSyncScript 用 canOpenURL 探测后注入） */
+  function navInstalledApps() {
+    var raw = sync.navApps;
+    if (typeof raw === "function") raw = raw();
+    if (!raw) return [];
+    try {
+      var d = JSON.parse(raw);
+      return (d && Array.isArray(d.apps)) ? d.apps : [];
+    } catch (e) { return []; }
+  }
+  /* 按页面选中的 id 找地图 App；找不到就退回系统地图（永远可用） */
+  function navPickApp(appId) {
+    var apps = navInstalledApps();
+    var id = String(appId == null ? "" : appId);
+    var i;
+    for (i = 0; i < apps.length; i++) {
+      if (String(apps[i].id) === id) return apps[i];
+    }
+    for (i = 0; i < apps.length; i++) {
+      if (String(apps[i].id) === "geo") return apps[i];
+    }
+    if (apps.length) return apps[0];
+    return { id: "geo", label: "系统地图", pkg: "com.apple.Maps" };
+  }
+  function navNum(v) { return typeof v === "number" && isFinite(v); }
+  /* 只用于页面显示「约 N 米」，真正路线由地图 App 算 */
+  function navDistance(fromLat, fromLng, lat, lng) {
+    if (!navNum(fromLat) || !navNum(fromLng) || !navNum(lat) || !navNum(lng)) return -1;
+    if (Math.abs(fromLat) < 1e-9 && Math.abs(fromLng) < 1e-9) return -1;
+    var rad = Math.PI / 180;
+    var dLat = (lat - fromLat) * rad, dLng = (lng - fromLng) * rad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(fromLat * rad) * Math.cos(lat * rad) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+    return Math.round(6371000 * c);
+  }
+  /* 导航统一入口。返回结构与 Android Navigator 一致：
+     {ok, app, label, mode:"walk"|"search", distance} 或 {ok:false,error} */
+  function navGo(p) {
+    if (p.searchOnly) {
+      var q = String(p.query || p.name || "").replace(/^\s+|\s+$/g, "");
+      if (!q) return { ok: false, error: "地点名称为空" };
+      /* iOS 没有跨地图 App 的通用关键词搜索 scheme，统一交给系统地图 */
+      post("navigate", { appId: "geo", lat: 0, lng: 0, name: "", searchOnly: true, query: q });
+      return { ok: true, app: "geo", label: "系统地图", mode: "search" };
+    }
+    var lat = Number(p.lat), lng = Number(p.lng);
+    if (!navNum(lat) || !navNum(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+        (lat === 0 && lng === 0)) {
+      return { ok: false, error: "目标坐标无效" };
+    }
+    var app = navPickApp(p.appId);
+    var appId = String(app.id || "geo");
+    post("navigate", {
+      appId: appId, lat: lat, lng: lng, name: String(p.name || ""),
+      coordType: String(p.coordType || "wgs84"),
+      fromLat: p.fromLat, fromLng: p.fromLng
+    });
+    return { ok: true, app: appId, label: app.label || "系统地图", mode: "walk",
+      distance: navDistance(p.fromLat, p.fromLng, lat, lng) };
+  }
+  /* 新版规划页：带 coordType / searchOnly / query 的 JSON 入参 */
+  bridge.navigateTarget = function (payload) {
+    var p = {};
+    try {
+      p = (typeof payload === "string") ? (JSON.parse(payload) || {}) : (payload || {});
+    } catch (e) { return JSON.stringify({ ok: false, error: "导航参数无效" }); }
+    if (!p || typeof p !== "object") return JSON.stringify({ ok: false, error: "导航参数无效" });
+    return JSON.stringify(navGo(p));
+  };
+  /* 旧调用：appId, lat, lng, name, fromLat, fromLng（坐标固定 WGS84） */
   bridge.navigate = function (appId, lat, lng, name, fromLat, fromLng) {
-    var ok = typeof lat === "number" && typeof lng === "number" &&
-      isFinite(lat) && isFinite(lng);
-    if (!ok) return JSON.stringify({ ok: false, error: "坐标无效" });
-    post("navigate", { appId: appId || "", lat: lat, lng: lng, name: name || "",
-      fromLat: fromLat, fromLng: fromLng });
-    return JSON.stringify({ ok: true, label: "系统地图", mode: "walk", distance: -1 });
+    return JSON.stringify(navGo({
+      appId: appId, lat: lat, lng: lng, name: name,
+      coordType: "wgs84", fromLat: fromLat, fromLng: fromLng
+    }));
   };
   /* 天府通乘车码：页面按同步调用解析返回 JSON（ok/codepage/via），
      原生在后台打开 App Store / 天府通后立刻回一个结果，不能丢进 void 列表。 */

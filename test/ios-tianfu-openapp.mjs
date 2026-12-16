@@ -42,6 +42,9 @@ assert.ok(/pending/.test(page), '页面要识别 pending 状态');
 assert.ok(/com\.chinarainbow\.tft/.test(native), '原生要把安卓包名映射到 iOS 天府通');
 assert.ok(/apps\.apple\.com\/cn\/app\/id1358566958/.test(native), '未安装时要跳天府通 App Store 页');
 assert.ok(/cdBusAppOpenResult/.test(native), '原生打开后要回调页面');
+assert.ok(/openURL:u options:@\{\} completionHandler:/.test(native),
+  '必须用 openURL 的 completion 判断是否真的打开（canOpenURL 受白名单限制会误判）');
+assert.ok(/itms-apps:\/\//.test(native), '未安装时优先用 itms-apps 直接进 App Store');
 for (const s of ['tftApp://', 'tianfutong://', 'cdtft://cdtft.cn/Tft/TFTQR']) {
   assert.ok(native.includes(s), '原生要尝试 scheme ' + s);
 }

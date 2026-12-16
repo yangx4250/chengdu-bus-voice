@@ -37,6 +37,11 @@
 		<string>cdtft</string>
 		<string>tianfutong</string>
 		<string>tft</string>
+		<string>iosamap</string>
+		<string>baidumap</string>
+		<string>qqmap</string>
+		<string>comgooglemaps</string>
+		<string>petalmaps</string>
 	</array>
 </dict>
 </plist>

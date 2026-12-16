@@ -5,6 +5,7 @@
 #import <CommonCrypto/CommonDigest.h>
 #import <UserNotifications/UserNotifications.h>
 #import <CommonCrypto/CommonCryptor.h>
+#import <math.h>
 
 /*
  * 公交来了 iOS 版。
@@ -115,6 +116,40 @@ static NSArray<NSNumber *> *CDWgsToGcj(double lat, double lng) {
     return @[@(lat + dLat), @(lng + dLng)];
 }
 
+/* GCJ-02 → WGS84，迭代反解（页面里高德搜出来的站是 GCJ 坐标） */
+static NSArray<NSNumber *> *CDGcjToWgs(double lat, double lng) {
+    double a = lat, b = lng;
+    for (int i = 0; i < 8; i++) {
+        NSArray<NSNumber *> *shifted = CDWgsToGcj(a, b);
+        a -= [shifted[0] doubleValue] - lat;
+        b -= [shifted[1] doubleValue] - lng;
+    }
+    return @[@(a), @(b)];
+}
+static NSArray<NSNumber *> *CDGcjToBd(double lat, double lng) {
+    double x = lng, y = lat;
+    double z = sqrt(x * x + y * y) + 0.00002 * sin(y * M_PI * 3000.0 / 180.0);
+    double theta = atan2(y, x) + 0.000003 * cos(x * M_PI * 3000.0 / 180.0);
+    return @[@(z * sin(theta) + 0.006), @(z * cos(theta) + 0.0065)];
+}
+/* WGS84 → BD-09（百度地图要 BD 坐标） */
+static NSArray<NSNumber *> *CDWgsToBd(double lat, double lng) {
+    NSArray<NSNumber *> *gcj = CDWgsToGcj(lat, lng);
+    return CDGcjToBd([gcj[0] doubleValue], [gcj[1] doubleValue]);
+}
+/* iOS 可选地图 App：id 与页面 navIcon / Android 保持一致。
+   scheme 为空表示系统地图（永远可用）。 */
+static NSArray<NSDictionary *> *CDMapApps(void) {
+    return @[
+        @{ @"id": @"geo", @"label": @"系统地图", @"pkg": @"com.apple.Maps", @"scheme": @"" },
+        @{ @"id": @"amap", @"label": @"高德地图", @"pkg": @"com.autonavi.amap", @"scheme": @"iosamap://" },
+        @{ @"id": @"baidu", @"label": @"百度地图", @"pkg": @"com.baidu.BaiduMap", @"scheme": @"baidumap://" },
+        @{ @"id": @"tencent", @"label": @"腾讯地图", @"pkg": @"com.tencent.qqmap", @"scheme": @"qqmap://" },
+        @{ @"id": @"google", @"label": @"谷歌地图", @"pkg": @"com.google.ios.maps", @"scheme": @"comgooglemaps://" },
+        @{ @"id": @"petal", @"label": @"花瓣地图", @"pkg": @"com.huawei.petalmaps", @"scheme": @"petalmaps://" },
+    ];
+}
+
 @interface ViewController () <WKScriptMessageHandler, WKNavigationDelegate, CLLocationManagerDelegate, AVSpeechSynthesizerDelegate>
 @property (nonatomic, strong) WKWebView *web;
 @property (nonatomic, strong) CLLocationManager *loc;
@@ -133,12 +168,18 @@ static NSString * const kTransitBase = @"https://web.chelaile.net.cn/api/transfe
 static NSString * const kMetroBase = @"https://app.cdmetro.chengdurail.cn/op/";
 static NSString * const kYibinBase = @"https://www.shudaozhigui.com:19013";
 /* 天府通（iOS 版 bundle id 是 tftApp.com，和安卓的完全不同）。
-   iOS 没有公开的乘车码深链，按「能认出 App 的 scheme → 打开 App → App Store」
-   降级；装了就用第一条，没装就去 App Store。 */
+   实测抓包：App 内部乘车码走 transportation-qrcode/qrcode/all 接口，需要登录态，
+   服务端也没配 Universal Link（apple-app-site-association 全 404），所以只能
+   逐个试已注册的 scheme。判断「有没有装」不能靠 canOpenURL —— 未列入白名单的
+   scheme 一律返回 false，会把装了的人误送去 App Store；改用 openURL 的
+   completion 回调 success 来确认。 */
 static NSString * const kTftStoreURL = @"https://apps.apple.com/cn/app/id1358566958";
+static NSString * const kTftStoreScheme = @"itms-apps://itunes.apple.com/cn/app/id1358566958";
 static NSArray<NSString *> * CD_TFT_ROUTES(void) {
-    return @[ @"tftApp://", @"tftApp://tft", @"tianfutong://", @"tianfutong://qrcode",
-              @"tft://", @"cdtft://cdtft.cn/Tft/TFTQR" ];
+    /* 按可能性排序：cdtft 是安卓端同款官方路由，国产 App 常两端共用同一 scheme；
+       tftApp 取自 iOS bundle id；其余为常见命名兜底。 */
+    return @[ @"cdtft://cdtft.cn/Tft/TFTQR", @"cdtft://", @"tftApp://", @"tftApp://tft",
+              @"tianfutong://qrcode", @"tianfutong://", @"tft://" ];
 }
 static NSString * const kBusUA =
     @"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -205,6 +246,25 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
 }
 
 /* 页面加载前注入的同步值（appInfo/location/navApps 等同步方法从这里读） */
+/* 已安装的地图 App 列表（页面画导航按钮用）。canOpenURL 需要 Info.plist 里
+   的 LSApplicationQueriesSchemes 白名单，否则第三方地图一律返回 false。 */
+- (NSString *)navAppsJSON {
+    NSMutableArray *apps = [NSMutableArray array];
+    UIApplication *app = [UIApplication sharedApplication];
+    for (NSDictionary *m in CDMapApps()) {
+        NSString *scheme = m[@"scheme"];
+        BOOL installed = scheme.length == 0;
+        if (!installed) {
+            NSURL *u = [NSURL URLWithString:scheme];
+            installed = (u != nil) && [app canOpenURL:u];
+        }
+        if (installed) {
+            [apps addObject:@{ @"id": m[@"id"], @"label": m[@"label"], @"pkg": m[@"pkg"] }];
+        }
+    }
+    return [self jsonString:@{ @"apps": apps, @"fallback": @NO }];
+}
+
 - (NSString *)preloadSyncScript {
     NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"3.1.0";
     NSString *build = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"301";
@@ -214,16 +274,17 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
       [[UIDevice currentDevice] systemVersion]];
     NSString *updInfo = [NSString stringWithFormat:@"{\"name\":\"%@\",\"code\":%d}",
                          ver, [build intValue]];
+    NSString *navApps = [self navAppsJSON];
     return [NSString stringWithFormat:
       @"window.__IOS_SYNC__={"
       @"appInfo:'%@',"
       @"updateVersion:'%@',"
       @"backend:'chelaile',"
-      @"navApps:'[]',"
+      @"navApps:'%@',"
       @"status:'',"
       @"location:'{\"lat\":0,\"lng\":0,\"stale\":true,\"provider\":\"none\"}',"
       @"citytable:'[]'"
-      @"};", appInfo, updInfo];
+      @"};", appInfo, updInfo, navApps];
 }
 
 /* ============================================================
@@ -401,28 +462,9 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
                             completionHandler:^(BOOL granted, NSError *e) {}];
         });
     } else if ([method isEqualToString:@"openApp"]) {
-        NSString *result = [self openTianfuRideCodeIfNeeded:CDActionText(args)];
-        /* 页面先收到 pending，这里把真实结果回调过去（JS 侧定义了 cdbusAppOpenResult） */
-        NSString *js = [NSString stringWithFormat:@"window.cdBusAppOpenResult && window.cdBusAppOpenResult(%@);",
-                        [self quote:result ?: @"{}"]];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [self.web evaluateJavaScript:js completionHandler:nil];
-        });
-    } else if ([method isEqualToString:@"navigate"] &&
-               [args isKindOfClass:[NSDictionary class]]) {
-        NSDictionary *d = (NSDictionary *)args;
-        double lat = [self dblv:d[@"lat"] def:0];
-        double lng = [self dblv:d[@"lng"] def:0];
-        if ((lat != 0 || lng != 0) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-            NSString *urlString = [NSString stringWithFormat:
-                @"http://maps.apple.com/?daddr=%.6f,%.6f&dirflg=w", lat, lng];
-            NSURL *url = [NSURL URLWithString:urlString];
-            if (url) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-                });
-            }
-        }
+        [self openAppAsync:CDActionText(args)];
+    } else if ([method isEqualToString:@"navigate"]) {
+        [self handleNavigateAction:args];
     } else {
         /* 其余动作（startWatchService / startAlightService / 各类 test / 更新相关）
            iOS 端暂不实现系统级能力，静默接受即可。 */
@@ -1599,40 +1641,172 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     [out appendString:@"\""];
     return out;
 }
+/* iOS 导航跳转：按用户选的地图 App 拼对应 scheme。
+   - 坐标系：页面传的是 WGS84 或 GCJ-02（高德搜索来的站）；先统一成 WGS84，
+     再按各家要求转 GCJ-02 / BD-09，否则终点会偏几百米。
+   - 一律步行（和安卓一致）。
+   - searchOnly（没有坐标、只有站名）统一用系统地图搜索。
+   - 传名字容易让地图按 POI 搜错，所以只传坐标（百度/腾讯需要 name 就写「公交站」）。 */
+- (void)handleNavigateAction:(id)args {
+    if (![args isKindOfClass:[NSDictionary class]]) return;
+    NSDictionary *d = (NSDictionary *)args;
+    BOOL searchOnly = [self boolv:d[@"searchOnly"]];
+    if (searchOnly) {
+        NSString *q = [self str:d[@"query"]];
+        if (!q.length) q = [self str:d[@"name"]];
+        if (!q.length) return;
+        NSString *urlString = [NSString stringWithFormat:
+            @"https://maps.apple.com/?q=%@", [self urlEncode:q]];
+        [self openNavigationURL:urlString fallback:nil];
+        return;
+    }
+    double lat = [self dblv:d[@"lat"] def:NAN];
+    double lng = [self dblv:d[@"lng"] def:NAN];
+    if (!isfinite(lat) || !isfinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180 ||
+        (lat == 0 && lng == 0)) return;
+    NSString *coordType = [self str:d[@"coordType"]];
+    if ([coordType isEqualToString:@"gcj02"]) {
+        NSArray<NSNumber *> *w = CDGcjToWgs(lat, lng);
+        lat = [w[0] doubleValue]; lng = [w[1] doubleValue];
+    }
+    NSString *appId = [self str:d[@"appId"]];
+    if (!appId.length) appId = @"geo";
+
+    NSArray<NSNumber *> *gcj = CDWgsToGcj(lat, lng);
+    NSArray<NSNumber *> *bd = CDWgsToBd(lat, lng);
+    double gLat = [gcj[0] doubleValue], gLng = [gcj[1] doubleValue];
+    double bLat = [bd[0] doubleValue], bLng = [bd[1] doubleValue];
+    NSString *station = [self urlEncode:@"公交站"];
+    NSString *urlString = nil;
+    if ([appId isEqualToString:@"amap"]) {
+        /* 高德：navi 是驾车；步行必须走 route/plan + t=2 */
+        urlString = [NSString stringWithFormat:
+            @"iosamap://route/plan/?sourceApplication=CdBus&dlat=%.6f&dlon=%.6f&dev=0&t=2",
+            gLat, gLng];
+    } else if ([appId isEqualToString:@"baidu"]) {
+        /* 百度：direction + mode=walking，收 BD-09 */
+        urlString = [NSString stringWithFormat:
+            @"baidumap://map/direction?destination=latlng:%.6f,%.6f|name:%@"
+             @"&mode=walking&coord_type=bd09ll&src=cdbus-ios",
+            bLat, bLng, station];
+    } else if ([appId isEqualToString:@"tencent"]) {
+        /* 腾讯：routeplan type=walk，收 GCJ-02 */
+        urlString = [NSString stringWithFormat:
+            @"qqmap://map/routeplan?type=walk&to=%@&tocoord=%.6f,%.6f"
+             @"&referer=CdBus&coord_type=gcj02",
+            station, gLat, gLng];
+    } else if ([appId isEqualToString:@"google"]) {
+        /* 谷歌：directionsmode=walking，收 WGS84 */
+        urlString = [NSString stringWithFormat:
+            @"comgooglemaps://?daddr=%.6f,%.6f&directionsmode=walking", lat, lng];
+    } else if ([appId isEqualToString:@"petal"]) {
+        /* 花瓣地图：步行导航，收 GCJ-02 */
+        urlString = [NSString stringWithFormat:
+            @"petalmaps://navigation?daddr=%.6f,%.6f&type=walk", gLat, gLng];
+    } else {
+        /* 系统地图（Apple 地图）：WGS84，dirflg=w 步行 */
+        urlString = [NSString stringWithFormat:
+            @"https://maps.apple.com/?daddr=%.6f,%.6f&dirflg=w", lat, lng];
+    }
+    /* 第三方 scheme 打不开（版本差异/被卸载）时退回系统地图，别让用户卡住 */
+    NSString *fallback = [NSString stringWithFormat:
+        @"https://maps.apple.com/?daddr=%.6f,%.6f&dirflg=w", lat, lng];
+    if ([appId isEqualToString:@"geo"]) fallback = nil;
+    [self openNavigationURL:urlString fallback:fallback];
+}
+
+- (void)openNavigationURL:(NSString *)urlString fallback:(NSString *)fallbackString {
+    NSURL *url = [NSURL URLWithString:urlString ?: @""];
+    if (!url) {
+        if (fallbackString.length) [self openNavigationURL:fallbackString fallback:nil];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:^(BOOL success) {
+        if (success || !fallbackString.length) return;
+        /* 回调线程不保证是主线程，回主线程再开兜底 URL */
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self2 = weakSelf;
+            if (self2) [self2 openNavigationURL:fallbackString fallback:nil];
+        });
+    }];
+}
+
 /* 打开天府通乘车码：装了 App 就尽量进乘车码页，没装就跳 App Store。
-   返回 JSON 供页面显示提示，字段和安卓一致（ok/codepage/via/uri/error）。 */
-- (NSString *)openTianfuRideCodeIfNeeded:(NSString *)pkg {
+   结果通过页面上的 cdBusAppOpenResult 回调，字段和安卓一致
+   （ok/codepage/via/uri/error）。 */
+- (void)openAppAsync:(NSString *)pkg {
     NSString *target = [pkg stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-    if (!target.length) return [self jsonString:@{ @"ok": @NO, @"error": @"缺少包名" }];
+    if (!target.length) { [self reportAppOpen:@{ @"ok": @NO, @"error": @"缺少包名" }]; return; }
+
     /* 安卓包名在这里等价映射到 iOS 的天府通 App */
-    if ([target isEqualToString:@"com.chinarainbow.tft"] || [target.lowercaseString isEqualToString:@"tftapp.com"]) {
+    BOOL isTft = [target isEqualToString:@"com.chinarainbow.tft"] ||
+                 [target.lowercaseString isEqualToString:@"tftapp.com"];
+    if (!isTft) {
+        /* 其他目标按普通 URL 处理（浏览器链接等） */
+        NSURL *u = [NSURL URLWithString:target];
+        if (!u) { [self reportAppOpen:@{ @"ok": @NO, @"error": @"无法打开应用" }]; return; }
+        [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:^(BOOL ok) {
+            [self reportAppOpen:ok ? @{ @"ok": @YES, @"via": @"url" }
+                               : @{ @"ok": @NO, @"error": @"无法打开应用" }];
+        }];
+        return;
+    }
+
+    [self tryTftRoute:CD_TFT_ROUTES() index:0];
+}
+
+/* 逐个试天府通的 scheme：openURL 的 success 为真就说明真的打开了。
+   全部失败才判定未安装，转 App Store。 */
+- (void)tryTftRoute:(NSArray<NSString *> *)routes index:(NSUInteger)i {
+    if (i >= routes.count) {
+        /* 都没打开 → 未安装，跳 App Store（itms-apps 会直接进 App Store，
+           老系统不认时再退回 https 网页） */
+        NSURL *schemeURL = [NSURL URLWithString:kTftStoreScheme];
+        NSURL *webURL = [NSURL URLWithString:kTftStoreURL];
         UIApplication *app = [UIApplication sharedApplication];
-        /* ① 逐个试 scheme，能打开就说明装了天府通 */
-        for (NSString *route in CD_TFT_ROUTES()) {
-            NSURL *u = [NSURL URLWithString:route];
-            if (u && [app canOpenURL:u]) {
-                [app openURL:u options:@{} completionHandler:nil];
-                return [self jsonString:@{ @"ok": @YES, @"codepage": @YES,
-                    @"via": @"url-scheme", @"uri": route }];
+        void (^fallback)(BOOL) = ^(BOOL ok) {
+            if (ok || !webURL) {
+                [self reportAppOpen:@{ @"ok": @NO, @"codepage": @NO, @"via": @"appstore",
+                    @"uri": kTftStoreURL, @"error": @"没装天府通，已打开 App Store" }];
+                return;
             }
-        }
-        /* ② 没装：跳到天府通的 App Store 页面 */
-        NSURL *store = [NSURL URLWithString:kTftStoreURL];
-        if (store) {
-            [app openURL:store options:@{} completionHandler:nil];
-            return [self jsonString:@{ @"ok": @NO, @"codepage": @NO,
-                @"via": @"appstore", @"uri": kTftStoreURL,
-                @"error": @"未安装天府通，已打开 App Store" }];
-        }
-        return [self jsonString:@{ @"ok": @NO, @"error": @"无法打开天府通" }];
+            [app openURL:webURL options:@{} completionHandler:^(BOOL ok2) {
+                [self reportAppOpen:@{ @"ok": @NO, @"codepage": @NO, @"via": @"appstore",
+                    @"uri": kTftStoreURL, @"error": @"没装天府通，已打开 App Store" }];
+            }];
+        };
+        if (schemeURL) [app openURL:schemeURL options:@{} completionHandler:fallback];
+        else fallback(NO);
+        return;
     }
-    /* 其他包名：按普通 URL 处理（http/https 用系统浏览器打开） */
-    NSURL *u = [NSURL URLWithString:target];
-    if (u && [[UIApplication sharedApplication] canOpenURL:u]) {
-        [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:nil];
-        return [self jsonString:@{ @"ok": @YES, @"via": @"url" }];
-    }
-    return [self jsonString:@{ @"ok": @NO, @"error": @"无法打开应用" }];
+    NSURL *u = [NSURL URLWithString:routes[i]];
+    if (!u) { [self tryTftRoute:routes index:i + 1]; return; }
+    __weak typeof(self) weakSelf = self;
+    [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:^(BOOL ok) {
+        __strong typeof(weakSelf) self2 = weakSelf;
+        if (!self2) return;
+        if (ok) {
+            [self2 reportAppOpen:@{ @"ok": @YES, @"codepage": @YES,
+                @"via": @"url-scheme", @"uri": routes[i] }];
+        } else {
+            /* completion 可能不在主线程，切回主线程继续试下一个 */
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self2 tryTftRoute:routes index:i + 1];
+            });
+        }
+    }];
+}
+
+/* 把打开结果回传给页面（页面定义 window.cdBusAppOpenResult） */
+- (void)reportAppOpen:(NSDictionary *)result {
+    NSString *json = [self jsonString:result ?: @{}];
+    NSString *js = [NSString stringWithFormat:
+        @"window.cdBusAppOpenResult && window.cdBusAppOpenResult(%@);",
+        [self quote:json]];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self.web evaluateJavaScript:js completionHandler:nil];
+    });
 }
 
 - (void)speak:(NSString *)text {
