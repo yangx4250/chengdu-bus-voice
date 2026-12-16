@@ -25,9 +25,13 @@ const manifest = read('app/AndroidManifest.xml');
 const ver = /android:versionName="([^"]+)"/.exec(manifest)[1];
 const code = /android:versionCode="(\d+)"/.exec(manifest)[1];
 assert.ok(plist.includes('<key>CFBundleShortVersionString</key><string>' + ver + '</string>'), 'iOS 版本号未同步 Android');
-assert.ok(plist.includes('<key>CFBundleVersion</key><string>' + code + '</string>'), 'iOS 构建号未同步 Android');
-assert.ok(pbx.includes('MARKETING_VERSION = ' + ver + ';') && pbx.includes('CURRENT_PROJECT_VERSION = ' + code + ';'),
-  'Xcode 工程的版本设置未同步');
+/* iOS 每次只改图标/页面也要抬构建号刷新系统图标缓存，所以只要求不低于 Android */
+const iosBuild = Number((/<key>CFBundleVersion<\/key><string>(\d+)<\/string>/.exec(plist) || [])[1]);
+assert.ok(iosBuild >= Number(code), 'iOS 构建号至少不能低于 Android versionCode');
+const pbxBuilds = [...pbx.matchAll(/CURRENT_PROJECT_VERSION = (\d+);/g)].map(m => Number(m[1]));
+assert.ok(pbxBuilds.length && pbxBuilds.every(n => n === iosBuild), 'Xcode 工程的构建号与 Info.plist 不一致');
+assert.ok(pbx.includes('MARKETING_VERSION = ' + ver + ';'), 'Xcode 工程的版本营销号未同步');
+assert.ok(/<key>CFBundleIconName<\/key><string>AppIcon<\/string>/.test(plist), 'Info.plist 要显式声明 CFBundleIconName=AppIcon');
 
 /* ios-bridge：更新轮询要能结束，导航要同步返回可解析结果 */
 let posted = [];
