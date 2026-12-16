@@ -132,6 +132,14 @@ static NSString * const kBusBase = @"https://web.chelaile.net.cn/api/bus/";
 static NSString * const kTransitBase = @"https://web.chelaile.net.cn/api/transfer/";
 static NSString * const kMetroBase = @"https://app.cdmetro.chengdurail.cn/op/";
 static NSString * const kYibinBase = @"https://www.shudaozhigui.com:19013";
+/* 天府通（iOS 版 bundle id 是 tftApp.com，和安卓的完全不同）。
+   iOS 没有公开的乘车码深链，按「能认出 App 的 scheme → 打开 App → App Store」
+   降级；装了就用第一条，没装就去 App Store。 */
+static NSString * const kTftStoreURL = @"https://apps.apple.com/cn/app/id1358566958";
+static NSArray<NSString *> * CD_TFT_ROUTES(void) {
+    return @[ @"tftApp://", @"tftApp://tft", @"tianfutong://", @"tianfutong://qrcode",
+              @"tft://", @"cdtft://cdtft.cn/Tft/TFTQR" ];
+}
 static NSString * const kBusUA =
     @"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
     @"Chrome/132.0.0.0 Safari/537.36 MicroMessenger/7.0.20.1781(0x6700143B) "
@@ -391,6 +399,14 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
                                                UNAuthorizationOptionSound |
                                                UNAuthorizationOptionBadge)
                             completionHandler:^(BOOL granted, NSError *e) {}];
+        });
+    } else if ([method isEqualToString:@"openApp"]) {
+        NSString *result = [self openTianfuRideCodeIfNeeded:CDActionText(args)];
+        /* 页面先收到 pending，这里把真实结果回调过去（JS 侧定义了 cdbusAppOpenResult） */
+        NSString *js = [NSString stringWithFormat:@"window.cdBusAppOpenResult && window.cdBusAppOpenResult(%@);",
+                        [self quote:result ?: @"{}"]];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self.web evaluateJavaScript:js completionHandler:nil];
         });
     } else if ([method isEqualToString:@"navigate"] &&
                [args isKindOfClass:[NSDictionary class]]) {
@@ -1583,6 +1599,42 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     [out appendString:@"\""];
     return out;
 }
+/* 打开天府通乘车码：装了 App 就尽量进乘车码页，没装就跳 App Store。
+   返回 JSON 供页面显示提示，字段和安卓一致（ok/codepage/via/uri/error）。 */
+- (NSString *)openTianfuRideCodeIfNeeded:(NSString *)pkg {
+    NSString *target = [pkg stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (!target.length) return [self jsonString:@{ @"ok": @NO, @"error": @"缺少包名" }];
+    /* 安卓包名在这里等价映射到 iOS 的天府通 App */
+    if ([target isEqualToString:@"com.chinarainbow.tft"] || [target.lowercaseString isEqualToString:@"tftapp.com"]) {
+        UIApplication *app = [UIApplication sharedApplication];
+        /* ① 逐个试 scheme，能打开就说明装了天府通 */
+        for (NSString *route in CD_TFT_ROUTES()) {
+            NSURL *u = [NSURL URLWithString:route];
+            if (u && [app canOpenURL:u]) {
+                [app openURL:u options:@{} completionHandler:nil];
+                return [self jsonString:@{ @"ok": @YES, @"codepage": @YES,
+                    @"via": @"url-scheme", @"uri": route }];
+            }
+        }
+        /* ② 没装：跳到天府通的 App Store 页面 */
+        NSURL *store = [NSURL URLWithString:kTftStoreURL];
+        if (store) {
+            [app openURL:store options:@{} completionHandler:nil];
+            return [self jsonString:@{ @"ok": @NO, @"codepage": @NO,
+                @"via": @"appstore", @"uri": kTftStoreURL,
+                @"error": @"未安装天府通，已打开 App Store" }];
+        }
+        return [self jsonString:@{ @"ok": @NO, @"error": @"无法打开天府通" }];
+    }
+    /* 其他包名：按普通 URL 处理（http/https 用系统浏览器打开） */
+    NSURL *u = [NSURL URLWithString:target];
+    if (u && [[UIApplication sharedApplication] canOpenURL:u]) {
+        [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:nil];
+        return [self jsonString:@{ @"ok": @YES, @"via": @"url" }];
+    }
+    return [self jsonString:@{ @"ok": @NO, @"error": @"无法打开应用" }];
+}
+
 - (void)speak:(NSString *)text {
     if (!text.length) return;
     AVSpeechUtterance *u = [AVSpeechUtterance speechUtteranceWithString:text];

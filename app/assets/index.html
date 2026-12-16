@@ -16096,7 +16096,10 @@
       var res = bridge.openApp(pkg);
       var obj = null;
       try { obj = JSON.parse(res); } catch (e) {}
-      if (obj && obj.ok) {
+      if (obj && obj.pending) {
+        /* iOS 是异步打开：原生确定结果后再回调 cdbusAppOpenResult 更新提示 */
+        setStatus("正在打开天府通…");
+      } else if (obj && obj.ok) {
         setStatus("已打开天府通乘车码");
       } else {
         setStatus("没装天府通？可在应用商店搜索「天府通」安装", true);
@@ -16106,6 +16109,14 @@
     }
   }
   window.cdBusOpenTianfuRideCode = openTianfuRideCode;
+  /* iOS 原生打开外部 App 后回调：告诉页面到底打开了天府通还是去的 App Store */
+  window.cdBusAppOpenResult = function (obj) {
+    var r = obj;
+    if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = null; } }
+    if (!r) return;
+    if (r.ok) setStatus("已打开天府通乘车码");
+    else setStatus(r.error || "没装天府通？可在应用商店搜索「天府通」安装", !r.ok);
+  };
 
   (function initFabDrag() {
     var fab = $("fabSpeak");

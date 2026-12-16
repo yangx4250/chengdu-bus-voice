@@ -103,7 +103,7 @@
     "requestIgnoreBatteryOptimization", "startHeartbeat",
     "startAlightService", "stopAlightService", "updateAlightEta",
     "updateCheck", "updateDownload", "updateDownloadFrom", "updateCancel",
-    "updateOpenInstallPermission", "updateInstall", "openApp"
+    "updateOpenInstallPermission", "updateInstall"
   ];
   VOID_METHODS.forEach(function (m) {
     bridge[m] = function () {
@@ -133,6 +133,18 @@
     post("navigate", { appId: appId || "", lat: lat, lng: lng, name: name || "",
       fromLat: fromLat, fromLng: fromLng });
     return JSON.stringify({ ok: true, label: "系统地图", mode: "walk", distance: -1 });
+  };
+  /* 天府通乘车码：页面按同步调用解析返回 JSON（ok/codepage/via），
+     原生在后台打开 App Store / 天府通后立刻回一个结果，不能丢进 void 列表。 */
+  bridge.openApp = function (pkg) {
+    var target = String(pkg == null ? "" : pkg).replace(/^\s+|\s+$/g, "");
+    if (!target) return JSON.stringify({ ok: false, error: "缺少包名" });
+    var isTft = target === "com.chinarainbow.tft" ||
+      target.toLowerCase() === "tftapp.com";
+    post("openApp", isTft ? "com.chinarainbow.tft" : target);
+    /* iOS 无法同步得知 App 是否安装：先回 pending，原生确定结果后
+       再调用页面上的 cdbusAppOpenResult 更新提示。 */
+    return JSON.stringify({ ok: true, pending: true });
   };
   bridge.permissions = function () { return "true"; };
   bridge.udp = function () { post("udp", Array.prototype.slice.call(arguments)); };

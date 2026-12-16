@@ -32,5 +32,11 @@
 	<key>NSAppTransportSecurity</key><dict>
 		<key>NSAllowsArbitraryLoads</key><true/>
 	</dict>
+	<key>LSApplicationQueriesSchemes</key><array>
+		<string>tftApp</string>
+		<string>cdtft</string>
+		<string>tianfutong</string>
+		<string>tft</string>
+	</array>
 </dict>
 </plist>
