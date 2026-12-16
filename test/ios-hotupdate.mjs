@@ -60,7 +60,7 @@ assert.equal(JSON.parse(bridge.hotUpdatePoll()).state, '', '终态只交付一�
 sandbox.window.__cdBusHotUpdateVersion(10);
 assert.equal(bridge.hotUpdateVersion(), 10, '应用后版本号要能更新');
 
-/* 用真实线上 bundle-9 跑一遍与 iOS 原生相同的验证/解密算法 */
+/* 用真实线上 bundle 跑一遍与 iOS 原生相同的验证/解密算法 */
 const keyLines = fs.readFileSync(new URL('../keystore/hotupdate.key', import.meta.url), 'utf8')
   .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 assert.equal(keyLines.length >= 2, true);
@@ -72,7 +72,8 @@ const sig = crypto.createHmac('sha256', Buffer.from(keyLines[1], 'utf8')).update
 assert.equal(sig, manifest.signature, '清单 HMAC 签名应能用同一把 HMAC 密钥验证');
 const decipher = crypto.createDecipheriv('aes-256-cbc', Buffer.from(keyLines[0], 'utf8'), bundle.subarray(0, 16));
 const plain = Buffer.concat([decipher.update(bundle.subarray(16)), decipher.final()]).toString('utf8');
-assert.ok(plain.includes('__cdBusLightThemeV8'), 'AES-256-CBC 应能用同一把 AES 密钥解出补丁');
+assert.ok(plain.includes('__cdBusLightThemeV8'), 'AES-256-CBC 应能用同一把 AES 密钥解出旧补丁');
+assert.ok(plain.includes('__cdBusBusTimesV10'), '最新的 v10 多车时间补丁应包含在 bundle 里');
 
 /* iOS 构建号要高于线上 manifest 的 minCode，热更才能被接受 */
 const build = Number((/<key>CFBundleVersion<\/key><string>(\d+)<\/string>/.exec(plist) || [])[1]);
