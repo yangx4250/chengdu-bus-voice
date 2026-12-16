@@ -247,7 +247,11 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
         [self handleRpc:(NSDictionary *)args];
         return;
     }
-    [self handleAction:method args:args];
+    @try {
+        [self handleAction:method args:args];
+    } @catch (NSException *e) {
+        NSLog(@"[cdbus] 动作处理异常 %@: %@", method, e.reason ?: e.name);
+    }
 }
 
 - (void)handleRpc:(NSDictionary *)args {
@@ -601,7 +605,8 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     dispatch_semaphore_wait(sema, DISPATCH_TIME_FOREVER);
     if (gotErr) CDThrow(gotErr.localizedDescription ?: @"网络请求失败");
     if (status >= 400) CDThrow([NSString stringWithFormat:@"HTTP %ld", (long)status]);
-    NSString *text = [[NSString alloc] initWithData:(gotData ?: [NSData data]) encoding:NSUTF8StringEncoding];
+    if (!gotData || !gotData.length) CDThrow(@"响应为空");
+    NSString *text = [[NSString alloc] initWithData:gotData encoding:NSUTF8StringEncoding];
     if (!text) CDThrow(@"响应编码异常");
     return text;
 }
@@ -1486,6 +1491,10 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     if (!v) return @"";
     if ([v isKindOfClass:[NSString class]]) return v;
     if ([v isKindOfClass:[NSNumber class]]) return [v stringValue];
+    /* 原生 JSON 里的嵌套数组/字典经 %@ 会拼成 "(a, b)" 这种非法文本，
+       拼进查询参数或签名会让接口 400，也容易传出非法字符。 */
+    if ([v isKindOfClass:[NSArray class]] || [v isKindOfClass:[NSDictionary class]])
+        return [self jsonString:v];
     return [v description];
 }
 - (NSNumber *)num:(id)o {
