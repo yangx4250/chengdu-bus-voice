@@ -1,4 +1,5 @@
 #import "ViewController.h"
+#import "HotUpdate.h"
 #import <WebKit/WebKit.h>
 #import <CoreLocation/CoreLocation.h>
 #import <AVFoundation/AVFoundation.h>
@@ -159,6 +160,7 @@ static NSArray<NSDictionary *> *CDMapApps(void) {
 @property (nonatomic, copy) CLLocation *lastFix;
 @property (nonatomic, assign) int taskSeq;
 @property (nonatomic, strong) NSMutableDictionary *syncCache;
+@property (nonatomic, strong) HotUpdate *hotUpdate;
 @end
 
 static NSString * const kSalt = @"qwihrnbtmj";
@@ -197,6 +199,7 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     self.cityName = @"成都";
     self.taskSeq = 0;
     self.syncCache = [NSMutableDictionary dictionary];
+    self.hotUpdate = [[HotUpdate alloc] init];
 
     /* ---------- 定位 ---------- */
     self.loc = [[CLLocationManager alloc] init];
@@ -243,9 +246,15 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
 
     NSURL *html = [[NSBundle mainBundle] URLForResource:@"index" withExtension:@"html"];
     [self.web loadFileURL:html allowingReadAccessToURL:[[NSBundle mainBundle] bundleURL]];
+
+    /* 启动时静默检查一次加密热更新（和安卓一致：清单验签 → 下载校验 → 解密 → 注入）。 */
+    __weak typeof(self) weakSelf = self;
+    [self.hotUpdate autoApplyWithInjector:^(NSString *js) {
+        __strong typeof(weakSelf) self2 = weakSelf;
+        if (self2) [self2 applyHotUpdateJS:js];
+    }];
 }
 
-/* 页面加载前注入的同步值（appInfo/location/navApps 等同步方法从这里读） */
 /* 设备指纹：与安卓 deviceFingerprint 同口径，返回 32 位小写十六进制。
    首次用 identifierForVendor（没有就生成 UUID），存 UserDefaults；
    哈希前加 ios: 前缀，避免和安卓指纹空间混淆。 */
@@ -289,6 +298,7 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     return [self jsonString:@{ @"apps": apps, @"fallback": @NO }];
 }
 
+/* 页面加载前注入的同步值（appInfo/location/navApps 等同步方法从这里读） */
 - (NSString *)preloadSyncScript {
     NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"3.1.0";
     NSString *build = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"301";
@@ -300,17 +310,19 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
                          ver, [build intValue]];
     NSString *navApps = [self navAppsJSON];
     NSString *deviceFp = [self deviceFingerprint];
+    int hotVersion = self.hotUpdate ? [self.hotUpdate localVersion] : 0;
     return [NSString stringWithFormat:
       @"window.__IOS_SYNC__={"
       @"appInfo:'%@',"
       @"updateVersion:'%@',"
       @"deviceFingerprint:'%@',"
+      @"hotUpdateVersion:%d,"
       @"backend:'chelaile',"
       @"navApps:'%@',"
       @"status:'',"
       @"location:'{\"lat\":0,\"lng\":0,\"stale\":true,\"provider\":\"none\"}',"
       @"citytable:'[]'"
-      @"};", appInfo, updInfo, deviceFp, navApps];
+      @"};", appInfo, updInfo, deviceFp, hotVersion, navApps];
 }
 
 /* ============================================================
@@ -487,6 +499,8 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
                                                UNAuthorizationOptionBadge)
                             completionHandler:^(BOOL granted, NSError *e) {}];
         });
+    } else if ([method isEqualToString:@"hotUpdateCheck"]) {
+        [self hotUpdateCheck];
     } else if ([method isEqualToString:@"openApp"]) {
         [self openAppAsync:CDActionText(args)];
     } else if ([method isEqualToString:@"navigate"]) {
@@ -1835,6 +1849,62 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     });
 }
 
+/* ---------- 加密热更新 ---------- */
+
+/* 注入解密后的热更 JS，同时把当前热更版本号同步给 ios-bridge 的 hotUpdateVersion。 */
+- (void)applyHotUpdateJS:(NSString *)js {
+    if (js.length == 0 || !self.web) return;
+    int ver = self.hotUpdate ? [self.hotUpdate localVersion] : 0;
+    NSString *verJS = [NSString stringWithFormat:
+        @"window.__cdBusHotUpdateVersion && window.__cdBusHotUpdateVersion(%d);", ver];
+    [self.web evaluateJavaScript:verJS completionHandler:nil];
+    [self.web evaluateJavaScript:js completionHandler:nil];
+}
+
+- (void)injectLocalHotUpdate {
+    __weak typeof(self) weakSelf = self;
+    [self.hotUpdate injectLocalWithInjector:^(NSString *js) {
+        __strong typeof(weakSelf) self2 = weakSelf;
+        if (self2) [self2 applyHotUpdateJS:js];
+    }];
+}
+
+/* 页面主动触发：后台线程检查/下载/解密，完成后回调页面结果。 */
+- (void)hotUpdateCheck {
+    if (!self.hotUpdate) {
+        NSString *js = @"window.__cdBusHotUpdateResult && window.__cdBusHotUpdateResult('error',{message:'热更新模块不可用'});";
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self.web evaluateJavaScript:js completionHandler:nil];
+        });
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        __strong typeof(weakSelf) self2 = weakSelf;
+        if (!self2) return;
+        NSDictionary *result = [self2.hotUpdate applySyncResultWithInjector:^(NSString *js) {
+            __strong typeof(weakSelf) self3 = weakSelf;
+            if (self3) [self3 applyHotUpdateJS:js];
+        }];
+        BOOL applied = [result[@"applied"] boolValue];
+        NSString *state = applied ? @"applied" : @"idle";
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self3 = weakSelf;
+            if (!self3) return;
+            if (applied) {
+                int ver = [self3.hotUpdate localVersion];
+                NSString *verJS = [NSString stringWithFormat:
+                    @"window.__cdBusHotUpdateVersion && window.__cdBusHotUpdateVersion(%d);", ver];
+                [self3.web evaluateJavaScript:verJS completionHandler:nil];
+            }
+            NSString *cb = [NSString stringWithFormat:
+                @"window.__cdBusHotUpdateResult && window.__cdBusHotUpdateResult(%@,%@);",
+                [self3 quote:state], [self3 jsonString:result ?: @{}]];
+            [self3.web evaluateJavaScript:cb completionHandler:nil];
+        });
+    });
+}
+
 - (void)speak:(NSString *)text {
     if (!text.length) return;
     AVSpeechUtterance *u = [AVSpeechUtterance speechUtteranceWithString:text];
@@ -1857,7 +1927,8 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     }
 }
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
-    /* 页面加载完成后可回调 window.cdBusResume() —— 需要时再打开 */
+    /* 页面每次加载完成都注入一次已缓存的热更 JS（和安卓 onPageFinished 一致）。 */
+    [self injectLocalHotUpdate];
 }
 
 @end

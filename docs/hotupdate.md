@@ -1,7 +1,17 @@
 # 加密热更新（下版本入口）
 
-UI 全在 `assets/index.html` 里，过去改一行 JS 都要发整包 APK。这个版本加了一条加密热更新通道：
+UI 全在 `assets/index.html` 里，过去改一行 JS 都要发整包 APK/ipa。这个版本加了一条加密热更新通道：
 App 启动时静默检查远端清单，有新版就下载 → 验签 → 解密 → 注入 WebView 执行；页面也能主动触发。
+
+Android（`app/src/com/chengdu/bus/HotUpdate.java`）和 iOS（`ios/ChengduBus/ChengduBus/HotUpdate.m`）
+使用**同一份 `hotupdate/manifest.json`、同一个 bundle、同一对密钥**，协议完全一致：
+
+- Android 的 `versionCode` 与 iOS 的 `CFBundleVersion` 都受 `minCode` 约束（当前 274，iOS 构建号 304）。
+- 密钥注入：Android 由 `build-apk.sh` 把 `keystore/hotupdate.key` 放到 `assets/hotupdate.key`；
+  iOS 本地 Xcode 构建放到 `ios/ChengduBus/ChengduBus/hotupdate.key`，Codemagic 用环境变量
+  `HOTUPDATE_KEY_BASE64` 注入，均不进仓库。
+- iOS 启动时在 `ViewController` 中静默应用，页面加载完成后注入缓存；
+  三个桥接方法 `hotUpdateCheck` / `hotUpdatePoll` / `hotUpdateVersion` 与 Android 同接口。
 
 > 说明：热更只能改 **JS/页面行为**，改不了 Java 层（新增桥方法、权限、原生逻辑仍需发版）。
 > 老用户要能用上这个入口，需要先装一次带这个功能的版本（本次就是那个版本）。

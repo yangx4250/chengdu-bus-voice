@@ -3,6 +3,8 @@
 # build/ios/ipa/ 下载 gongjiao_laile.ipa。
 # 这种 IPA 还不能直接装到 iPhone，需要用签名工具/爱思助手等再签名，
 # 或者在 Codemagic 配好 Apple Developer 证书后改成签名构建。
+# 构建前必须在 Codemagic 环境变量里配置 HOTUPDATE_KEY_BASE64（keystore/hotupdate.key 的 base64），
+# 它会被注入到 app bundle 的 hotupdate.key，供 iOS 加密热更新读取；密钥不要写进仓库。
 workflows:
   ios-unsigned:
     name: iOS 无签名 IPA
@@ -14,6 +16,20 @@ workflows:
         XCODE_PROJECT: "ios/ChengduBus/ChengduBus.xcodeproj"
         XCODE_SCHEME: "ChengduBus"
     scripts:
+      - name: 注入加密热更新密钥
+        script: |
+          set -euo pipefail
+          DEST="$CM_BUILD_DIR/ios/ChengduBus/ChengduBus/hotupdate.key"
+          if [ -n "${HOTUPDATE_KEY_BASE64:-}" ]; then
+            python3 -c 'import base64,os,sys; open(sys.argv[1],"wb").write(base64.b64decode(os.environ["HOTUPDATE_KEY_BASE64"]))' "$DEST"
+          elif [ -f "$DEST" ]; then
+            echo "使用仓库工作区已有的 hotupdate.key"
+          else
+            echo "缺少 HOTUPDATE_KEY_BASE64 环境变量（keystore/hotupdate.key 的 base64）"
+            exit 1
+          fi
+          test -s "$DEST"
+          test "$(grep -c . "$DEST")" -ge 2
       - name: 查看 Xcode 与工程 scheme
         script: |
           xcodebuild -version
@@ -35,6 +51,7 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             archive
+          test -s build/ios/ChengduBus.xcarchive/Products/Applications/ChengduBus.app/hotupdate.key
           mkdir -p build/ios/ipa/Payload
           cp -R build/ios/ChengduBus.xcarchive/Products/Applications/ChengduBus.app build/ios/ipa/Payload/
           cd build/ios/ipa

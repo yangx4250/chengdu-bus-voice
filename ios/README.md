@@ -63,11 +63,18 @@ ChengduBus/
 
 仓库根目录的 `codemagic.yaml` 已提供 **iOS 无签名 IPA** 工作流：
 
+> 构建前需要在 Codemagic 环境变量里配置 `HOTUPDATE_KEY_BASE64`
+> （内容为 `keystore/hotupdate.key` 的 base64）。构建会把它写到 app bundle 的
+> `hotupdate.key`，供 iOS 加密热更新使用；不要把密钥提交到仓库。
+> 本地 Xcode 构建则手动复制到 `ios/ChengduBus/ChengduBus/hotupdate.key`（已 gitignore）。
+
 1. 在 Codemagic 里打开本项目，选择 `main` 分支，点「检查配置文件」。
 2. 工作流选「iOS 无签名 IPA」，点开始构建。
 3. 构建完成后在 Artifacts 下载 `gongjiao_laile.ipa`。
 
 注意：
 - 无签名 IPA **不能直接安装到 iPhone**，需要 Sideloadly / AltStore / 爱思助手等工具用 Apple ID 或证书再签名。
+- iOS 已接入与安卓同一份加密热更新清单和密钥：启动时静默检查 `hotupdate/manifest.json`，验签、解密、注入 WKWebView；
+  页面也可通过 `hotUpdateCheck()/hotUpdatePoll()/hotUpdateVersion()` 主动触发。
 - 想直接得到可安装的签名 IPA，需要付费的 Apple Developer Program 账号：在 Codemagic 配置 App Store Connect API Key、证书和描述文件后再加签名工作流。
 - 免费 Apple ID 只能用 Mac + Xcode 连真机运行（签名 7 天有效），Codemagic 不能替免费账号自动签名。

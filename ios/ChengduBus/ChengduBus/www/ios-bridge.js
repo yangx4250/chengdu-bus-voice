@@ -46,6 +46,32 @@
 
   var bridge = {};
 
+  /* ---------- 加密热更新（与安卓 BusBridge 同接口） ---------- */
+  var hotState = "";
+  var hotData = {};
+  var hotVersion = 0;
+  try { hotVersion = parseInt(sync.hotUpdateVersion, 10) || 0; } catch (e) {}
+  window.__cdBusHotUpdateVersion = function (v) { hotVersion = Number(v) || 0; };
+  window.__cdBusHotUpdateResult = function (state, data) {
+    hotState = String(state || "");
+    hotData = (data && typeof data === "object") ? data : {};
+  };
+  bridge.hotUpdateCheck = function () {
+    hotState = "checking";
+    hotData = {};
+    post("hotUpdateCheck", []);
+  };
+  bridge.hotUpdatePoll = function () {
+    var st = hotState, dt = hotData;
+    if (st === "applied" || st === "error" || st === "idle") {
+      hotState = "";
+      hotData = {};
+    }
+    try { return JSON.stringify({ state: st || "", data: dt || {} }); }
+    catch (e) { return '{"state":"","data":{}}'; }
+  };
+  bridge.hotUpdateVersion = function () { return Number(hotVersion) || 0; };
+
   /* ---------- rpc 的同步 start/poll ---------- */
   bridge.start = function (method, payload) {
     var id = "t" + (++seq);
@@ -76,7 +102,7 @@
       return typeof v === "function" ? v() : v;
     };
   }
-  bridge.appInfo   = syncStr("appInfo",   JSON.stringify({ version: "3.1.0", code: 301, platform: "ios" }));
+  bridge.appInfo   = syncStr("appInfo",   JSON.stringify({ version: "3.1.0", code: 304, platform: "ios" }));
   /* 使用统计用：原生预注入 32 位 hex 设备指纹；缺失返回空串，页面不会统计 */
   bridge.deviceFingerprint = syncStr("deviceFingerprint", "");
   bridge.backend   = syncStr("backend",   "");
@@ -89,7 +115,7 @@
   bridge.alightStatus      = syncStr("alightStatus",      "{}");
   bridge.heartbeatStatus   = syncStr("heartbeatStatus",   "{}");
   bridge.ignoringBatteryOptimizations = syncStr("ignoringBatteryOptimizations", true);
-  bridge.updateVersion   = syncStr("updateVersion",   JSON.stringify({ name: "3.1.0", code: 301 }));
+  bridge.updateVersion   = syncStr("updateVersion",   JSON.stringify({ name: "3.1.0", code: 304 }));
   bridge.updateCanInstall = syncStr("updateCanInstall", false);
   bridge.updateDownloaded = syncStr("updateDownloaded", "");
   bridge.lockNotifyOn    = syncStr("lockNotifyOn",    true);
