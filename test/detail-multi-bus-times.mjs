@@ -81,6 +81,9 @@ try {
   assert.ok(/fillWhenNode\(whenNode, whenParts\.text, whenParts\.more\)/.test(html),
     '增量刷新也要传入后续车辆时间');
   assert.ok(/\.chips\.vertical \.chip \.cwhen \.cmore \{/.test(html), '缺少后续车辆时间样式');
+  assert.ok(/\.chips\.vertical \.chip \.cwhen \.cmore \.cmrow \{/.test(html), '后续车辆时间应每辆一行');
+  assert.ok(/color: var\(--err\)/.test(html), '后续车辆时间应与到站时间同色');
+  assert.ok(/window\.__cdBusChipWhenMoreRows = true/.test(html), '新页面应带 .cmrow 标记供热更跳过');
 } catch (e) {
   fail.push(e.message || String(e));
 } finally {

@@ -1050,14 +1050,17 @@
     writing-mode: horizontal-tb; text-orientation: mixed;
     display: block; font-style: normal; white-space: nowrap;
     line-height: 1.2; letter-spacing: 0; }
-  /* 后面几辆车的时间：在最近那辆下面加一行小字，横排不撑高整列 */
+  /* 后面几辆车的时间：在最近那辆下面细字列出来，颜色和到站时间一致，
+     每辆一行避免几个时间横着串到旁边站名。 */
   .chips.vertical .chip .cwhen .cmore {
     writing-mode: horizontal-tb; text-orientation: mixed;
-    display: block; font-style: normal; white-space: nowrap;
-    line-height: 1.15; letter-spacing: 0; margin-top: 2px;
+    display: flex; flex-direction: column; align-items: center;
+    font-style: normal; white-space: nowrap; letter-spacing: 0; margin-top: 2px;
     font-size: calc(var(--fs-sm) * .66); font-weight: 500;
-    color: var(--muted); }
-  .chips.vertical .chip.on .cwhen .cmore { color: var(--muted); font-weight: 500; }
+    color: var(--err); }
+  .chips.vertical .chip .cwhen .cmore .cmrow {
+    display: block; font-style: normal; white-space: nowrap; line-height: 1.15; }
+  .chips.vertical .chip.on .cwhen .cmore { color: var(--err); font-weight: 500; }
   .chips.vertical .chip.on .cwhen { color: var(--err); font-weight: 700; }
   .chips.vertical .chip.passed .cwhen { color: var(--muted2); font-weight: 400; }
   /* 🚌 占顶部一行时，正文往下让 */
@@ -6714,6 +6717,7 @@
     return out;
   }
   window.cdBusChipWhenMore = chipWhenMore;
+  window.__cdBusChipWhenMoreRows = true;
 
   /* 组合成「主车时间 + 后面几辆」；极端情况下主车没预测（busForStation
      退回列表第一辆）而其它车有，就把第一条后面的提到主文案，避免只出现小字。 */
@@ -6901,7 +6905,12 @@
       if (more && more.length) {
         var extra = document.createElement("i");
         extra.className = "cmore";
-        extra.textContent = more.join(" · ");
+        for (var mi = 0; mi < more.length; mi++) {
+          var mrow = document.createElement("i");
+          mrow.className = "cmrow";
+          mrow.textContent = more[mi];
+          extra.appendChild(mrow);
+        }
         node.appendChild(extra);
       }
     } catch (e) {
