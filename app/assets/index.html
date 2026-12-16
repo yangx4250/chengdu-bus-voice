@@ -1050,6 +1050,14 @@
     writing-mode: horizontal-tb; text-orientation: mixed;
     display: block; font-style: normal; white-space: nowrap;
     line-height: 1.2; letter-spacing: 0; }
+  /* 后面几辆车的时间：在最近那辆下面加一行小字，横排不撑高整列 */
+  .chips.vertical .chip .cwhen .cmore {
+    writing-mode: horizontal-tb; text-orientation: mixed;
+    display: block; font-style: normal; white-space: nowrap;
+    line-height: 1.15; letter-spacing: 0; margin-top: 2px;
+    font-size: calc(var(--fs-sm) * .66); font-weight: 500;
+    color: var(--muted); }
+  .chips.vertical .chip.on .cwhen .cmore { color: var(--muted); font-weight: 500; }
   .chips.vertical .chip.on .cwhen { color: var(--err); font-weight: 700; }
   .chips.vertical .chip.passed .cwhen { color: var(--muted2); font-weight: 400; }
   /* 🚌 占顶部一行时，正文往下让 */
@@ -6448,7 +6456,10 @@
         for (var sj = 0; sj < allSts.length; sj++) {
           if (Number(allSts[sj].order) === ord) { stForChip = allSts[sj]; break; }
         }
-        if (stForChip) fillWhenNode(whenNode, chipWhenText(stForChip));
+        if (stForChip) {
+          var whenParts = chipWhenParts(stForChip);
+          fillWhenNode(whenNode, whenParts.text, whenParts.more);
+        }
       }
 
       if (!here.length && !between.length) continue;
@@ -6649,6 +6660,70 @@
     return clock ? (main + " — " + clock) : main;
   }
 
+  /**
+   * 这一站「后面几辆车」的到站时间（不含最近那一辆，最多 3 辆）。
+   *
+   * 站名条每站原来只取最先到的那一辆（busForStation），后面车的时间
+   * 完全看不到。用户手动点过车（view.pickedBusId）时保持只看那一辆；
+   * 普通进入详情页时，在最近那辆下方补一行小字列出后面车辆。
+   */
+  function chipWhenMore(station) {
+    var lv = state.lineView;
+    if (!lv || !station) return [];
+    if (view.pickedBusId) return [];             /* 手动选车只跟那一辆 */
+    var list = view.buses || lv.buses || [];
+    if (!list.length) return [];
+    var primary = busForStation(station.order);
+    var rows = [];
+    for (var i = 0; i < list.length; i++) {
+      var bus = list[i];
+      if (!bus || bus === primary) continue;
+      if (primary &&
+          String(bus.busId || bus.plate || "") ===
+          String(primary.busId || primary.plate || "")) continue;
+      var t = busSliceAt(bus, station.order);
+      if (!t) continue;
+      var score = sliceUrgency(t);
+      if (!isFinite(score)) continue;
+      var hasPred = false;
+      if (t.etaSeconds !== null && t.etaSeconds !== undefined && Number(t.etaSeconds) > 0) hasPred = true;
+      if (t.distanceMeters !== null && t.distanceMeters !== undefined && Number(t.distanceMeters) > 0) hasPred = true;
+      var passJudge = busPassJudge(bus);
+      var passed = (t ? t.passed : false) && !hasPred;
+      if (!passed && !hasPred) passed = passJudge.isPassed(station.order);
+      if (passed) continue;
+      var text = "";
+      if (hasEverArrived(bus, station.order)) {
+        text = "已到站";
+      } else {
+        var arrivedSlice = t || { etaSeconds: null, stationsAway: 1, distanceMeters: -1 };
+        if (isReallyArrived(arrivedSlice, station.order)) text = "已到站";
+        else {
+          var dist = (t.distanceMeters !== null && t.distanceMeters !== undefined &&
+            Number(t.distanceMeters) >= 0) ? Number(t.distanceMeters) : null;
+          if (dist !== null && dist <= 500) text = fmtDistance(dist);
+          else if (t.etaSeconds > 0) text = fmtEta(t.etaSeconds);
+        }
+      }
+      if (!text) continue;
+      rows.push({ text: text, score: score });
+    }
+    rows.sort(function (a, b) { return a.score - b.score; });
+    var out = [];
+    for (var j = 0; j < rows.length && j < 3; j++) out.push(rows[j].text);
+    return out;
+  }
+  window.cdBusChipWhenMore = chipWhenMore;
+
+  /* 组合成「主车时间 + 后面几辆」；极端情况下主车没预测（busForStation
+     退回列表第一辆）而其它车有，就把第一条后面的提到主文案，避免只出现小字。 */
+  function chipWhenParts(station) {
+    var primary = chipWhenText(station);
+    var more = chipWhenMore(station);
+    if (!primary && more.length) primary = more.shift();
+    return { text: primary, more: more };
+  }
+
   /* ------------------------------------------------------ 站名条节拍线对齐
      每个站名芯片里是「左列(序号+站名) + 右列(时间)」并排。圆点、连线、🚌
      以前一律按芯片正中(50%)画，一旦这一站有时间信息，芯片正中就落在两列
@@ -6812,7 +6887,7 @@
   }
 
   /** 把到站文案按「不可拆片段」填进时间列（整条重画和轻量刷新共用一套结构）。 */
-  function fillWhenNode(node, text) {
+  function fillWhenNode(node, text, more) {
     if (!node) return;
     var segs = chipWhenSegments(text);
     try {
@@ -6822,6 +6897,12 @@
         seg.className = "cseg";
         seg.textContent = segs[i];
         node.appendChild(seg);
+      }
+      if (more && more.length) {
+        var extra = document.createElement("i");
+        extra.className = "cmore";
+        extra.textContent = more.join(" · ");
+        node.appendChild(extra);
       }
     } catch (e) {
       node.textContent = text || "";
@@ -6973,7 +7054,8 @@
       whenEl.className = "cwhen";
       whenEl.setAttribute("data-when", "1");
       /* 按片段填装：多位数（16:10、3分30秒里的 30）整体横排，不逐字拆开 */
-      fillWhenNode(whenEl, chipWhenText(station));
+      var chipWhenPartsNow = chipWhenParts(station);
+      fillWhenNode(whenEl, chipWhenPartsNow.text, chipWhenPartsNow.more);
       bodyEl.appendChild(whenEl);
       if (station.suspended) {
         var sus = document.createElement("i");
