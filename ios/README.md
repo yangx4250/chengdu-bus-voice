@@ -63,8 +63,9 @@ ChengduBus/
 
 仓库根目录的 `codemagic.yaml` 已提供 **iOS 无签名 IPA** 工作流：
 
-> 构建前需要在 Codemagic 环境变量里配置 `HOTUPDATE_KEY_BASE64`
-> （内容为 `keystore/hotupdate.key` 的 base64）。构建会把它写到 app bundle 的
+> 构建前需要在 Codemagic 的 Environment variables 里创建变量组 `hotupdate`，
+> 并在组里添加 Secret `HOTUPDATE_KEY_BASE64`（内容为 `keystore/hotupdate.key` 的 base64 单行）。
+> codemagic.yaml 已用 `environment.groups: [hotupdate]` 引入该组。构建会把它写到 app bundle 的
 > `hotupdate.key`，供 iOS 加密热更新使用；不要把密钥提交到仓库。
 > 本地 Xcode 构建则手动复制到 `ios/ChengduBus/ChengduBus/hotupdate.key`（已 gitignore）。
 

@@ -11,6 +11,11 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
+      # Codemagic 的 UI 环境变量必须先归入变量组，并在 workflow 里用 groups 引入才可用。
+      # 在 Codemagic 应用的 Environment variables 里建组 hotupdate，组内加 Secret：
+      # HOTUPDATE_KEY_BASE64 = keystore/hotupdate.key 的 base64（单行）。
+      groups:
+        - hotupdate
       xcode: latest
       vars:
         XCODE_PROJECT: "ios/ChengduBus/ChengduBus.xcodeproj"
@@ -21,11 +26,19 @@ workflows:
           set -euo pipefail
           DEST="$CM_BUILD_DIR/ios/ChengduBus/ChengduBus/hotupdate.key"
           if [ -n "${HOTUPDATE_KEY_BASE64:-}" ]; then
-            python3 -c 'import base64,os,sys; open(sys.argv[1],"wb").write(base64.b64decode(os.environ["HOTUPDATE_KEY_BASE64"]))' "$DEST"
+            echo "使用 HOTUPDATE_KEY_BASE64 环境变量"
+            if printf '%s' "$HOTUPDATE_KEY_BASE64" | base64 -D > "$DEST" 2>/dev/null; then :
+            elif printf '%s' "$HOTUPDATE_KEY_BASE64" | base64 -d > "$DEST" 2>/dev/null; then :
+            elif command -v python3 >/dev/null 2>&1; then
+              python3 -c 'import base64,os,sys; open(sys.argv[1],"wb").write(base64.b64decode(os.environ["HOTUPDATE_KEY_BASE64"]))' "$DEST"
+            else
+              echo "HOTUPDATE_KEY_BASE64 解码失败（系统缺少 base64/python3）"
+              exit 1
+            fi
           elif [ -f "$DEST" ]; then
             echo "使用仓库工作区已有的 hotupdate.key"
           else
-            echo "缺少 HOTUPDATE_KEY_BASE64 环境变量（keystore/hotupdate.key 的 base64）"
+            echo "缺少 HOTUPDATE_KEY_BASE64：请把它加到 Codemagic 变量组 hotupdate（Secret）"
             exit 1
           fi
           test -s "$DEST"
