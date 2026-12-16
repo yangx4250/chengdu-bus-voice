@@ -246,6 +246,30 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
 }
 
 /* 页面加载前注入的同步值（appInfo/location/navApps 等同步方法从这里读） */
+/* 设备指纹：与安卓 deviceFingerprint 同口径，返回 32 位小写十六进制。
+   首次用 identifierForVendor（没有就生成 UUID），存 UserDefaults；
+   哈希前加 ios: 前缀，避免和安卓指纹空间混淆。 */
+- (NSString *)deviceFingerprint {
+    NSString *uid = nil;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSString *saved = [ud stringForKey:@"cdbus.deviceId"];
+    if ([saved isKindOfClass:[NSString class]] && saved.length >= 8) {
+        uid = saved;
+    } else {
+        NSUUID *vid = [[UIDevice currentDevice] identifierForVendor];
+        uid = vid ? vid.UUIDString : [[NSUUID UUID] UUIDString];
+        [ud setObject:uid forKey:@"cdbus.deviceId"];
+        [ud synchronize];
+    }
+    NSString *raw = [@"ios:" stringByAppendingString:[uid lowercaseString]];
+    NSData *data = [raw dataUsingEncoding:NSUTF8StringEncoding];
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *out = [NSMutableString stringWithCapacity:32];
+    for (int i = 0; i < 16; i++) [out appendFormat:@"%02x", digest[i]];
+    return out;
+}
+
 /* 已安装的地图 App 列表（页面画导航按钮用）。canOpenURL 需要 Info.plist 里
    的 LSApplicationQueriesSchemes 白名单，否则第三方地图一律返回 false。 */
 - (NSString *)navAppsJSON {
@@ -275,16 +299,18 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     NSString *updInfo = [NSString stringWithFormat:@"{\"name\":\"%@\",\"code\":%d}",
                          ver, [build intValue]];
     NSString *navApps = [self navAppsJSON];
+    NSString *deviceFp = [self deviceFingerprint];
     return [NSString stringWithFormat:
       @"window.__IOS_SYNC__={"
       @"appInfo:'%@',"
       @"updateVersion:'%@',"
+      @"deviceFingerprint:'%@',"
       @"backend:'chelaile',"
       @"navApps:'%@',"
       @"status:'',"
       @"location:'{\"lat\":0,\"lng\":0,\"stale\":true,\"provider\":\"none\"}',"
       @"citytable:'[]'"
-      @"};", appInfo, updInfo, navApps];
+      @"};", appInfo, updInfo, deviceFp, navApps];
 }
 
 /* ============================================================

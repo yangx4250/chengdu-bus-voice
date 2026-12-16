@@ -77,6 +77,8 @@
     };
   }
   bridge.appInfo   = syncStr("appInfo",   JSON.stringify({ version: "3.1.0", code: 301, platform: "ios" }));
+  /* 使用统计用：原生预注入 32 位 hex 设备指纹；缺失返回空串，页面不会统计 */
+  bridge.deviceFingerprint = syncStr("deviceFingerprint", "");
   bridge.backend   = syncStr("backend",   "");
   bridge.navApps   = syncStr("navApps",   "[]");
   bridge.status    = syncStr("status",    "");
