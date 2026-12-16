@@ -225,11 +225,18 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
       didReceiveScriptMessage:(WKScriptMessage *)message {
     if (![message.name isEqualToString:@"cdBus"]) return;
     NSDictionary *msg = nil;
-    if ([message.body isKindOfClass:[NSString class]]) {
-        NSData *d = [(NSString *)message.body dataUsingEncoding:NSUTF8StringEncoding];
-        msg = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
-    } else if ([message.body isKindOfClass:[NSDictionary class]]) {
-        msg = (NSDictionary *)message.body;
+    @try {
+        if ([message.body isKindOfClass:[NSString class]]) {
+            NSData *d = [(NSString *)message.body dataUsingEncoding:NSUTF8StringEncoding];
+            NSDictionary *parsed = (d.length)
+                ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+            if ([parsed isKindOfClass:[NSDictionary class]]) msg = parsed;
+        } else if ([message.body isKindOfClass:[NSDictionary class]]) {
+            msg = (NSDictionary *)message.body;
+        }
+    } @catch (NSException *e) {
+        NSLog(@"[cdbus] 桥消息解析异常: %@", e.reason ?: e.name);
+        return;
     }
     if (!msg) return;
     NSString *method = msg[@"method"];
@@ -250,25 +257,35 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
     NSDictionary *params = [self parseJSONString:payload];
 
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        NSString *resultJSON = nil;
-        NSString *error = nil;
+        /* 整个 block 必须被 @try 罩住：以前只包了 dispatchMethod，
+           quote:/stringWithFormat: 里 NSJSONSerialization 抛出的异常会
+           直接冲出 GCD 线程让 App 崩溃（线上崩溃日志已证实）。 */
+        NSString *js = nil;
         @try {
-            resultJSON = [self dispatchMethod:method params:params];
-            if (!resultJSON) error = [NSString stringWithFormat:@"未知方法 %@", method];
+            NSString *resultJSON = nil;
+            NSString *error = nil;
+            @try {
+                resultJSON = [self dispatchMethod:method params:params];
+                if (!resultJSON) error = [NSString stringWithFormat:@"未知方法 %@", method];
+            } @catch (NSException *e) {
+                error = e.reason ?: e.name;
+            }
+            if (error) {
+                js = [NSString stringWithFormat:@"window.__cdBusReject(%@,%@);",
+                      [self quote:taskId], [self quote:error]];
+            } else {
+                /* resultJSON 是原始 JSON 文本，直接作为 data 嵌入 */
+                js = [NSString stringWithFormat:@"window.__cdBusResolve(%@,%@);",
+                      [self quote:taskId], resultJSON];
+            }
         } @catch (NSException *e) {
-            error = e.reason ?: e.name;
+            /* 兜底：即使拼 JS 也失败，也要给页面一个 error，绝不让异常逃出线程 */
+            NSLog(@"[cdbus] RPC 兜底异常: %@", e.reason ?: e.name);
+            js = [NSString stringWithFormat:@"window.__cdBusReject(\"0\",\"内部错误\");"];
         }
-        NSString *js;
-        if (error) {
-            js = [NSString stringWithFormat:@"window.__cdBusReject(%@,%@);",
-                  [self quote:taskId], [self quote:error]];
-        } else {
-            /* resultJSON 是原始 JSON 文本，直接作为 data 嵌入 */
-            js = [NSString stringWithFormat:@"window.__cdBusResolve(%@,%@);",
-                  [self quote:taskId], resultJSON];
-        }
+        NSString *finalJS = js ?: @"window.__cdBusReject(\"0\",\"内部错误\");";
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self.web evaluateJavaScript:js completionHandler:nil];
+            [self.web evaluateJavaScript:finalJS completionHandler:nil];
         });
     });
 }
@@ -1455,9 +1472,12 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
  * ============================================================ */
 - (NSDictionary *)parseJSONText:(NSString *)s {
     if (!s || ![s isKindOfClass:[NSString class]]) return @{};
-    NSData *d = [s dataUsingEncoding:NSUTF8StringEncoding];
-    id o = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
-    return [o isKindOfClass:[NSDictionary class]] ? o : @{};
+    @try {
+        NSData *d = [s dataUsingEncoding:NSUTF8StringEncoding];
+        if (!d.length) return @{};
+        id o = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+        return [o isKindOfClass:[NSDictionary class]] ? o : @{};
+    } @catch (NSException *e) { return @{}; }
 }
 
 - (id)obj:(id)o { return (o && o != [NSNull null]) ? o : nil; }
@@ -1487,17 +1507,72 @@ static NSString * const kBusReferer = @"https://servicewechat.com/wx71d589ea01ce
 
 - (NSDictionary *)parseJSONString:(NSString *)s {
     if (!s || ![s isKindOfClass:[NSString class]]) return @{};
-    NSData *d = [s dataUsingEncoding:NSUTF8StringEncoding];
-    NSDictionary *o = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
-    return [o isKindOfClass:[NSDictionary class]] ? o : @{};
+    @try {
+        NSData *d = [s dataUsingEncoding:NSUTF8StringEncoding];
+        if (!d.length) return @{};
+        id o = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+        return [o isKindOfClass:[NSDictionary class]] ? o : @{};
+    } @catch (NSException *e) { return @{}; }
+}
+/* 递归清理不可序列化的数值：NSJSONSerialization 遇到 NaN/Infinity 会直接抛
+   NSInvalidArgumentException，本 App 的多处经纬度/距离计算理论上可能产生
+   非有限数。统一在这里兜底换成 NSNull，避免再因数值问题崩溃。 */
+- (id)jsonSanitize:(id)obj {
+    if ([obj isKindOfClass:[NSNumber class]]) {
+        double v = [(NSNumber *)obj doubleValue];
+        if (isnan(v) || isinf(v)) return [NSNull null];
+        return obj;
+    }
+    if ([obj isKindOfClass:[NSString class]] || obj == [NSNull null]) return obj;
+    if ([obj isKindOfClass:[NSArray class]]) {
+        NSMutableArray *out = [NSMutableArray arrayWithCapacity:[(NSArray *)obj count]];
+        for (id x in (NSArray *)obj) [out addObject:[self jsonSanitize:x] ?: [NSNull null]];
+        return out;
+    }
+    if ([obj isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *out = [NSMutableDictionary dictionaryWithCapacity:[(NSDictionary *)obj count]];
+        for (id key in (NSDictionary *)obj) {
+            id val = [self jsonSanitize:((NSDictionary *)obj)[key]];
+            [out setObject:(val ?: [NSNull null]) forKey:key];
+        }
+        return out;
+    }
+    return [NSNull null];
 }
 - (NSString *)jsonString:(id)obj {
     if (!obj) return @"null";
-    NSData *d = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
-    return [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: @"null";
+    @try {
+        id safe = [self jsonSanitize:obj];
+        NSData *d = [NSJSONSerialization dataWithJSONObject:safe options:0 error:nil];
+        if (!d) return @"null";
+        NSString *out = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+        return out ?: @"null";
+    } @catch (NSException *e) {
+        NSLog(@"[cdbus] jsonString 异常: %@", e.reason ?: e.name);
+        return @"null";
+    }
 }
+/* 手写 JSON 字符串字面量：不依赖 NSJSONSerialization，
+   避免顶层字符串序列化在部分 iOS 版本抛异常导致崩溃。 */
 - (NSString *)quote:(NSString *)s {
-    return [self jsonString:s ?: @""];
+    NSString *v = s ?: @"";
+    NSMutableString *out = [NSMutableString stringWithCapacity:v.length + 2];
+    [out appendString:@"\""];
+    for (NSUInteger i = 0; i < v.length; i++) {
+        unichar c = [v characterAtIndex:i];
+        switch (c) {
+            case '\"': [out appendString:@"\\\""]; break;
+            case '\\': [out appendString:@"\\\\"]; break;
+            case '\n': [out appendString:@"\\n"]; break;
+            case '\r': [out appendString:@"\\r"]; break;
+            case '\t': [out appendString:@"\\t"]; break;
+            default:
+                if (c < 0x20) [out appendFormat:@"\\u%04x", (unsigned)c];
+                else [out appendFormat:@"%C", c];
+        }
+    }
+    [out appendString:@"\""];
+    return out;
 }
 - (void)speak:(NSString *)text {
     if (!text.length) return;
