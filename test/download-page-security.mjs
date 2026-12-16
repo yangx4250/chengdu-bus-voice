@@ -12,11 +12,11 @@ const dom=new JSDOM('<button id="dl"></button><span id="dl-text"></span><div id=
 try{
  dom.window.eval(prefix+'window.isTrusted=trustedApk;window.isTrustedIpa=trustedIpa;})();');
  const trusted=dom.window.isTrusted;
- for(const url of ['https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v2.5.5/chengdu-bus-latest.apk','https://github.com/yangx4250/chengdu-bus-voice/releases/download/v2.5.5/app.apk'])assert.equal(trusted(url),true);
+ for(const url of ['https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.apk','https://github.com/yangx4250/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.apk'])assert.equal(trusted(url),true);
  for(const url of ['javascript:alert(1)','https://evil.test/a.apk','https://gitee.com/evil/repo/releases/download/v1/a.apk','https://user:pass@gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v1/a.apk','https://github.com/yangx4250/chengdu-bus-voice/releases/download/v1/a.apk?q=1'])assert.equal(trusted(url),false,url);
  const trustedIpa=dom.window.isTrustedIpa;
- const ipa='https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/ChengduBus-unsigned.ipa';
- const ipaGh='https://github.com/yangx4250/chengdu-bus-voice/releases/download/v3.1.0/ChengduBus-unsigned.ipa';
+ const ipa='https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.ipa';
+ const ipaGh='https://github.com/yangx4250/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.ipa';
  assert.equal(trustedIpa(ipa),true); assert.equal(trustedIpa(ipaGh),true);
  for(const url of ['https://evil.test/a.ipa','https://gitee.com/evil/repo/releases/download/v1/a.ipa','https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/a.ipa?q=1','https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/a.apk','javascript:alert(1)'])assert.equal(trustedIpa(url),false,url);
  console.log('下载页安全回归通过：CSP哈希一致，发行仓库白名单和危险链接过滤通过（APK/IPA）');

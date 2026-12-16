@@ -13,8 +13,8 @@
 
 设计要点（都是踩过坑后定下来的）：
   1. versionCode 是自增序号，versionName 是语义版本 —— 发版时 versionCode 自动 +1；
-  2. APK 在两边的文件名都用 chengdu-bus-latest.apk，配合 releases/latest
-     固定地址，App 里的下载链接永远不用改；
+  2. APK 在两边的文件名统一为 gongjiao_laile.apk（iOS 为 gongjiao_laile.ipa），
+     配合 releases/latest 固定地址，App 里的下载链接永远不用改；
   3. 传完必须回读校验 md5 —— 上传"成功"但文件损坏的情况真发生过；
   4. GitHub 和 Gitee 任一失败都不回滚另一方，但在最后明确报告哪边没成。
 """
@@ -39,7 +39,7 @@ GH_OWNER_REPO = "yangx4250/chengdu-bus-voice"
 GT_OWNER_REPO = "yangxiao436426/chengdu-bus-voice"
 GT_USER = "yangxiao436426"   # Gitee 的 https 推送需要「用户名:token@」，
                              # 只给 token 会被 git 当成密码去交互询问，无终端就失败
-APK_ASSET_NAME = "chengdu-bus-latest.apk"
+APK_ASSET_NAME = "gongjiao_laile.apk"
 APK_BUILD_PATH = os.path.join(ROOT, "build", "公交来了.apk")
 APK_PHONE_DIR = "/sdcard/Download/DSH-Go"
 
@@ -400,11 +400,13 @@ def deploy_to_phone(version_name, local_md5):
         return
     try:
         os.makedirs(APK_PHONE_DIR, exist_ok=True)
-        dest = os.path.join(APK_PHONE_DIR, f"公交来了-{version_name}.apk")
+        dest = os.path.join(APK_PHONE_DIR, APK_ASSET_NAME)
         shutil.copy2(APK_BUILD_PATH, dest)
-        # 删掉除新包外的旧 apk
+        # 只保留一个统一命名的包；清掉以前版本化名 / cdbus 重复副本
         for f in os.listdir(APK_PHONE_DIR):
-            if f.startswith("公交来了-") and f.endswith(".apk") and f != os.path.basename(dest):
+            if f == os.path.basename(dest): continue
+            if not f.lower().endswith(".apk"): continue
+            if f.startswith("公交来了-") or f in ("cdbus.apk", "chengdu-bus-latest.apk"):
                 os.remove(os.path.join(APK_PHONE_DIR, f))
         got = md5_of(dest)
         if got != local_md5:

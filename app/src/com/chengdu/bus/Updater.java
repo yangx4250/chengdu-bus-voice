@@ -46,7 +46,10 @@ public final class Updater {
     /** 仓库。GitHub 与 Gitee 同名，改仓库时两处都要改。 */
     private static final String GH_REPO = "yangx4250/chengdu-bus-voice";
     private static final String GT_REPO = "yangxiao436426/chengdu-bus-voice";
-    private static final String APK_NAME = "chengdu-bus-latest.apk";
+    /** 发版附件统一以后都用这个文件名（iOS 同理用 gongjiao_laile.ipa）。 */
+    private static final String APK_NAME = "gongjiao_laile.apk";
+    /** 历史上传过的旧名字，只用于老版本 Release 的下载兜底。 */
+    private static final String LEGACY_APK_NAME = "chengdu-bus-latest.apk";
 
     /**
      * 更新源，按顺序尝试。
@@ -257,12 +260,9 @@ public final class Updater {
             if (rel == null) return null;
             String tag = rel.optString("tag_name", "");
             if (tag.isEmpty()) return null;
-            /* 附件里找 APK。
-               注意：以前是按固定文件名 APK_NAME 精确匹配的，但打包脚本
-               后来把上传名改成了「gongjiao-laile-<版本>.apk」，
-               APK_NAME 还停在老的 chengdu-bus-latest.apk —— 匹配不到就退回
-               用固定名拼路径，结果是 404，Gitee 永远失败、静默退到 GitHub。
-               所以这里改成「取第一个 .apk 附件」，不再依赖具体文件名。 */
+            /* 附件里找 APK。现在发布统一叫 gongjiao_laile.apk，但这里仍按
+               「第一个 .apk 附件」挑：旧版本 Release 里可能是
+               chengdu-bus-latest.apk 或 gongjiao-laile-<版本>.apk，也能取到。 */
             String url2 = giteeUrlFor(tag);
             org.json.JSONArray assets = rel.optJSONArray("assets");
             if (assets != null) {
@@ -283,17 +283,17 @@ public final class Updater {
         }
     }
 
-    /** 版本化 APK 文件名：gongjiao-laile-2.1.9.apk（tag 去掉前面的 v）。 */
+    /** 早期版本用过的版本化 APK 文件名：gongjiao-laile-2.1.9.apk（tag 去掉 v）。 */
     private static String versionedApkName(String tag) {
         String v = tag == null ? "" : tag.trim();
         if (v.startsWith("v") || v.startsWith("V")) v = v.substring(1);
         return "gongjiao-laile-" + v + ".apk";
     }
 
-    /** Gitee 下载地址（用的是当前发布实际采用的文件名）。 */
+    /** Gitee 下载地址：统一文件名 gongjiao_laile.apk。 */
     private static String giteeUrlFor(String tag) {
         return "https://gitee.com/" + GT_REPO + "/releases/download/"
-                + tag + "/" + versionedApkName(tag);
+                + tag + "/" + APK_NAME;
     }
 
     /** GitHub 的 latest 重定向（可经代理）。 */
@@ -320,13 +320,11 @@ public final class Updater {
                 }
             }
             if (tag == null || tag.isEmpty()) return null;
-            /* 下载地址：不能再用 "latest/download/" + 固定文件名 ——
-               现在的资产名是版本化的（gongjiao-laile-<版本>.apk），
-               固定名会 404。按 tag 拼出版本化文件名，走 latest/download 路径
-               （GitHub 会重定向到该 tag），代理前缀原样保留。 */
-            String name = versionedApkName(tag);
+            /* 下载地址：现在所有版本统一叫 gongjiao_laile.apk，直接用
+               releases/latest/download/<固定名>（GitHub 重定向到最新 tag），
+               代理前缀原样保留，不再按版本拼文件名。 */
             String dl = base + "https://github.com/" + GH_REPO
-                    + "/releases/latest/download/" + name;
+                    + "/releases/latest/download/" + APK_NAME;
             /* 更新说明：过去这个分支只拿 tag（302 Location），notes 恒为空串，
                一旦 Gitee API 限流/被墙退到 GitHub 源，弹窗的「本版更新」就整块
                消失，用户以为没写日志。现在直接调 GitHub API 按 tag 读 release body。
@@ -491,12 +489,14 @@ public final class Updater {
                         giteeUrls.add(first);
                     }
                     if (lastTag != null && !lastTag.isEmpty()) {
-                        /* 版本化命名（现在实际用的） + 老命名（早期发布用过的），
-                           两个都试一下，避免又因为改名而 404。 */
-                        String versioned = giteeUrlFor(lastTag);
-                        if (seenGitee.add(versioned)) giteeUrls.add(versioned);
+                        /* 统一命名 + 早期两种旧名字都试一下，避免老 Release 因改名 404。 */
+                        String unified = giteeUrlFor(lastTag);
+                        if (seenGitee.add(unified)) giteeUrls.add(unified);
+                        String legacyVersioned = "https://gitee.com/" + GT_REPO
+                                + "/releases/download/" + lastTag + "/" + versionedApkName(lastTag);
+                        if (seenGitee.add(legacyVersioned)) giteeUrls.add(legacyVersioned);
                         String legacy = "https://gitee.com/" + GT_REPO
-                                + "/releases/download/" + lastTag + "/" + APK_NAME;
+                                + "/releases/download/" + lastTag + "/" + LEGACY_APK_NAME;
                         if (seenGitee.add(legacy)) giteeUrls.add(legacy);
                     }
 

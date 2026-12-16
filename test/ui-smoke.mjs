@@ -6286,8 +6286,11 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const h = String(html);
   const java = readSafe('app/src/com/chengdu/bus/Updater.java');
 
-  /* ① 不能按固定文件名找附件：实际资产名是 gongjiao-laile-<版本>.apk，
-        写死 chengdu-bus-latest.apk 会 404 → Gitee 永远失败、静默退到 GitHub */
+  /* ① 发布 APK 统一叫 gongjiao_laile.apk；Gitee 附件按第一个 .apk 挑，
+        并保留旧版本文件名兜底，避免改名后老用户更新 404 */
+  if (!/APK_NAME = "gongjiao_laile\.apk"/.test(java)) {
+    fail.push('更新器没有统一使用 APK 名 gongjiao_laile.apk');
+  }
   if (/APK_NAME\.equals\(a\.optString\("name"\)\)/.test(java)) {
     fail.push('还在按固定文件名匹配发布资产（会 404）');
   }
@@ -6295,7 +6298,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('没有按「第一个 .apk 附件」挑选（改过名的发布就取不到）');
   }
   if (!/gongjiao-laile-/.test(java)) {
-    fail.push('没有版本化文件名兜底（gongjiao-laile-<版本>.apk）');
+    fail.push('没有旧版版本化文件名兜底（gongjiao-laile-<版本>.apk）');
+  }
+  if (!/LEGACY_APK_NAME = "chengdu-bus-latest\.apk"/.test(java)) {
+    fail.push('没有旧版 chengdu-bus-latest.apk 兜底');
   }
 
   /* ② 弹窗不能被轮询反复重开 */

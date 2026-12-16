@@ -4,9 +4,9 @@ import { JSDOM } from 'jsdom';
 
 const html = fs.readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
 const js = html.slice(html.indexOf('<script>') + 8, html.indexOf('</script>'));
-const giteeIpa = 'https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/ChengduBus-unsigned.ipa';
-const githubIpa = 'https://github.com/yangx4250/chengdu-bus-voice/releases/download/v3.1.0/ChengduBus-unsigned.ipa';
-const giteeApk = 'https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/chengdu-bus-latest.apk';
+const giteeIpa = 'https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.ipa';
+const githubIpa = 'https://github.com/yangx4250/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.ipa';
+const giteeApk = 'https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.apk';
 
 async function settle() { for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r)); }
 
@@ -26,12 +26,12 @@ function setup({ mode = 'both', failAll = false } = {}) {
     if (failAll) throw new Error('offline');
     if (mode === 'github' && u.includes('gitee.com/api')) throw new Error('gitee down');
     const assets = [];
-    if (mode !== 'no-ipa') assets.push({ name: 'chengdu-bus-latest.apk', browser_download_url: giteeApk });
+    if (mode !== 'no-ipa') assets.push({ name: 'gongjiao_laile.apk', browser_download_url: giteeApk });
     if (mode !== 'no-ipa') {
-      assets.push({ name: 'ChengduBus-unsigned.ipa',
+      assets.push({ name: 'gongjiao_laile.ipa',
         browser_download_url: u.includes('gitee.com') ? giteeIpa : githubIpa });
     } else {
-      assets.push({ name: 'chengdu-bus-latest.apk', browser_download_url: giteeApk });
+      assets.push({ name: 'gongjiao_laile.apk', browser_download_url: giteeApk });
     }
     return { ok: true, json: async () => [{ tag_name: 'v3.1.0', created_at: '2026-12-15T08:18:08Z', assets }] };
   };

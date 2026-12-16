@@ -23,8 +23,10 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - 打包：`./build-apk.sh`（javac → r8 → aapt → zipalign → apksigner，不需要 Gradle）
 - 产物：`build/公交来了.apk`，签名固定用 `keystore/cdbus.jks`，签名指纹必须保持不变，
   否则覆盖安装会失败
-- 给用户的安装包复制到 `/sdcard/Download/DSH-Go/公交来了-2.1.25-测试.apk`
-  和 `/sdcard/Download/DSH-Go/cdbus.apk`（后者是纯 ASCII 名，某些 shell 通道更稳）
+- 发版上传资产名统一为 `gongjiao_laile.apk`，iOS 统一为 `gongjiao_laile.ipa`；
+  不再上传 `chengdu-bus-latest.apk` / `cdbus.apk` 等重复副本
+- 给用户的安装包只保留一个：`/sdcard/Download/DSH-Go/gongjiao_laile.apk`，
+  不再复制 cdbus.apk（删旧包时一并清掉）
 
 ## 环境注意
 

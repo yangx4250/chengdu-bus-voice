@@ -4,8 +4,8 @@ import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 const html = fs.readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
 const js = html.split('<script>')[1].split('</script>')[0];
-const gitee = 'https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v2.5.5/chengdu-bus-latest.apk';
-const github = 'https://github.com/yangx4250/chengdu-bus-voice/releases/download/v2.5.5/chengdu-bus-latest.apk';
+const gitee = 'https://gitee.com/yangxiao436426/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.apk';
+const github = 'https://github.com/yangx4250/chengdu-bus-voice/releases/download/v3.1.0/gongjiao_laile.apk';
 const settle = () => new Promise(r => setImmediate(r));
 async function setup(url, counterFails = false) {
   const d = new JSDOM(html.replace(/<script>[\s\S]*?<\/script>/, ''), { runScripts: 'outside-only', url: 'https://yangx4250.github.io/chengdu-bus-voice/' });
@@ -20,7 +20,7 @@ async function setup(url, counterFails = false) {
       if (counterFails) throw new Error('计数服务断网');
       return { ok: true, json: async () => ({ value: 1 }) };
     }
-    return { ok: true, json: async () => [{ tag_name: 'v2.5.5', created_at: '2026-12-11T21:02:22+08:00', assets: [{name:'chengdu-bus-latest.apk', browser_download_url:url}] }] };
+    return { ok: true, json: async () => [{ tag_name: 'v3.1.0', created_at: '2026-12-15T08:18:08Z', assets: [{name:'gongjiao_laile.apk', browser_download_url:url}] }] };
   };
   w.eval(js); await settle();
   return { w, calls, navigated,

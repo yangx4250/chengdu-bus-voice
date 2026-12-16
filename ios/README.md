@@ -65,7 +65,7 @@ ChengduBus/
 
 1. 在 Codemagic 里打开本项目，选择 `main` 分支，点「检查配置文件」。
 2. 工作流选「iOS 无签名 IPA」，点开始构建。
-3. 构建完成后在 Artifacts 下载 `ChengduBus-unsigned.ipa`。
+3. 构建完成后在 Artifacts 下载 `gongjiao_laile.ipa`。
 
 注意：
 - 无签名 IPA **不能直接安装到 iPhone**，需要 Sideloadly / AltStore / 爱思助手等工具用 Apple ID 或证书再签名。
