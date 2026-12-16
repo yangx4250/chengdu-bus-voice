@@ -73,8 +73,9 @@ assert.equal(sig, manifest.signature, '清单 HMAC 签名应能用同一把 HMAC
 const decipher = crypto.createDecipheriv('aes-256-cbc', Buffer.from(keyLines[0], 'utf8'), bundle.subarray(0, 16));
 const plain = Buffer.concat([decipher.update(bundle.subarray(16)), decipher.final()]).toString('utf8');
 assert.ok(plain.includes('__cdBusLightThemeV8'), 'AES-256-CBC 应能用同一把 AES 密钥解出旧补丁');
-assert.ok(plain.includes('__cdBusBusTimesV10'), 'v10 多车时间补丁应包含在 bundle 里');
-assert.ok(plain.includes('__cdBusBusTimesV11'), '最新的 v11 样式修复补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusBusTimesV12'), '最新的 v12 取消小字体时间补丁应包含在 bundle 里');
+assert.ok(!plain.includes('__cdBusBusTimesV10'), '已取消的 v10 多车时间补丁不应再包含在最新 bundle 里');
+assert.ok(!plain.includes('__cdBusBusTimesV11'), '已取消的 v11 样式补丁不应再包含在最新 bundle 里');
 
 /* iOS 构建号要高于线上 manifest 的 minCode，热更才能被接受 */
 const build = Number((/<key>CFBundleVersion<\/key><string>(\d+)<\/string>/.exec(plist) || [])[1]);
