@@ -75,7 +75,8 @@ const plain = Buffer.concat([decipher.update(bundle.subarray(16)), decipher.fina
 assert.ok(plain.includes('__cdBusLightThemeV8'), 'AES-256-CBC 应能用同一把 AES 密钥解出旧补丁');
 assert.ok(plain.includes('__cdBusBusTimesV12'), 'v12 取消小字体时间补丁应包含在 bundle 里');
 assert.ok(plain.includes('__cdBusHomeNearbyHotfixV13'), 'v13 首页 nearby 重试补丁应包含在 bundle 里');
-assert.ok(plain.includes('__cdBusTransferTagsV14'), '最新的 v14 换乘标签补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusTransferTagsV14'), 'v14 换乘标签补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusSelectedBusTimesHotfixV15'), '最新的 v15 选中车辆时间补丁应包含在 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV10'), '已取消的 v10 多车时间补丁不应再包含在最新 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV11'), '已取消的 v11 样式补丁不应再包含在最新 bundle 里');
 

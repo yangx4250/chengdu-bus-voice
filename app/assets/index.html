@@ -7784,6 +7784,7 @@
     return bestId;
   }
   window.cdBusNearestBusForSelected = nearestBusForSelected;
+  window.__cdBusSelectedBusTimesV15 = true;
 
   /** 车辆相对**当前选中站**的站数（本地现算）。
    *  不能直接用服务端的 bus.stationsAway / passedSelected —— 那是请求时的
