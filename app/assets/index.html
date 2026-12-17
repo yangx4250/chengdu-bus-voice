@@ -6991,8 +6991,8 @@
       nameEl.textContent = station.name;
       /* 站名 + 时间信息包进 .cbody：两者并排两列（各自竖排） */
       leadEl.appendChild(nameEl);       /* 站名在 clead 里，与序号同列 */
-      /* 能换乘地铁/有轨电车的站：站名下面挂线路标签，底色用官方线路色 */
-      var mTags = metroTagsFor(station.name, station.lat, station.lng);
+      /* 能换乘地铁/BRT 的站：站名下面挂线路标签，优先用车来了随站返回的准确数据 */
+      var mTags = stationTransitTags(station);
       if (mTags.length) {
         var tagsEl = document.createElement("span");
         tagsEl.className = "mlines";
@@ -11672,6 +11672,7 @@
     return String(v || "")
       .replace(/[（(][^）)]*[）)]\s*$/, "")
       .replace(/(东南|西南|东北|西北|[东南西北])$/, "")
+      .replace(/站$/, "")
       .replace(/[A-Z]?口$/, "");
   }
 
@@ -11866,6 +11867,47 @@
     });
     return tags;
   }
+  /** 车来了 metros.color 是 "r,g,b" 字符串，转成 CSS 颜色；已经是 #hex 的原样返回。 */
+  function transitTagColour(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    var m = /^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/.exec(s);
+    if (!m) return s;
+    function h(v) {
+      v = Math.max(0, Math.min(255, Number(v)));
+      var t = v.toString(16);
+      return t.length < 2 ? "0" + t : t;
+    }
+    return "#" + h(m[1]) + h(m[2]) + h(m[3]);
+  }
+
+  /** 优先使用车来了随线路站点返回的 metros/stationTags（全线路准确），
+      老数据/其它数据源没有这两个字段时才退回本地 metroData 匹配。 */
+  function stationTransitTags(station) {
+    if (!station) return [];
+    var hasUpstream = Array.isArray(station.metros) || Array.isArray(station.stationTags);
+    if (!hasUpstream) return metroTagsFor(station.name, station.lat, station.lng);
+    var out = [], seen = {};
+    function push(id, label, colour) {
+      label = String(label == null ? "" : label).trim();
+      if (!label || seen[label]) return;
+      seen[label] = true;
+      var c = transitTagColour(colour);
+      out.push({ id: id, label: label, colour: c, text: contrastOn(c) });
+    }
+    (station.stationTags || []).forEach(function (tag) {
+      if (!tag) return;
+      var name = String(tag.name || "").trim();
+      if (!/BRT/i.test(name)) return;   /* 状态标签（该站不停靠等）不当地铁换乘标 */
+      push("tag:" + name, name, tag.color);
+    });
+    (station.metros || []).forEach(function (m) {
+      if (!m) return;
+      push("metro:" + String(m.lineId || m.lineNo || m.fullName || ""),
+        m.lineNo || m.fullName || "", m.color);
+    });
+    return out;
+  }
+  window.cdBusStationTransitTags = stationTransitTags;  /* 测试钩子 */
   window.cdBusMetroTagsFor = metroTagsFor;   /* 测试钩子 */
 
   function loadMetroData() {

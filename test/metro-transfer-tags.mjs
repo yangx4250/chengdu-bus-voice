@@ -29,6 +29,33 @@ try{
  });
  const chengdu=data.lines.find(l=>l.id==='1').stations.find(s=>s.name==='天府广场');
  check('成都正常地铁换乘1/2号线均保留',()=>{const ids=tags('地铁天府广场站',chengdu.lat,chengdu.lng).map(t=>String(t.id));assert.ok(ids.includes('1')&&ids.includes('2'));});
+ const stationTags=dom.window.cdBusStationTransitTags;
+ check('带方位后缀的火车北站西能匹配1/7号线',()=>{
+   const ids=tags('火车北站西',undefined,undefined).map(t=>String(t.id));
+   assert.ok(ids.includes('1')&&ids.includes('7'));
+ });
+ const k17_25={name:'火车北站西',stationTags:[{name:'BRT',color:'#66BE30'}],
+   metros:[{lineId:'1218',lineNo:'1号线',color:'16,6,159'},{lineId:'1198',lineNo:'7号线',color:'106,209,227'}]};
+ check('车来了 metros/stationTags 优先：火车北站西显示 BRT+1+7',()=>{
+   const labels=Array.from(stationTags(k17_25),t=>t.label);
+   assert.deepEqual(labels,['BRT','1号线','7号线']);
+   assert.equal(stationTags(k17_25)[0].colour,'#66BE30');
+ });
+ const k17_27={name:'西南交大',stationTags:[{name:'BRT',color:'#66BE30'}],metros:[{lineId:'1198',lineNo:'7号线',color:'106,209,227'}]};
+ check('上游只给7号线时不再凭静态数据误加6号线',()=>{
+   assert.deepEqual(Array.from(stationTags(k17_27),t=>t.label),['BRT','7号线']);
+ });
+ const k17_23={name:'三环路（BRT）',stationTags:[{name:'BRT',color:'#66BE30'}],metros:[]};
+ check('只有 BRT 的站也显示 BRT 标签',()=>assert.deepEqual(Array.from(stationTags(k17_23),t=>t.label),['BRT']));
+ check('老数据没有 metros/stationTags 字段时仍走静态匹配',()=>{
+   assert.ok(stationTags({name:'天府广场',lat:chengdu.lat,lng:chengdu.lng}).some(t=>t.id==='1'));
+ });
+ const java=fs.readFileSync(new URL('../app/src/com/chengdu/bus/ChelaileClient.java',import.meta.url),'utf8');
+ check('CheLaile 原生保留 metros/stationTags 并透传矩阵',()=>{
+   assert.ok(/item\.put\("metros"/.test(java)&&/item\.put\("stationTags"/.test(java));
+   assert.ok(/\.put\("metros", station\.optJSONArray\("metros"\)/.test(java));
+   assert.ok(/\.put\("stationTags", station\.optJSONArray\("stationTags"\)/.test(java));
+ });
  check('带方位后缀的远距离同名站也执行距离过滤',()=>assert.equal(tags('西大街东',30.813,103.883).some(t=>String(t.id)==='17'),false));
  check('成都锦城学院去市名前缀后仍可匹配蓉2号线',()=>{
   const st=data.lines.find(l=>l.id==='T2').stations.find(s=>s.name==='锦城学院');assert.ok(tags('成都锦城学院',st.lat,st.lng).some(t=>t.id==='T2'));

@@ -574,6 +574,13 @@ public final class ChelaileClient {
                 item.put("specialLabel", suspended
                         ? st.optString("specialLabel", "该站不停靠") : "");
                 item.put("specialNote", suspended ? st.optString("fakeDesc", "") : "");
+                /* 车来了原样给出的换乘信息：metros 是准确的地铁线路，
+                   stationTags 里带 BRT（以及「该站不停靠」等状态标签）。
+                   静态 metroData 匹配会漏标/误标，前端优先用这两个字段。 */
+                JSONArray metas = st.optJSONArray("metros");
+                item.put("metros", metas == null ? new JSONArray() : metas);
+                JSONArray sTags = st.optJSONArray("stationTags");
+                item.put("stationTags", sTags == null ? new JSONArray() : sTags);
                 item.put("loop", loop);
                 item.put("loopLen", loopLen);
                 outStations.put(item);
@@ -1046,6 +1053,10 @@ public final class ChelaileClient {
                     .put("name", station.getString("name"))
                     .put("stationId", station.optString("stationId"))
                     .put("rawOrder", station.optInt("rawOrder", station.optInt("order", 0)))
+                    .put("metros", station.optJSONArray("metros") == null
+                            ? new JSONArray() : station.optJSONArray("metros"))
+                    .put("stationTags", station.optJSONArray("stationTags") == null
+                            ? new JSONArray() : station.optJSONArray("stationTags"))
                     .put("lat", station.optDouble("lat", 0))
                     .put("lng", station.optDouble("lng", 0))
                     .put("suspended", station.optBoolean("suspended", false))
