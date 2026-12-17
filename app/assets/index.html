@@ -6624,21 +6624,21 @@
   /**
    * 站名条这一列该用哪辆车的时间。
    *
-   * 用户手动点过车 → 只跟那一辆（他就是要看这辆车的预测）。
-   * 否则 → **每站取最先到的那辆车**。
-   * 以前无条件跟「当前选中车」，而一辆车只覆盖它前方一段站：
-   * 掌上公交里 川H00103D 只有 13~22 站、川H00189D 只有 25~38 站，
-   * 于是站名条要么前半条空、要么后半条空（用户截图：换向后只有第一辆车有时间）。
+   * 站名条的时间只跟当前选中的车辆芯片走：进入详情页时 loadMatrix 会自动
+   * 选中「未过本站最近的车辆」，之后每站只显示这辆车的预测；它没覆盖的站
+   * 留空，不再混入其他车辆的时间（用户要求）。用户手动点车辆芯片后同理。
+   * 没有选中车（异常/旧数据）才退回每站取最先到的车。
    */
   function busForStation(order) {
     var list = view.buses || (state.lineView && state.lineView.buses) || [];
     if (!list.length) return null;
-    if (view.pickedBusId) {
+    var selected = view.selectedBusId || view.pickedBusId || "";
+    if (selected) {
       for (var pi = 0; pi < list.length; pi++) {
-        if (String(list[pi].busId || list[pi].plate || "") === view.pickedBusId) return list[pi];
+        if (String(list[pi].busId || list[pi].plate || "") === String(selected)) return list[pi];
       }
-      /* 用户点的那辆车已经跑完/下线：退出单选，回到每站取最先到的车 */
-      view.pickedBusId = "";
+      /* 选中的车已经跑完/下线：退出单选，回到每站取最先到的车 */
+      if (view.pickedBusId) view.pickedBusId = "";
     }
     var best = null, bestScore = Infinity;
     for (var i = 0; i < list.length; i++) {
