@@ -407,7 +407,8 @@ await check('西昌：剩余站数按「目标站序−车辆站序+1」算，�
        否则站名条整片空白（用户反馈西昌没时间）。 */
     if (a.speedKmh < 5) {
       if (a.estimated) assert.ok(a.etaSeconds > 0, '停站估算必须是正数');
-      else assert.equal(a.etaSeconds, null, '停站时不该给精确 ETA');
+      else assert.ok(a.etaSeconds === null || (a.etaSeconds === 0 && a.arrived),
+        '停站时不该给精确 ETA（车已到本站的 0 秒哨兵除外）');
     }
   }
 });
