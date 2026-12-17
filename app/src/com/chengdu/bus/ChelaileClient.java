@@ -16,11 +16,13 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -100,6 +102,13 @@ public final class ChelaileClient {
 
     /** 当前客户端绑定的城市。换城市用 setCity()。 */
     private String cityId = CITY_ID;
+    /* 车来了两个接口的站序口径不同：lineDetail 里 station.order 是原始站序
+       （跳过不停靠站，停靠站随后会 +1 偏移），line!encryptedBusDetail 的
+       buses[].order/targetOrder 用原始站序，而前端显示用 continuous 的
+       specialOrder。这里缓存 raw↔real 映射，把两边对齐，避免 K17 这种带
+       「不停靠」站的线路时间整体错位一站、终点站空白。 */
+    private final ConcurrentHashMap<String, Map<Integer, Integer>> rawToRealOrders = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Map<Integer, Integer>> realToRawOrders = new ConcurrentHashMap<>();
     private String cityName = CITY_NAME;
 
     /** 离终点站多少米以内算「跑完全程」（米）。 */
@@ -570,8 +579,24 @@ public final class ChelaileClient {
                 outStations.put(item);
             }
         }
+        Map<Integer, Integer> rawToReal = new HashMap<>();
+        Map<Integer, Integer> realToRaw = new HashMap<>();
+        for (int i = 0; i < outStations.length(); i++) {
+            JSONObject si = outStations.getJSONObject(i);
+            int rawO = si.optInt("rawOrder", si.optInt("order", 0));
+            int realO = si.optInt("order", 0);
+            rawToReal.put(rawO, realO);
+            realToRaw.put(realO, rawO);
+        }
+        String actualLineId = line.optString("lineId", lineId);
+        rawToRealOrders.put(actualLineId, rawToReal);
+        realToRawOrders.put(actualLineId, realToRaw);
+        if (lineId != null && !lineId.equals(actualLineId)) {
+            rawToRealOrders.put(lineId, rawToReal);
+            realToRawOrders.put(lineId, realToRaw);
+        }
         JSONObject out = new JSONObject();
-        out.put("lineId", line.optString("lineId", lineId));
+        out.put("lineId", actualLineId);
         out.put("name", line.optString("name"));
         out.put("startSn", line.optString("startSn"));
         out.put("endSn", line.optString("endSn"));
@@ -603,15 +628,51 @@ public final class ChelaileClient {
 
     /** ETA 加偏移（正数才加，0 和负数原样保留语义）。 */
 
+    private void ensureOrderMaps(String lineId) {
+        if (lineId == null || lineId.isEmpty()) return;
+        if (realToRawOrders.containsKey(lineId)) return;
+        try { lineDetail(lineId); } catch (Exception ignored) {}
+    }
+
+    /** 上游 targetOrder 用的是原始站序；页面传进来的 order 是连续 specialOrder。 */
+    private int rawTargetOrder(String lineId, JSONObject station) {
+        int display = station.optInt("order", 0);
+        int raw = station.optInt("rawOrder", 0);
+        if (raw > 0 && raw < 999) return raw;
+        if (station.optBoolean("suspended", false)) return display;
+        ensureOrderMaps(lineId);
+        Map<Integer, Integer> m = realToRawOrders.get(lineId);
+        if (m != null) {
+            Integer mapped = m.get(display);
+            if (mapped != null && mapped > 0 && mapped < 999) return mapped;
+        }
+        return raw > 0 ? raw : display;
+    }
+
+    /** 上游 buses[].order 是原始站序，换成页面连续站序后再交给前端。 */
+    private int realBusOrder(String lineId, int rawOrder) {
+        if (rawOrder <= 0 || rawOrder >= 999) return rawOrder;
+        ensureOrderMaps(lineId);
+        Map<Integer, Integer> m = rawToRealOrders.get(lineId);
+        if (m != null) {
+            Integer mapped = m.get(rawOrder);
+            if (mapped != null) return mapped;
+        }
+        return rawOrder;
+    }
+
     public JSONArray arrivals(String lineId, JSONObject station) throws Exception {
-        int order = station.getInt("order");
+        /* 「不停靠」站不会再有车到，别再把相邻站的预测挂到它下面。 */
+        if (station.optBoolean("suspended", false)) return new JSONArray();
+        int displayOrder = station.getInt("order");
+        int targetOrder = rawTargetOrder(lineId, station);
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
         extra.put("cshow", "busDetail");
         extra.put("specail", "0");
         extra.put("specialType", "undefined");
         extra.put("lineId", lineId);
-        extra.put("targetOrder", String.valueOf(order));
-        extra.put("specialTargetOrder", String.valueOf(order));
+        extra.put("targetOrder", String.valueOf(targetOrder));
+        extra.put("specialTargetOrder", String.valueOf(displayOrder));
         extra.put("stationId", station.optString("stationId"));
         String lat = String.valueOf(station.optDouble("lat", 0));
         String lng = String.valueOf(station.optDouble("lng", 0));
@@ -638,11 +699,11 @@ public final class ChelaileClient {
             JSONObject bus = buses.getJSONObject(i);
             double distance = bus.optDouble("distanceToWaitStn", -1);
             if (distance < 0) {           // 已过站
-                int passedOrder = bus.optInt("order", 0);
-                if (passedOrder > 0) behind.add(passedOrder);
+                int passedRaw = bus.optInt("order", 0);
+                if (passedRaw > 0) behind.add(realBusOrder(lineId, passedRaw));
                 continue;
             }
-            int busOrder = bus.optInt("order", 0);
+            int busOrder = realBusOrder(lineId, bus.optInt("order", 0));
             JSONObject travel = new JSONObject();
             JSONArray travels = bus.optJSONArray("travels");
             if (travels != null && travels.length() > 0) travel = travels.getJSONObject(0);
@@ -655,7 +716,7 @@ public final class ChelaileClient {
                不再只靠离散 order 判「已过」——堵车时 order 会先跳。 */
             item.put("lat", bus.optDouble("lat", 0));
             item.put("lng", bus.optDouble("lng", 0));
-            item.put("stationsAway", Math.max(0, order - busOrder));
+            item.put("stationsAway", Math.max(0, displayOrder - busOrder));
             item.put("distanceMeters", Math.round(distance));
             int eta = travel.optInt("travelTime", -1);
             item.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
@@ -676,12 +737,12 @@ public final class ChelaileClient {
            没有 ETA（接口不给），stationsAway 照给，wrapped=true 供界面区分。 */
         if (out.length() == 0 && station.optBoolean("loop", false) && !behind.isEmpty()) {
             int loopLen = station.optInt("loopLen", 0);
-            if (loopLen > 1 && order > 0) {
+            if (loopLen > 1 && displayOrder > 0) {
                 int bestOrder = 0;
                 int bestAway = Integer.MAX_VALUE;
                 for (int i = 0; i < behind.size(); i++) {
                     int busOrder = behind.get(i);
-                    int away = ((order - busOrder) % loopLen + loopLen) % loopLen;
+                    int away = ((displayOrder - busOrder) % loopLen + loopLen) % loopLen;
                     if (away == 0) away = loopLen;      // 同一站 = 一整圈
                     if (away < bestAway) { bestAway = away; bestOrder = busOrder; }
                 }
@@ -713,14 +774,15 @@ public final class ChelaileClient {
      * 「上一辆开走多久」。这里原样带出去。
      */
     public JSONObject stationStatus(String lineId, JSONObject station) throws Exception {
-        int order = station.getInt("order");
+        int displayOrder = station.getInt("order");
+        int targetOrder = rawTargetOrder(lineId, station);
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
         extra.put("cshow", "busDetail");
         extra.put("specail", "0");
         extra.put("specialType", "undefined");
         extra.put("lineId", lineId);
-        extra.put("targetOrder", String.valueOf(order));
-        extra.put("specialTargetOrder", String.valueOf(order));
+        extra.put("targetOrder", String.valueOf(targetOrder));
+        extra.put("specialTargetOrder", String.valueOf(displayOrder));
         extra.put("stationId", station.optString("stationId"));
         String lat = String.valueOf(station.optDouble("lat", 0));
         String lng = String.valueOf(station.optDouble("lng", 0));
@@ -983,6 +1045,7 @@ public final class ChelaileClient {
                     .put("order", station.getInt("order"))
                     .put("name", station.getString("name"))
                     .put("stationId", station.optString("stationId"))
+                    .put("rawOrder", station.optInt("rawOrder", station.optInt("order", 0)))
                     .put("lat", station.optDouble("lat", 0))
                     .put("lng", station.optDouble("lng", 0))
                     .put("suspended", station.optBoolean("suspended", false))

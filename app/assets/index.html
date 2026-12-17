@@ -8691,7 +8691,7 @@
     try {
       var res = await rpc("stationStatus", {
         lineId: view.routeDirId || view.lineId,
-        station: { order: st.order, stationId: st.stationId, name: st.name, lat: st.lat, lng: st.lng }
+        station: { order: st.order, rawOrder: st.rawOrder, stationId: st.stationId, name: st.name, lat: st.lat, lng: st.lng }
       });
       stationStatusCache[key] = {
         desc: (res && res.depDesc) || "",
@@ -10340,7 +10340,7 @@
     var first = detail.stations[0];
     var list = await rpc("arrivals", {
       lineId: t.lineId,
-      station: { stationId: first.stationId, order: first.order, name: first.name,
+      station: { stationId: first.stationId, order: first.order, rawOrder: first.rawOrder, name: first.name,
                  lat: first.lat || 0, lng: first.lng || 0 }
     });
     if (!list || !list.length) return null;
@@ -10356,7 +10356,7 @@
     if (!t) return;
     var buses = await rpc("arrivals", {
       lineId: t.lineId,
-      station: { stationId: t.stationId, order: t.order, name: t.stationName,
+      station: { stationId: t.stationId, order: t.order, rawOrder: t.rawOrder, name: t.stationName,
                  lat: t.lat || 0, lng: t.lng || 0 }
     });
     var first = buses && buses.length ? buses[0] : null;

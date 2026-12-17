@@ -4377,7 +4377,7 @@ const stage27 = [];
   if (!/station\.optBoolean\("loop", false\)/.test(javaSrc)) {
     stage27.push('Java arrivals 没读 loop，绕环兜底没实现');
   }
-  if (!javaSrc.includes('(order - busOrder) % loopLen + loopLen) % loopLen')) {
+  if (!/\(\(displayOrder - busOrder\) % loopLen \+ loopLen\) % loopLen/.test(javaSrc)) {
     stage27.push('Java 侧绕环距离公式不对');
   }
   if (!/if \(bus\.optBoolean\("wrapped", false\)\) continue;/.test(javaSrc)) {
