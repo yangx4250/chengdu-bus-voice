@@ -263,9 +263,11 @@
      几何：本芯片左边界 = 上一站右边界 + gap，两圆点中点正好在本芯片左边界
      再往左 gap/2 处。所以 left 只减半个间距，再靠 translateX(-50%) 居中。
      （以前多减了一个 50%，整块跑到了上一站的站名底下 —— 截图里的错位就是这个。） */
-  .chips.vertical .chip.hasbus-between .busmark {
+  .chips.vertical .chip .busmark.between {
     /* 车在两站之间：圆点在各自芯片中心，所以「半个间距」就是两圆点正中。
-       量出来的 --bus-x 会受内边距/字号影响偏右，这里直接用半间距更稳。 */
+       量出来的 --bus-x 会受内边距/字号影响偏右，这里直接用半间距更稳。
+       必须只作用于区间车标：同站同时有「已到站」和「正在驶来」两辆车时，
+       两枚车标要分开定位，不能把到站那辆也一起挪到两站之间。 */
     left: calc(var(--beat-gap) / -2);
     top: 0;
     font-size: 13px;
@@ -4133,10 +4135,12 @@
     for (var i = 0; i < box.children.length && wantId; i++) {
       var el = box.children[i];
       if (!el) continue;
-      var mark = busMarkOf(el);
-      if (!mark) continue;
-      var ids = String(mark.getAttribute ? mark.getAttribute("data-buses") : "").split(",");
-      if (ids.indexOf(wantId) >= 0) { chip = el; break; }
+      var marks = busMarksOf(el);
+      for (var mi = 0; mi < marks.length; mi++) {
+        var ids = String(marks[mi].getAttribute ? marks[mi].getAttribute("data-buses") : "").split(",");
+        if (ids.indexOf(wantId) >= 0) { chip = el; break; }
+      }
+      if (chip) break;
     }
     /* ② 次之：目标站序上挂着 🚌（老数据没有 data-buses 时） */
     if (!chip) {
@@ -6419,30 +6423,51 @@
    * @returns {boolean} 成功返回 true；页面结构对不上（比如还没渲染过）返回 false，
    *                    交给调用方退回完整重建。
    */
-  /** 在芯片里找 🚌 容器（不依赖 querySelector）。 */
-  function busMarkOf(chip) {
+  /** 芯片里的所有 🚌 容器（本站车标 + 区间车标可能同时存在）。 */
+  function busMarksOf(chip) {
+    var out = [];
     var kids = chip && chip.children ? chip.children : [];
     for (var i = 0; i < kids.length; i++) {
       var cls = String(kids[i].className || "").split(/\s+/);
-      if (cls.indexOf("busmark") >= 0) return kids[i];
+      if (cls.indexOf("busmark") >= 0) out.push(kids[i]);
     }
-    return null;
+    return out;
+  }
+  function busMarkOf(chip) {
+    var marks = busMarksOf(chip);
+    return marks.length ? marks[0] : null;
   }
 
-  /** 移除芯片里的 🚌 容器；兼容真实 DOM（HTMLCollection + removeChild）
-      和测试桩（普通数组、无 removeChild / parentNode）。 */
-  function dropBusMark(chip) {
-    var mark = busMarkOf(chip);
-    if (!mark) return;
-    if (typeof chip.removeChild === "function") {
-      try { chip.removeChild(mark); return; } catch (e) { /* 落到下面的数组分支 */ }
+  /** 生成一枚车标；interval=true 时放在上一站到本站之间。 */
+  function makeBusMark(buses, interval) {
+    var bm = document.createElement("i");
+    bm.className = "busmark" + (interval ? " between" : "");
+    var ids = [];
+    for (var i = 0; i < (buses || []).length; i++) {
+      var one = document.createElement("em");
+      one.className = "onebus";
+      one.textContent = "🚌";
+      bm.appendChild(one);
+      if (buses[i]) ids.push(String(buses[i].busId || buses[i].plate || ""));
     }
-    var kids = chip.children || [];
-    for (var i = 0; i < kids.length; i++) {
-      if (kids[i] === mark) {
-        if (typeof kids.splice === "function") kids.splice(i, 1);
-        else if (typeof kids.item === "function") { /* HTMLCollection 只能走 removeChild */ }
-        return;
+    bm.setAttribute("data-buses", ids.join(","));
+    return bm;
+  }
+
+  /** 移除芯片里的全部 🚌 容器；兼容真实 DOM 和测试桩。 */
+  function dropBusMark(chip) {
+    var marks = busMarksOf(chip);
+    for (var m = 0; m < marks.length; m++) {
+      var mark = marks[m];
+      if (typeof chip.removeChild === "function") {
+        try { chip.removeChild(mark); continue; } catch (e) { /* 落到下面的数组分支 */ }
+      }
+      var kids = chip.children || [];
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i] === mark) {
+          if (typeof kids.splice === "function") kids.splice(i, 1);
+          break;
+        }
       }
     }
   }
@@ -6504,21 +6529,10 @@
         if (busHere.moving) chip.classList.add("moving");
       }
       if (between.length) chip.classList.add("hasbus-between");
-      var bm = document.createElement("i");
-      bm.className = "busmark";
-      var total = here.length + between.length;
-      var allIds = [];
-      var allBuses = here.concat(between);
-      for (var k = 0; k < total; k++) {
-        var one = document.createElement("em");
-        one.className = "onebus";
-        one.textContent = "🚌";
-        bm.appendChild(one);
-        if (allBuses[k]) allIds.push(String(allBuses[k].busId || allBuses[k].plate || ""));
-      }
-      /* 增量刷新路径同样记录 busId，否则点车号会退回按站序猜（用户反馈的联动失效） */
-      bm.setAttribute("data-buses", allIds.join(","));
-      chip.appendChild(bm);
+      /* 本站停靠车和区间驶来车分别成标：同站有「已到站」和「还在路上」两辆时，
+         不能合成一枚车标；否则 hasbus-between 的定位会把到站车标也拉到两站之间。 */
+      if (here.length) chip.appendChild(makeBusMark(here, false));
+      if (between.length) chip.appendChild(makeBusMark(between, true));
     }
     return true;
   }
@@ -7028,27 +7042,10 @@
         sus.textContent = "不停靠";
         chip.appendChild(sus);
       }
-      if (hasHere || hasBetween) {
-        /* 一辆车一个图标，几辆并排几个（不用数字角标，一眼看出是几辆车）。
-           本站停靠的车 + 从上一站驶来的车一起画。
-           同时在 data-buses 上记下这格里是哪几辆车 —— 点车号时要按 busId
-           精确找到「这一辆」的格子，而不是随便挑一格里，否则多车相邻时
-           会滚到别的车上（用户反馈的「联动有几率坏」）。 */
-        var bm = document.createElement("i");
-        bm.className = "busmark";
-        var ids = [];
-        var busCount = here.length + between.length;
-        var all = here.concat(between);
-        for (var bi = 0; bi < busCount; bi++) {
-          var one = document.createElement("em");
-          one.className = "onebus";
-          one.textContent = "🚌";
-          bm.appendChild(one);
-          if (all[bi]) ids.push(String(all[bi].busId || all[bi].plate || ""));
-        }
-        bm.setAttribute("data-buses", ids.join(","));
-        chip.appendChild(bm);
-      }
+      /* 本站停靠车与区间驶来车分两枚车标，避免 isbus-between 的定位把到站车标
+         也拽到两站之间（同站同时有到站车和路上车时用户看到的车标不过去）。 */
+      if (hasHere) chip.appendChild(makeBusMark(here, false));
+      if (hasBetween) chip.appendChild(makeBusMark(between, true));
       chip.onclick = function () {
         state.station = station;
         /* 同步「当前站」到 view：matrix 请求的 fromOrder、到站表的起点、
@@ -7547,12 +7544,24 @@
       var fromOrd = Number(view.fromOrder);
       var nearestIndex = -1;
       var nearestGap = Infinity;
+      var nearestScore = Infinity;
+      var preferSelected = String(view.selectedBusId || "");
       for (var nb = 0; nb < buses.length; nb++) {
         var bOrd = Number(buses[nb].order);
         if (!isFinite(fromOrd) || !isFinite(bOrd)) continue;
         if (bOrd > fromOrd) continue;                 /* 已过本站，跳过 */
         var gap = fromOrd - bOrd;                     /* 越小越近 */
-        if (gap < nearestGap) { nearestGap = gap; nearestIndex = nb; }
+        /* 同站序两辆车（一辆已到站、一辆还在驶来）不能按接口顺序随便选：
+           用该车在当前站时间片的紧迫度决胜，仍相同再优先续用 selectedBusId。 */
+        var nsl = busSliceAt(buses[nb], bOrd);
+        var nscore = nsl ? sliceUrgency(nsl) : Infinity;
+        var nIsSel = preferSelected &&
+          String(buses[nb].busId || buses[nb].plate || "") === preferSelected;
+        if (gap < nearestGap || (gap === nearestGap &&
+            (nscore < nearestScore ||
+             (nscore === nearestScore && nIsSel && String(buses[nearestIndex] && buses[nearestIndex].busId) !== preferSelected)))) {
+          nearestGap = gap; nearestScore = nscore; nearestIndex = nb;
+        }
       }
       if (nearestIndex < 0) {
         /* 全部车都过了本站：退回绝对差最近的那辆，界面不能空选 */
@@ -7773,18 +7782,32 @@
     var f = Number(view.fromOrder);
     var list = view.buses || [];
     if (!isFinite(f)) return view.nearestBusId || null;
-    var bestId = null, bestAway = Infinity;
+    var selected = String(view.selectedBusId || "");
+    var bestId = null, bestAway = Infinity, bestScore = Infinity, bestSelected = false;
     for (var i = 0; i < list.length; i++) {
-      var o = Number(list[i].order);
+      var bus = list[i];
+      var o = Number(bus.order);
       if (!isFinite(o)) continue;
       var away = f - o;
       if (away < 0) continue;                 /* 已过本站，不参与 */
-      if (away < bestAway) { bestAway = away; bestId = list[i].busId; }
+      /* 同一站序可能有两辆车（一辆已到站、一辆还在驶来）。若只看站序，
+         会按接口返回顺序随便标一辆「最近」——截图里选中已到站车、却把
+         徽标挂到后面的车上。用当前站时间片的紧迫度（已到/ETA 更小优先）
+         决胜；仍相同再优先当前选中的那辆。 */
+      var sl = busSliceAt(bus, o);
+      var score = sl ? sliceUrgency(sl) : Infinity;
+      var isSel = selected && String(bus.busId || bus.plate || "") === selected;
+      if (away < bestAway ||
+          (away === bestAway && (score < bestScore ||
+            (score === bestScore && isSel && !bestSelected)))) {
+        bestAway = away; bestScore = score; bestId = bus.busId; bestSelected = isSel;
+      }
     }
     return bestId;
   }
   window.cdBusNearestBusForSelected = nearestBusForSelected;
   window.__cdBusSelectedBusTimesV15 = true;
+  window.__cdBusV16Fixes = true;
 
   /** 车辆相对**当前选中站**的站数（本地现算）。
    *  不能直接用服务端的 bus.stationsAway / passedSelected —— 那是请求时的
