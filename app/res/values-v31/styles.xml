@@ -4,6 +4,6 @@
     <style name="SplashTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_bg</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg_color</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_sys</item>
     </style>
 </resources>
