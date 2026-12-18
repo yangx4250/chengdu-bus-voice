@@ -77,7 +77,8 @@ assert.ok(plain.includes('__cdBusBusTimesV12'), 'v12 取消小字体时间补丁
 assert.ok(plain.includes('__cdBusHomeNearbyHotfixV13'), 'v13 首页 nearby 重试补丁应包含在 bundle 里');
 assert.ok(plain.includes('__cdBusTransferTagsV14'), 'v14 换乘标签补丁应包含在 bundle 里');
 assert.ok(plain.includes('__cdBusSelectedBusTimesHotfixV15'), 'v15 选中车辆时间补丁应包含在 bundle 里');
-assert.ok(plain.includes('__cdBusV16Hotfix'), '最新的 v16 车标/最近徽标补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusV16Hotfix'), 'v16 车标/最近徽标补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusSearchExpandHotfixV17'), '最新的 v17 搜索展开补丁应包含在 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV10'), '已取消的 v10 多车时间补丁不应再包含在最新 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV11'), '已取消的 v11 样式补丁不应再包含在最新 bundle 里');
 
