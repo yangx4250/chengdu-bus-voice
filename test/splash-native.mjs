@@ -15,7 +15,7 @@ assert.ok(bg.includes('@color/splash_bg_color') && !bg.includes('splash_seamless
 assert.ok(/windowSplashScreenAnimatedIcon">@drawable\/splash_sys_icon/.test(v31), '系统启动图标显示同款 logo 避免先空白');
 /* 原生覆盖层：FrameLayout 叠 WebView + splash，页面完成/超时后淡出 */
 assert.ok(/FrameLayout root = new FrameLayout\(this\)/.test(java), '要用 FrameLayout 叠加 WebView 与覆盖层');
-assert.ok(/setImageResource\(splashRes\)/.test(java) && /117 \* getResources\(\).getDisplayMetrics\(\).density/.test(java), '覆盖层显示同款 logo 且尺寸与系统图标一致(117dp)');
+assert.ok(/setImageResource\(splashRes\)/.test(java) && /288 \* getResources\(\).getDisplayMetrics\(\).density/.test(java) && /splash_sys_icon/.test(java), '覆盖层用系统图标同款 drawable 且同为 288dp 画布，避免两个大小不同的图标');
 assert.ok(/getIdentifier\("splash_seamless"/.test(java), '动态查找 drawable（不依赖 R.java）');
 assert.ok(/hideSplash\(\);/.test(java) && /onPageFinished/.test(java), '页面加载完成后移除覆盖层');
 assert.ok(/postDelayed\([\s\S]{0,120}3000/.test(java), '要有 3 秒兜底移除覆盖层');

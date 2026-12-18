@@ -161,10 +161,14 @@ public final class MainActivity extends Activity {
         FrameLayout splash = new FrameLayout(this);
         splash.setBackgroundColor(barColor(isLightModeSaved()));
         ImageView logo = new ImageView(this);
-        int splashRes = getResources().getIdentifier("splash_seamless", "drawable", getPackageName());
+        /* 与 Android 12+ 系统启动画面完全相同的 drawable + 同样的 288dp 画布：
+           系统把启动图标放在 288dp 方框里 FIT_CENTER，这里用同一尺寸，
+           交接时图标大小、位置一模一样，不会再出现「大图标淡出后露出小图标」。 */
+        int splashRes = getResources().getIdentifier("splash_sys_icon", "drawable", getPackageName());
+        if (splashRes == 0) splashRes = getResources().getIdentifier("splash_seamless", "drawable", getPackageName());
         if (splashRes != 0) logo.setImageResource(splashRes);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int logoDp = (int) (117 * getResources().getDisplayMetrics().density + 0.5f);
+        int logoDp = (int) (288 * getResources().getDisplayMetrics().density + 0.5f);
         splash.addView(logo, new FrameLayout.LayoutParams(logoDp, logoDp, android.view.Gravity.CENTER));
         splashView = splash;
         root.addView(splash, new FrameLayout.LayoutParams(

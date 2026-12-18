@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ 系统启动画面：点桌面图标立刻显示同款 logo（内容落在系统 2/3 安全区，
-     不会被圆形遮罩裁切），再交给窗口背景/页面遮罩同位置接管，全程不空白。 -->
+    <!-- Android 12+ 系统启动画面：显示大图标 splash_sys_icon。
+     系统把图标放在 288dp 画布内（FIT_CENTER）；MainActivity 的原生覆盖层
+     用同一张图、同样 288dp 画布，交接时大小位置完全一致，全程只有一个大图标。 -->
     <style name="SplashTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_bg</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg_color</item>
