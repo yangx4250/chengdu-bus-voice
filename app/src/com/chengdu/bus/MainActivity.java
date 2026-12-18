@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -49,7 +50,9 @@ public final class MainActivity extends Activity {
 
     private WebView web;
     private View splashView;   /* 原生启动覆盖层：盖住 WebView 加载空白，页面就绪后淡出 */
-    private View splashLogoView;   /* 覆盖层里的 logo，系统启动画面退出时对齐到它的实际位置 */
+    private Drawable splashAnim;   /* 启动动画（API 28+ 动画 WebP）；静态回退时为 null */
+    private boolean splashPageReady;   /* 页面 onPageFinished 是否已到达 */
+    private boolean splashAnimDone;    /* 启动动画是否已完整播放（静态回退直接为 true） */
     private Speech speech;
     private BusBridge bridge;
     private Updater updater;
@@ -128,7 +131,8 @@ public final class MainActivity extends Activity {
                    保证 App 重启、页面重建后热更内容仍然在（不是一次性的）。 */
                 if (hotUpdate != null) hotUpdate.injectLocal();
                 notifySystemTheme();
-                hideSplash();
+                splashPageReady = true;
+                maybeHideSplash();
             }
         });
 
@@ -165,19 +169,44 @@ public final class MainActivity extends Activity {
         /* 系统启动画面已改为只铺同色底、不画图标（见 values-v31/styles.xml），
            这里是唯一画 logo 的地方，尺寸按视觉舒适度取 180dp 居中。 */
         int splashRes = getResources().getIdentifier("splash_sys_icon", "drawable", getPackageName());
-        if (splashRes == 0) splashRes = getResources().getIdentifier("splash_seamless", "drawable", getPackageName());
         if (splashRes != 0) logo.setImageResource(splashRes);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int logoDp = (int) (180 * getResources().getDisplayMetrics().density + 0.5f);
         splash.addView(logo, new FrameLayout.LayoutParams(logoDp, logoDp, android.view.Gravity.CENTER));
         splashView = splash;
-        splashLogoView = logo;
         root.addView(splash, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        /* 启动动画：用户提供的 480×480 图标动画导出为透明圆角动画 WebP（约 2.25s，
+           播放一次）。API 28+ 用 ImageDecoder 播放，旧系统沿用上面的静态图标。 */
+        boolean splashAnimated = false;
+        int animRes = getResources().getIdentifier("splash_anim", "drawable", getPackageName());
+        if (Build.VERSION.SDK_INT >= 28 && animRes != 0) {
+            try {
+                Drawable anim = SplashAnim.load(this, animRes);
+                if (anim != null) {
+                    logo.setImageDrawable(anim);
+                    splashAnim = anim;
+                    splashAnimated = true;
+                    if (anim instanceof android.graphics.drawable.Animatable) {
+                        ((android.graphics.drawable.Animatable) anim).start();
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        splashPageReady = false;
+        splashAnimDone = !splashAnimated;   /* 没有动画（旧系统）时不用等动画播完 */
         setContentView(root);
-        /* Android 12+：接管系统启动画面的退出动画，把覆盖层 logo 精确对齐到
-           系统图标在屏幕上的真实位置/尺寸后再换掉，避免交接那一帧发生位移。 */
+        /* Android 12+：系统启动画面退出时立即移除，避免系统默认缩放和覆盖层叠出重影。 */
         setupSplashHandoff();
+        /* 让动画完整播一遍（≈2.3s）：页面加载很快时不至于刚出现动画就淡出。 */
+        if (splashAnimated) {
+            web.postDelayed(new Runnable() {
+                @Override public void run() {
+                    splashAnimDone = true;
+                    maybeHideSplash();
+                }
+            }, 2300);
+        }
         /* 兜底：3 秒后无论如何移除覆盖层，防止 onPageFinished 不回调卡住界面。 */
         web.postDelayed(new Runnable() {
             @Override public void run() { hideSplash(); }
@@ -489,13 +518,13 @@ public final class MainActivity extends Activity {
     private void setupSplashHandoff() {
         if (Build.VERSION.SDK_INT < 31) return;
         try {
-            SplashHandoff.install(this, splashView, splashLogoView);
+            SplashHandoff.install(this);
         } catch (Throwable ignored) {}
     }
 
     /** 隔离在静态嵌套类里，避免旧系统加载 MainActivity 时解析 API 31 的类。 */
     private static final class SplashHandoff {
-        static void install(final Activity activity, final View overlay, final View logo) {
+        static void install(final Activity activity) {
             try {
                 android.window.SplashScreen ss = activity.getSplashScreen();
                 ss.setOnExitAnimationListener(new android.window.SplashScreen.OnExitAnimationListener() {
@@ -510,11 +539,41 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** 页面加载完 & 启动动画播完后才淡出覆盖层。 */
+    private void maybeHideSplash() {
+        if (splashPageReady && splashAnimDone) hideSplash();
+    }
+
+    /** API 28+ 的动画 WebP 加载器，隔离在嵌套类里避免旧系统解析新 API。 */
+    private static final class SplashAnim {
+        static Drawable load(Context context, int resId) {
+            try {
+                android.graphics.ImageDecoder.Source src =
+                        android.graphics.ImageDecoder.createSource(context.getResources(), resId);
+                Drawable d = android.graphics.ImageDecoder.decodeDrawable(src);
+                if (d instanceof android.graphics.drawable.AnimatedImageDrawable) {
+                    /* 播放一次（0 表示不重复），播完停在最后一帧 */
+                    ((android.graphics.drawable.AnimatedImageDrawable) d).setRepeatCount(0);
+                }
+                return d;
+            } catch (Throwable e) {
+                return null;
+            }
+        }
+    }
+
     /** 淡出并移除原生启动覆盖层（只执行一次）。 */
     private void hideSplash() {
         final View v = splashView;
         if (v == null) return;
         splashView = null;
+        /* 停止启动动画，避免淡出后仍在后台解码/绘制。 */
+        try {
+            if (splashAnim instanceof android.graphics.drawable.Animatable) {
+                ((android.graphics.drawable.Animatable) splashAnim).stop();
+            }
+        } catch (Throwable ignored) {}
+        splashAnim = null;
         v.post(new Runnable() {
             @Override public void run() {
                 AlphaAnimation fade = new AlphaAnimation(1f, 0f);
