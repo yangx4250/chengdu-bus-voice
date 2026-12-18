@@ -2544,6 +2544,10 @@
   #dnavpick { -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     box-shadow: none !important; }
   #dnavpick .gmbox { box-shadow: none !important; -webkit-box-shadow: none !important; }
+  /* 地图 App 按钮的四角阴影也去掉，圆角外露出的就是弹层底色 */
+  .guidemodal #dnavpickList .navbtn, #dnavpickList .navbtn {
+    box-shadow: none !important; -webkit-box-shadow: none !important;
+  }
   .guidemodal .fontopt, .guidemodal .fontprev, .guidemodal .gdemo {
     background: linear-gradient(155deg, rgba(255,255,255,.44), rgba(190,220,250,.32));
     border-color: rgba(141,185,220,.4); }
