@@ -2719,6 +2719,39 @@
   @media (min-width: 560px) {
     body { max-width: 720px; margin: 0 auto; }
   }
+
+  /* ---------- 启动遮罩：首帧即显示，logo 呼吸 + 光晕扫过，加载完淡出 ---------- */
+  #splash {
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; background: var(--bg);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  html[data-mode="dark"] #splash { background: #0d1520; }
+  #splash .sp-logo {
+    position: relative; width: 132px; height: 132px; border-radius: 30px;
+    background: #fff; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 34px rgba(49,107,167,.22), inset 0 1px 0 rgba(255,255,255,.9);
+    animation: spBreathe 1.8s ease-in-out infinite;
+  }
+  #splash .sp-logo img { width: 112px; height: 112px; border-radius: 22px; display: block; }
+  /* 光晕扫过：一条斜向高光从左上滑到右下，循环 */
+  #splash .sp-logo::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+    background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.62) 48%, transparent 62%);
+    background-size: 240% 240%; background-position: 120% 120%;
+    animation: spShine 2.2s ease-in-out infinite; pointer-events: none;
+  }
+  @keyframes spBreathe {
+    0%, 100% { transform: scale(1); box-shadow: 0 10px 34px rgba(49,107,167,.22), inset 0 1px 0 rgba(255,255,255,.9); }
+    50% { transform: scale(1.06); box-shadow: 0 16px 44px rgba(49,107,167,.34), inset 0 1px 0 rgba(255,255,255,.9); }
+  }
+  @keyframes spShine { 0% { background-position: 120% 120%; } 60%, 100% { background-position: -20% -20%; } }
+  #splash .sp-name { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: var(--text); }
+  #splash .sp-tip { font-size: 12px; color: var(--muted); }
+  #splash .sp-dots::after { content: ""; animation: spDots 1.4s steps(4,end) infinite; }
+  @keyframes spDots { 0% { content: ""; } 25% { content: "·"; } 50% { content: "··"; } 75% { content: "···"; } 100% { content: ""; } }
+  #splash.hide { opacity: 0; transition: opacity .45s ease; }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -2746,6 +2779,28 @@
 </script>
 </head>
 <body>
+
+<!-- 启动遮罩：首帧显示，脚本在初始化完成后淡出移除 -->
+<div id="splash">
+  <div class="sp-logo"><img src="app-logo.png" alt="公交来了"></div>
+  <div class="sp-name">公交来了</div>
+  <div class="sp-tip">正在加载<span class="sp-dots"></span></div>
+</div>
+<script>
+!function () {
+  /* 最长 2.6 秒兜底移除，避免任何异常导致遮罩卡住挡住界面 */
+  var done = false;
+  window.__cdBusHideSplash = function () {
+    if (done) return; done = true;
+    var el = document.getElementById('splash');
+    if (!el) return;
+    el.classList.add('hide');
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 480);
+  };
+  setTimeout(window.__cdBusHideSplash, 900);
+  setTimeout(window.__cdBusHideSplash, 2600);
+}();
+</script>
 
 <!-- 首次打开：用户许可协议（必须先同意才能用，点退出直接关 App） -->
 <div id="eulaModal" class="guidemodal hidden" style="z-index:90">
@@ -15834,6 +15889,9 @@
   setTimeout(function () {
     if (bridge && bridge.updateCheck) updCheck(false);
   }, 800);
+
+  /* 首屏数据已落地，主动收掉启动遮罩（兜底定时器仍在） */
+  try { window.__cdBusHideSplash && window.__cdBusHideSplash(); } catch (e) {}
 
   /* 协议优先：没同意过就先弹协议，同意后再走使用说明那套 */
   if (!eulaSeen()) {
