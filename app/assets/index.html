@@ -2540,6 +2540,10 @@
   /* 导航弹层的选项按钮也走圆角（以前是直角方块，用户截图） */
   .guidemodal #dnavpickList .navbtn { border-radius: 14px; }
   #dnavpick .gmbtns button { border-radius: 999px; }
+  /* 选地图弹层不要圆角外的灰影：去掉 backdrop-filter 和卡片阴影，保留边框/圆角 */
+  #dnavpick { -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    box-shadow: none !important; }
+  #dnavpick .gmbox { box-shadow: none !important; -webkit-box-shadow: none !important; }
   .guidemodal .fontopt, .guidemodal .fontprev, .guidemodal .gdemo {
     background: linear-gradient(155deg, rgba(255,255,255,.44), rgba(190,220,250,.32));
     border-color: rgba(141,185,220,.4); }
@@ -7817,6 +7821,7 @@
   window.__cdBusSelectedBusTimesV15 = true;
   window.__cdBusV16Fixes = true;
   window.__cdBusSearchExpandV17 = true;
+  window.__cdBusNavModalShadowV18 = true;
 
   /** 车辆相对**当前选中站**的站数（本地现算）。
    *  不能直接用服务端的 bus.stationsAway / passedSelected —— 那是请求时的
