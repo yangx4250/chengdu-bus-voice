@@ -156,12 +156,16 @@ public final class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.addView(web, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        ImageView splash = new ImageView(this);
-        /* 不依赖生成的 R 类（本构建脚本不产出 R.java），用资源名动态查找。 */
-        int splashRes = getResources().getIdentifier("splash_seamless", "drawable", getPackageName());
-        if (splashRes != 0) splash.setImageResource(splashRes);
-        splash.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        /* 覆盖层：整屏纯色 + 固定尺寸居中 logo（与系统启动图标同观感）。
+           不依赖生成的 R 类（本构建脚本不产出 R.java），用资源名动态查找。 */
+        FrameLayout splash = new FrameLayout(this);
         splash.setBackgroundColor(barColor(isLightModeSaved()));
+        ImageView logo = new ImageView(this);
+        int splashRes = getResources().getIdentifier("splash_seamless", "drawable", getPackageName());
+        if (splashRes != 0) logo.setImageResource(splashRes);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int logoDp = (int) (117 * getResources().getDisplayMetrics().density + 0.5f);
+        splash.addView(logo, new FrameLayout.LayoutParams(logoDp, logoDp, android.view.Gravity.CENTER));
         splashView = splash;
         root.addView(splash, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -174,6 +178,9 @@ public final class MainActivity extends Activity {
         web.post(new Runnable() {
             @Override public void run() {
                 try { setTheme(android.R.style.Theme_DeviceDefault_NoActionBar); } catch (Throwable ignored) {}
+                /* setTheme 在 onCreate 之后不会改窗口背景，必须显式设成纯色，
+                   否则 SplashTheme 的窗口背景会一直留在底下。 */
+                try { getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(barColor(isLightModeSaved()))); } catch (Throwable ignored) {}
                 applySystemBar(isLightModeSaved());
             }
         });

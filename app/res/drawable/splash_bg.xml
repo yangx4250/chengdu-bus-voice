@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 启动窗口背景：与 WebView 遮罩同一张熊猫 logo、同一底色，
-     点桌面图标后立刻居中显示，WebView 遮罩加载后无缝接管。 -->
+<!-- 启动窗口背景：只要纯色，不画 logo。
+     logo 由系统启动图标 + 原生覆盖层 View 两层负责；
+     这里若再画 logo，覆盖层淡出后就会露出一个"小遮罩"。 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_bg_color" />
-    <item>
-        <bitmap android:src="@drawable/splash_seamless" android:gravity="center"
-        android:width="117dp" android:height="117dp" />
-    </item>
 </layer-list>
