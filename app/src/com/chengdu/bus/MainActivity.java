@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
 
     private WebView web;
     private View splashView;   /* 原生启动覆盖层：盖住 WebView 加载空白，页面就绪后淡出 */
+    private View splashLogoView;   /* 覆盖层里的 logo，系统启动画面退出时对齐到它的实际位置 */
     private Speech speech;
     private BusBridge bridge;
     private Updater updater;
@@ -171,9 +172,13 @@ public final class MainActivity extends Activity {
         int logoDp = (int) (288 * getResources().getDisplayMetrics().density + 0.5f);
         splash.addView(logo, new FrameLayout.LayoutParams(logoDp, logoDp, android.view.Gravity.CENTER));
         splashView = splash;
+        splashLogoView = logo;
         root.addView(splash, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        /* Android 12+：接管系统启动画面的退出动画，把覆盖层 logo 精确对齐到
+           系统图标在屏幕上的真实位置/尺寸后再换掉，避免交接那一帧发生位移。 */
+        setupSplashHandoff();
         /* 兜底：3 秒后无论如何移除覆盖层，防止 onPageFinished 不回调卡住界面。 */
         web.postDelayed(new Runnable() {
             @Override public void run() { hideSplash(); }
@@ -479,6 +484,50 @@ public final class MainActivity extends Activity {
                 web.evaluateJavascript("window.cdBusSystemThemeChanged && window.cdBusSystemThemeChanged('" + mode + "')", null);
             }
         });
+    }
+
+    /** 让覆盖层无缝接管系统启动画面（API 31+ 由 SplashHandoff 处理）。 */
+    private void setupSplashHandoff() {
+        if (Build.VERSION.SDK_INT < 31) return;
+        try {
+            SplashHandoff.install(this, splashView, splashLogoView);
+        } catch (Throwable ignored) {}
+    }
+
+    /** 隔离在静态嵌套类里，避免旧系统加载 MainActivity 时解析 API 31 的类。 */
+    private static final class SplashHandoff {
+        static void install(final Activity activity, final View overlay, final View logo) {
+            try {
+                android.window.SplashScreen ss = activity.getSplashScreen();
+                ss.setOnExitAnimationListener(new android.window.SplashScreen.OnExitAnimationListener() {
+                    @Override
+                    public void onSplashScreenExit(android.window.SplashScreenView view) {
+                        try {
+                            /* 系统图标此刻已经布局完成：把覆盖层 logo 调到同一块屏幕区域，
+                               然后立即移除系统启动画面 —— 两帧尺寸/位置完全一致，看不到跳变。 */
+                            View icon = view.getIconView();
+                            if (icon != null && overlay != null && logo != null
+                                    && icon.getWidth() > 0 && icon.getHeight() > 0) {
+                                int[] iconLoc = new int[2];
+                                icon.getLocationOnScreen(iconLoc);
+                                int[] overlayLoc = new int[2];
+                                overlay.getLocationOnScreen(overlayLoc);
+                                FrameLayout.LayoutParams lp =
+                                        (FrameLayout.LayoutParams) logo.getLayoutParams();
+                                lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+                                lp.width = icon.getWidth();
+                                lp.height = icon.getHeight();
+                                lp.leftMargin = iconLoc[0] - overlayLoc[0];
+                                lp.topMargin = iconLoc[1] - overlayLoc[1];
+                                logo.setLayoutParams(lp);
+                            }
+                        } catch (Throwable ignored) {}
+                        /* 立即移除，不播放系统默认的缩放/淡出，避免和覆盖层叠出重影。 */
+                        try { view.remove(); } catch (Throwable ignored) {}
+                    }
+                });
+            } catch (Throwable ignored) {}
+        }
     }
 
     /** 淡出并移除原生启动覆盖层（只执行一次）。 */

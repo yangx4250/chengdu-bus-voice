@@ -21,6 +21,11 @@ assert.ok(/hideSplash\(\);/.test(java) && /onPageFinished/.test(java), '页面�
 assert.ok(/postDelayed\([\s\S]{0,120}3000/.test(java), '要有 3 秒兜底移除覆盖层');
 assert.ok(/AlphaAnimation\(1f, 0f\)/.test(java), '覆盖层淡出动画');
 assert.ok(/setBackgroundDrawable\(new android\.graphics\.drawable\.ColorDrawable/.test(java), '首帧显式把窗口背景设为纯色，清掉 SplashTheme 残留');
+/* Android 12+ 退出接管：按系统图标真实位置/尺寸对齐覆盖层 logo，避免交接帧位移 */
+assert.ok(/getSplashScreen\(\)/.test(java), '要接管系统启动画面退出动画');
+assert.ok(/OnExitAnimationListener/.test(java) && /onSplashScreenExit/.test(java), '缺少启动画面退出回调');
+assert.ok(/getLocationOnScreen\(iconLoc\)/.test(java) && /lp\.width = icon\.getWidth\(\)/.test(java), '退出时要按系统图标实际位置/尺寸对齐覆盖层 logo');
+assert.ok(/view\.remove\(\)/.test(java), '对齐后立即移除系统启动画面，避免重影');
 /* HTML 遮罩必须已移除：只保留原生一层 */
 assert.ok(!html.includes('id="splash"'), 'HTML 遮罩应移除，只保留原生覆盖层');
 assert.ok(!html.includes('__cdBusHideSplash'), 'HTML 遮罩脚本应移除');
