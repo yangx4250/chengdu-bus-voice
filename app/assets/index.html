@@ -2729,12 +2729,12 @@
   /* 与原生启动窗口同一张图、同底色、同尺寸、同位置（屏幕正中）：
      接管时视觉上是同一个 logo 原地开始呼吸，不会出现两个遮罩。 */
   #splash .sp-logo {
-    position: absolute; left: 50%; top: 50%; margin: -75px 0 0 -75px;
-    width: 150px; height: 150px; display: flex; align-items: center; justify-content: center;
+    position: absolute; left: 50%; top: 50%; margin: -70px 0 0 -70px;
+    width: 140px; height: 140px; display: flex; align-items: center; justify-content: center;
   }
-  #splash .sp-logo img { width: 150px; height: 150px; display: block; }
+  #splash .sp-logo img { width: 140px; height: 140px; display: block; }
   #splash .sp-text {
-    position: absolute; left: 0; right: 0; top: calc(50% + 100px);
+    position: absolute; left: 0; right: 0; top: calc(50% + 95px);
     display: flex; flex-direction: column; align-items: center; gap: 8px;
   }
   /* 呼吸动画在接管后才加（splash.live），首帧不缩放，和原生 logo 严丝合缝 */
