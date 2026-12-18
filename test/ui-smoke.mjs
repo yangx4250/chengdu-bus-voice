@@ -7180,7 +7180,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
 {
   const fail = [];
   const needKeys = [
-    ['cdbus.lines5.', '线路搜索'],
+    ['cdbus.lines6.', '线路搜索'],
     ['cdbus.stns1.', '站名搜索'],
     ['cdbus.ld.', '线路详情'],
     ['cdbus.pois1.', '地点搜索'],
