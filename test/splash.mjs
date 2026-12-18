@@ -4,9 +4,9 @@ import { JSDOM } from 'jsdom';
 
 const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
 assert.ok(html.includes('id="splash"'), '缺少启动遮罩 #splash');
-assert.ok(html.includes('src="app-logo.png"'), '遮罩应使用熊猫 logo');
+assert.ok(html.includes('src="splash-icon.png"'), '遮罩应使用与原生窗口同款无缝 logo');
 assert.ok(/@keyframes spBreathe/.test(html), '缺少 logo 呼吸动画');
-assert.ok(/@keyframes spShine/.test(html), '缺少光晕扫过动画');
+assert.ok(html.includes('sp-text'), '缺少品牌文字区');
 assert.ok(html.includes('window.__cdBusHideSplash'), '缺少遮罩移除函数');
 assert.ok(html.includes('setTimeout(window.__cdBusHideSplash, 2600)'), '缺少 2.6 秒兜底移除');
 /* 遮罩必须放在 body 开头，首帧即显示（在 eulaModal 之前） */
@@ -23,6 +23,7 @@ w.eval(m[0].replace(/^<script>|<\/script>$/g, ''));
 const el = w.document.getElementById('splash');
 assert.ok(el, '遮罩 DOM 应存在');
 w.__cdBusHideSplash();
+assert.ok(el.classList.contains('live'), '接管后应加 live 启动呼吸');
 assert.ok(el.classList.contains('hide'), '调用后应加 hide 淡出');
 await new Promise(r => setTimeout(r, 600));
 assert.equal(w.document.getElementById('splash'), null, '淡出后应移除遮罩');

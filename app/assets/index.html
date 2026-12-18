@@ -2723,30 +2723,26 @@
   /* ---------- 启动遮罩：首帧即显示，logo 呼吸 + 光晕扫过，加载完淡出 ---------- */
   #splash {
     position: fixed; inset: 0; z-index: 9999;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 18px; background: var(--bg);
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    background: var(--bg);
   }
   html[data-mode="dark"] #splash { background: #0d1520; }
+  /* 与原生启动窗口同一张图、同底色、同尺寸、同位置（屏幕正中）：
+     接管时视觉上是同一个 logo 原地开始呼吸，不会出现两个遮罩。 */
   #splash .sp-logo {
-    position: relative; width: 132px; height: 132px; border-radius: 30px;
-    background: #fff; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 10px 34px rgba(49,107,167,.22), inset 0 1px 0 rgba(255,255,255,.9);
-    animation: spBreathe 1.8s ease-in-out infinite;
+    position: absolute; left: 50%; top: 50%; margin: -75px 0 0 -75px;
+    width: 150px; height: 150px; display: flex; align-items: center; justify-content: center;
   }
-  #splash .sp-logo img { width: 112px; height: 112px; border-radius: 22px; display: block; }
-  /* 光晕扫过：一条斜向高光从左上滑到右下，循环 */
-  #splash .sp-logo::after {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
-    background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.62) 48%, transparent 62%);
-    background-size: 240% 240%; background-position: 120% 120%;
-    animation: spShine 2.2s ease-in-out infinite; pointer-events: none;
+  #splash .sp-logo img { width: 150px; height: 150px; display: block; }
+  #splash .sp-text {
+    position: absolute; left: 0; right: 0; top: calc(50% + 100px);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
   }
+  /* 呼吸动画在接管后才加（splash.live），首帧不缩放，和原生 logo 严丝合缝 */
+  #splash.live .sp-logo { animation: spBreathe 1.8s ease-in-out infinite; }
   @keyframes spBreathe {
-    0%, 100% { transform: scale(1); box-shadow: 0 10px 34px rgba(49,107,167,.22), inset 0 1px 0 rgba(255,255,255,.9); }
-    50% { transform: scale(1.06); box-shadow: 0 16px 44px rgba(49,107,167,.34), inset 0 1px 0 rgba(255,255,255,.9); }
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
   }
-  @keyframes spShine { 0% { background-position: 120% 120%; } 60%, 100% { background-position: -20% -20%; } }
   #splash .sp-name { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: var(--text); }
   #splash .sp-tip { font-size: 12px; color: var(--muted); }
   #splash .sp-dots::after { content: ""; animation: spDots 1.4s steps(4,end) infinite; }
@@ -2782,9 +2778,11 @@
 
 <!-- 启动遮罩：首帧显示，脚本在初始化完成后淡出移除 -->
 <div id="splash">
-  <div class="sp-logo"><img src="app-logo.png" alt="公交来了"></div>
-  <div class="sp-name">公交来了</div>
-  <div class="sp-tip">正在加载<span class="sp-dots"></span></div>
+  <div class="sp-logo"><img src="splash-icon.png" alt="公交来了"></div>
+  <div class="sp-text">
+    <div class="sp-name">公交来了</div>
+    <div class="sp-tip">正在加载<span class="sp-dots"></span></div>
+  </div>
 </div>
 <script>
 !function () {
@@ -2794,6 +2792,8 @@
     if (done) return; done = true;
     var el = document.getElementById('splash');
     if (!el) return;
+    /* 页面已接管：从这里开始才做呼吸动画，之前与原生窗口同图同尺寸 */
+    el.classList.add('live');
     el.classList.add('hide');
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 480);
   };

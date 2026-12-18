@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ 系统启动画面的图标设为透明：只保留 windowBackground 那一层 logo，
+     避免系统图标 + 窗口背景 + 页面遮罩三层叠加出现两个遮罩。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+</shape>
