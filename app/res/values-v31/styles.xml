@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ 系统启动画面：显示大图标 splash_sys_icon。
-     系统把图标放在 288dp 画布内（FIT_CENTER）；MainActivity 的原生覆盖层
-     用同一张图、同样 288dp 画布，交接时大小位置完全一致，全程只有一个大图标。 -->
+    <!-- Android 12+ 系统启动画面：图标设为全透明，只保留同色底。
+         系统启动窗口和 App 内的原生覆盖层是两个独立窗口，绘制尺寸/位置规则不同，
+         两层都画图标必然在交接时出现位移或重影。这里只让 App 的原生覆盖层
+         负责画 logo（Activity 第一帧就有，不会白屏），系统这层只铺同色底，
+         视觉上是「同色底 → 大 logo → 主界面」，全程只有一个图标。 -->
     <style name="SplashTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_bg</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg_color</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_sys_icon</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_transparent</item>
     </style>
 </resources>

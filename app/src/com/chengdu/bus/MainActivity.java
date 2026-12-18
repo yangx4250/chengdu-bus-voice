@@ -162,14 +162,13 @@ public final class MainActivity extends Activity {
         FrameLayout splash = new FrameLayout(this);
         splash.setBackgroundColor(barColor(isLightModeSaved()));
         ImageView logo = new ImageView(this);
-        /* 与 Android 12+ 系统启动画面完全相同的 drawable + 同样的 288dp 画布：
-           系统把启动图标放在 288dp 方框里 FIT_CENTER，这里用同一尺寸，
-           交接时图标大小、位置一模一样，不会再出现「大图标淡出后露出小图标」。 */
+        /* 系统启动画面已改为只铺同色底、不画图标（见 values-v31/styles.xml），
+           这里是唯一画 logo 的地方，尺寸按视觉舒适度取 180dp 居中。 */
         int splashRes = getResources().getIdentifier("splash_sys_icon", "drawable", getPackageName());
         if (splashRes == 0) splashRes = getResources().getIdentifier("splash_seamless", "drawable", getPackageName());
         if (splashRes != 0) logo.setImageResource(splashRes);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int logoDp = (int) (288 * getResources().getDisplayMetrics().density + 0.5f);
+        int logoDp = (int) (180 * getResources().getDisplayMetrics().density + 0.5f);
         splash.addView(logo, new FrameLayout.LayoutParams(logoDp, logoDp, android.view.Gravity.CENTER));
         splashView = splash;
         splashLogoView = logo;
@@ -486,7 +485,7 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /** 让覆盖层无缝接管系统启动画面（API 31+ 由 SplashHandoff 处理）。 */
+    /** 系统启动画面退出时立即移除（系统层只有同色底，logo 由覆盖层负责）。 */
     private void setupSplashHandoff() {
         if (Build.VERSION.SDK_INT < 31) return;
         try {
@@ -502,27 +501,8 @@ public final class MainActivity extends Activity {
                 ss.setOnExitAnimationListener(new android.window.SplashScreen.OnExitAnimationListener() {
                     @Override
                     public void onSplashScreenExit(android.window.SplashScreenView view) {
-                        try {
-                            /* 系统图标此刻已经布局完成：把覆盖层 logo 调到同一块屏幕区域，
-                               然后立即移除系统启动画面 —— 两帧尺寸/位置完全一致，看不到跳变。 */
-                            View icon = view.getIconView();
-                            if (icon != null && overlay != null && logo != null
-                                    && icon.getWidth() > 0 && icon.getHeight() > 0) {
-                                int[] iconLoc = new int[2];
-                                icon.getLocationOnScreen(iconLoc);
-                                int[] overlayLoc = new int[2];
-                                overlay.getLocationOnScreen(overlayLoc);
-                                FrameLayout.LayoutParams lp =
-                                        (FrameLayout.LayoutParams) logo.getLayoutParams();
-                                lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
-                                lp.width = icon.getWidth();
-                                lp.height = icon.getHeight();
-                                lp.leftMargin = iconLoc[0] - overlayLoc[0];
-                                lp.topMargin = iconLoc[1] - overlayLoc[1];
-                                logo.setLayoutParams(lp);
-                            }
-                        } catch (Throwable ignored) {}
-                        /* 立即移除，不播放系统默认的缩放/淡出，避免和覆盖层叠出重影。 */
+                        /* 系统这层只有同色底、没有图标，直接立即移除即可。
+                           不播放系统默认的缩放/淡出，避免和覆盖层叠出重影。 */
                         try { view.remove(); } catch (Throwable ignored) {}
                     }
                 });
