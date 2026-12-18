@@ -13,6 +13,10 @@ import android.util.Log;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.view.animation.AlphaAnimation;
 import android.view.WindowInsetsController;
 import android.webkit.WebViewClient;
 
@@ -44,6 +48,7 @@ public final class MainActivity extends Activity {
     }
 
     private WebView web;
+    private View splashView;   /* 原生启动覆盖层：盖住 WebView 加载空白，页面就绪后淡出 */
     private Speech speech;
     private BusBridge bridge;
     private Updater updater;
@@ -122,6 +127,7 @@ public final class MainActivity extends Activity {
                    保证 App 重启、页面重建后热更内容仍然在（不是一次性的）。 */
                 if (hotUpdate != null) hotUpdate.injectLocal();
                 notifySystemTheme();
+                hideSplash();
             }
         });
 
@@ -145,11 +151,25 @@ public final class MainActivity extends Activity {
         bridge.setHotUpdate(hot);
         web.addJavascriptInterface(bridge, "AndroidBus");
 
-        /* 启动窗口用 SplashTheme 显示同款熊猫 logo，与 WebView 遮罩同图同底色。
-           WebView 首帧绘制后切回普通主题，避免启动背景残留在 WebView 下面。
-           注意 setTheme 必须在 setContentView 之后、首帧绘制时做，
-           否则会立刻冲掉 SplashTheme 的窗口背景、出现白屏断层。 */
-        setContentView(web);
+        /* 原生启动覆盖层：盖在 WebView 上，避免 950KB 页面加载期间的白底空白。
+           与系统启动画面/窗口背景同款 logo、同底色，onPageFinished 后淡出移除。 */
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ImageView splash = new ImageView(this);
+        /* 不依赖生成的 R 类（本构建脚本不产出 R.java），用资源名动态查找。 */
+        int splashRes = getResources().getIdentifier("splash_seamless", "drawable", getPackageName());
+        if (splashRes != 0) splash.setImageResource(splashRes);
+        splash.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        splash.setBackgroundColor(barColor(isLightModeSaved()));
+        splashView = splash;
+        root.addView(splash, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        /* 兜底：3 秒后无论如何移除覆盖层，防止 onPageFinished 不回调卡住界面。 */
+        web.postDelayed(new Runnable() {
+            @Override public void run() { hideSplash(); }
+        }, 3000);
         web.loadUrl("file:///android_asset/index.html");
         web.post(new Runnable() {
             @Override public void run() {
@@ -446,6 +466,28 @@ public final class MainActivity extends Activity {
                 if (web == null) return;
                 String mode = getSystemUiMode();
                 web.evaluateJavascript("window.cdBusSystemThemeChanged && window.cdBusSystemThemeChanged('" + mode + "')", null);
+            }
+        });
+    }
+
+    /** 淡出并移除原生启动覆盖层（只执行一次）。 */
+    private void hideSplash() {
+        final View v = splashView;
+        if (v == null) return;
+        splashView = null;
+        v.post(new Runnable() {
+            @Override public void run() {
+                AlphaAnimation fade = new AlphaAnimation(1f, 0f);
+                fade.setDuration(320);
+                fade.setFillAfter(true);
+                fade.setAnimationListener(new android.view.animation.Animation.AnimationListener() {
+                    @Override public void onAnimationStart(android.view.animation.Animation a) {}
+                    @Override public void onAnimationRepeat(android.view.animation.Animation a) {}
+                    @Override public void onAnimationEnd(android.view.animation.Animation a) {
+                        if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+                    }
+                });
+                v.startAnimation(fade);
             }
         });
     }
