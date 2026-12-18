@@ -145,8 +145,18 @@ public final class MainActivity extends Activity {
         bridge.setHotUpdate(hot);
         web.addJavascriptInterface(bridge, "AndroidBus");
 
+        /* 启动窗口用 SplashTheme 显示同款熊猫 logo，与 WebView 遮罩同图同底色。
+           WebView 首帧绘制后切回普通主题，避免启动背景残留在 WebView 下面。
+           注意 setTheme 必须在 setContentView 之后、首帧绘制时做，
+           否则会立刻冲掉 SplashTheme 的窗口背景、出现白屏断层。 */
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        web.post(new Runnable() {
+            @Override public void run() {
+                try { setTheme(android.R.style.Theme_DeviceDefault_NoActionBar); } catch (Throwable ignored) {}
+                applySystemBar(isLightModeSaved());
+            }
+        });
         /* 启动时静默检查一次热更；拿到新版会自动下载、验签、注入。
            失败全吞掉，绝不影响正常启动。 */
         hot.autoApplyAsync();
