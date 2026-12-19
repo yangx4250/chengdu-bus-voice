@@ -192,20 +192,9 @@ _glow = radial_glow(1000, (255, 255, 255), 190, 1.7)
 # ---------- 卡片素材 ----------
 CARD_HOME = screen_card(os.path.join(ROOT, "app/assets/guide/home-cards.jpg"),
                         (0, 0, 720, 700), 880, pad=18, radius=44)
-# 详情卡：只用真实的方向卡 + 站名条两段，去掉截图里的「不在运营时段」状态行和顶部提醒条，
-# 拼成更适合宣传片的干净卡片。
-_detail = Image.open(os.path.join(ROOT, "app/assets/guide/detail-head.jpg")).convert("RGB")
-_d_dir = _detail.crop((0, 55, 720, 170))
-_d_strip = _detail.crop((0, 258, 720, 486))
-_detail_clean = Image.new("RGB", (720, _d_dir.height + 18 + _d_strip.height), (255, 255, 255))
-_detail_clean.paste(_d_dir, (0, 0))
-_detail_clean.paste(_d_strip, (0, _d_dir.height + 18))
-_detail_clean_path = os.path.join(WORK, "detail_clean.jpg")
-_detail_clean.save(_detail_clean_path, quality=95)
-CARD_DETAIL = screen_card(_detail_clean_path,
-                          (0, 0, 720, _detail_clean.height), 920, pad=18, radius=44)
-CARD_BTNS = screen_card(os.path.join(ROOT, "app/assets/guide/detail-btns.jpg"),
-                        (0, 0, 740, 78), 860, pad=12, radius=32)
+# 车辆位置场景：直接用用户提供的新截图（1080×1222），不再拼接旧的方向卡/站名条/按钮条。
+CARD_DETAIL = screen_card(os.path.join(ROOT, "tools/promo-assets/vehicle-location.jpg"),
+                          (0, 0, 1080, 1222), 820, pad=18, radius=44, shot_radius=30)
 CARD_METRO = screen_card(os.path.join(ROOT, "app/assets/guide/metro-sheet.jpg"),
                          (0, 28, 720, 740), 840, pad=18, radius=44)
 
@@ -352,15 +341,11 @@ def scene_detail(t, ov):
     ca = ease_out((t - 0.4) / 0.75)
     if ca > 0:
         off = int(210 * (1 - ca))
-        paste_alpha(ov, CARD_DETAIL, (28 + off, 462), ca)
-    a = ease_out((t - 1.55) / 0.6)
-    if a > 0:
-        off = int(70 * (1 - a))
-        paste_alpha(ov, CARD_BTNS, (60, 1136 + off), a)
-    a = ease_out((t - 2.35) / 0.5)
+        paste_alpha(ov, CARD_DETAIL, ((W - CARD_DETAIL.width) // 2 + off, 462), ca)
+    a = ease_out((t - 2.0) / 0.5)
     if a > 0:
         off = int(16 * (1 - a))
-        x, y = 108, 1400 + off
+        x, y = 108, 1520 + off
         d.rounded_rectangle((x, y, x + 864, y + 96), radius=48,
                             fill=(255, 255, 255, int(225 * a)), outline=(220, 234, 247, int(255 * a)), width=2)
         d.ellipse((x + 34, y + 36, x + 58, y + 60), fill=(47, 125, 225, int(255 * a)))
