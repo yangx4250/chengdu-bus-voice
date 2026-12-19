@@ -190,26 +190,15 @@ def icon_at(t):
 _glow = radial_glow(1000, (255, 255, 255), 190, 1.7)
 
 # ---------- 卡片素材 ----------
-CARD_HOME = screen_card(os.path.join(ROOT, "app/assets/guide/home-cards.jpg"),
-                        (0, 0, 720, 700), 880, pad=18, radius=44)
+# 首页场景：用用户提供的完整截图（1080×2214），纵向长图等比缩放并居中。
+CARD_HOME = screen_card(os.path.join(ROOT, "tools/promo-assets/home-page.jpg"),
+                        (0, 0, 1080, 2214), 560, pad=18, radius=44, shot_radius=30)
 # 车辆位置场景：直接用用户提供的新截图（1080×1222），不再拼接旧的方向卡/站名条/按钮条。
 CARD_DETAIL = screen_card(os.path.join(ROOT, "tools/promo-assets/vehicle-location.jpg"),
                           (0, 0, 1080, 1222), 820, pad=18, radius=44, shot_radius=30)
 # 地铁页场景：用用户提供的完整截图（1080×2173），纵向长图按画面高度缩放并居中。
 CARD_METRO = screen_card(os.path.join(ROOT, "tools/promo-assets/metro-page.jpg"),
                          (0, 0, 1080, 2173), 620, pad=18, radius=44, shot_radius=30)
-
-# 底部 Tab 栏截图片段（真实界面）
-# 底部 Tab 栏：只取白色胶囊内部的真实图标/文字，去掉截图自带的灰色背景，
-# 放进我们自己的白色圆角卡片里，避免画面里出现一块灰色方块。
-_tab = Image.open(os.path.join(ROOT, "app/assets/guide/tabbar.jpg")).convert("RGB")
-_tab = _tab.crop((55, 52, 795, 232))
-_tab = _tab.resize((720, round(_tab.height * 720 / _tab.width)), Image.LANCZOS)
-TABBAR, _tm = shadow_card(_tab.width, _tab.height, 30, margin=24, shadow_alpha=40)
-_tshot = Image.new("RGBA", _tab.size, (0, 0, 0, 0))
-_tshot.paste(_tab, (0, 0))
-_tshot.putalpha(rmask(_tab.size, 24))
-TABBAR.alpha_composite(_tshot, (_tm, _tm))
 
 # ---------- 功能图标 ----------
 def tile(icon, title, sub):
@@ -287,7 +276,7 @@ def scene_intro(t, ov):
     a = ease_out((t - 1.75) / 0.55)
     if a > 0:
         off = int(18 * (1 - a))
-        draw_text(d, (W / 2, 1320 + off), "成都公交 · 实时到站", F(52, "Medium"), INK2, a, spacing=2, anchor="mt")
+        draw_text(d, (W / 2, 1320 + off), "四川公交 · 实时到站", F(52, "Medium"), INK2, a, spacing=2, anchor="mt")
     # 底部小标识
     a = ease_out((t - 2.4) / 0.6)
     if a > 0:
@@ -315,12 +304,12 @@ def scene_home(t, ov):
     ca = ease_out((t - 0.38) / 0.7)
     if ca > 0:
         off = int(90 * (1 - ca))
-        paste_alpha(ov, CARD_HOME, (48, 474 + off), ca)
+        paste_alpha(ov, CARD_HOME, ((W - CARD_HOME.width) // 2, 462 + off), ca)
     # 标注气泡
     a = ease_out((t - 1.9) / 0.5)
     if a > 0:
         off = int(16 * (1 - a))
-        x, y = 108, 1600 + off
+        x, y = 108, 1740 + off
         d.rounded_rectangle((x, y, x + 864, y + 96), radius=48,
                             fill=(255, 255, 255, int(225 * a)), outline=(220, 234, 247, int(255 * a)), width=2)
         d.ellipse((x + 34, y + 36, x + 58, y + 60), fill=(47, 125, 225, int(255 * a)))
@@ -391,14 +380,10 @@ def scene_features(t, ov):
         x = 50 + (i % 2) * 510
         y = 500 + (i // 2) * 350 + off
         paste_alpha(ov, tile_img, (x, y), a)
-    a = ease_out((t - 1.9) / 0.6)
-    if a > 0:
-        off = int(30 * (1 - a))
-        paste_alpha(ov, TABBAR, (160, 1272 + off), a)
-    a = ease_out((t - 2.7) / 0.5)
+    a = ease_out((t - 1.65) / 0.5)
     if a > 0:
         off = int(16 * (1 - a))
-        x, y = 108, 1650 + off
+        x, y = 108, 1430 + off
         d.rounded_rectangle((x, y, x + 864, y + 96), radius=48,
                             fill=(255, 255, 255, int(225 * a)), outline=(220, 234, 247, int(255 * a)), width=2)
         d.ellipse((x + 34, y + 36, x + 58, y + 60), fill=(47, 125, 225, int(255 * a)))
@@ -418,7 +403,7 @@ def scene_end(t, ov):
         draw_text(d, (W / 2, 1020 + off), "公交来了", F(112, "Bold"), INK, a, spacing=5, anchor="mt")
     a = ease_out((t - 0.9) / 0.55)
     if a > 0:
-        draw_text(d, (W / 2, 1176), "成都公交 · 实时到站", F(48, "Medium"), INK2, a, spacing=2, anchor="mt")
+        draw_text(d, (W / 2, 1176), "四川公交 · 实时到站", F(48, "Medium"), INK2, a, spacing=2, anchor="mt")
 
 SCENES = [
     (0.0, 4.6, scene_intro),
