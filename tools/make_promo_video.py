@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 1080, 1920
 FPS = 30
-DUR = 30.0
+DUR = 30.133
 N = int(round(FPS * DUR))
 
 FONT = "/system/fonts/MiSansVF.ttf"
@@ -192,13 +192,13 @@ _glow = radial_glow(1000, (255, 255, 255), 190, 1.7)
 # ---------- 卡片素材 ----------
 # 首页场景：用用户提供的完整截图（1080×2214），纵向长图等比缩放并居中。
 CARD_HOME = screen_card(os.path.join(ROOT, "tools/promo-assets/home-page.jpg"),
-                        (0, 0, 1080, 2214), 560, pad=18, radius=44, shot_radius=30)
+                        (0, 0, 1080, 2214), 540, pad=18, radius=44, shot_radius=30)
 # 车辆位置场景：直接用用户提供的新截图（1080×1222），不再拼接旧的方向卡/站名条/按钮条。
 CARD_DETAIL = screen_card(os.path.join(ROOT, "tools/promo-assets/vehicle-location.jpg"),
                           (0, 0, 1080, 1222), 820, pad=18, radius=44, shot_radius=30)
 # 地铁页场景：用用户提供的完整截图（1080×2173），纵向长图按画面高度缩放并居中。
 CARD_METRO = screen_card(os.path.join(ROOT, "tools/promo-assets/metro-page.jpg"),
-                         (0, 0, 1080, 2173), 620, pad=18, radius=44, shot_radius=30)
+                         (0, 0, 1080, 2173), 580, pad=18, radius=44, shot_radius=30)
 
 # ---------- 功能图标 ----------
 def tile(icon, title, sub):
@@ -304,12 +304,12 @@ def scene_home(t, ov):
     ca = ease_out((t - 0.38) / 0.7)
     if ca > 0:
         off = int(90 * (1 - ca))
-        paste_alpha(ov, CARD_HOME, ((W - CARD_HOME.width) // 2, 462 + off), ca)
+        paste_alpha(ov, CARD_HOME, ((W - CARD_HOME.width) // 2, 430 + off), ca)
     # 标注气泡
     a = ease_out((t - 1.9) / 0.5)
     if a > 0:
         off = int(16 * (1 - a))
-        x, y = 108, 1740 + off
+        x, y = 108, 1642 + off
         d.rounded_rectangle((x, y, x + 864, y + 96), radius=48,
                             fill=(255, 255, 255, int(225 * a)), outline=(220, 234, 247, int(255 * a)), width=2)
         d.ellipse((x + 34, y + 36, x + 58, y + 60), fill=(47, 125, 225, int(255 * a)))
@@ -405,13 +405,45 @@ def scene_end(t, ov):
     if a > 0:
         draw_text(d, (W / 2, 1176), "四川公交 · 实时到站", F(48, "Medium"), INK2, a, spacing=2, anchor="mt")
 
+# 旁白字幕：按配音的静音位置对齐，时间与 30 秒成片一致。
+SUBTITLES = [
+    (0.50, 4.35, ["出门前，先看一眼。", "公交来了，实时到站。"]),
+    (4.70, 9.40, ["附近站点按距离排好，收藏常坐线路，", "一眼找到要坐的车。"]),
+    (9.85, 16.70, ["车辆到哪了、还有几分钟，一眼看清；", "到站提醒和导航也在这里。"]),
+    (16.90, 21.85, ["公交加地铁，地上地下换乘一屏规划，", "时间算得明明白白。"]),
+    (23.20, 27.25, ["去哪儿规划、到站提醒、", "语音报站、多城市，一应俱全。"]),
+    (27.65, 30.10, ["四川公交实时到站，公交来了，", "陪你轻松出行。"]),
+]
+
+def draw_subtitle(img, t):
+    """在底部画出半透明黑底白字字幕，返回新图。"""
+    for start, end, lines in SUBTITLES:
+        if start <= t <= end:
+            font = F(52, "Bold")
+            line_h = 64
+            pad_x, pad_y = 30, 16
+            widths = [img.width * 0 + font.getlength(line) for line in lines]
+            bw = max(widths) + pad_x * 2
+            bh = line_h * len(lines) + pad_y * 2 - 4
+            x0 = (W - bw) / 2
+            y1 = 1900
+            y0 = y1 - bh
+            ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov)
+            d.rounded_rectangle((x0, y0, x0 + bw, y1), radius=24, fill=(8, 18, 32, 165))
+            for k, line in enumerate(lines):
+                d.text((W / 2, y0 + pad_y + k * line_h), line, font=font,
+                       fill=(255, 255, 255, 255), anchor="mt")
+            return Image.alpha_composite(img, ov)
+    return img
+
 SCENES = [
     (0.0, 4.6, scene_intro),
     (4.6, 10.4, scene_home),
     (10.4, 16.2, scene_detail),
     (16.2, 21.8, scene_metro),
     (21.8, 26.6, scene_features),
-    (26.6, 30.2, scene_end),
+    (26.6, 30.133, scene_end),
 ]
 
 def scene_alpha(t, start, end):
@@ -438,6 +470,7 @@ def render_frame(i):
                 al = ov.getchannel("A").point(lambda v: int(v * a))
                 ov.putalpha(al)
             img = Image.alpha_composite(img, ov)
+    img = draw_subtitle(img, t)
     return img.convert("RGB")
 
 def render_all_v2():
