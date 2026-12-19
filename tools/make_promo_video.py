@@ -24,18 +24,6 @@ WORK = "/tmp/promo"
 FRAMES = os.path.join(WORK, "frames")
 os.makedirs(WORK, exist_ok=True)
 
-def ensure_qr():
-    """下载页二维码（若尚未生成）。"""
-    out = os.path.join(WORK, "qr.png")
-    if not os.path.exists(out):
-        import qrcode
-        qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=12, border=2)
-        qr.add_data("https://yangx4250.github.io/chengdu-bus-voice/")
-        qr.make(fit=True)
-        img = qr.make_image(fill_color=(11, 61, 145), back_color=(255, 255, 255)).convert("RGB")
-        img.resize((600, 600), Image.NEAREST).save(out)
-    return out
-
 # 品牌色
 INK = (15, 42, 66)
 INK2 = (60, 86, 110)
@@ -232,13 +220,6 @@ _tshot = Image.new("RGBA", _tab.size, (0, 0, 0, 0))
 _tshot.paste(_tab, (0, 0))
 _tshot.putalpha(rmask(_tab.size, 24))
 TABBAR.alpha_composite(_tshot, (_tm, _tm))
-
-# 二维码卡片
-_qr = Image.open(ensure_qr()).convert("RGB").resize((342, 342), Image.LANCZOS)
-QR_CARD, _qm = shadow_card(420, 420, 42, margin=28, shadow_alpha=56)
-_qshot = Image.new("RGBA", (420, 420), (0, 0, 0, 0))
-_qshot.paste(_qr, (39, 39))
-QR_CARD.alpha_composite(_qshot, (_qm, _qm))
 
 # ---------- 功能图标 ----------
 def tile(icon, title, sub):
@@ -452,28 +433,14 @@ def scene_end(t, ov):
     if a > 0:
         sc = 0.92 + 0.08 * a
         icon = ICON_STATIC.resize((int(340 * sc), int(340 * sc)), Image.LANCZOS)
-        paste_alpha(ov, icon, (W // 2 - icon.width // 2, 430 - icon.height // 2 + 120), a)
-    a = ease_out((t - 0.5) / 0.55)
+        paste_alpha(ov, icon, (W // 2 - icon.width // 2, 820 - icon.height // 2), a)
+    a = ease_out((t - 0.55) / 0.55)
     if a > 0:
         off = int(26 * (1 - a))
-        draw_text(d, (W / 2, 760 + off), "公交来了", F(112, "Bold"), INK, a, spacing=5, anchor="mt")
-    a = ease_out((t - 0.85) / 0.55)
+        draw_text(d, (W / 2, 1020 + off), "公交来了", F(112, "Bold"), INK, a, spacing=5, anchor="mt")
+    a = ease_out((t - 0.9) / 0.55)
     if a > 0:
-        draw_text(d, (W / 2, 912), "成都公交 · 实时到站", F(48, "Medium"), INK2, a, spacing=2, anchor="mt")
-    # 二维码
-    a = ease_out((t - 1.15) / 0.6)
-    if a > 0:
-        off = int(34 * (1 - a))
-        paste_alpha(ov, QR_CARD, (W // 2 - QR_CARD.width // 2, 1080 + off), a)
-    a = ease_out((t - 1.65) / 0.5)
-    if a > 0:
-        draw_text(d, (W / 2, 1572), "扫码下载 App", F(50, "Bold"), INK, a, spacing=2, anchor="mt")
-    a = ease_out((t - 1.95) / 0.5)
-    if a > 0:
-        draw_text(d, (W / 2, 1656), "各大应用商店搜索「公交来了」", F(38, "Regular"), INK2, a, anchor="mt")
-    a = ease_out((t - 2.25) / 0.5)
-    if a > 0:
-        draw_text(d, (W / 2, 1728), "Android · iOS", F(32, "Medium"), MUTED, a * 0.9, spacing=1, anchor="mt")
+        draw_text(d, (W / 2, 1176), "成都公交 · 实时到站", F(48, "Medium"), INK2, a, spacing=2, anchor="mt")
 
 SCENES = [
     (0.0, 4.6, scene_intro),
