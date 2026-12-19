@@ -195,8 +195,9 @@ CARD_HOME = screen_card(os.path.join(ROOT, "app/assets/guide/home-cards.jpg"),
 # 车辆位置场景：直接用用户提供的新截图（1080×1222），不再拼接旧的方向卡/站名条/按钮条。
 CARD_DETAIL = screen_card(os.path.join(ROOT, "tools/promo-assets/vehicle-location.jpg"),
                           (0, 0, 1080, 1222), 820, pad=18, radius=44, shot_radius=30)
-CARD_METRO = screen_card(os.path.join(ROOT, "app/assets/guide/metro-sheet.jpg"),
-                         (0, 28, 720, 740), 840, pad=18, radius=44)
+# 地铁页场景：用用户提供的完整截图（1080×2173），纵向长图按画面高度缩放并居中。
+CARD_METRO = screen_card(os.path.join(ROOT, "tools/promo-assets/metro-page.jpg"),
+                         (0, 0, 1080, 2173), 620, pad=18, radius=44, shot_radius=30)
 
 # 底部 Tab 栏截图片段（真实界面）
 # 底部 Tab 栏：只取白色胶囊内部的真实图标/文字，去掉截图自带的灰色背景，
@@ -367,15 +368,7 @@ def scene_metro(t, ov):
     ca = ease_out((t - 0.38) / 0.7)
     if ca > 0:
         off = int(100 * (1 - ca))
-        paste_alpha(ov, CARD_METRO, (68, 466 + off), ca)
-    a = ease_out((t - 2.1) / 0.5)
-    if a > 0:
-        off = int(16 * (1 - a))
-        x, y = 108, 1530 + off
-        d.rounded_rectangle((x, y, x + 864, y + 96), radius=48,
-                            fill=(255, 255, 255, int(225 * a)), outline=(220, 234, 247, int(255 * a)), width=2)
-        d.ellipse((x + 34, y + 36, x + 58, y + 60), fill=(47, 125, 225, int(255 * a)))
-        draw_text(d, (x + 78, y + 27), "地上地下，时间都算得明明白白", F(36, "Medium"), INK2, a)
+        paste_alpha(ov, CARD_METRO, ((W - CARD_METRO.width) // 2, 462 + off), ca)
 
 def scene_features(t, ov):
     d = ImageDraw.Draw(ov)
