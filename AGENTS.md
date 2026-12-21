@@ -118,3 +118,12 @@ Sec-WebSocket-Accept
 - 抓成功解密的连接：PCAPdroid 开解密后，观察哪些连接能解密、哪些失败，
   也许 `/ws` 走的是另一个 host、没做 pinning
 - 换设备：找一个没装这类加固的机型/模拟器抓一次，拿到接口结构
+
+## 后台统计保密（2026-12-21）
+
+- 后台统计相关代码（统计看板、Worker / 云函数 / 密码门、统计热更与相关测试等）
+  只保留在本地，**不得推送到 GitHub 和 Gitee 任何远程**，也不要打进 APK 分发。
+- 统计后台的密码、哈希不得以明文、注释、提交信息、测试、文档等任何形式写入仓库或公开渠道。
+- `.gitignore` 已忽略 `tools/stats-public/`、`tools/stats-worker/`、`tools/tcb-stats/`、
+  `tools/stats-dashboard.html`、`tools/stats-snippet-v3.html` 等统计文件；提交前先看 `git status`。
+- 发布或推送前如发现统计文件被跟踪，立即停止并移除，不要继续推送。
