@@ -67,6 +67,7 @@ public final class XichangClient {
             item.put("cityId", CITY_ID);
             item.put("name", CITY_NAME);
             item.put("group", "凉山");
+            item.put("province", "四川");
             item.put("level", "city");
             item.put("source", "xichang");
             /* 前端据此提示「这个城市只有换乘规划，没有实时到站」 */

@@ -7211,12 +7211,18 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   for (const c of mustHave) {
     if (!new RegExp(c + ":'[A-Z]'").test(html)) fail.push('首字母映射缺 ' + c);
   }
-  /* 渲染时按首字母排序并插入字母分组头 */
+  /* 渲染时按省份分组，同省按首字母排序 */
   if (!/cityInitial\(a\.name\)/.test(html) || !/cityInitial\(b\.name\)/.test(html)) {
-    fail.push('城市列表没有按首字母排序');
+    fail.push('城市列表同省内没有按首字母排序');
   }
-  if (!/pickgroup.*initial/.test(html) && !/class="pickgroup">' \+ \(initial/.test(html)) {
-    fail.push('城市列表没有字母分组头');
+  if (!/provinceOf\(a\)/.test(html) || !/provinceOf\(b\)/.test(html)) {
+    fail.push('城市列表没有按省份排序');
+  }
+  if (!/class="pickgroup">' \+ provinceLabel\(prov\)/.test(html)) {
+    fail.push('城市列表没有省份分组头');
+  }
+  if (/placeholder="搜城市，如 绵阳/.test(html)) {
+    fail.push('城市搜索框还留着示例文字');
   }
   /* 返回键：城市选择层开着时要先关它，而不是退出 */
   const backFn = (html.match(/function backHandler\(\)[\s\S]*?\n  \}/) || [''])[0];
@@ -7243,7 +7249,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     for (const f of fail) console.error('  - ' + f);
     process.exit(1);
   }
-  console.log('✓ 城市列表通过：按拼音首字母 A-Z 排序并分组、返回键先关城市选择页');
+  console.log('✓ 城市列表通过：按省份分组、省内按首字母排序、返回键先关城市选择页');
 }
 }
 

@@ -279,6 +279,7 @@ public final class ChelaileClient {
                 item.put("cityId", entry[0]);
                 item.put("name", entry[1]);
                 item.put("group", entry[2]);
+                item.put("province", "242".equals(entry[0]) ? "广东" : "四川");
                 item.put("level", entry[0].length() <= 3 ? "city" : "county");
                 out.put(item);
             }
@@ -287,6 +288,7 @@ public final class ChelaileClient {
                 item.put("cityId", JSONObject.NULL);
                 item.put("name", entry[0]);
                 item.put("group", entry[0]);
+                item.put("province", "四川");
                 item.put("level", "city");
                 item.put("covered", false);
                 item.put("note", entry[1]);

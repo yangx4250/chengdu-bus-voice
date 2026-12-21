@@ -88,6 +88,7 @@ public final class MyGolbsClient {
                 item.put("cityId", c[0]);
                 item.put("name", c[1].replace("市", "").replace("藏族自治州", ""));
                 item.put("group", c[0].contains("ganzi") || c[0].contains("aba") ? "川西" : "川北");
+                item.put("province", "四川");
                 item.put("level", "city");
                 item.put("source", "mygolbs");
                 out.put(item);

@@ -2986,7 +2986,7 @@
 
 <div id="cityPicker" class="hidden">
   <div class="cityhead">
-    <input id="citySearch" placeholder="搜城市，如 绵阳 / 都江堰" autocomplete="off">
+    <input id="citySearch" placeholder="搜索城市" autocomplete="off">
     <button id="cityClose" class="iconbtn">✕</button>
   </div>
   <div id="cityList" class="citylist"></div>
@@ -10091,7 +10091,7 @@
     paintCityChrome();
   }
 
-  /* 城市名首字母：本 App 只覆盖四川，手写映射比依赖 WebView 的中文排序稳。
+  /* 城市名首字母：用于省内城市排序，手写映射比依赖 WebView 的中文排序稳。
      取不到首字母的（以后加的新城市）用「#」排在最后。 */
   var CITY_INITIAL = {
     成都:'C', 自贡:'Z', 攀枝花:'P', 泸州:'L', 绵阳:'M', 遂宁:'S', 内江:'N', 乐山:'L',
@@ -10108,6 +10108,17 @@
     var bare = n.replace(/(市|自治州|藏族|彝族)$/g, "");
     return CITY_INITIAL[bare] || "#";
   }
+  /* 城市选择器按省份分类：优先用接口给的 province 字段，旧数据兜底判断。 */
+  var PROVINCE_ORDER = { "四川": 0, "广东": 1 };
+  function provinceOf(item) {
+    var p = item && item.province ? String(item.province) : "";
+    if (p) return p;
+    return /珠海/.test(String((item && item.name) || "")) ? "广东" : "四川";
+  }
+  function provinceLabel(p) {
+    if (!p) return "其它";
+    return /(省|市|自治区|特别行政区)$/.test(p) ? p : p + "省";
+  }
 
   function renderCityPicker(keyword) {
     var list = $("cityList");
@@ -10115,30 +10126,40 @@
     var kw = String(keyword || "").trim();
     var items = (cityTable || []).filter(function (item) {
       if (!kw) return true;
-      return String(item.name).indexOf(kw) >= 0 || String(item.group || "").indexOf(kw) >= 0;
+      var p = provinceOf(item);
+      return String(item.name).indexOf(kw) >= 0 ||
+        String(item.group || "").indexOf(kw) >= 0 ||
+        p.indexOf(kw) >= 0 || provinceLabel(p).indexOf(kw) >= 0;
     });
     if (!items.length) {
       list.innerHTML = '<div class="empty">没有匹配的城市</div>';
       return;
     }
-    /* 按拼音首字母排序：A → Z，取不到首字母的（#）排最后 */
+    /* 按省份分组：四川在前、广东在后，其余按名称；同省按拼音首字母 A → Z */
     items = items.slice().sort(function (a, b) {
+      var pa = provinceOf(a), pb = provinceOf(b);
+      if (pa !== pb) {
+        var oa = Object.prototype.hasOwnProperty.call(PROVINCE_ORDER, pa) ? PROVINCE_ORDER[pa] : 99;
+        var ob = Object.prototype.hasOwnProperty.call(PROVINCE_ORDER, pb) ? PROVINCE_ORDER[pb] : 99;
+        if (oa !== ob) return oa - ob;
+        return pa < pb ? -1 : (pa > pb ? 1 : 0);
+      }
       var ia = cityInitial(a.name), ib = cityInitial(b.name);
       if (ia !== ib) {
         if (ia === "#") return 1;
         if (ib === "#") return -1;
         return ia < ib ? -1 : 1;
       }
-      /* 同一字母内再按原顺序（接口顺序） */
+      /* 同字母内再按原顺序（接口顺序） */
       return 0;
     });
     var html = "";
-    var lastInitial = "";
+    var lastProvince = "";
     items.forEach(function (item) {
-      var initial = cityInitial(item.name);
-      if (initial !== lastInitial) {
-        html += '<div class="pickgroup">' + (initial === "#" ? "其它" : initial) + "</div>";
-        lastInitial = initial;
+      var prov = provinceOf(item);
+      if (prov !== lastProvince) {
+        html += '<div class="pickgroup">' + provinceLabel(prov) + "</div>";
+        lastProvince = prov;
       }
       var disabled = item.covered === false && !item.fallbackName;
       /* 「凉山」和「西昌」指向同一个数据源：只有名字和当前城市一致的那行标「当前」 */
