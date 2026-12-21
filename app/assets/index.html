@@ -1796,6 +1796,19 @@
   html[data-fs="xl"] #setMode .mode-choice,
   html[data-fs="xxl"] #setMode .mode-choice { margin-left: 44px; }
   html[data-fs="xl"] #modeSelect, html[data-fs="xxl"] #modeSelect { font-size: var(--fs-sm); width: auto; }
+  /* 设置里的开关（乘车码按钮等）：和外观模式选择器同轴右对齐，尺寸对齐同一行高 */
+  .set-switch { flex: 0 0 auto; position: relative; width: 52px; height: 32px; }
+  .set-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0;
+    cursor: pointer; z-index: 2; }
+  .set-switch .sw-track { position: absolute; inset: 0; border-radius: 999px;
+    background: var(--line2); transition: background .18s ease; }
+  .set-switch .sw-knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    transition: transform .18s ease; }
+  .set-switch input:checked ~ .sw-track { background: var(--accent); }
+  .set-switch input:checked ~ .sw-knob { transform: translateX(20px); }
+  .set-switch input:focus-visible ~ .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  html[data-mode="dark"] .set-switch .sw-knob { background: #e8eef6; }
   #linkWebsite { overflow-wrap: anywhere; }
   .setpage .setbody { padding: 10px var(--pad) 24px; }
   .setcard { background: var(--card); border: 1px solid transparent;
@@ -3002,6 +3015,15 @@
             <option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
           </select>
         </div>
+      </div>
+      <div class="setitem" id="setRideFab">
+        <div class="seticon">🚇</div>
+        <div class="setinfo"><div class="setname">乘车码按钮</div>
+          <div class="setsub" id="setRideFabSub">在首页显示乘车码快捷入口</div></div>
+        <label class="set-switch">
+          <input type="checkbox" id="rideFabToggle" aria-label="乘车码按钮">
+          <span class="sw-track"></span><span class="sw-knob"></span>
+        </label>
       </div>
       <div class="setitem" id="setDiag">
         <div class="seticon">🛠</div>
@@ -5241,9 +5263,9 @@
     }
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
     /* 乘车码按钮：首页和详情页都显示（用户要求） */
-    /* 乘车码：首页、详情页、地铁页都显示 */
+    /* 乘车码：首页、详情页、地铁页都显示（设置里可关闭） */
     if ($("fabRide")) $("fabRide").classList.toggle("hidden",
-      name !== "home" && name !== "detail" && name !== "metro");
+      !rideFabEnabled() || (name !== "home" && name !== "detail" && name !== "metro"));
     /* 详情页刚从 display:none 变成可见：之前量不到宽度，这里补量圆点位置 */
     if (name === "detail") scheduleTrackLayout();
     // 详情页一份 15 秒刷新（到站数据 + 车辆位置），其它页面停掉
@@ -11323,9 +11345,12 @@
       { icon: "📍", name: "当前城市",
         desc: "定位到哪就查哪，也可以手动选城市（覆盖四川全省）。",
         demo: "当前城市　成都　›" },
-      { icon: "🌗", name: "浅色模式",
-        desc: "开关切换深浅色，会记住你的选择。",
-        demo: "浅色模式　［开］" },
+      { icon: "🌗", name: "外观模式",
+        desc: "跟随系统、浅色、深色三选一，会记住你的选择。",
+        demo: "外观模式　跟随系统 ⌄" },
+      { icon: "🚇", name: "乘车码按钮",
+        desc: "控制首页左下角的乘车码快捷入口是否显示，关掉后首页、详情、地铁都不再出现；设置会记住。",
+        demo: "乘车码按钮　［开］" },
       { icon: "🛠", name: "后台诊断",
         desc: "锁屏通知开关与各通知渠道设置、后台心跳、盯站诊断、电池优化白名单，都在这里。",
         demo: "后台诊断　›" },
@@ -11590,6 +11615,27 @@
 
   /* ---------------------------------------------------------- 深色 / 浅色
      新偏好默认 system；只把用户主动选择存盘，系统变化不写入手动模式。 */
+  /* 乘车码按钮开关：默认开启（保持老用户习惯），关掉后首页/详情/地铁都不显示。 */
+  var RIDE_FAB_KEY = "cdbus.rideFab";
+  function rideFabEnabled() {
+    try { return localStorage.getItem(RIDE_FAB_KEY) !== "0"; } catch (e) { return true; }
+  }
+  function applyRideFab() {
+    var on = rideFabEnabled();
+    var el = $("fabRide");
+    if (el && !on) { el.classList.add("hidden"); el.classList.remove("show"); }
+    var cb = $("rideFabToggle");
+    if (cb) cb.checked = on;
+    var sub = $("setRideFabSub");
+    if (sub) sub.textContent = on ? "在首页显示乘车码快捷入口" : "已隐藏乘车码快捷入口";
+  }
+  function setRideFab(on) {
+    try { localStorage.setItem(RIDE_FAB_KEY, on ? "1" : "0"); } catch (e) {}
+    applyRideFab();
+    if (on && $("fabRide") && (view.name === "home" || view.name === "detail" || view.name === "metro")) {
+      $("fabRide").classList.remove("hidden");
+    }
+  }
   var MODE_KEY = "cdbus.theme";
   var systemModeOverride = null;
   var systemModeQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -11642,6 +11688,8 @@
 
   /* 启动即应用已保存的字号（不等设置页打开）。 */
   applyFontScale(fontScale());
+  /* 启动即应用乘车码开关（避免按钮先显示再被隐藏） */
+  applyRideFab();
 
   /* 设置主页那行「关于」的版本号，启动时就填好 */
   paintVersionSub();
@@ -15857,6 +15905,10 @@
   $("setFont").onclick = function () { enterSet("setPageFont"); };
   $("fontBack").onclick = function () { backFromDiag(); };
   $("modeSelect").onchange = function () { setMode(this.value, true); };
+  $("rideFabToggle").onchange = function () {
+    setRideFab(this.checked);
+    showToast(this.checked ? "已显示乘车码按钮" : "已隐藏乘车码按钮");
+  };
   $("modeSelect").onclick = function (ev) { ev.stopPropagation(); };
   $("setMode").onclick = function () { $("modeSelect").focus(); };
   $("setDiag").onclick = function () { enterSet("setPageDiag"); };
@@ -16189,7 +16241,11 @@
     /* 首屏就是首页，启动时不会调用 showView（view.name 初始就是 home），
        所以这里要主动显示一次，否则按钮一直带着 HTML 里的 hidden 类
        —— 用户反馈「主页没有、详情页有」。 */
-    if (view.name === "home" || view.name === "detail") fab.classList.remove("hidden");
+    if (rideFabEnabled() && (view.name === "home" || view.name === "detail" || view.name === "metro")) {
+      fab.classList.remove("hidden");
+    } else {
+      fab.classList.add("hidden");
+    }
     var expanded = false;
     var hideTimer = null;
 
