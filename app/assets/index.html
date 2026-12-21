@@ -1074,6 +1074,11 @@
   .pickgroup { font-size: var(--fs-sm); color: var(--muted); padding: 14px 4px 6px;
     letter-spacing: .04em; }
   .pickgroup:first-child { padding-top: 4px; }
+  /* 城市选择器的省份行：左边省名，右边展开/收起按钮（复用 .others-toggle 统一样式） */
+  .pickgroup.province-group { display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; }
+  .pickgroup.province-group .province-name { flex: 1; min-width: 0; }
+  .pickgroup.province-group .province-toggle { flex: 0 0 auto; }
   /* 起始地（上）→ 到（中）→ 目的地 + 规划（下），竖排三段 */
   .routepair { display: flex; flex-direction: column; gap: 6px; }
   .routepair input { width: 100%; box-sizing: border-box; min-width: 0; }
@@ -10110,6 +10115,8 @@
   }
   /* 城市选择器按省份分类：优先用接口给的 province 字段，旧数据兜底判断。 */
   var PROVINCE_ORDER = { "四川": 0, "广东": 1 };
+  /* 省份折叠状态：展开/收起按钮控制；默认展开；搜索时强制展开结果 */
+  var cityPickFolded = {};
   function provinceOf(item) {
     var p = item && item.province ? String(item.province) : "";
     if (p) return p;
@@ -10155,12 +10162,21 @@
     });
     var html = "";
     var lastProvince = "";
+    var searching = !!kw;
     items.forEach(function (item) {
       var prov = provinceOf(item);
+      var folded = !searching && !!cityPickFolded[prov];
       if (prov !== lastProvince) {
-        html += '<div class="pickgroup">' + provinceLabel(prov) + "</div>";
+        html += '<div class="pickgroup province-group"><span class="province-name">' +
+          provinceLabel(prov) + "</span>";
+        if (!searching) {
+          html += '<span class="others-toggle province-toggle" data-province="' + prov + '">' +
+            (folded ? "展开 ▾" : "收起 ▴") + "</span>";
+        }
+        html += "</div>";
         lastProvince = prov;
       }
+      if (folded) return;
       var disabled = item.covered === false && !item.fallbackName;
       /* 「凉山」和「西昌」指向同一个数据源：只有名字和当前城市一致的那行标「当前」 */
       var active = item.cityId && String(item.cityId) === cityId() &&
@@ -10173,6 +10189,17 @@
         (item.fallbackName ? ' · 可用 ' + item.fallbackName : '') + '</div></div>';
     });
     list.innerHTML = html;
+
+    var toggles = list.querySelectorAll ? list.querySelectorAll(".province-toggle") : [];
+    Array.prototype.forEach.call(toggles, function (btn) {
+      btn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var prov = btn.getAttribute("data-province");
+        if (!prov) return;
+        cityPickFolded[prov] = !cityPickFolded[prov];
+        renderCityPicker(kw);
+      };
+    });
 
     var rows = list.querySelectorAll ? list.querySelectorAll(".cityrow") : [];
     Array.prototype.forEach.call(rows, function (row) {

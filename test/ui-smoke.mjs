@@ -7218,8 +7218,14 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/provinceOf\(a\)/.test(html) || !/provinceOf\(b\)/.test(html)) {
     fail.push('城市列表没有按省份排序');
   }
-  if (!/class="pickgroup">' \+ provinceLabel\(prov\)/.test(html)) {
+  if (!/class="pickgroup province-group">/.test(html)) {
     fail.push('城市列表没有省份分组头');
+  }
+  if (!/province-toggle/.test(html) || !/cityPickFolded/.test(html)) {
+    fail.push('省份分组缺少展开/收起按钮');
+  }
+  if (!/others-toggle province-toggle/.test(html)) {
+    fail.push('省份展开/收起按钮样式没有统一');
   }
   if (/placeholder="搜城市，如 绵阳/.test(html)) {
     fail.push('城市搜索框还留着示例文字');
