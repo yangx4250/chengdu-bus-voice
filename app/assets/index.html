@@ -1199,6 +1199,10 @@
     mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 30%, rgba(0,0,0,.25) 68%, transparent 100%);
     pointer-events: none;
   }
+  /* 首页吸顶区下方保留渐变（去掉会变回硬横线），但给 homeBody 预留
+     与渐变同高的顶部内边距：静止时渐变只盖住空白区，不遮挡
+     「盯站中 / 收藏线路」等首块内容；滚动时内容仍会柔和淡入。 */
+  #homeBody { padding-top: 24px; }
 
   /* 压紧吸顶区内部间距：原来这一块约 286px，压掉约 80px 给下面的站点卡。
      只动纵向间距，不改字号和点击区域高度，避免误触。 */
@@ -7889,6 +7893,7 @@
   window.__cdBusV16Fixes = true;
   window.__cdBusSearchExpandV17 = true;
   window.__cdBusNavModalShadowV18 = true;
+  window.__cdBusHomeTopFadeV19 = true;
 
   /** 车辆相对**当前选中站**的站数（本地现算）。
    *  不能直接用服务端的 bus.stationsAway / passedSelected —— 那是请求时的

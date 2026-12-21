@@ -79,7 +79,8 @@ assert.ok(plain.includes('__cdBusTransferTagsV14'), 'v14 换乘标签补丁应�
 assert.ok(plain.includes('__cdBusSelectedBusTimesHotfixV15'), 'v15 选中车辆时间补丁应包含在 bundle 里');
 assert.ok(plain.includes('__cdBusV16Hotfix'), 'v16 车标/最近徽标补丁应包含在 bundle 里');
 assert.ok(plain.includes('__cdBusSearchExpandHotfixV17'), 'v17 搜索展开补丁应包含在 bundle 里');
-assert.ok(plain.includes('__cdBusNavModalShadowHotfixV18'), '最新的 v18 导航弹窗去阴影补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusNavModalShadowHotfixV18'), 'v18 导航弹窗去阴影补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusHomeTopFadeHotfixV19'), '最新的 v19 首页渐变留白补丁应包含在 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV10'), '已取消的 v10 多车时间补丁不应再包含在最新 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV11'), '已取消的 v11 样式补丁不应再包含在最新 bundle 里');
 
