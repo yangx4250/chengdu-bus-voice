@@ -127,3 +127,5 @@ Sec-WebSocket-Accept
 - `.gitignore` 已忽略 `tools/stats-public/`、`tools/stats-worker/`、`tools/tcb-stats/`、
   `tools/stats-dashboard.html`、`tools/stats-snippet-v3.html` 等统计文件；提交前先看 `git status`。
 - 发布或推送前如发现统计文件被跟踪，立即停止并移除，不要继续推送。
+- 统计看板/统计页不得部署到 GitHub Pages、Gitee Pages 或其他公网托管；发布页 gh-pages 只保留下载页。
+- 如果已部署过统计页，立即从部署分支和公开仓库移除并确认公网 URL 返回 404。
