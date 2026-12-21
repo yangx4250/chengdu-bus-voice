@@ -13,6 +13,12 @@ const diagAt = html.indexOf('id="setDiag"');
 assert.ok(modeAt < rideAt && rideAt < diagAt, '乘车码开关应紧挨在外观模式之后');
 /* 与外观模式共用右对齐控件布局（都在 setinfo 之后放控件） */
 assert.ok(/\.set-switch \{ flex: 0 0 auto; position: relative; width: 52px; height: 32px; \}/.test(html), '开关应右对齐、固定尺寸');
+/* 液态玻璃：磨砂渐变轨道 + backdrop-filter + 高光描边 + 磨砂噪点层 */
+assert.ok(/\.set-switch \.sw-track \{[^}]*backdrop-filter: blur\(18px\) saturate\(145%\)/.test(html), '开关轨道应有磨砂 backdrop-filter');
+assert.ok(/\.set-switch \.sw-track \{[^}]*inset 0 1px 0 rgba\(255,255,255,\.98\)/.test(html), '开关轨道应有高光内描边');
+assert.ok(/\.set-switch \.sw-track::after/.test(html), '开关轨道应有磨砂噪点层');
+assert.ok(/\.set-switch input:checked ~ \.sw-track \{[^}]*rgba\(47,125,225,\.92\)/.test(html), '开启态应用强调色渐变玻璃');
+assert.ok(/html\[data-mode="dark"\] \.set-switch \.sw-track/.test(html), '深色模式应有对应玻璃样式');
 
 /* 逻辑：默认开启；关闭后所有页面都不显示；打开后在首页/详情/地铁显示 */
 assert.ok(/var RIDE_FAB_KEY = "cdbus\.rideFab"/.test(html), '缺少乘车码开关存储键');

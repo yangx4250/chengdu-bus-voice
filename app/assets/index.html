@@ -1796,19 +1796,47 @@
   html[data-fs="xl"] #setMode .mode-choice,
   html[data-fs="xxl"] #setMode .mode-choice { margin-left: 44px; }
   html[data-fs="xl"] #modeSelect, html[data-fs="xxl"] #modeSelect { font-size: var(--fs-sm); width: auto; }
-  /* 设置里的开关（乘车码按钮等）：和外观模式选择器同轴右对齐，尺寸对齐同一行高 */
+  /* 设置里的开关（乘车码按钮等）：和外观模式选择器同轴右对齐，尺寸对齐同一行高。
+     材质跟页面其它控件一致：液态玻璃磨砂轨道 + 高光描边，开时用强调色渐变。 */
   .set-switch { flex: 0 0 auto; position: relative; width: 52px; height: 32px; }
   .set-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0;
     cursor: pointer; z-index: 2; }
   .set-switch .sw-track { position: absolute; inset: 0; border-radius: 999px;
-    background: var(--line2); transition: background .18s ease; }
+    background: linear-gradient(160deg, rgba(255,255,255,.96), rgba(247,251,255,.92) 55%, rgba(255,255,255,.96));
+    border: 1px solid rgba(255,255,255,.92);
+    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
+    box-shadow: 0 4px 14px rgba(60,90,130,.10), inset 0 1px 0 rgba(255,255,255,.98),
+      inset 0 -1px 1px rgba(150,185,220,.10);
+    transition: background .2s ease, box-shadow .2s ease, border-color .2s ease; }
+  /* 轨道内的磨砂噪点，和 .chip/.navbtn 的 ::after 同一层质感 */
+  .set-switch .sw-track::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+    opacity: .30; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23808a98' opacity='.20' filter='url(%23n)' d='M0 0h100v100H0z'/%3E%3C/svg%3E"); }
   .set-switch .sw-knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px;
-    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
-    transition: transform .18s ease; }
-  .set-switch input:checked ~ .sw-track { background: var(--accent); }
-  .set-switch input:checked ~ .sw-knob { transform: translateX(20px); }
+    border-radius: 50%;
+    background: linear-gradient(160deg, #ffffff, #eff7ff 55%, #ffffff);
+    border: 1px solid rgba(255,255,255,.95);
+    box-shadow: 0 3px 8px rgba(49,107,167,.20), inset 0 1px 0 rgba(255,255,255,1),
+      inset 0 -1px 2px rgba(150,185,220,.18);
+    transition: transform .2s cubic-bezier(.3,.9,.3,1), background .2s ease; }
+  .set-switch input:checked ~ .sw-track {
+    background: linear-gradient(160deg, rgba(93,163,240,.95), rgba(47,125,225,.92) 55%, rgba(72,148,235,.95));
+    border-color: rgba(255,255,255,.72);
+    box-shadow: 0 4px 15px rgba(49,107,167,.26), inset 0 1px 0 rgba(255,255,255,.55),
+      inset 0 -1px 2px rgba(20,64,110,.14); }
+  .set-switch input:checked ~ .sw-knob { transform: translateX(20px);
+    background: linear-gradient(160deg, #ffffff, #f4faff 55%, #ffffff); }
   .set-switch input:focus-visible ~ .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
-  html[data-mode="dark"] .set-switch .sw-knob { background: #e8eef6; }
+  html[data-mode="dark"] .set-switch .sw-track {
+    background: var(--glass-dark); border-color: var(--glass-dark-edge);
+    box-shadow: var(--glass-dark-shadow); }
+  html[data-mode="dark"] .set-switch .sw-knob {
+    background: linear-gradient(160deg, #eaf3ff, #cfe2f5 55%, #eaf3ff);
+    border-color: rgba(196,225,246,.55); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  html[data-mode="dark"] .set-switch input:checked ~ .sw-track {
+    background: linear-gradient(160deg, rgba(70,138,210,.95), rgba(40,102,170,.92) 55%, rgba(58,126,196,.95));
+    border-color: rgba(117,184,238,.55);
+    box-shadow: var(--glass-dark-shadow), inset 0 0 0 1px rgba(117,184,238,.25); }
   #linkWebsite { overflow-wrap: anywhere; }
   .setpage .setbody { padding: 10px var(--pad) 24px; }
   .setcard { background: var(--card); border: 1px solid transparent;
