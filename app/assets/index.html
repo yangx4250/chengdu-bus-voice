@@ -1074,11 +1074,26 @@
   .pickgroup { font-size: var(--fs-sm); color: var(--muted); padding: 14px 4px 6px;
     letter-spacing: .04em; }
   .pickgroup:first-child { padding-top: 4px; }
-  /* 城市选择器的省份行：左边省名，右边展开/收起按钮（复用 .others-toggle 统一样式） */
+  /* 城市选择器的省份行：左边省名，右边展开/收起按钮（复用 .others-toggle 统一样式）。
+     整行给和首页搜索框下方「去哪儿」入口相同的液态玻璃白底。 */
   .pickgroup.province-group { display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; }
-  .pickgroup.province-group .province-name { flex: 1; min-width: 0; }
+    gap: 10px; margin: 12px 0 8px; padding: 10px 12px;
+    background: linear-gradient(160deg,
+      rgba(255, 255, 255, .96), rgba(247, 251, 255, .92) 55%, rgba(255, 255, 255, .96));
+    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 4px 14px rgba(60, 90, 130, .10),
+      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .10);
+    color: var(--text2); }
+  .pickgroup.province-group:first-child { margin-top: 4px; }
+  .pickgroup.province-group .province-name { flex: 1; min-width: 0; font-weight: 600; }
   .pickgroup.province-group .province-toggle { flex: 0 0 auto; }
+  html[data-mode="dark"] .pickgroup.province-group {
+    background: var(--glass-dark);
+    border-color: var(--glass-dark-edge);
+    box-shadow: var(--glass-dark-shadow);
+    color: var(--text);
+  }
   /* 起始地（上）→ 到（中）→ 目的地 + 规划（下），竖排三段 */
   .routepair { display: flex; flex-direction: column; gap: 6px; }
   .routepair input { width: 100%; box-sizing: border-box; min-width: 0; }

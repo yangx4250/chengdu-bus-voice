@@ -27,6 +27,8 @@ assert.ok(!/如 绵阳 \/ 都江堰/.test(html), '城市搜索框不应再有如
 assert.ok(/function provinceOf\(item\)/.test(html) && /function provinceLabel\(p\)/.test(html), '缺少按省份分组辅助函数');
 assert.ok(/pickgroup province-group/.test(html) && /provinceLabel\(prov\)/.test(html), '城市选择器没有按省份分组');
 assert.ok(/others-toggle province-toggle/.test(html) && /cityPickFolded/.test(html), '省份标题缺少统一的展开/收起按钮');
+assert.ok(/\.pickgroup\.province-group \{[^}]*background: linear-gradient\(160deg/.test(html), '省份行缺少液态玻璃背景');
+assert.ok(/html\[data-mode="dark"\] \.pickgroup\.province-group/.test(html), '省份行缺少深色背景');
 assert.ok(/另支持广东珠海/.test(readme), 'README 未说明珠海支持');
 
 console.log('PASS 珠海公交：Java 城市表、城市注册表、定位/别名、前端首字母与文案均已接入');
