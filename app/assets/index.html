@@ -2386,17 +2386,28 @@
     backdrop-filter: blur(28px) saturate(145%);
   }
   html[data-mode="dark"] #tabbar::before { opacity: .18; }
-  html[data-mode="dark"] #tabPill {
-    background: var(--glass-dark-head);
-    border-color: rgba(146,199,241,.42);
-    box-shadow: var(--glass-dark-shadow);
+  /* 兜底：如果深色玻璃变量因任何原因没解析到，用固定深色而不是白 */
+  html[data-mode="dark"] #tabPill { --glass-dark-head: linear-gradient(155deg, rgba(52,74,98,.70), rgba(30,48,68,.60) 55%, rgba(41,62,84,.72)); }
+  /* 深色气泡：用 body 前缀提高特异性，并加 !important。
+     早前 v8 浅色热更用 !important 写死过白底，旧缓存可能还在生效，
+     这里必须压过它，否则深色模式下滑动气泡会是一块白玻璃。 */
+  html[data-mode="dark"] body #tabPill {
+    background: var(--glass-dark-head) !important;
+    border-color: rgba(146,199,241,.42) !important;
+    box-shadow: var(--glass-dark-shadow) !important;
   }
   html[data-mode="dark"] #tabPill::after { opacity: .14; }
   html[data-mode="dark"] #tabbar.pill-dragging #tabPill {
     top: -7px; height: calc(100% + 14px); border-radius: 30px;
+    background: var(--glass-dark-head) !important;
     box-shadow: 0 9px 24px rgba(0,0,0,.42),
                 inset 0 2px 2px rgba(210,236,255,.28),
-                inset 0 -2px 2px rgba(210,236,255,.10);
+                inset 0 -2px 2px rgba(210,236,255,.10) !important;
+  }
+  /* 按下/吸附动画也不允许退回浅色底 */
+  html[data-mode="dark"] #tabbar.pill-pressed #tabPill,
+  html[data-mode="dark"] #tabbar.pill-settle #tabPill {
+    background: var(--glass-dark-head) !important;
   }
   html[data-mode="dark"] .tabbtn.on { color: #d8eeff; }
   html[data-mode="dark"] .tabbtn:not(.on) { color: #b4c6d8; }
@@ -11692,6 +11703,8 @@
     if (select) select.value = pref;
     var sub = $("setModeSub");
     if (sub) sub.textContent = "当前" + (m === "dark" ? "深色" : "浅色");
+    /* 底栏滑动气泡跟随主题（旧热更可能残留浅色底） */
+    try { if (window.cdBusSyncTabPillTheme) window.cdBusSyncTabPillTheme(); } catch (e) {}
     return m;
   }
   function setMode(mode, announce) {
@@ -12285,7 +12298,42 @@
     /* 气泡宽度跟随 tab（不再收窄成窄药丸），left 就是 tab 的 left。 */
     pill.style.width = btnW + "px";
     pill.style.left = btnL + "px";
+    /* 运行时兜底：旧热更缓存的浅色 !important 可能把气泡刷白。
+       每次摆位时按当前主题显式同步，深色下清掉内联浅色底。 */
+    syncPillTheme();
   }
+
+  /* 让底栏滑动气泡跟随当前明暗：深色给深色玻璃，浅色清掉内联覆盖回到 CSS。 */
+  function syncPillTheme() {
+    var pill = $("tabPill");
+    if (!pill) return;
+    var dark = document.documentElement.getAttribute("data-mode") === "dark";
+    if (dark) {
+      if (pill.style.setProperty) {
+        pill.style.setProperty("background",
+          "linear-gradient(155deg, rgba(52,74,98,.70), rgba(30,48,68,.60) 55%, rgba(41,62,84,.72))", "important");
+        pill.style.setProperty("border-color", "rgba(146,199,241,.42)", "important");
+        pill.style.setProperty("box-shadow",
+          "0 5px 18px rgba(0,0,0,.24), inset 0 1px 0 rgba(196,225,246,.10), inset 0 -1px 2px rgba(0,0,0,.18)", "important");
+      } else {
+        pill.style.background = "linear-gradient(155deg, rgba(52,74,98,.70), rgba(30,48,68,.60) 55%, rgba(41,62,84,.72))";
+        pill.style.borderColor = "rgba(146,199,241,.42)";
+        pill.style.boxShadow = "0 5px 18px rgba(0,0,0,.24), inset 0 1px 0 rgba(196,225,246,.10), inset 0 -1px 2px rgba(0,0,0,.18)";
+      }
+    } else {
+      /* 用 removeProperty 时先判断存在（旧 WebView / 测试桩可能只实现了部分 CSSStyleDeclaration） */
+      if (pill.style.removeProperty) {
+        pill.style.removeProperty("background");
+        pill.style.removeProperty("border-color");
+        pill.style.removeProperty("box-shadow");
+      } else {
+        pill.style.background = "";
+        pill.style.borderColor = "";
+        pill.style.boxShadow = "";
+      }
+    }
+  }
+  window.cdBusSyncTabPillTheme = syncPillTheme;
 
   /* --------------------------------------------- 滚动时收起底栏
 
