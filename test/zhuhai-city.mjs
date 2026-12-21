@@ -28,6 +28,7 @@ assert.ok(/function provinceOf\(item\)/.test(html) && /function provinceLabel\(p
 assert.ok(/pickgroup province-group/.test(html) && /provinceLabel\(prov\)/.test(html), '城市选择器没有按省份分组');
 assert.ok(/others-toggle province-toggle/.test(html) && /cityPickFolded/.test(html), '省份标题缺少统一的展开/收起按钮');
 assert.ok(/\.pickgroup\.province-group \{[^}]*background: linear-gradient\(160deg/.test(html), '省份行缺少液态玻璃背景');
+assert.ok(/\.pickgroup\.province-group \{[^}]*border-radius: 14px/.test(html), '省份行背景应使用圆角');
 assert.ok(/html\[data-mode="dark"\] \.pickgroup\.province-group/.test(html), '省份行缺少深色背景');
 assert.ok(/另支持广东珠海/.test(readme), 'README 未说明珠海支持');
 
