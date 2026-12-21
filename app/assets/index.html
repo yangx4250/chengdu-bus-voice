@@ -1269,31 +1269,12 @@
      左侧也要有同样 44px 占位，否则标题会被右侧挤偏。
      用 ::before 撑出左侧空间，不引入真实 DOM 节点。 */
   .homehead .topline::before { content: ""; flex: 0 0 44px; width: 44px; }
-  @font-face {
-    font-family: "BusTitleBubble";
-    src: url("fonts/mplus-rounded-title.ttf") format("truetype");
-    font-style: normal; font-weight: 900; font-display: swap;
-    unicode-range: U+4E86, U+4EA4, U+516C, U+6765;
-  }
-  /* 四字标题用圆润字形、上亮下蓝的填色和细描边，形成鼓起的气泡字。
-     渐变只裁到文字内部，标题容器继续参与原来的对称居中布局。 */
+  /* 用户要求：不用定制显示字体，标题和界面字体都跟随手机系统字体；
+     同时取消气泡描边/渐变/浮雕效果，标题回到普通文字样式。 */
   .homehead .topline h1 { flex: 1 1 auto; min-width: 0;
-    margin: 0; font-family: "BusTitleBubble", system-ui, sans-serif;
-    font-weight: 900; font-size: 26px; line-height: 1.35; letter-spacing: 2px;
-    text-align: center; white-space: nowrap;
-    color: #5d9bd0;
-    background: linear-gradient(to bottom, #ffffff 8%, #e3f6ff 30%, #8dccf0 57%, #5599ce 82%, #c4ecff 100%);
-    -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent;
-    -webkit-text-stroke: .65px #477eab;
-    filter: drop-shadow(0 1px 0 rgba(255,255,255,.95))
-      drop-shadow(0 2px 0 rgba(52,104,151,.30)) drop-shadow(0 3px 3px rgba(43,105,166,.20));
-  }
-  html[data-mode="dark"] .homehead .topline h1 {
-    background-image: linear-gradient(to bottom, #ffffff 8%, #e5f8ff 30%, #a1dcff 57%, #70b4e9 82%, #d0f2ff 100%);
-    -webkit-text-stroke-color: #8fc8ed;
-    filter: drop-shadow(0 1px 0 rgba(228,246,255,.65))
-      drop-shadow(0 2px 0 rgba(34,76,112,.55)) drop-shadow(0 3px 4px rgba(74,155,218,.25));
+    margin: 0; font-family: inherit; font-weight: 700;
+    font-size: 26px; line-height: 1.35; letter-spacing: 2px;
+    text-align: center; white-space: nowrap; color: var(--text);
   }
   .homehead .topright { flex: 0 0 44px; width: 44px;
     display: flex; justify-content: flex-end; align-items: center; margin: 0; }
@@ -2793,6 +2774,12 @@
     button.primary { flex: 1 1 100%; }
     /* 刷新按钮固定在右上角，不参与 flex 分配（否则会被撑到标题旁） */
   }
+
+  /* 用户要求：字体浮雕取消，字体跟随用户手机字体。
+     以前多处为了玻璃立体感叠了多层 text-shadow（高光+暗边），
+     这里统一关掉；标题自定义字体和装饰已移除。 */
+  html body, html body * { text-shadow: none !important; }
+  button, input, select, textarea { font-family: inherit; }
 
   /* 大屏 / 平板：内容居中限宽，避免一行拉太长 */
   @media (min-width: 560px) {
