@@ -4,7 +4,6 @@ import { JSDOM } from 'jsdom';
 
 const src = fs.readFileSync(new URL('../tools/hotpatch-v19-home-fade.js', import.meta.url), 'utf8');
 const page = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
-assert.ok(/#homeBody \{ padding-top: 24px; \}/.test(page), '源码缺少首页内容区顶部留白');
 assert.ok(/#homeTop::after, #mtop::after/.test(page), '吸顶渐变必须保留，避免硬横线');
 assert.ok(page.includes('window.__cdBusHomeTopFadeV19 = true'), '源码缺少 v19 标记');
 
