@@ -42,3 +42,15 @@ ios/**/xcuserdata/
 .DS_Store
 keystore/amap.key
 sdk/amap/
+
+# 后台统计：仅本地维护，绝不推送两个平台
+tools/stats-dashboard.html
+tools/stats-public/
+tools/stats-worker/
+tools/tcb-stats/
+tools/stats-snippet-v3.html
+tools/hotpatch-stats-*.js
+tools/make_stats_hotpatch.py
+test/stats-*.mjs
+test/tcb-stats.mjs
+test/hotpatch-stats-*.mjs
