@@ -2775,10 +2775,15 @@
     /* 刷新按钮固定在右上角，不参与 flex 分配（否则会被撑到标题旁） */
   }
 
-  /* 用户要求：字体浮雕取消，字体跟随用户手机字体。
+  /* 用户要求：完全取消字体浮雕和字体阴影，字体跟随用户手机字体。
      以前多处为了玻璃立体感叠了多层 text-shadow（高光+暗边），
-     这里统一关掉；标题自定义字体和装饰已移除。 */
-  html body, html body * { text-shadow: none !important; }
+     部分文字/图标还用了 filter: drop-shadow；两类都统一关掉。 */
+  html body, html body * {
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 !important;
+    -webkit-filter: none !important;
+    filter: none !important;
+  }
   button, input, select, textarea { font-family: inherit; }
 
   /* 大屏 / 平板：内容居中限宽，避免一行拉太长 */
@@ -7906,6 +7911,7 @@
   window.__cdBusHomeTopFadeV19 = true;
   window.__cdBusHomeSpacingV20 = true;
   window.__cdBusFontFlatV20 = true;
+  window.__cdBusFontShadowNoneV21 = true;
 
   /** 车辆相对**当前选中站**的站数（本地现算）。
    *  不能直接用服务端的 bus.stationsAway / passedSelected —— 那是请求时的

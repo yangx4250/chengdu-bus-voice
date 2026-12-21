@@ -13,7 +13,8 @@ assert.ok(/font-family: inherit/.test(title), '标题字体应继承手机系统
 assert.ok(!/background-clip|text-fill-color|text-stroke|drop-shadow/.test(title), '标题不应再有气泡渐变/描边/浮雕');
 
 /* 全局取消字体浮雕 */
-assert.ok(/html body, html body \* \{ text-shadow: none !important; \}/.test(html), '应全局取消文字浮雕');
+assert.ok(/html body, html body \* \{[^}]*text-shadow: none !important;[^}]*filter: none !important;/.test(html), '应全局取消文字浮雕和文字/图标阴影');
+assert.ok(/-webkit-text-stroke: 0 !important/.test(html), '应取消文字描边');
 assert.ok(/button, input, select, textarea \{ font-family: inherit; \}/.test(html), '表单控件字体应继承系统字体');
 
 console.log('PASS 字体：取消标题定制字体与浮雕，整页字体跟随手机系统字体');
