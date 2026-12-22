@@ -66,10 +66,11 @@ public final class ChelaileClient {
         {"194", "雅安", "雅安"},
         {"282", "巴中", "巴中"},
         {"263", "资阳", "资阳"},
-        // 省外城市：广东珠海、内蒙古呼和浩特/包头
+        // 省外城市：广东珠海、内蒙古呼和浩特/包头、湖北武汉
         {"242", "珠海", "珠海"},
         {"049", "呼和浩特", "呼和浩特"},
         {"067", "包头", "包头"},
+        {"000", "武汉", "武汉"},
         // 区县节点
         {"271", "都江堰", "成都"},
         {"516", "崇州", "成都"},
@@ -276,6 +277,7 @@ public final class ChelaileClient {
     private static String provinceOf(String cityId) {
         if ("242".equals(cityId)) return "广东";
         if ("049".equals(cityId) || "067".equals(cityId)) return "内蒙古自治区";
+        if ("000".equals(cityId)) return "湖北";
         return "四川";
     }
 

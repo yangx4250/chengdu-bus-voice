@@ -1,0 +1,24 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const cities = await import('../lib/cities.mjs');
+const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
+const java = fs.readFileSync(new URL('../app/src/com/chengdu/bus/ChelaileClient.java', import.meta.url), 'utf8');
+const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+
+const node = cities.findByName('武汉');
+assert.ok(node, '城市注册表缺少武汉');
+assert.equal(node.cityId, '000', '武汉应使用车来了 cityId 000');
+assert.equal(node.province, '湖北', '武汉应标注湖北');
+assert.equal(cities.findByCityId('000').name, '武汉');
+const near = cities.nearestNode(30.5928, 114.3055);
+assert.equal(near && near.node.cityId, '000', '武汉坐标应定位到武汉节点');
+assert.equal(cities.coverageSummary().total, 21, '四川 21 个市州统计不应改变');
+assert.ok(/\{"000", "武汉", "武汉"\}/.test(java), 'Java CITY_TABLE 缺少武汉节点');
+assert.ok(/"000"\.equals\(cityId\)\) return "湖北"/.test(java), 'Java provinceOf 缺少湖北规则');
+assert.ok(/武汉:'W'/.test(html), '前端 CITY_INITIAL 缺少武汉');
+assert.ok(/"湖北": 3/.test(html), '前端省份排序缺少湖北');
+assert.ok(/id === "000" \|\| \/武汉\//.test(html), '前端 provinceOf 缺少武汉兜底识别');
+assert.ok(/本 App 用于查询四川全省、珠海、呼和浩特、包头、武汉/.test(html), '许可协议文案未说明武汉');
+assert.ok(/覆盖四川全省、珠海、呼和浩特、包头、武汉/.test(html), '设置文案未说明武汉');
+assert.ok(/以及湖北武汉（000）/.test(readme), 'README 未说明武汉');
+console.log('PASS 武汉公交：Java 城市表、注册表、定位、首字母、省份分组和文案均已接入');
