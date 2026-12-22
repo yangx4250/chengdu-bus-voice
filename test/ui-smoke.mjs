@@ -5589,10 +5589,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* ② 到站播报加「请上车」：原生和页面两处 */
   if (!/已到站，请上车/.test(ws)) fail.push('原生到站播报没加「请上车」');
   if (!/已到站，请上车/.test(htmlStr)) fail.push('页面到站播报没加「请上车」');
-  /* ③ 盯站 / 下车提醒通知锁屏常驻：渠道换成 HIGH 且换 ID */
+  /* ③ 盯站用 DEFAULT 避免实时活动刷新时 heads-up；下车提醒仍为 HIGH */
   const al = readSafe('app/src/com/chengdu/bus/AlightService.java');
-  if (!/cdbus_watch_v3/.test(ws) || !/IMPORTANCE_HIGH/.test(ws)) {
-    fail.push('盯站通知渠道没升级为锁屏常驻（HIGH + 新 ID）');
+  if (!/cdbus_watch_v4/.test(ws) || !/IMPORTANCE_DEFAULT/.test(ws)) {
+    fail.push('盯站通知渠道应为 DEFAULT，避免实时活动更新时弹出大卡片');
   }
   if (!/cdbus_alight_v3/.test(al) || !/IMPORTANCE_HIGH/.test(al)) {
     fail.push('下车提醒通知渠道没升级为锁屏常驻（HIGH + 新 ID）');

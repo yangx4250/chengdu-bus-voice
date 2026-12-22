@@ -285,6 +285,8 @@ final class LiveIsland {
             v2.put("business", business == null || business.isEmpty() ? "cdbus_live" : business);
             v2.put("updatable", true);
             v2.put("enableFloat", false);
+            // 首次出现也保持摘要态，不自动展开成完整岛卡片
+            v2.put("islandFirstFloat", false);
             v2.put("ticker", pTicker);
             v2.put("aodTitle", chip);
             v2.put("param_island", paramIsland);

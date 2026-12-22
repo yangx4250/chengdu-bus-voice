@@ -27,9 +27,9 @@ import java.util.Locale;
 public final class WatchService extends Service {
 
     private static final String TAG = "CdBusWatch";
-    /* v2：锁屏常驻可见。老渠道 IMPORTANCE_LOW 在锁屏只折成一行灰字，
-       Android 不允许原地提高渠道重要度，只能换 ID 重建。 */
-    private static final String CHANNEL_ID = "cdbus_watch_v3";
+    /* v4：重要度改回 DEFAULT。v3 的 HIGH 在实时活动刷新时会被系统放大成
+       heads-up 卡片；DEFAULT 仍可在锁屏常驻，但不会在每次更新时弹大卡片。 */
+    private static final String CHANNEL_ID = "cdbus_watch_v4";
     private static final String CHANNEL_NAME = "公交盯站（锁屏常驻）";
     private static final int NOTIFICATION_ID = 1001;
     private static final long INTERVAL_MS = 15000;
@@ -338,9 +338,9 @@ public final class WatchService extends Service {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) return;
-        /* IMPORTANCE_HIGH：锁屏上作为常驻卡片一直显示，不是折成灰字 */
+        /* DEFAULT：实时活动只做常驻通知岛/锁屏卡片，不触发 heads-up 大卡片 */
         NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+                CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT);
         channel.setDescription("盯站时在后台刷新到站并播报，锁屏常驻显示");
         /* 小米/HyperOS 的坑：完全静默（无声无震动）的渠道，会被默认设成
            「在锁定屏幕上 = 完全不显示通知」，代码设的 VISIBILITY_PUBLIC 会被忽略。
@@ -390,8 +390,12 @@ public final class WatchService extends Service {
                 /* 锁屏上也要能看见（v1.0.45）：国产 ROM 对前台服务通知的锁屏可见性
                    默认按「私密」处理，不设 PUBLIC 的话锁屏上只显示「已隐藏内容」。 */
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
-        LiveIsland.apply(this, builder, "cdbus_watch", islandChip(), islandClock(),
-                title, text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
+        /* 首次启动还没有站数/ETA：先只发普通常驻通知，不请求实时活动。
+           否则系统先显示「盯站 --:--」，数据回来再切换时岛会短暂消失并触发大卡片。 */
+        if (lastAway >= 0 || FINISHED_ARRIVED) {
+            LiveIsland.apply(this, builder, "cdbus_watch", islandChip(), islandClock(),
+                    title, text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
+        }
         return builder.build();
     }
 

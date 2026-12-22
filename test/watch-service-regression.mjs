@@ -58,7 +58,7 @@ public class Notification {
 }`);
 java('android/app/NotificationManager', `package android.app;
 public class NotificationManager {
- public static final int IMPORTANCE_HIGH=4; public final java.util.List<Notification> sent=new java.util.ArrayList<>();
+ public static final int IMPORTANCE_HIGH=4; public static final int IMPORTANCE_DEFAULT=3; public final java.util.List<Notification> sent=new java.util.ArrayList<>();
  public void createNotificationChannel(NotificationChannel c){} public void notify(int id,Notification n){sent.add(n);}
 }`);
 java('android/app/NotificationChannel', `package android.app;

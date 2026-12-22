@@ -26,4 +26,8 @@ assert.ok(/LiveIsland\.prepare\(this\)/.test(watch) && /LiveIsland\.prepare\(thi
 assert.ok(/liveIslandStatus\(\)/.test(bridge) && /openLiveIslandSettings\(\)/.test(bridge), '缺少 JS 桥接状态/设置方法');
 assert.ok(/openIslandSettings\(\)/.test(main) && /APP_NOTIFICATION_PROMOTION_SETTINGS/.test(main), '缺少实时活动系统设置入口');
 assert.ok(/id="lockNotifyIsland"/.test(html) && /lockNotifyIslandInfo/.test(html), '设置页缺少实时活动/灵动岛入口');
+
+assert.ok(/put\("islandFirstFloat", false\)/.test(live), '小米摘要态应禁止首次自动展开大岛');
+assert.ok(/if \(lastAway >= 0 \|\| FINISHED_ARRIVED\)/.test(watch), '无数据时不应请求实时活动展示');
+
 console.log('PASS 实时活动/灵动岛：Android 16 标准 + 小米焦点通知，盯站/下车通知与设置入口已接入');
