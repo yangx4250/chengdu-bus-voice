@@ -5456,8 +5456,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/optBoolean\("covered", true\)/.test(br) || !/continue;\s*\/\/ 已被掌上公交覆盖/.test(br)) {
     fail.push('没有移除已被掌上公交覆盖的旧「暂无数据」占位城市');
   }
-  /* 底部文案要提两家 */
-  if (!/车来了 \+ 掌上公交/.test(html)) fail.push('城市选择器底部文案没提掌上公交');
+  /* 按用户要求，城市选择器底部说明已取消 */
+  if (/class="cityfoot"/.test(html)) fail.push('城市选择器底部说明应取消');
   /* 定位到无数据市州时要转成 mg- 城市 */
   if (!/covered/.test(br) || !/mg-deyang/.test(br)) {
     fail.push('定位到车来了未覆盖城市时没有转成掌上公交城市');

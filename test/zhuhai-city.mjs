@@ -17,11 +17,12 @@ assert.equal(cities.coverageSummary().total, 21, '四川 21 个市州的统计�
 
 /* Android 原生城市表 */
 assert.ok(/\{"242", "珠海", "珠海"\}/.test(java), 'Java CITY_TABLE 缺少珠海节点');
-assert.ok(/province", "242"\.equals\(entry\[0\]\) \? "广东" : "四川"/.test(java), 'Java 城市表缺少 province 字段');
+assert.ok(/private static String provinceOf\(String cityId\)/.test(java) && /"242"\.equals\(cityId\)\) return "广东"/.test(java), 'Java 城市表缺少 province 字段');
 /* 前端首字母与文案 */
 assert.ok(/珠海:'Z'/.test(html), '前端 CITY_INITIAL 缺少珠海');
-assert.ok(/四川 21 个市州都能查实时到站，另支持珠海/.test(html), '城市选择器文案未说明珠海');
-assert.ok(/覆盖四川全省及珠海/.test(html), '设置文案未说明覆盖珠海');
+assert.ok(!/class="cityfoot"/.test(html), '城市选择器底部说明应取消');
+assert.ok(/本 App 用于查询四川全省、珠海/.test(html), '许可协议文案未说明珠海');
+assert.ok(/覆盖四川全省.*珠海.*呼和浩特.*包头/.test(html), '设置文案未说明覆盖珠海/呼和浩特/包头');
 assert.ok(/placeholder="搜索城市"/.test(html), '城市搜索框占位应去掉示例');
 assert.ok(!/如 绵阳 \/ 都江堰/.test(html), '城市搜索框不应再有如绵阳示例');
 assert.ok(/function provinceOf\(item\)/.test(html) && /function provinceLabel\(p\)/.test(html), '缺少按省份分组辅助函数');

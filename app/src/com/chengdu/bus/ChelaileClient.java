@@ -66,8 +66,10 @@ public final class ChelaileClient {
         {"194", "雅安", "雅安"},
         {"282", "巴中", "巴中"},
         {"263", "资阳", "资阳"},
-        // 省外城市：广东珠海（车来了有数据，cityId 242）
+        // 省外城市：广东珠海、内蒙古呼和浩特/包头
         {"242", "珠海", "珠海"},
+        {"049", "呼和浩特", "呼和浩特"},
+        {"067", "包头", "包头"},
         // 区县节点
         {"271", "都江堰", "成都"},
         {"516", "崇州", "成都"},
@@ -270,6 +272,13 @@ public final class ChelaileClient {
         return "";
     }
 
+    /** 城市所属省级区域（用于前端城市选择器按省份分组）。 */
+    private static String provinceOf(String cityId) {
+        if ("242".equals(cityId)) return "广东";
+        if ("049".equals(cityId) || "067".equals(cityId)) return "内蒙古自治区";
+        return "四川";
+    }
+
     /** 完整城市表（给前端城市选择器用）。 */
     public static JSONArray cityTable() {
         JSONArray out = new JSONArray();
@@ -279,7 +288,7 @@ public final class ChelaileClient {
                 item.put("cityId", entry[0]);
                 item.put("name", entry[1]);
                 item.put("group", entry[2]);
-                item.put("province", "242".equals(entry[0]) ? "广东" : "四川");
+                item.put("province", provinceOf(entry[0]));
                 item.put("level", entry[0].length() <= 3 ? "city" : "county");
                 out.put(item);
             }

@@ -21,7 +21,7 @@ for(const id of ['mg-deyang','mg-guangyuan','mg-guangan','mg-ganzi','mg-aba','xc
 
 /* ② App 文案：不再说「标灰的城市暂无实时公交」 */
 assert.ok(!/标灰的城市暂无实时公交/.test(html),'城市选择器底部说明要更新');
-assert.ok(/四川 21 个市州都能查实时到站/.test(html),'要说明全省可查');
+assert.ok(!/class="cityfoot"/.test(html),'城市选择器底部说明应取消');
 assert.ok(/实时到站（掌上公交）/.test(html),'掌上公交节点要有自己的副标题');
 
 /* ③ README 同步 */
