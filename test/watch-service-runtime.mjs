@@ -98,6 +98,7 @@ public class Speech {public final java.util.List<String> calls=new java.util.Arr
  public interface Callback {void onResult(boolean spoken,String detail);} public void speak(String s,Callback cb){calls.add(s);cb.onResult(true,s);} public void shutdown(){} public org.json.JSONObject diag(){return new org.json.JSONObject();} }`);
 java('com/chengdu/bus/WakeKeeper', `package com.chengdu.bus; public class WakeKeeper {boolean held; public WakeKeeper(Object c){} public void acquire(){held=true;} public boolean held(){return held;} public void release(){held=false;} }`);
 java('com/chengdu/bus/Notify', `package com.chengdu.bus; public class Notify {public static boolean canPost(Object c){return true;} }`);
+java('com/chengdu/bus/VoicePrefs', `package com.chengdu.bus; public class VoicePrefs { public static boolean watchOn(Object c){return true;} public static boolean alightOn(Object c){return true;} public static void setWatchOn(Object c,boolean b){} public static void setAlightOn(Object c,boolean b){} }`);
 java('com/chengdu/bus/LiveIsland', `package com.chengdu.bus; public class LiveIsland { public static void prepare(Object c){} public static void apply(Object c,Object b,String business,String chip,String title,String text,int progress,boolean ind){} public static void apply(Object c,Object b,String business,String left,String right,String title,String text,int progress,boolean ind){} }`);
 java('com/chengdu/bus/ChelaileClient', `package com.chengdu.bus;
 public class ChelaileClient {public static final String CITY_ID="028",CITY_NAME="成都";

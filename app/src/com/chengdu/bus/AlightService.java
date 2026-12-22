@@ -399,6 +399,10 @@ public final class AlightService extends Service implements LocationListener {
             /* 先发布接管记录，异步合成期间回到页面也只同步进度、不重复提交。 */
             spokenEvent = event;
             publishStatus();
+            if (!VoicePrefs.alightOn(this)) {
+                Log.i(TAG, "下车提醒播报已关闭");
+                return;
+            }
             speech.speak(text, new Speech.Callback() {
                 @Override
                 public void onResult(boolean spoken, String detail) {

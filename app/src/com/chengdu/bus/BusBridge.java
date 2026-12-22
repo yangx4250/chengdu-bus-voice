@@ -523,6 +523,20 @@ public final class BusBridge {
         return Notify.enabled(activity);
     }
 
+    /** 盯站播报开关（默认开）。 */
+    @JavascriptInterface
+    public boolean watchVoiceOn() { return VoicePrefs.watchOn(activity); }
+
+    @JavascriptInterface
+    public void setWatchVoice(boolean on) { VoicePrefs.setWatchOn(activity, on); }
+
+    /** 下车提醒播报开关（默认开）。 */
+    @JavascriptInterface
+    public boolean alightVoiceOn() { return VoicePrefs.alightOn(activity); }
+
+    @JavascriptInterface
+    public void setAlightVoice(boolean on) { VoicePrefs.setAlightOn(activity, on); }
+
     /** 立刻发一条锁屏通知，供设置页「试一下」按钮使用。 */
     @JavascriptInterface
     public void testLockNotify() {

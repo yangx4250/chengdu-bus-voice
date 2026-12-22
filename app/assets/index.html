@@ -3081,6 +3081,24 @@
           <span class="sw-track"></span><span class="sw-knob"></span>
         </label>
       </div>
+      <div class="setitem" id="setWatchVoice">
+        <div class="seticon">🔊</div>
+        <div class="setinfo"><div class="setname">盯站播报</div>
+          <div class="setsub" id="setWatchVoiceSub">盯站时语音播报站数和到站</div></div>
+        <label class="set-switch">
+          <input type="checkbox" id="watchVoiceToggle" aria-label="盯站播报">
+          <span class="sw-track"></span><span class="sw-knob"></span>
+        </label>
+      </div>
+      <div class="setitem" id="setAlightVoice">
+        <div class="seticon">🔔</div>
+        <div class="setinfo"><div class="setname">下车提醒播报</div>
+          <div class="setsub" id="setAlightVoiceSub">下车提醒时语音播报准备下车和到站</div></div>
+        <label class="set-switch">
+          <input type="checkbox" id="alightVoiceToggle" aria-label="下车提醒播报">
+          <span class="sw-track"></span><span class="sw-knob"></span>
+        </label>
+      </div>
       <div class="setitem" id="setDiag">
         <div class="seticon">🛠</div>
         <div class="setinfo"><div class="setname">后台诊断</div>
@@ -3990,6 +4008,15 @@
         if (info && info.lastResult) setStatus(info.lastResult, /失败|无效|报错|为 0/.test(info.lastResult));
       } catch (e) { /* 忽略 */ }
     }, 1400);
+  }
+  /** 盯站/下车提醒播报开关只影响这两个功能，不影响手动播报和到站预览。 */
+  function watchSpeak(text) {
+    if (!watchVoiceOn()) return;
+    speak(text, true);
+  }
+  function alightSpeak(text) {
+    if (!alightVoiceOn()) return;
+    speak(text, true);
   }
 
 
@@ -10609,7 +10636,7 @@
           var dep = await checkDeparture(t);
           if (dep && dep.departed) {
             watchMarks.depart = true;
-            speak(headF + "起点站已发车，" + (dep.away > 0 ? "还有" + awayWords(dep.away) + "站到你这站。" : "马上到你这站。"), true);
+            watchSpeak(headF + "起点站已发车，" + (dep.away > 0 ? "还有" + awayWords(dep.away) + "站到你这站。" : "马上到你这站。"));
           }
         }
       }
@@ -10621,7 +10648,7 @@
           watchMarks.five = true;
           watchMarks.two = true;
           watchMarks.one = true;
-          speak(headF + "已到站，请上车。", true);
+          watchSpeak(headF + "已到站，请上车。");
           /* 车到了就结束盯站：不再盯下一辆。
              延迟 10 秒让语音播完（含开头 0.5 秒缓冲），再收掉页面状态和服务。 */
           setTimeout(function () { watchArrivedCleanup(); }, 10000);
@@ -10638,20 +10665,20 @@
           watchMarks.two = true;
           watchMarks.ten = true;
           watchMarks.five = true;
-          speak(headF + "还有一站到站。", true);
+          watchSpeak(headF + "还有一站到站。");
         } else if (awayF === 2 && !watchMarks.two) {
           watchMarks.two = true;
           watchMarks.ten = true;      /* 更宽松的档不再播 */
           watchMarks.five = true;
           /* 念汉字不念数字：裸「2」在中文句子里又轻又短，听不清（用户反馈） */
-          speak(headF + "还有 " + awayWords(awayF) + "站到站。", true);
+          watchSpeak(headF + "还有 " + awayWords(awayF) + "站到站。");
         } else if (etaF > 0 && etaF <= 300 && !watchMarks.five) {
           watchMarks.five = true;
           watchMarks.ten = true;
-          speak(headF + etaWords(etaF) + "到站。", true);
+          watchSpeak(headF + etaWords(etaF) + "到站。");
         } else if (etaF > 0 && etaF <= 630 && !watchMarks.ten) {
           watchMarks.ten = true;
-          speak(headF + etaWords(etaF) + "到站。", true);
+          watchSpeak(headF + etaWords(etaF) + "到站。");
         }
       }
     }
@@ -10922,7 +10949,7 @@
       if (alight.event > alightSpeakEvent && alight.eventText && !document.hidden) {
         alightSpeakAt = Date.now();
         alightLastText = alight.eventText;
-        speak(alightLinePrefix() + alight.eventText + "。" + (alight.destName || "") + "站。", true);
+        alightSpeak(alightLinePrefix() + alight.eventText + "。" + (alight.destName || "") + "站。");
       }
       alightSpeakEvent = alight.event;
       if (alightTimer) { clearInterval(alightTimer); alightTimer = null; }
@@ -10940,7 +10967,7 @@
       if (!sameAsLast) {
         alightSpeakAt = Date.now();
         alightLastText = alight.eventText;
-        speak(alightLinePrefix() + alight.eventText + "。" + (alight.destName || "") + "站。", true);
+        alightSpeak(alightLinePrefix() + alight.eventText + "。" + (alight.destName || "") + "站。");
       }
     } else if (alight.event > alightSpeakEvent) {
       alightSpeakEvent = alight.event;   // 后台：只记进度，服务会播
@@ -11441,7 +11468,7 @@
         desc: "盯站和下车提醒在息屏、锁屏时也会播报，并在通知栏显示到站进度，结束后自动收起。",
         demo: "P36 · 花园场口\n已到站，请上车" },
       { icon: "🔇", name: "怎么取消",
-        desc: "盯站、下车提醒都是再点一次同一个按钮；车到了也会自己停。",
+        desc: "盯站、下车提醒都是再点一次同一个按钮；车到了也会自己停。语音可在设置里分别关闭「盯站播报」和「下车提醒播报」。",
         demo: "📌已盯 → 再点一次取消" },
       { icon: "★", name: "按方向收藏",
         desc: "同一个站的两个方向可以分开收藏，首页收藏卡会写清往哪个方向。",
@@ -11745,6 +11772,41 @@
       $("fabRide").classList.remove("hidden");
     }
   }
+  /* 盯站 / 下车提醒语音播报开关：默认开启，三个控制点（这里只做前端与原生偏好同步）。 */
+  var WATCH_VOICE_KEY = "cdbus.watchVoice";
+  var ALIGHT_VOICE_KEY = "cdbus.alightVoice";
+  function readVoicePref(key) {
+    try { return localStorage.getItem(key) !== "0"; } catch (e) { return true; }
+  }
+  function writeVoicePref(key, on) {
+    try { localStorage.setItem(key, on ? "1" : "0"); } catch (e) {}
+  }
+  function watchVoiceOn() { return readVoicePref(WATCH_VOICE_KEY); }
+  function alightVoiceOn() { return readVoicePref(ALIGHT_VOICE_KEY); }
+  function applyVoiceSettings() {
+    var w = watchVoiceOn(), a = alightVoiceOn();
+    if (bridge) {
+      try { if (bridge.setWatchVoice) bridge.setWatchVoice(w); } catch (e) {}
+      try { if (bridge.setAlightVoice) bridge.setAlightVoice(a); } catch (e) {}
+    }
+    var wb = $("watchVoiceToggle"), ab = $("alightVoiceToggle");
+    if (wb) wb.checked = w;
+    if (ab) ab.checked = a;
+    var ws = $("setWatchVoiceSub"), as = $("setAlightVoiceSub");
+    if (ws) ws.textContent = w ? "盯站时语音播报站数和到站" : "盯站播报已关闭";
+    if (as) as.textContent = a ? "下车提醒时语音播报准备下车和到站" : "下车提醒播报已关闭";
+  }
+  function setWatchVoice(on) {
+    writeVoicePref(WATCH_VOICE_KEY, on);
+    if (bridge && bridge.setWatchVoice) { try { bridge.setWatchVoice(on); } catch (e) {} }
+    applyVoiceSettings();
+  }
+  function setAlightVoice(on) {
+    writeVoicePref(ALIGHT_VOICE_KEY, on);
+    if (bridge && bridge.setAlightVoice) { try { bridge.setAlightVoice(on); } catch (e) {} }
+    applyVoiceSettings();
+  }
+
   var MODE_KEY = "cdbus.theme";
   var systemModeOverride = null;
   var systemModeQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -11801,6 +11863,8 @@
   applyFontScale(fontScale());
   /* 启动即应用乘车码开关（避免按钮先显示再被隐藏） */
   applyRideFab();
+  /* 启动即同步并应用盯站/下车提醒播报开关 */
+  applyVoiceSettings();
 
   /* 设置主页那行「关于」的版本号，启动时就填好 */
   paintVersionSub();
@@ -16054,6 +16118,14 @@
   $("rideFabToggle").onchange = function () {
     setRideFab(this.checked);
     showToast(this.checked ? "已显示乘车码按钮" : "已隐藏乘车码按钮");
+  };
+  $("watchVoiceToggle").onchange = function () {
+    setWatchVoice(this.checked);
+    showToast(this.checked ? "已打开盯站播报" : "已关闭盯站播报");
+  };
+  $("alightVoiceToggle").onchange = function () {
+    setAlightVoice(this.checked);
+    showToast(this.checked ? "已打开下车提醒播报" : "已关闭下车提醒播报");
   };
   $("modeSelect").onclick = function (ev) { ev.stopPropagation(); };
   $("setMode").onclick = function () { $("modeSelect").focus(); };

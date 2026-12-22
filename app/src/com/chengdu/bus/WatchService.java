@@ -812,9 +812,10 @@ public final class WatchService extends Service {
            直接更新它就够了。以前另外发一条独立提醒会在锁屏上叠出两条
            （常驻的「还有 3 站」+ 另发的「大约 4 分钟」），用户看到重复。 */
         updateNotification(what);
-        LAST_SPEAK = text;
+        boolean voice = VoicePrefs.watchOn(this);
+        LAST_SPEAK = voice ? text : "播报已关闭";
         LAST_SPEAK_AT = System.currentTimeMillis();
-        if (speech != null) {
+        if (voice && speech != null) {
             speech.speak(text, new Speech.Callback() {
                 @Override
                 public void onResult(boolean spoken, String detail) {
