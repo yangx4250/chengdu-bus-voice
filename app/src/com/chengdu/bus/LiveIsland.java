@@ -138,7 +138,7 @@ final class LiveIsland {
                         Icon.createWithBitmap(cancelIcon(actionTitle)), actionTitle, pi);
                 try {
                     java.lang.reflect.Method m = ab.getClass().getMethod("setStyleHint", int.class);
-                    m.invoke(ab, 3); // Notification.Action.STYLE_ICON_ONLY
+                    m.invoke(ab, 1); // Notification.Action.STYLE_TEXT_ONLY：用系统正常字号显示“取消”，不再显示缩小的文字图标
                 } catch (Throwable ignored) {}
                 try {
                     java.lang.reflect.Method m = ab.getClass().getMethod("setEmphasisHint", int.class);
