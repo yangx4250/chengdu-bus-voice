@@ -84,6 +84,7 @@ assert.ok(plain.includes('__cdBusHomeTopFadeHotfixV19'), 'v19 首页渐变留白
 assert.ok(plain.includes('__cdBusHomeSpacingHotfixV20'), 'v20 首页留白补丁应包含在 bundle 里');
 assert.ok(plain.includes('__cdBusFontFlatHotfixV20'), 'v20 字体/浮雕补丁应包含在 bundle 里');
 assert.ok(plain.includes('__cdBusFontShadowNoneHotfixV21'), '最新的 v21 彻底去字体阴影补丁应包含在 bundle 里');
+assert.ok(plain.includes('__cdBusUpdateNotesNoLimitHotfixV22'), 'v22 更新日志完整显示补丁应包含在 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV10'), '已取消的 v10 多车时间补丁不应再包含在最新 bundle 里');
 assert.ok(!plain.includes('__cdBusBusTimesV11'), '已取消的 v11 样式补丁不应再包含在最新 bundle 里');
 
