@@ -10573,6 +10573,11 @@
       /* 只有服务**明确因为到站收尾**才清盯站。
          以前只看 running===false：服务还在启动中（RUNNING 默认 false）、
          或刚被系统重启还没进入循环时，页面就误判「已结束」把盯站清掉。 */
+      if (stSync && stSync.cancelled === true && watch.on) {
+        stopWatch(true);
+        setStatus("已取消盯站", false);
+        return;
+      }
       if (stSync && stSync.finishedArrived === true && watch.on) {
         watchArrivedCleanup();
         return;

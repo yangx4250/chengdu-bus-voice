@@ -101,7 +101,7 @@ public class Speech {public final java.util.List<String> calls=new java.util.Arr
 java('com/chengdu/bus/WakeKeeper', `package com.chengdu.bus; public class WakeKeeper {boolean held; public WakeKeeper(Object c){} public void acquire(){held=true;} public boolean held(){return held;} public void release(){held=false;} }`);
 java('com/chengdu/bus/Notify', `package com.chengdu.bus; public class Notify {public static boolean canPost(Object c){return true;} }`);
 java('com/chengdu/bus/VoicePrefs', `package com.chengdu.bus; public class VoicePrefs { public static boolean watchOn(Object c){return true;} public static boolean alightOn(Object c){return true;} public static void setWatchOn(Object c,boolean b){} public static void setAlightOn(Object c,boolean b){} }`);
-java('com/chengdu/bus/LiveIsland', `package com.chengdu.bus; public class LiveIsland { public static void prepare(Object c){} public static void apply(Object c,Object b,String business,String chip,String title,String text,int progress,boolean ind){} public static void apply(Object c,Object b,String business,String left,String right,String title,String text,int progress,boolean ind){} }`);
+java('com/chengdu/bus/LiveIsland', `package com.chengdu.bus; public class LiveIsland { public static void prepare(Object c){} public static void apply(Object c,Object b,String business,String chip,String title,String text,int progress,boolean ind){} public static void apply(Object c,Object b,String business,String left,String right,String title,String text,int progress,boolean ind){} public static void apply(Object c,Object b,String business,String left,String right,String title,String text,int progress,boolean ind,String actionTitle,Class actionClass,String actionName){} }`);
 java('com/chengdu/bus/ChelaileClient', `package com.chengdu.bus;
 public class ChelaileClient {public static final String CITY_ID="028",CITY_NAME="成都";
  public org.json.JSONArray buses=new org.json.JSONArray(); public RuntimeException failure;
@@ -179,13 +179,13 @@ public class WatchRegression {
     require((Long)get(s,"LAST_SUCCESS_AT")==success,"tick forged successful data timestamp");
    }finally{s.onDestroy();}
   });
-  check("multiple ticks during hung network preserve last data and data time",()->{
+  check("multiple ticks during hung network preserve last data without data time suffix",()->{
    WatchService s=fresh(false,true);try{bus(s,8,700);call(s,"poll");String last=(String)get(s,"lastMessage");long success=System.currentTimeMillis()-125000;set(s,"LAST_SUCCESS_AT",success);HoldingPool p=hold(s);tick(s);int before=s.notifications.sent.size();tick(s);tick(s);
     require(p.work.size()==1,"overlapping network requests");require(s.notifications.sent.size()>=before+2,"in-flight tick did not refresh notification");
     require(notice(s).contains(last),"lastMessage disappeared");require(last.equals(get(s,"lastMessage")),"ticker overwrote remembered data");
     android.app.Notification n=s.notifications.sent.get(s.notifications.sent.size()-1);
     String stamp=new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.CHINA).format(new java.util.Date(success));
-    require((n.text+" "+n.subText).contains(stamp),"notification omits last successful data time "+stamp+": "+n.text+" / "+n.subText);
+    require(!n.text.contains(stamp) && !n.text.contains("数据"),"notification still contains data time: "+n.text);
    }finally{s.onDestroy();}
   });
   System.out.println("Java WatchService: "+passed+" passed, "+failed+" failed");if(failed>0)System.exit(1);
@@ -228,7 +228,7 @@ async function pageCase(label, native, running) {
     cityId: () => '007', cityName: () => '成都', startBackgroundWatch: () => {},
     rpc: async () => [{ busId: 'bus-A', stationsAway: 2, etaSeconds: 240, distanceMeters: 800 }],
     syncWatchNotice: text => calls.notices.push(text), describe: () => '还有两站',
-    speakWatch: text => calls.speech.push(text), speak: text => calls.speech.push(text), watchArrivedCleanup: () => { calls.cleanups++; state.watch.on = false; },
+    watchSpeak: text => calls.speech.push(text), speakWatch: text => calls.speech.push(text), speak: text => calls.speech.push(text), watchArrivedCleanup: () => { calls.cleanups++; state.watch.on = false; },
     updateWatchUI: () => calls.ui++, setStatus: () => {}, clockTime: () => '12:00',
     lineSpeech: x => x, stationLabel: x => x, awayWords: () => '两', etaWords: () => '四分钟',
     isReallyArrived: () => false, geoDistanceMeters: () => 800, checkDeparture: async () => null,

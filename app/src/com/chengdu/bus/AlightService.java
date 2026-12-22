@@ -545,8 +545,9 @@ public final class AlightService extends Service implements LocationListener {
                 .setCategory("progress")
                 /* 锁屏上也要能看见（v1.0.45） */
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
-        LiveIsland.apply(this, builder, "cdbus_alight", islandChip(), title,
-                text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
+        LiveIsland.apply(this, builder, "cdbus_alight", islandChip(), null, title,
+                text == null ? "" : text, islandProgress(), islandProgressIndeterminate(),
+                "取消", AlightService.class, ACTION_STOP);
         return builder.build();
     }
 

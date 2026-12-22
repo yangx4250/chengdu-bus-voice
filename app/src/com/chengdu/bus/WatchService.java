@@ -104,6 +104,8 @@ public final class WatchService extends Service {
     /** 服务是不是因为「到站」自己收尾了。页面只认这个标记来清盯站，
         running=false 本身可能只是「还没起来」，不能当成结束。 */
     private static volatile boolean FINISHED_ARRIVED = false;
+    /** 用户从通知「取消」按钮手动取消盯站：页面回前台时要同步收掉。 */
+    private static volatile boolean CANCELLED_BY_USER = false;
     private static volatile String LAST_SPEAK = "还没播过";
     private static volatile long LAST_TICK_AT = 0;
     /* 最近一次**成功拿到数据**的时刻。和 LAST_TICK_AT（每轮轮询时刻）分开：
@@ -135,6 +137,7 @@ public final class WatchService extends Service {
         try {
             out.put("running", RUNNING);
             out.put("finishedArrived", FINISHED_ARRIVED);
+            out.put("cancelled", CANCELLED_BY_USER);
             out.put("pollInFlight", POLL_IN_FLIGHT);
             out.put("lastMessage", LAST_SPEAK);
             out.put("lastTickAt", LAST_TICK_AT);
@@ -231,6 +234,12 @@ public final class WatchService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            CANCELLED_BY_USER = true;
+            RUNNING = false;
+            try {
+                getSharedPreferences("cdbus_watch", MODE_PRIVATE).edit().clear().apply();
+            } catch (Throwable ignored) {}
+            stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -278,6 +287,7 @@ public final class WatchService extends Service {
         }
 
         currentBusId = "";
+        CANCELLED_BY_USER = false;
         lastAway = -1;
         lastEta = -1;
         lastEtaAt = 0;
@@ -409,7 +419,8 @@ public final class WatchService extends Service {
            否则系统先显示「盯站 --:--」，数据回来再切换时岛会短暂消失并触发大卡片。 */
         if (lastAway >= 0 || FINISHED_ARRIVED) {
             LiveIsland.apply(this, builder, "cdbus_watch", islandChip(), islandClock(),
-                    title, text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
+                    title, text == null ? "" : text, islandProgress(), islandProgressIndeterminate(),
+                    "取消", WatchService.class, ACTION_STOP);
         }
         return builder.build();
     }
@@ -445,19 +456,12 @@ public final class WatchService extends Service {
         return order <= 0 || lastAway < 0;
     }
 
-    /** 只有数据没有新进展时发的心跳通知：正文附「数据 HH:mm:ss」，不覆盖 lastMessage。 */
+    /** 只有数据没有新进展时发的心跳通知：沿用 lastMessage，不追加数据更新时间，也不覆盖它。 */
     private void notifyWithDataAge() {
         if (lastMessage == null) return;
-        String text = lastMessage;
-        if (LAST_SUCCESS_AT > 0) {
-            text = lastMessage + "（数据 "
-                    + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.CHINA)
-                        .format(new java.util.Date(LAST_SUCCESS_AT))
-                    + "）";
-        }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) return;
-        manager.notify(NOTIFICATION_ID, buildNotification(text));
+        manager.notify(NOTIFICATION_ID, buildNotification(lastMessage));
     }
 
     private void updateNotification(String text) {

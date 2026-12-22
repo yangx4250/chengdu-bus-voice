@@ -2,7 +2,9 @@ package com.chengdu.bus;
 
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -15,6 +17,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -40,6 +43,8 @@ final class LiveIsland {
     private static final String MIUI_PARAM = "miui.focus.param";
     private static final String MIUI_PICS = "miui.focus.pics";
     private static final String MIUI_PIC_ICON = "miui.focus.pic_icon";
+    private static final String MIUI_ACTIONS = "miui.focus.actions";
+    private static final String MIUI_ACTION_0 = "miui.focus.action_0";
     private static final int PARAM_MAX_BYTES = 3072;
     private static final long FOCUS_TTL_MS = 60_000L;
 
@@ -61,7 +66,8 @@ final class LiveIsland {
     static void apply(Context context, Notification.Builder builder,
                       String business, String chip, String title, String text,
                       int progress, boolean indeterminate) {
-        apply(context, builder, business, chip, null, title, text, progress, indeterminate);
+        apply(context, builder, business, chip, null, title, text, progress, indeterminate,
+                null, null, null);
     }
 
     /**
@@ -75,6 +81,21 @@ final class LiveIsland {
     static void apply(Context context, Notification.Builder builder,
                       String business, String leftText, String rightText,
                       String title, String text, int progress, boolean indeterminate) {
+        apply(context, builder, business, leftText, rightText, title, text, progress, indeterminate,
+                null, null, null);
+    }
+
+    /**
+     * 完整版本：额外带一个通知快捷动作（盯站/下车提醒的「取消」）。
+     *
+     * @param actionTitle  按钮文案；为 null 时不加按钮
+     * @param actionClass  收到按钮后启动的服务类
+     * @param actionName   服务收到的 action
+     */
+    static void apply(Context context, Notification.Builder builder,
+                      String business, String leftText, String rightText,
+                      String title, String text, int progress, boolean indeterminate,
+                      String actionTitle, Class<?> actionClass, String actionName) {
         if (context == null || builder == null) return;
         try {
             Bundle extra = new Bundle();
@@ -103,11 +124,29 @@ final class LiveIsland {
         if (!applyProgressStyle(builder, progress, indeterminate)) {
             builder.setStyle(new Notification.BigTextStyle().bigText(text == null ? "" : text));
         }
+        Notification.Action cancelAction = null;
+        if (actionTitle != null && !actionTitle.isEmpty() && actionClass != null
+                && actionName != null && !actionName.isEmpty()) {
+            try {
+                Intent stop = new Intent(context, actionClass);
+                stop.setAction(actionName);
+                int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
+                PendingIntent pi = PendingIntent.getService(context, 0x0CB0, stop, piFlags);
+                cancelAction = new Notification.Action.Builder(
+                        Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel),
+                        actionTitle, pi).build();
+                builder.addAction(cancelAction);
+            } catch (Throwable e) {
+                Log.w(TAG, "添加取消快捷按钮失败", e);
+            }
+        }
         // 提前异步确认小米焦点通知权限；真正发通知时只读缓存，避免在主线程做 binder 调用。
         prepare(context);
         if (isFocusAllowedCached()) {
             try {
-                applyXiaomiFocus(context, builder, business, left, right, title, text);
+                applyXiaomiFocus(context, builder, business, left, right, title, text,
+                        cancelAction, actionTitle);
             } catch (Throwable e) {
                 Log.w(TAG, "添加小米焦点通知模板失败", e);
             }
@@ -221,10 +260,13 @@ final class LiveIsland {
 
     private static void applyXiaomiFocus(Context context, Notification.Builder builder,
                                          String business, String chip, String rightText,
-                                         String title, String text)
+                                         String title, String text,
+                                         Notification.Action action, String actionTitle)
             throws Exception {
         int protocol = Math.max(1, Math.min(3, focusProtocol(context)));
-        String param = buildFocusParam(business, chip, rightText, title, text, protocol);
+        String actionKey = action == null ? null : MIUI_ACTION_0;
+        String param = buildFocusParam(business, chip, rightText, title, text, protocol,
+                actionKey, actionTitle);
         Bundle extras = new Bundle();
         extras.putString(MIUI_PARAM, param);
         Bundle pics = new Bundle();
@@ -232,11 +274,17 @@ final class LiveIsland {
         if (iconRes == 0) iconRes = android.R.drawable.ic_menu_directions;
         pics.putParcelable(MIUI_PIC_ICON, Icon.createWithResource(context, iconRes));
         extras.putBundle(MIUI_PICS, pics);
+        if (action != null && actionKey != null) {
+            Bundle actions = new Bundle();
+            actions.putParcelable(actionKey, action);
+            extras.putBundle(MIUI_ACTIONS, actions);
+        }
         builder.addExtras(extras);
     }
 
     private static String buildFocusParam(String business, String chip, String rightText,
-                                          String title, String text, int protocol) throws Exception {
+                                          String title, String text, int protocol,
+                                          String actionKey, String actionTitle) throws Exception {
         String pTitle = title == null ? "" : title;
         String pText = text == null ? "" : text;
         String pTicker = (chip == null ? "" : chip)
@@ -291,6 +339,15 @@ final class LiveIsland {
             v2.put("aodTitle", chip);
             v2.put("param_island", paramIsland);
             v2.put("baseInfo", baseInfo);
+            if (actionKey != null && actionTitle != null) {
+                JSONObject action = new JSONObject();
+                action.put("type", 0);
+                action.put("action", actionKey);
+                action.put("actionTitle", actionTitle);
+                JSONArray actions = new JSONArray();
+                actions.put(action);
+                v2.put("actions", actions);
+            }
             JSONObject root = new JSONObject();
             root.put("param_v2", v2);
             String json = root.toString();
