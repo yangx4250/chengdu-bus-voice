@@ -33,6 +33,8 @@ public final class WatchService extends Service {
     private static final String CHANNEL_NAME = "公交盯站（锁屏常驻）";
     private static final int NOTIFICATION_ID = 1001;
     private static final long INTERVAL_MS = 15000;
+    /** 仅刷新常驻通知的间隔：系统实时活动约 5 秒无更新会收起，网络轮询仍保持 15 秒。 */
+    private static final long NOTIFY_REFRESH_MS = 4000;
 
     public static final String ACTION_START = "com.chengdu.bus.WATCH_START";
     public static final String ACTION_STOP = "com.chengdu.bus.WATCH_STOP";
@@ -152,6 +154,16 @@ public final class WatchService extends Service {
         }
         return out.toString();
     }
+
+    /** 轻量刷新实时活动通知，不发网络请求；数据变化仍由 ticker/poll 覆盖。 */
+    private final Runnable notifyRefresh = new Runnable() {
+        @Override
+        public void run() {
+            if (!RUNNING) return;
+            notifyWithDataAge();
+            handler.postDelayed(this, NOTIFY_REFRESH_MS);
+        }
+    };
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -286,12 +298,15 @@ public final class WatchService extends Service {
         FINISHED_ARRIVED = false;
         handler.removeCallbacks(ticker);
         handler.post(ticker);
+        handler.removeCallbacks(notifyRefresh);
+        handler.postDelayed(notifyRefresh, NOTIFY_REFRESH_MS);
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         handler.removeCallbacks(ticker);
+        handler.removeCallbacks(notifyRefresh);
         try { netPool.shutdownNow(); } catch (Throwable ignored) {}
         RUNNING = false;
         WAKE_HELD = false;

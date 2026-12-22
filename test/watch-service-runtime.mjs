@@ -190,7 +190,7 @@ public class WatchRegression {
      require(c.requests.get()==1,"overlapping queries");require(s.notifications.sent.size()>=before+2,"ticker stopped publishing during query");require((Long)get(s,"LAST_TICK_AT")>1L,"heartbeat stopped");
      require((Long)get(s,"LAST_SUCCESS_AT")==success,"ticker forged data timestamp");require(last.equals(get(s,"lastMessage")),"ticker overwrote data");require(notice(s).contains(last),"notification lost data");
      require(((java.util.concurrent.atomic.AtomicBoolean)get(s,"pollInFlight")).get(),"inflight status lost");require(WatchService.statusJson().contains("pollInFlight=true"),"status JSON lost query state");
-     android.os.Handler h=(android.os.Handler)get(s,"handler");require(h.delays.size()>=3,"ticker did not reschedule");for(long delay:h.delays)require(delay==15000L,"poll cadence "+delay);
+     android.os.Handler h=(android.os.Handler)get(s,"handler");require(h.delays.size()>=3,"ticker did not reschedule");for(long delay:h.delays)require(delay==15000L||delay==4000L,"unexpected cadence "+delay);
      for(int id:s.notifications.ids)require(id==1001,"heartbeat changed notification ID");
      c.release.countDown();((ExecutorService)get(s,"netPool")).submit(()->{}).get(2,TimeUnit.SECONDS);require(!((java.util.concurrent.atomic.AtomicBoolean)get(s,"pollInFlight")).get(),"singleflight stuck");
     }finally{if(c.release!=null)c.release.countDown();s.onDestroy();}
