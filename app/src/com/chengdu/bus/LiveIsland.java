@@ -125,11 +125,13 @@ final class LiveIsland {
             paint.setTypeface(Typeface.DEFAULT_BOLD);
             paint.setTextAlign(Paint.Align.CENTER);
             String text = label == null || label.isEmpty() ? "盯站" : label;
-            float textSize = size * 0.46f;
+            // 图标槽位只有正方形大小；文字放大并略作横向压缩，让「14站」尽量接近右侧字号
+            paint.setTextScaleX(0.72f);
+            float textSize = size * 0.80f;
             paint.setTextSize(textSize);
             float width = paint.measureText(text);
-            if (width > size * 0.94f) {
-                paint.setTextSize(textSize * (size * 0.94f / width));
+            if (width > size * 0.96f) {
+                paint.setTextSize(textSize * (size * 0.96f / width));
             }
             Paint.FontMetrics fm = paint.getFontMetrics();
             float baseline = size / 2f - (fm.ascent + fm.descent) / 2f;
