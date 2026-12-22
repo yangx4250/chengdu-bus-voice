@@ -1619,7 +1619,7 @@
   .detail-head .titles div:last-child { font-size: var(--fs-sm); color: var(--muted);
     margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* 更新弹窗里的「本版更新」列表：只显示要点，最多 5 行，超出可滚 */
+  /* 更新弹窗里的「本版更新」列表：完整要点，超出可滚 */
   .updnotes { margin: 10px 0 2px; padding: 10px 12px;
     background: var(--bg2); border: 1px solid var(--line); border-radius: 12px;
     max-height: 32vh; overflow-y: auto; }
@@ -3013,7 +3013,7 @@
         <div class="gmsub" id="updModalVer">—</div>
       </div>
     </div>
-    <!-- 简洁更新日志：只保留前几条，太长会滚 -->
+    <!-- 更新日志：完整展示本版要点，太长可滚 -->
     <div class="updnotes hidden" id="updModalNotes"></div>
     <div class="updmodalbar" id="updModalBarWrap" style="display:none">
       <div class="updbar-fill" id="updModalBarFill"></div>
@@ -15824,14 +15824,14 @@
    *
    * 发布说明是 markdown，可能很长（含表格、代码块），弹窗里放不下也不该放。
    * 规则：按行切 → 去掉标题/分隔线/代码块/空行 → 去掉 markdown 记号
-   *      → 每条截到 40 字 → 最多 5 条。
+   *      → 每条截到 40 字 → 全部要点。
    */
   function updNoteLines(notes) {
     var raw = String(notes || "").replace(/\r/g, "");
     if (!raw.trim()) return [];
     var out = [];
     var lines = raw.split("\n");
-    for (var i = 0; i < lines.length && out.length < 5; i++) {
+    for (var i = 0; i < lines.length; i++) {
       var t = lines[i].trim();
       if (!t) continue;
       if (/^```/.test(t)) continue;                 // 代码块围栏
@@ -15846,7 +15846,7 @@
       /* 发布说明常常写成一大段。整段塞进弹窗只会显示成一条被截断的长句，
          所以按句号/分号拆成几条，读起来才是「要点列表」。 */
       var parts = t.length > 40 ? t.split(/[。；;]/) : [t];
-      for (var k = 0; k < parts.length && out.length < 5; k++) {
+      for (var k = 0; k < parts.length; k++) {
         var seg = parts[k].trim();
         if (!seg) continue;
         if (seg.length > 40) seg = seg.slice(0, 40) + "…";

@@ -5724,7 +5724,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     if (!/split\(\/\[\.\u3002;\uff1b\]\//.test(fn) && !/split\(\/[^/]*。/.test(fn)) {
       fail.push('长段落没有按句号拆成多条要点');
     }
-    if (!/out\.length < 5/.test(fn)) fail.push('没有限制最多 5 条');
+    if (/out\.length < 5/.test(fn)) fail.push('更新日志仍被限制为最多 5 条');
   }
   /* 没有说明时不能留个空框 */
   if (!/box\.classList\.add\("hidden"\)/.test(h)) fail.push('没有说明时没有隐藏空框');
@@ -5734,7 +5734,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
-  console.log('✓ 更新日志通过：弹窗显示本版要点，表格/标题/代码块已过滤，最多 5 条');
+  console.log('✓ 更新日志通过：弹窗显示完整本版要点，表格/标题/代码块已过滤，不再限制 5 条');
 }
 
 /* ---------------------- 取消下车提醒后站名颜色要恢复 */
