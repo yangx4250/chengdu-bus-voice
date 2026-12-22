@@ -205,6 +205,7 @@ public final class WatchService extends Service {
         wake = new WakeKeeper(this);
         if (speech == null) speech = new Speech(this);
         createChannel();
+        LiveIsland.prepare(this);
     }
 
     @Override
@@ -367,17 +368,41 @@ public final class WatchService extends Service {
         if (Build.VERSION.SDK_INT >= 31) {
             builder.setForegroundServiceBehavior(1);
         }
-        return builder
-                .setContentTitle(BusText.lineLabel(lineName) + " · " + stationName)
+        String title = BusText.lineLabel(lineName) + " · " + stationName;
+        builder
+                .setContentTitle(title)
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_directions)   // 用系统图标，避免依赖生成的 R
                 .setOngoing(true)
                 .setContentIntent(pending)
                 .setOnlyAlertOnce(true)
+                .setCategory("progress")
                 /* 锁屏上也要能看见（v1.0.45）：国产 ROM 对前台服务通知的锁屏可见性
                    默认按「私密」处理，不设 PUBLIC 的话锁屏上只显示「已隐藏内容」。 */
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .build();
+                .setVisibility(Notification.VISIBILITY_PUBLIC);
+        LiveIsland.apply(this, builder, "cdbus_watch", islandChip(), title,
+                text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
+        return builder.build();
+    }
+
+    /** 灵动岛/状态栏短状态。 */
+    private String islandChip() {
+        if (FINISHED_ARRIVED) return "已到站";
+        if (lastAway >= 0) return lastAway == 0 ? "已到站" : "剩" + lastAway + "站";
+        return "盯站中";
+    }
+
+    /** 以「从线路起点到盯的站」的进度映射到 0..100；数据未知时用不确定进度。 */
+    private int islandProgress() {
+        if (order <= 0 || lastAway < 0) return 0;
+        int done = order - lastAway;
+        if (done < 0) done = 0;
+        if (done > order) done = order;
+        return done * 100 / order;
+    }
+
+    private boolean islandProgressIndeterminate() {
+        return order <= 0 || lastAway < 0;
     }
 
     /** 只有数据没有新进展时发的心跳通知：正文附「数据 HH:mm:ss」，不覆盖 lastMessage。 */

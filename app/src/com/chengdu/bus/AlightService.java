@@ -117,6 +117,7 @@ public final class AlightService extends Service implements LocationListener {
         speech = new Speech(this);
         wake = new WakeKeeper(this);
         createChannel();
+        LiveIsland.prepare(this);
     }
 
     @Override
@@ -529,16 +530,39 @@ public final class AlightService extends Service implements LocationListener {
         } else {
             builder = new Notification.Builder(this);
         }
-        return builder
-                .setContentTitle("下车提醒 · " + destName)
+        String title = "下车提醒 · " + destName;
+        builder
+                .setContentTitle(title)
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setOngoing(true)
                 .setContentIntent(pending)
                 .setOnlyAlertOnce(true)
+                .setCategory("progress")
                 /* 锁屏上也要能看见（v1.0.45） */
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .build();
+                .setVisibility(Notification.VISIBILITY_PUBLIC);
+        LiveIsland.apply(this, builder, "cdbus_alight", islandChip(), title,
+                text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
+        return builder.build();
+    }
+
+    /** 灵动岛/状态栏短状态。 */
+    private String islandChip() {
+        if (lastRemaining >= 0) return lastRemaining == 0 ? "已到站" : "剩" + lastRemaining + "站";
+        return "下车提醒";
+    }
+
+    /** 到目的站的进度 0..100；没有定位/剩余站数时用不确定进度。 */
+    private int islandProgress() {
+        if (destOrder <= 0 || lastRemaining < 0) return 0;
+        int done = destOrder - lastRemaining;
+        if (done < 0) done = 0;
+        if (done > destOrder) done = destOrder;
+        return done * 100 / destOrder;
+    }
+
+    private boolean islandProgressIndeterminate() {
+        return destOrder <= 0 || lastRemaining < 0;
     }
 
     private void updateNotification(String text) {

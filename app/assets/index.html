@@ -3147,6 +3147,8 @@
         <div class="btns"><button id="lockNotifyPerm">检查通知权限 / 去开启</button></div>
         <div class="btns"><button id="lockNotifyWatchCh">打开盯站通知设置</button></div>
         <div class="btns"><button id="lockNotifyAlightCh">打开下车提醒通知设置</button></div>
+        <div class="btns"><button id="lockNotifyIsland">实时活动 / 灵动岛设置</button></div>
+        <div id="lockNotifyIslandInfo" class="dhead">正在检查实时活动 / 灵动岛能力…</div>
         <div class="btns"><button id="speechNotificationTest">测试语音播报</button></div>
         <div class="dhead">播报使用通知音量，部分手机与铃声音量合并。锁屏通知权限和后台运行权限需要分别开启。</div>
         <div id="lockNotifyInfo" class="dhead">小米/荣耀：点上面两个按钮，把「在锁定屏幕上」改成显示、并打开声音和震动。锁屏看不到时先来这里检查。</div>
@@ -16239,6 +16241,13 @@
         if (t) info.textContent = t;
       } catch (e) { /* 忽略 */ }
     }
+    var islandInfo = $("lockNotifyIslandInfo");
+    if (islandInfo && bridge && bridge.liveIslandStatus) {
+      try {
+        var s = String(bridge.liveIslandStatus() || "");
+        if (s) islandInfo.textContent = s;
+      } catch (e) { /* 忽略 */ }
+    }
   }
 
   $("lockNotify").onchange = function () {
@@ -16258,6 +16267,15 @@
     }
     try { bridge.testLockNotify(); } catch (e) { /* 忽略 */ }
     setStatus("已发送测试通知，锁屏看一下", false);
+  };
+
+  $("lockNotifyIsland").onclick = function () {
+    if (!bridge || !bridge.openLiveIslandSettings) {
+      setStatus("要在 App 里才能用", true);
+      return;
+    }
+    try { bridge.openLiveIslandSettings(); } catch (e) { /* 忽略 */ }
+    setStatus("已打开实时活动 / 灵动岛设置", false);
   };
 
   /* 通知自检：把「开关 / 权限 / 通道重要度 / 锁屏可见性」直接显示出来。

@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 16 实时活动（各家系统的灵动岛/流体云等由系统 Live Updates 统一呈现） -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- 息屏后 CPU 会休眠，Handler.postDelayed 的定时器被冻结 → 后台播报失灵。
          靠 PARTIAL_WAKE_LOCK 把 CPU 留住（只保 CPU、不亮屏，耗电很小）。 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />

@@ -579,6 +579,19 @@ public final class BusBridge {
         catch (Throwable e) { Log.w(TAG, "打开盯站渠道设置失败", e); }
     }
 
+    /** 实时活动 / 各家灵动岛当前能力自检。 */
+    @JavascriptInterface
+    public String liveIslandStatus() {
+        return LiveIsland.describe(activity);
+    }
+
+    /** 打开本应用的实时活动 / 灵动岛开关；系统不支持时退回通知设置。 */
+    @JavascriptInterface
+    public void openLiveIslandSettings() {
+        try { activity.openIslandSettings(); }
+        catch (Throwable e) { Log.w(TAG, "打开实时活动设置失败", e); }
+    }
+
     /** 直接打开下车提醒通知渠道的系统设置页。 */
     @JavascriptInterface
     public void openAlightChannelSettings() {

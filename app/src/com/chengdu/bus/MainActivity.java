@@ -312,6 +312,26 @@ public final class MainActivity extends Activity {
     }
 
     /**
+     * 打开本应用的「实时活动 / 灵动岛」开关页（Android 16 QPR1+）。
+     * 系统没有这个独立页面时退回普通通知设置。
+     */
+    void openIslandSettings() {
+        try {
+            Intent intent = new Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS");
+            intent.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+                toastOnUi("请打开本应用的「实时活动 / 灵动岛」开关");
+                return;
+            }
+        } catch (Throwable e) {
+            android.util.Log.w("CdBusMain", "打开实时活动设置失败，退回通知设置", e);
+        }
+        openChannelSettings(WatchService.channelId());
+    }
+
+    /**
      * 引导用户把本应用加入「电池优化白名单」。
      *
      * 国产 ROM（HyperOS/EMUI/ColorOS…）默认会在息屏后清理后台，
