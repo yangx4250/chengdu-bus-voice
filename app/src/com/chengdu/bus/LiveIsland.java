@@ -133,9 +133,18 @@ final class LiveIsland {
                 int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
                 PendingIntent pi = PendingIntent.getService(context, 0x0CB0, stop, piFlags);
-                cancelAction = new Notification.Action.Builder(
-                        Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel),
-                        actionTitle, pi).build();
+                Notification.Action.Builder ab = new Notification.Action.Builder(
+                        Icon.createWithBitmap(cancelIcon(actionTitle)), actionTitle, pi);
+                // Android 17：让系统把取消画成右侧圆形图标按钮，并使用主色（通常是蓝色）强调。
+                try {
+                    java.lang.reflect.Method m = ab.getClass().getMethod("setStyleHint", int.class);
+                    m.invoke(ab, 3); // Notification.Action.STYLE_ICON_ONLY
+                } catch (Throwable ignored) {}
+                try {
+                    java.lang.reflect.Method m = ab.getClass().getMethod("setEmphasisHint", int.class);
+                    m.invoke(ab, 1); // Notification.Action.EMPHASIS_PRIMARY
+                } catch (Throwable ignored) {}
+                cancelAction = ab.build();
                 builder.addAction(cancelAction);
             } catch (Throwable e) {
                 Log.w(TAG, "添加取消快捷按钮失败", e);
@@ -179,6 +188,27 @@ final class LiveIsland {
         } catch (Throwable e) {
             Log.w(TAG, "绘制胶囊左侧文字图标失败", e);
         }
+    }
+
+    /** 取消动作的图标：白色「取消」字形，系统的主强调按钮会给它蓝色圆形背景。 */
+    private static Bitmap cancelIcon(String title) {
+        int size = 96;
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.WHITE);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextAlign(Paint.Align.CENTER);
+        String text = title == null || title.isEmpty() ? "取消" : title.trim();
+        paint.setTextScaleX(0.82f);
+        float textSize = size * 0.42f;
+        paint.setTextSize(textSize);
+        float width = paint.measureText(text);
+        if (width > size * 0.92f) paint.setTextSize(textSize * (size * 0.92f / width));
+        Paint.FontMetrics fm = paint.getFontMetrics();
+        float baseline = size / 2f - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(text, size / 2f, baseline, paint);
+        return bmp;
     }
 
     /** 去掉前缀，形成小图标能放大的 2~3 字短标签。 */
@@ -344,6 +374,11 @@ final class LiveIsland {
                 action.put("type", 0);
                 action.put("action", actionKey);
                 action.put("actionTitle", actionTitle);
+                // 小米超级岛模板：圆形按钮使用蓝色底、白色字
+                action.put("actionBgColor", "#1E88F5");
+                action.put("actionBgColorDark", "#1E88F5");
+                action.put("actionTitleColor", "#FFFFFF");
+                action.put("actionTitleColorDark", "#FFFFFF");
                 JSONArray actions = new JSONArray();
                 actions.put(action);
                 v2.put("actions", actions);

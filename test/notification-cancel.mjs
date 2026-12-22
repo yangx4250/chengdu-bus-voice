@@ -10,6 +10,8 @@ const html = read('app/assets/index.html');
 assert.ok(/"取消", WatchService\.class, ACTION_STOP/.test(watch), '盯站通知缺少取消快捷按钮');
 assert.ok(/"取消", AlightService\.class, ACTION_STOP/.test(alight), '下车提醒通知缺少取消快捷按钮');
 assert.ok(/builder\.addAction\(cancelAction\)/.test(live), '标准通知没有添加取消 Action');
+assert.ok(/setStyleHint/.test(live) && /setEmphasisHint/.test(live), '取消按钮缺少右侧圆形/主色样式提示');
+assert.ok(/actionBgColor/.test(live) && /#1E88F5/.test(live), '小米模板取消按钮缺少蓝色背景');
 assert.ok(/MIUI_ACTIONS/.test(live) && /actions\.put\(action\)/.test(live), '小米焦点模板没有带上取消按钮');
 assert.ok(/put\("cancelled", CANCELLED_BY_USER\)/.test(watch), '盯站状态没有暴露手动取消标记');
 assert.ok(/getSharedPreferences\("cdbus_watch", MODE_PRIVATE\)\.edit\(\)\.clear\(\)/.test(watch), '通知取消后没有清掉盯站持久化目标');
