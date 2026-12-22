@@ -125,6 +125,7 @@ final class LiveIsland {
             builder.setStyle(new Notification.BigTextStyle().bigText(text == null ? "" : text));
         }
         Notification.Action cancelAction = null;
+        String focusActionIntent = null;
         if (actionTitle != null && !actionTitle.isEmpty() && actionClass != null
                 && actionName != null && !actionName.isEmpty()) {
             try {
@@ -135,7 +136,6 @@ final class LiveIsland {
                 PendingIntent pi = PendingIntent.getService(context, 0x0CB0, stop, piFlags);
                 Notification.Action.Builder ab = new Notification.Action.Builder(
                         Icon.createWithBitmap(cancelIcon(actionTitle)), actionTitle, pi);
-                // Android 17：让系统把取消画成右侧圆形图标按钮，并使用主色（通常是蓝色）强调。
                 try {
                     java.lang.reflect.Method m = ab.getClass().getMethod("setStyleHint", int.class);
                     m.invoke(ab, 3); // Notification.Action.STYLE_ICON_ONLY
@@ -146,19 +146,23 @@ final class LiveIsland {
                 } catch (Throwable ignored) {}
                 cancelAction = ab.build();
                 builder.addAction(cancelAction);
+
+                // 小米焦点卡片的自定义「圆头图文按钮」用 way2：actionIntent 指向导出的取消接收器
+                Intent cancel = new Intent(context, LiveCancelReceiver.class);
+                cancel.setAction(actionName);
+                focusActionIntent = cancel.toUri(Intent.URI_INTENT_SCHEME);
             } catch (Throwable e) {
                 Log.w(TAG, "添加取消快捷按钮失败", e);
             }
         }
         // 提前异步确认小米焦点通知权限；真正发通知时只读缓存，避免在主线程做 binder 调用。
         prepare(context);
-        if (isFocusAllowedCached()) {
-            try {
-                applyXiaomiFocus(context, builder, business, left, right, title, text,
-                        cancelAction, actionTitle);
-            } catch (Throwable e) {
-                Log.w(TAG, "添加小米焦点通知模板失败", e);
-            }
+        // 有焦点权限时用 hintInfo 自定义蓝底圆形取消按钮；没有权限的系统不会采用这个模板。
+        try {
+            applyXiaomiFocus(context, builder, business, left, right, title, text,
+                    cancelAction, actionTitle, focusActionIntent);
+        } catch (Throwable e) {
+            Log.w(TAG, "添加小米焦点通知模板失败", e);
         }
     }
 
@@ -291,12 +295,14 @@ final class LiveIsland {
     private static void applyXiaomiFocus(Context context, Notification.Builder builder,
                                          String business, String chip, String rightText,
                                          String title, String text,
-                                         Notification.Action action, String actionTitle)
+                                         Notification.Action action, String actionTitle,
+                                         String actionIntent)
             throws Exception {
+        // 始终带上焦点模板；没有焦点权限时系统按文档回退到普通通知，模板不会生效。
         int protocol = Math.max(1, Math.min(3, focusProtocol(context)));
         String actionKey = action == null ? null : MIUI_ACTION_0;
         String param = buildFocusParam(business, chip, rightText, title, text, protocol,
-                actionKey, actionTitle);
+                actionKey, actionTitle, actionIntent);
         Bundle extras = new Bundle();
         extras.putString(MIUI_PARAM, param);
         Bundle pics = new Bundle();
@@ -314,7 +320,8 @@ final class LiveIsland {
 
     private static String buildFocusParam(String business, String chip, String rightText,
                                           String title, String text, int protocol,
-                                          String actionKey, String actionTitle) throws Exception {
+                                          String actionKey, String actionTitle,
+                                          String actionIntent) throws Exception {
         String pTitle = title == null ? "" : title;
         String pText = text == null ? "" : text;
         String pTicker = (chip == null ? "" : chip)
@@ -368,20 +375,30 @@ final class LiveIsland {
             v2.put("ticker", pTicker);
             v2.put("aodTitle", chip);
             v2.put("param_island", paramIsland);
-            v2.put("baseInfo", baseInfo);
-            if (actionKey != null && actionTitle != null) {
-                JSONObject action = new JSONObject();
-                action.put("type", 0);
-                action.put("action", actionKey);
-                action.put("actionTitle", actionTitle);
-                // 小米超级岛模板：圆形按钮使用蓝色底、白色字
-                action.put("actionBgColor", "#1E88F5");
-                action.put("actionBgColorDark", "#1E88F5");
-                action.put("actionTitleColor", "#FFFFFF");
-                action.put("actionTitleColorDark", "#FFFFFF");
-                JSONArray actions = new JSONArray();
-                actions.put(action);
-                v2.put("actions", actions);
+            // 带取消动作的盯站/下车提醒：使用 hintInfo 的圆头图文按钮，
+            // 才能得到卡片右上角的蓝色圆形按钮；不再使用底部的 actions 按钮行。
+            if (actionTitle != null && actionIntent != null) {
+                JSONObject actionInfo = new JSONObject();
+                actionInfo.put("actionTitle", actionTitle);
+                actionInfo.put("actionTitleColor", "#FFFFFF");
+                actionInfo.put("actionTitleColorDark", "#FFFFFF");
+                actionInfo.put("actionBgColor", "#1E88F5");
+                actionInfo.put("actionBgColorDark", "#1E88F5");
+                actionInfo.put("actionIntentType", 2);
+                actionInfo.put("actionIntent", actionIntent);
+                JSONObject hint = new JSONObject();
+                hint.put("type", 2);
+                hint.put("title", pTitle);
+                hint.put("content", pText);
+                hint.put("colorTitle", "#FFFFFF");
+                hint.put("colorTitleDark", "#FFFFFF");
+                hint.put("colorContent", "#D8E4F0");
+                hint.put("colorContentDark", "#D8E4F0");
+                hint.put("actionInfo", actionInfo);
+                // 不设置 baseInfo/actions，避免与 hintInfo 重复一行
+                v2.put("hintInfo", hint);
+            } else {
+                v2.put("baseInfo", baseInfo);
             }
             JSONObject root = new JSONObject();
             root.put("param_v2", v2);

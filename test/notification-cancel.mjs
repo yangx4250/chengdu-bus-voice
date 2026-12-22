@@ -12,10 +12,13 @@ assert.ok(/"取消", AlightService\.class, ACTION_STOP/.test(alight), '下车提
 assert.ok(/builder\.addAction\(cancelAction\)/.test(live), '标准通知没有添加取消 Action');
 assert.ok(/setStyleHint/.test(live) && /setEmphasisHint/.test(live), '取消按钮缺少右侧圆形/主色样式提示');
 assert.ok(/actionBgColor/.test(live) && /#1E88F5/.test(live), '小米模板取消按钮缺少蓝色背景');
-assert.ok(/MIUI_ACTIONS/.test(live) && /actions\.put\(action\)/.test(live), '小米焦点模板没有带上取消按钮');
+assert.ok(/put\("hintInfo", hint\)/.test(live) && /put\("actionInfo", actionInfo\)/.test(live), '小米焦点模板没有带上 hintInfo 圆形取消按钮');
+assert.ok(/actionIntentType/.test(live) && /LiveCancelReceiver/.test(live), '小米焦点模板没有使用自定义取消广播');
 assert.ok(/put\("cancelled", CANCELLED_BY_USER\)/.test(watch), '盯站状态没有暴露手动取消标记');
 assert.ok(/getSharedPreferences\("cdbus_watch", MODE_PRIVATE\)\.edit\(\)\.clear\(\)/.test(watch), '通知取消后没有清掉盯站持久化目标');
 assert.ok(!/（数据 /.test(watch), '盯站通知不应再显示数据更新时间');
 assert.ok(/stSync\.cancelled === true/.test(html), '页面未同步通知按钮取消盯站');
 assert.ok(/function watchSpeak\(text\)/.test(html) && /function alightSpeak\(text\)/.test(html), '播报开关门控丢失');
-console.log('PASS 通知快捷取消：盯站/下车提醒都有取消按钮，通知正文不再带数据更新时间');
+const manifest = read('app/AndroidManifest.xml');
+assert.ok(/LiveCancelReceiver[\s\S]*?android:exported="true"/.test(manifest), '小米 hintInfo 取消广播接收器必须导出');
+console.log('PASS 通知快捷取消：盯站/下车提醒都有取消按钮与小米 hintInfo 蓝圆按钮，通知正文不再带数据更新时间');

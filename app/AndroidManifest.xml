@@ -92,6 +92,16 @@
             android:stopWithTask="false"
             android:foregroundServiceType="location" />
 
+        <!-- 小米超级岛 hintInfo 的自定义「取消」按钮通过广播回到这里；不暴露任何盯站/提醒启动能力。 -->
+        <receiver
+            android:name=".LiveCancelReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.chengdu.bus.WATCH_STOP" />
+                <action android:name="com.chengdu.bus.ALIGHT_STOP" />
+            </intent-filter>
+        </receiver>
+
         <!-- 诊断用：每 30 秒播报一次，验证后台/锁屏播报是否还活着 -->
         <service
             android:name=".HeartbeatService"
