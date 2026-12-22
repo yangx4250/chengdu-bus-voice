@@ -3,6 +3,11 @@ package com.chengdu.bus;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
@@ -56,6 +61,20 @@ final class LiveIsland {
     static void apply(Context context, Notification.Builder builder,
                       String business, String chip, String title, String text,
                       int progress, boolean indeterminate) {
+        apply(context, builder, business, chip, null, title, text, progress, indeterminate);
+    }
+
+    /**
+     * 盯站等需要左右两列内容的形态：
+     * 左边剩余站数，右边预计到达时间。
+     *
+     * <p>小米焦点模板的摘要态直接用 A 区纯文字 + B 区文字时间；
+     * Android 16 标准链路不能改系统排版，就把左侧通知小图标换成站数文字，
+     * 右侧 shortCriticalText 换成时间，尽量得到同样的左右两列效果。</p>
+     */
+    static void apply(Context context, Notification.Builder builder,
+                      String business, String leftText, String rightText,
+                      String title, String text, int progress, boolean indeterminate) {
         if (context == null || builder == null) return;
         try {
             Bundle extra = new Bundle();
@@ -64,7 +83,10 @@ final class LiveIsland {
         } catch (Throwable e) {
             Log.w(TAG, "添加实时活动请求失败", e);
         }
-        String shortChip = safeChip(chip);
+        String left = safeChip(leftText);
+        String right = rightText == null ? "" : rightText.trim();
+        boolean split = rightText != null;
+        String shortChip = split && !right.isEmpty() ? right : left;
         if (Build.VERSION.SDK_INT >= API_36) {
             try {
                 java.lang.reflect.Method m = builder.getClass().getMethod(
@@ -72,6 +94,10 @@ final class LiveIsland {
                 m.invoke(builder, shortChip);
             } catch (Throwable ignored) {
                 // Android 16.0 或厂商裁剪不支持时忽略，不影响普通通知
+            }
+            if (split) {
+                // 系统胶囊的左侧固定是通知小图标，换成分列文字图标来满足“左站数、右时间”
+                setTextSmallIcon(builder, iconLabel(left));
             }
         }
         if (!applyProgressStyle(builder, progress, indeterminate)) {
@@ -81,11 +107,47 @@ final class LiveIsland {
         prepare(context);
         if (isFocusAllowedCached()) {
             try {
-                applyXiaomiFocus(context, builder, business, shortChip, title, text);
+                applyXiaomiFocus(context, builder, business, left, right, title, text);
             } catch (Throwable e) {
                 Log.w(TAG, "添加小米焦点通知模板失败", e);
             }
         }
+    }
+
+    /** 标准胶囊左侧小图标：把「剩9站」这类文案画成紧凑图标。 */
+    private static void setTextSmallIcon(Notification.Builder builder, String label) {
+        try {
+            int size = 96;
+            Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bmp);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(Color.WHITE);
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextAlign(Paint.Align.CENTER);
+            String text = label == null || label.isEmpty() ? "盯站" : label;
+            float textSize = size * 0.46f;
+            paint.setTextSize(textSize);
+            float width = paint.measureText(text);
+            if (width > size * 0.94f) {
+                paint.setTextSize(textSize * (size * 0.94f / width));
+            }
+            Paint.FontMetrics fm = paint.getFontMetrics();
+            float baseline = size / 2f - (fm.ascent + fm.descent) / 2f;
+            canvas.drawText(text, size / 2f, baseline, paint);
+            builder.setSmallIcon(Icon.createWithBitmap(bmp));
+        } catch (Throwable e) {
+            Log.w(TAG, "绘制胶囊左侧文字图标失败", e);
+        }
+    }
+
+    /** 去掉前缀，形成小图标能放大的 2~3 字短标签。 */
+    private static String iconLabel(String left) {
+        String s = left == null ? "" : left.trim();
+        if (s.startsWith("剩")) s = s.substring(1);
+        else if (s.startsWith("还有")) s = s.substring(2);
+        else if (s.startsWith("已")) s = s.substring(1);
+        if ("盯站中".equals(s)) s = "盯站";
+        return s;
     }
 
     /** 在服务创建时异步预热小米 canShowFocus 缓存。 */
@@ -156,10 +218,11 @@ final class LiveIsland {
     // ---------------------------------------------------------------- 小米焦点通知
 
     private static void applyXiaomiFocus(Context context, Notification.Builder builder,
-                                         String business, String chip, String title, String text)
+                                         String business, String chip, String rightText,
+                                         String title, String text)
             throws Exception {
         int protocol = Math.max(1, Math.min(3, focusProtocol(context)));
-        String param = buildFocusParam(business, chip, title, text, protocol);
+        String param = buildFocusParam(business, chip, rightText, title, text, protocol);
         Bundle extras = new Bundle();
         extras.putString(MIUI_PARAM, param);
         Bundle pics = new Bundle();
@@ -170,11 +233,13 @@ final class LiveIsland {
         builder.addExtras(extras);
     }
 
-    private static String buildFocusParam(String business, String chip, String title,
-                                          String text, int protocol) throws Exception {
+    private static String buildFocusParam(String business, String chip, String rightText,
+                                          String title, String text, int protocol) throws Exception {
         String pTitle = title == null ? "" : title;
         String pText = text == null ? "" : text;
-        String pTicker = (chip == null ? "" : chip) + " · " + pTitle;
+        String pTicker = (chip == null ? "" : chip)
+                + (rightText != null && !rightText.isEmpty() ? " " + rightText : "")
+                + " · " + pTitle;
         if (pTicker.length() > 60) pTicker = pTicker.substring(0, 60);
         while (true) {
             JSONObject pic = new JSONObject();
@@ -187,7 +252,22 @@ final class LiveIsland {
             imageText.put("picInfo", pic);
             imageText.put("textInfo", textInfo);
             JSONObject bigIsland = new JSONObject();
-            bigIsland.put("imageTextInfoLeft", imageText);
+            if (rightText != null) {
+                // 盯站摘要态：A 区只放剩余站数（不带图标），B 区放预计时间
+                JSONObject leftArea = new JSONObject();
+                leftArea.put("type", 1);
+                JSONObject leftTextInfo = new JSONObject();
+                leftTextInfo.put("title", chip);
+                leftArea.put("textInfo", leftTextInfo);
+                bigIsland.put("imageTextInfoLeft", leftArea);
+                if (!rightText.isEmpty()) {
+                    JSONObject rightArea = new JSONObject();
+                    rightArea.put("title", rightText);
+                    bigIsland.put("textInfo", rightArea);
+                }
+            } else {
+                bigIsland.put("imageTextInfoLeft", imageText);
+            }
             JSONObject smallIsland = new JSONObject();
             smallIsland.put("picInfo", pic);
             JSONObject paramIsland = new JSONObject();

@@ -15,6 +15,10 @@ import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 /**
  * 盯站前台服务：App 退到后台后继续每 30 秒查一次，按 10 分钟 / 5 分钟 / 2 站三个节点各播一次。
  *
@@ -68,6 +72,10 @@ public final class WatchService extends Service {
         用来判断「车消失时是不是刚好快到站」——车在两轮之间开过站时，
         数据源会把已过站的车整辆丢掉，只能靠这个信息兜住。 */
     private int lastAway = -1;
+    /** 最近一轮拿到的预计到达秒数；-1 表示暂无，0 表示到站。 */
+    private volatile int lastEta = -1;
+    /** 拿到 lastEta 的时刻（毫秒），用来把相对秒数换算成固定到站时刻，避免心跳刷新时漂移。 */
+    private volatile long lastEtaAt = 0;
     /** 连续几轮在列表里找不到盯的那辆车 / 列表为空 */
     private int missTicks = 0;
     /** away==0 首次出现的时间戳（没有真实距离时，连续确认一段时间才算真到站）。
@@ -259,6 +267,8 @@ public final class WatchService extends Service {
 
         currentBusId = "";
         lastAway = -1;
+        lastEta = -1;
+        lastEtaAt = 0;
         missTicks = 0;
         autoStopping = false;
         spoke10m = false;
@@ -380,9 +390,20 @@ public final class WatchService extends Service {
                 /* 锁屏上也要能看见（v1.0.45）：国产 ROM 对前台服务通知的锁屏可见性
                    默认按「私密」处理，不设 PUBLIC 的话锁屏上只显示「已隐藏内容」。 */
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
-        LiveIsland.apply(this, builder, "cdbus_watch", islandChip(), title,
-                text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
+        LiveIsland.apply(this, builder, "cdbus_watch", islandChip(), islandClock(),
+                title, text == null ? "" : text, islandProgress(), islandProgressIndeterminate());
         return builder.build();
+    }
+
+    /** 右侧预计到站时刻（HH:mm）：用拿数据的那一刻 + ETA 计算，心跳刷新时不会漂。 */
+    private String islandClock() {
+        try {
+            if (lastEta < 0 || lastEtaAt <= 0) return "--:--";
+            long target = lastEtaAt + (long) lastEta * 1000L;
+            return new SimpleDateFormat("HH:mm", Locale.CHINA).format(new Date(target));
+        } catch (Throwable e) {
+            return "--:--";
+        }
     }
 
     /** 灵动岛/状态栏短状态。 */
@@ -521,6 +542,8 @@ public final class WatchService extends Service {
             int away = bus.optInt("stationsAway", -1);
             int eta = bus.isNull("etaSeconds") ? -1 : bus.optInt("etaSeconds", -1);
             lastAway = away;
+            lastEta = eta;
+            lastEtaAt = LAST_SUCCESS_AT > 0 ? LAST_SUCCESS_AT : System.currentTimeMillis();
             String detail = away >= 0 ? ("还有" + awayWords(away) + "站") : "";
             if (eta > 0) {
                 detail += (detail.isEmpty() ? "" : "，") + Math.max(1, Math.round(eta / 60f)) + " 分钟";
