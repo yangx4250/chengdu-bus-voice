@@ -7617,8 +7617,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* 退出按钮必须真的退出 App */
   const exitFn = (h.match(/\$\("eulaExit"\)\.onclick = function \(\) \{[\s\S]{0,220}/) || [''])[0];
   if (!/exitApp/.test(exitFn)) fail.push('点「退出」没有退出 App');
-  /* 返回键不能绕过协议（backHandler 头部扩展到 800 字符覆盖 riderSheet 判断） */
-  const back = (h.match(/function backHandler\(\)[\s\S]{0,800}/) || [''])[0];
+  /* 返回键不能绕过协议（backHandler 头部扩展到 1400 字符覆盖全部弹层判断） */
+  const back = (h.match(/function backHandler\(\)[\s\S]{0,1400}/) || [''])[0];
   if (!/eulaModal/.test(back)) fail.push('返回键能绕过许可协议弹窗');
   /* 关于页数据来源要含掌上公交和月城公交 */
   if (!/掌上公交/.test(h) || !/月城公交/.test(h)) {
