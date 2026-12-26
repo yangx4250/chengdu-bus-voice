@@ -20,6 +20,8 @@ import android.widget.ImageView;
 import android.view.animation.AlphaAnimation;
 import android.view.WindowInsetsController;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 /**
  * 单页壳：界面全部在 assets/index.html 里，Java 只负责网络、解密、播报和定位。
@@ -49,6 +51,8 @@ public final class MainActivity extends Activity {
     }
 
     private WebView web;
+    /** Android 13+ 预测性返回手势回调（API 33 起替代 onBackPressed）。 */
+    private OnBackInvokedCallback backCallback;
     private View splashView;   /* 原生启动覆盖层：盖住 WebView 加载空白，页面就绪后淡出 */
     private Drawable splashAnim;   /* 启动动画（API 28+ 动画 WebP）；静态回退时为 null */
     private boolean splashPageReady;   /* 页面 onPageFinished 是否已到达 */
@@ -63,6 +67,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        registerBackCallback();
         pendingRideShortcut = rideShortcutOf(getIntent());
 
         speech = new Speech(this);
@@ -445,15 +450,38 @@ public final class MainActivity extends Activity {
         notifySystemTheme();
     }
 
-    @Override
-    public void onBackPressed() {
-        // 返回键一律交给页面：页面自己维护视图栈，栈底时 moveTaskToBack 退回桌面（不杀进程）
+    /**
+     * 注册预测性返回回调：Android 13+ 且 Manifest 开了
+     * android:enableOnBackInvokedCallback="true" 后，系统边缘返回手势会先给
+     * 这个回调一个「可返回」的信号并播放预览动画，松手才真正执行；
+     * onBackPressed() 在这些设备上不再被调用。
+     */
+    private void registerBackCallback() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        backCallback = new OnBackInvokedCallback() {
+            @Override
+            public void onBackInvoked() {
+                runBackAction();
+            }
+        };
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+    }
+
+    /** 返回键统一入口：页面自己维护视图栈，栈底时由页面决定退桌面。 */
+    private void runBackAction() {
+        // 返回键一律交给页面：页面自己维护视图栈，栈底时由页面决定退桌面（不杀进程）
         if (web != null) {
             web.evaluateJavascript("window.cdBusBackView && window.cdBusBackView()", null);
             return;
         }
         // WebView 还没准备好时的兜底：同样退到后台，不要结束进程
         moveTaskToBack(true);
+    }
+
+    @Override
+    public void onBackPressed() {
+        runBackAction();
     }
 
     /** 桌面长按快捷方式的 action → 乘车码 id。 */
