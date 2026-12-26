@@ -55,6 +55,20 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="cdtft" android:host="cdtft.cn" />
         </intent>
+
+        <!-- 支付宝乘车码：alipays://platformapi/startapp?appId=200011235 -->
+        <package android:name="com.eg.android.AlipayGphone" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="alipays" />
+        </intent>
+
+        <!-- 微信城市通小程序乘车码：weixin://dl/business/?appid=..&path=.. -->
+        <package android:name="com.tencent.mm" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="weixin" />
+        </intent>
     </queries>
 
     <application
@@ -73,11 +87,16 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/SplashTheme"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 桌面长按图标的快捷方式：支付宝乘车码 / 天府通乘车码（static shortcuts） -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <service

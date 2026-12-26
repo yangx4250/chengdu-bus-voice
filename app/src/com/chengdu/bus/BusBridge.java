@@ -11,7 +11,12 @@ import android.webkit.JavascriptInterface;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -35,6 +40,67 @@ public final class BusBridge {
     private final ConcurrentHashMap<String, MyGolbsClient> mgClients = new ConcurrentHashMap<>();
     /** 西昌客户端缓存（只有换乘规划，没有实时到站）。 */
     private final ConcurrentHashMap<String, XichangClient> xcClients = new ConcurrentHashMap<>();
+    /**
+     * 车来了主源城市 → 掌上公交 CITYNAME。
+     * 车来了部分线路会明确标记「没有实时」（state<0 / sfNotOpen），例如武汉蔡甸
+     * C1–C7/C11/C12、内江 46路、包头 3路等；掌上公交有同一条线的实时数据时自动补齐。
+     * 城市选择仍保持车来了节点（lineId 不变），只在无实时线路上回退。
+     */
+    private static final String[][] MG_FALLBACK_CITIES = {
+            {"007", "成都市"}, {"271", "成都市"}, {"516", "成都市"}, {"11054", "成都市"},
+            {"11057", "成都市"}, {"11043", "成都市"}, {"11051", "成都市"},
+            {"371", "自贡市"}, {"272", "自贡市"},
+            {"344", "泸州市"},
+            {"133", "绵阳市"}, {"136", "绵阳市"},
+            {"609", "遂宁市"},
+            {"130", "内江市"}, {"523", "内江市"},
+            {"191", "乐山市"},
+            {"193", "宜宾市"},
+            {"320", "达州市"},
+            {"194", "雅安市"}, {"547", "雅安市"},
+            {"282", "巴中市"},
+            {"263", "资阳市"},
+            {"242", "珠海市"},
+            {"000", "武汉市"},
+            {"049", "呼和浩特市"},
+            {"067", "包头市"},
+            {"006", "天津市"},
+            {"005", "合肥市"},
+            {"135", "德阳市"},
+            {"11004", "眉山市"},
+            {"399", "广安市"},
+            {"291", "甘孜藏族自治州"}, {"369", "甘孜藏族自治州"}
+    };
+    /** 回退用的掌上公交客户端（按车来了 cityId 缓存）。 */
+    private final ConcurrentHashMap<String, MyGolbsClient> fallbackClients = new ConcurrentHashMap<>();
+    /** cityId|lineId → 掌上公交 lineId（只记录已确认有实时数据的映射）。 */
+    private final ConcurrentHashMap<String, String> fallbackLines = new ConcurrentHashMap<>();
+    /** cityId|lineId → 车来了线路名（回退后保持原显示名）。 */
+    private final ConcurrentHashMap<String, String> fallbackLineNames = new ConcurrentHashMap<>();
+    /** cityId|lineId → 车来了是否明确无实时（state<0 / sfNotOpen）。 */
+    private final ConcurrentHashMap<String, Boolean> fallbackNoReal = new ConcurrentHashMap<>();
+    /** cityId|lineId → 上次匹配失败时间（避免每次刷新都重复扫掌上公交）。 */
+    private final ConcurrentHashMap<String, Long> fallbackMissAt = new ConcurrentHashMap<>();
+
+    private static final class MgMatch {
+        final String lineId;
+        final JSONObject detail;
+        MgMatch(String lineId, JSONObject detail) {
+            this.lineId = lineId;
+            this.detail = detail;
+        }
+    }
+
+    private static final class MgCandidate {
+        final String lineId;
+        final JSONObject detail;
+        final int score;
+        MgCandidate(String lineId, JSONObject detail, int score) {
+            this.lineId = lineId;
+            this.detail = detail;
+            this.score = score;
+        }
+    }
 
     /** 从参数里解析出 cityId（mygolbs 城市返回 mg- 前缀，其余是车来了数字 id）。 */
     private String cityIdOf(JSONObject args) {
@@ -85,6 +151,302 @@ public final class BusBridge {
         return cached;
     }
 
+    private static String fallbackKey(String cityId, String lineId) {
+        return cityId + "|" + lineId;
+    }
+
+    /** 行政名是不是县级/区级/乡镇级（面板只要市级：地级市、自治州、盟、地区、县级市）。
+     *  掌上公交 CMD=101 原样返回一堆县/区/旗/机场/开发区，这里统一拦掉。 */
+    private static boolean isCountyLevelName(String nm) {
+        if (nm == null) return false;
+        /* 「XX地区」是地级行政区（和田地区 / 喀什地区 / 塔城地区），不是市辖区，
+           不能按「区」当县级过滤掉（车来了 / 掌上公交里都有这些城市）。 */
+        if (nm.endsWith("地区")) return false;
+        /* 车来了的城市名不带「市」：新乡、萍乡（以乡结尾）和景德镇（以镇结尾）
+           都是地级市，按县级后缀过滤会把它们整座城丢掉 —— 车来了明明有数据，
+           结果只剩掌上公交的 mg-新乡市（用户要求重查的就是这类误判）。 */
+        if (nm.equals("新乡") || nm.equals("新乡市")
+                || nm.equals("萍乡") || nm.equals("萍乡市")
+                || nm.equals("景德镇") || nm.equals("景德镇市")) return false;
+        return nm.matches(".*(县|区|旗|镇|乡|矿区|开发区|新区|园区|机场|港区|管理区)$");
+    }
+
+    private static String fallbackCityFor(String cityId) {
+        if (cityId == null) return "";
+        for (String[] c : MG_FALLBACK_CITIES) {
+            if (c[0].equals(cityId)) return c[1];
+        }
+        return "";
+    }
+
+    private MyGolbsClient fallbackClientFor(JSONObject args) {
+        String cityId = cityIdOf(args);
+        String cityName = fallbackCityFor(cityId);
+        if (cityName.isEmpty()) return null;
+        MyGolbsClient cached = fallbackClients.get(cityId);
+        if (cached == null) {
+            cached = new MyGolbsClient(cityId, cityName);
+            MyGolbsClient prev = fallbackClients.putIfAbsent(cityId, cached);
+            if (prev != null) cached = prev;
+        }
+        return cached;
+    }
+
+    /** 标准化线路名：全角转半角、小写、去空白。 */
+    private static String normLineText(String name) {
+        if (name == null) return "";
+        String s = Normalizer.normalize(name, Normalizer.Form.NFKC);
+        return s.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    }
+
+    /** 线路基名：去掉括号分支/原线路号、- 后的运营公司后缀、末尾「路」。 */
+    private static String fallbackBaseKey(String name) {
+        String x = normLineText(name);
+        int paren = x.indexOf('(');
+        if (paren > 0) x = x.substring(0, paren);
+        int dash = x.indexOf('-');
+        if (dash > 0) x = x.substring(0, dash);
+        if (x.endsWith("路")) x = x.substring(0, x.length() - 1);
+        return x;
+    }
+
+    /** 严格名：保留括号分支和 - 后缀，只去掉括号前主名的末尾「路」。 */
+    private static String fallbackStrictKey(String name) {
+        String x = normLineText(name);
+        int paren = x.indexOf('(');
+        String head = paren > 0 ? x.substring(0, paren) : x;
+        String tail = paren > 0 ? x.substring(paren) : "";
+        if (head.endsWith("路")) head = head.substring(0, head.length() - 1);
+        return head + tail;
+    }
+
+    private static String fallbackSuffix(String name) {
+        String x = normLineText(name);
+        int paren = x.indexOf('(');
+        return paren >= 0 ? x.substring(paren) : "";
+    }
+
+    /** 扫描掌上公交目录时用的原始关键字（保留大小写，去掉括号/后缀/末尾路）。 */
+    private static String fallbackSearchKey(String name) {
+        String raw = name == null ? "" : name.trim();
+        int full = raw.indexOf('（');
+        int half = raw.indexOf('(');
+        int paren = full >= 0 && half >= 0 ? Math.min(full, half) : Math.max(full, half);
+        String head = paren > 0 ? raw.substring(0, paren) : raw;
+        int dash = head.indexOf('-');
+        if (dash > 0) head = head.substring(0, dash);
+        head = head.trim();
+        if (head.endsWith("路")) head = head.substring(0, head.length() - 1);
+        return head.trim();
+    }
+
+    /** 两个站名序列的最长公共子序列长度（保持先后顺序）。 */
+    private static int lcsLength(List<String> a, List<String> b) {
+        int n = a.size(), m = b.size();
+        int[][] dp = new int[n + 1][m + 1];
+        for (int i = 1; i <= n; i++) {
+            for (int j = 1; j <= m; j++) {
+                if (a.get(i - 1).equals(b.get(j - 1))) dp[i][j] = dp[i - 1][j - 1] + 1;
+                else dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+            }
+        }
+        return dp[n][m];
+    }
+
+    /**
+     * 在掌上公交线路目录里找车来了同一条线、同一方向。
+     * 匹配依据：同号线路 + 有序站名 LCS；先试括号分支也一致（严格名）的候选，
+     * 没有严格候选时再按基名匹配（如 C1 / C1路-蔡城公交、772A（夜间）/ 772A路），
+     * 并要求掌上公交该线路 CMD=104 确实有实时数据才采用。
+     */
+    private MgMatch findFallbackMgLine(MyGolbsClient mg, JSONObject chelaileDetail) throws Exception {
+        String name = chelaileDetail.optString("name", "");
+        if (name.isEmpty()) return null;
+        List<String> clNames = new ArrayList<>();
+        JSONArray cs = chelaileDetail.optJSONArray("stations");
+        if (cs != null) {
+            for (int i = 0; i < cs.length(); i++) {
+                JSONObject st = cs.optJSONObject(i);
+                clNames.add(st == null ? "" : st.optString("name", ""));
+            }
+        }
+        if (clNames.isEmpty()) return null;
+
+        String base = fallbackBaseKey(name);
+        String strict = fallbackStrictKey(name);
+        String suffix = fallbackSuffix(name);
+        if (base.isEmpty()) return null;
+        String keyword = fallbackSearchKey(name);
+        if (keyword.isEmpty()) keyword = name;
+        JSONArray candidates = mg.searchLines(keyword, 5000);
+        if (candidates.length() == 0) {
+            String upper = keyword.toUpperCase(Locale.ROOT);
+            if (!upper.equals(keyword)) candidates = mg.searchLines(upper, 5000);
+        }
+        if (candidates.length() == 0) return null;
+
+        List<MgCandidate> strictCandidates = new ArrayList<>();
+        List<MgCandidate> looseCandidates = new ArrayList<>();
+        int n = clNames.size();
+        int needStrict = Math.max(3, (int) Math.ceil(n * 0.6));
+        int needLoose = Math.max(3, (int) Math.ceil(n * 0.8));
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < candidates.length(); i++) {
+            JSONObject cand = candidates.optJSONObject(i);
+            if (cand == null) continue;
+            String candName = cand.optString("name", "");
+            if (!fallbackBaseKey(candName).equals(base)) continue;
+            String candLineId = cand.optString("lineId", "");
+            if (candLineId.isEmpty() || !seen.add(candLineId)) continue;
+            boolean isStrict = fallbackStrictKey(candName).equals(strict);
+            String candSuffix = fallbackSuffix(candName);
+            /* 两边都有括号分支且不同名：不要映射（10路(南山大桥) ≠ 10路(南湖车站)） */
+            if (!isStrict && !suffix.isEmpty() && !candSuffix.isEmpty() && !suffix.equals(candSuffix)) continue;
+            JSONObject md;
+            try { md = mg.lineDetail(candLineId); } catch (Exception e) { continue; }
+            JSONArray ms = md.optJSONArray("stations");
+            if (ms == null || ms.length() == 0) continue;
+            List<String> mgNames = new ArrayList<>();
+            for (int j = 0; j < ms.length(); j++) {
+                JSONObject st = ms.optJSONObject(j);
+                mgNames.add(st == null ? "" : st.optString("name", ""));
+            }
+            int score = lcsLength(clNames, mgNames);
+            if (isStrict) {
+                if (score < needStrict) continue;
+                strictCandidates.add(new MgCandidate(candLineId, md, score * 100 + 50));
+            } else {
+                if (score < needLoose) continue;
+                looseCandidates.add(new MgCandidate(candLineId, md, score * 100));
+            }
+        }
+
+        Comparator<MgCandidate> byScore = new Comparator<MgCandidate>() {
+            @Override public int compare(MgCandidate a, MgCandidate b) {
+                return Integer.compare(b.score, a.score);
+            }
+        };
+        /* 有同分支候选就只用它们，避免落到同名不同分支；否则再用宽松候选 */
+        List<MgCandidate> pool = strictCandidates.isEmpty() ? looseCandidates : strictCandidates;
+        Collections.sort(pool, byScore);
+        int attempts = 0;
+        for (MgCandidate cand : pool) {
+            if (attempts++ >= 6) break;
+            try {
+                if (mg.hasRealtime(cand.lineId, cand.detail)) {
+                    return new MgMatch(cand.lineId, cand.detail);
+                }
+            } catch (Exception ignored) {
+                /* 某条候选查不到实时就继续试下一条 */
+            }
+        }
+        return null;
+    }
+
+    /** HH:mm → 当天的分钟数；格式不对返回 -1。 */
+    private static int minutesOfDay(String hhmm) {
+        String v = hhmm == null ? "" : hhmm.trim();
+        int i = v.indexOf(':');
+        if (i <= 0) return -1;
+        try {
+            int h = Integer.parseInt(v.substring(0, i).trim());
+            int m = Integer.parseInt(v.substring(i + 1).trim());
+            if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+            return h * 60 + m;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** 当前时间是否在首末班之外（口径对齐前端 pastLastTime：提前 30 分钟 / 延后 5 分钟）。 */
+    private static boolean outsideServiceTime(String firstTime, String lastTime) {
+        int first = minutesOfDay(firstTime);
+        int last = minutesOfDay(lastTime);
+        if (first < 0 || last < 0) return false;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int cur = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+        if (last >= first) return !(cur >= first - 30 && cur <= last + 5);
+        return !(cur >= first - 30 || cur <= last + 5);   /* 跨零点（末班 00:30 这种） */
+    }
+
+    /**
+     * 取「可以使用掌上公交回退」的匹配；没有就返回 null：
+     *   - 车来了不是无实时线路（state>=0 且 sfNotOpen=false）→ 不切换；
+     *   - 城市不在掌上公交回退表里 / 找不到同号线路 / 掌上公交也没有实时 → 不切换。
+     * knownDetail 用于详情接口已经拿到车来了详情时避免重查。
+     */
+    private MgMatch fallbackMatchFor(JSONObject args, String lineId, JSONObject knownDetail) {
+        String cityId = cityIdOf(args);
+        if (fallbackCityFor(cityId).isEmpty() || lineId == null || lineId.isEmpty()) return null;
+        MyGolbsClient mg = fallbackClientFor(args);
+        if (mg == null) return null;
+        String key = fallbackKey(cityId, lineId);
+        JSONObject cd = knownDetail;
+        Boolean noRealCache = fallbackNoReal.get(key);
+        if (cd != null) fallbackLineNames.put(key, cd.optString("name", ""));
+        if (Boolean.FALSE.equals(noRealCache)) return null;
+        if (noRealCache == null) {
+            try {
+                if (cd == null) cd = clientFor(args).lineDetail(lineId);
+            } catch (Exception e) {
+                return null;
+            }
+            boolean noReal = cd.optInt("state", 0) < 0 || cd.optBoolean("sfNotOpen", false);
+            /* 车来了在首末班之外也会返回 state<0（line.desc =「不在运营时间」），
+               这只是「此刻没车」而不是「线路没有实时数据」。以前据此回退掌上公交，
+               晚上所有线路都可能被换源（呼和浩特 18 路 23:04 就是这样换到 GCJ 站表的）。
+               这种情况按有实时处理，而且结论不能缓存 —— 否则第二天白天不再回退。 */
+            if (outsideServiceTime(cd.optString("firstTime", ""), cd.optString("lastTime", ""))) {
+                noReal = false;
+            } else {
+                fallbackNoReal.put(key, noReal);
+            }
+            fallbackLineNames.put(key, cd.optString("name", ""));
+            if (!noReal) return null;
+        }
+        String mapped = fallbackLines.get(key);
+        if (mapped != null && !mapped.isEmpty()) return new MgMatch(mapped, null);
+        Long missAt = fallbackMissAt.get(key);
+        if (missAt != null && System.currentTimeMillis() - missAt < 300000) return null;
+        try {
+            if (cd == null) cd = clientFor(args).lineDetail(lineId);
+            MgMatch match = findFallbackMgLine(mg, cd);
+            if (match != null) {
+                fallbackLines.put(key, match.lineId);
+                fallbackMissAt.remove(key);
+                return match;
+            }
+            fallbackMissAt.put(key, System.currentTimeMillis());
+        } catch (Exception e) {
+            Log.w(TAG, "掌上公交回退匹配失败：" + e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 车来了明确无实时的线路：把详情换成掌上公交站表（实时到站也来自掌上公交），
+     * lineId 和显示名保持车来了原值，页面/收藏/盯站无需感知数据源切换。
+     */
+    private JSONObject fallbackDetailOrOriginal(JSONObject detail, String lineId, JSONObject args) {
+        MgMatch match = fallbackMatchFor(args, lineId, detail);
+        if (match == null) return detail;
+        try {
+            MyGolbsClient mg = fallbackClientFor(args);
+            JSONObject md = match.detail != null ? match.detail : mg.lineDetail(match.lineId);
+            String key = fallbackKey(cityIdOf(args), lineId);
+            String displayName = fallbackLineNames.get(key);
+            if (displayName == null || displayName.isEmpty()) displayName = detail.optString("name", md.optString("name", ""));
+            md.put("lineId", lineId);
+            md.put("name", displayName);
+            md.put("source", "mygolbs");
+            md.put("fallback", true);
+            return md;
+        } catch (Exception e) {
+            Log.w(TAG, "掌上公交回退详情失败：" + e.getMessage());
+            return detail;
+        }
+    }
+
     private final Navigator navigator;
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private final ConcurrentHashMap<String, Task> tasks = new ConcurrentHashMap<>();
@@ -109,6 +471,9 @@ public final class BusBridge {
 
     /** 成都地铁公开接口（限流/公告）。不依赖城市表，固定打成都。 */
     private final MetroClient metro = new MetroClient();
+    /** 天津地铁到站（高德内部接口，查询参数由页面内置）。 */
+    private final TianjinMetroClient tianjinMetro = new TianjinMetroClient();
+    private final HefeiMetroClient hefeiMetro = new HefeiMetroClient();
     /** 宜宾智轨公开只读接口；与用户当前公交城市无关。 */
     private final YibinArtClient yibinArt = new YibinArtClient();
     private volatile AmapBridge amap;
@@ -836,6 +1201,23 @@ public final class BusBridge {
      * 不受 exported=false 的限制。
      */
     private static final String TFT_QR_ROUTE = "cdtft://cdtft.cn/Tft/TFTQR";
+    /* 乘车码深链（参考同类 App 的官方入口）：
+       支付宝 appId=200011235 是公交乘车码小程序。 */
+    private static final String ALIPAY_PKG = "com.eg.android.AlipayGphone";
+    /**
+     * 微信「城市通」小程序乘车码（同程 17u.cn）。
+     *
+     * 用微信的「明文 URL Scheme」（官方文档《获取 URL Scheme》）：
+     * 小程序方在 MP 平台「隐私与安全 - 明文Scheme拉起此小程序」声明后，
+     * 第三方可以自己拼 weixin://dl/business/?appid=..&path=..&env_version=release
+     * 拉起（不需要 access_token）。appId wx624dc2cce62f7008 是城市通，
+     * 首页路径 pages/index/index（抓包 pageview 确认）。
+     * 没声明明文 scheme 的话微信会提示打不开，这时只能退回微信首页。
+     */
+    private static final String WECHAT_PKG = "com.tencent.mm";
+    private static final String CITYTONG_URI =
+            "weixin://dl/business/?appid=wx624dc2cce62f7008&path=pages/index/index&env_version=release";
+    private static final String ALIPAY_QR_URI = "alipays://platformapi/startapp?appId=200011235";
     /** 导出为 true 的备选入口：快捷乘车码（没开通支付方式时会显示支付方式列表）。 */
     private static final String TFT_QUICK =
             "com.chinarainbow.tft.mvp.ui.activity.QuickPaymentActivity";
@@ -1006,6 +1388,42 @@ public final class BusBridge {
                 return out.put("ok", false).put("error", "未安装该应用").toString();
             }
 
+            /* ---------- 支付宝乘车码 ---------- */
+            if (ALIPAY_PKG.equals(target)) {
+                try {
+                    viewUri(ALIPAY_QR_URI, ALIPAY_PKG);
+                    return out.put("ok", true).put("codepage", true)
+                            .put("via", "uri").put("uri", ALIPAY_QR_URI).toString();
+                } catch (Exception e) {
+                    Log.w(TAG, "支付宝乘车码深链失败：" + e.getMessage());
+                }
+                if (home != null) {
+                    home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(home);
+                    return out.put("ok", true).put("codepage", false)
+                            .put("via", "home").toString();
+                }
+                return out.put("ok", false).put("error", "未安装支付宝").toString();
+            }
+
+            /* ---------- 微信：城市通小程序乘车码 ---------- */
+            if (WECHAT_PKG.equals(target)) {
+                try {
+                    viewUri(CITYTONG_URI, WECHAT_PKG);
+                    return out.put("ok", true).put("codepage", true)
+                            .put("via", "uri").put("uri", CITYTONG_URI).toString();
+                } catch (Exception e) {
+                    Log.w(TAG, "城市通小程序深链失败：" + e.getMessage());
+                }
+                if (home != null) {
+                    home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(home);
+                    return out.put("ok", true).put("codepage", false)
+                            .put("via", "home").toString();
+                }
+                return out.put("ok", false).put("error", "未安装微信").toString();
+            }
+
             /* ---------- 其他包：直接首页 ---------- */
             if (home != null) {
                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -1126,6 +1544,7 @@ public final class BusBridge {
                 && !"synth".equals(method) && !"synthwav".equals(method)
                 && !"appInfo".equals(method) && !"backend".equals(method)
                 && !"navApps".equals(method)
+                && !"metroTjArrivals".equals(method)
                 && !"yibinTrains".equals(method) && !"yibinSites".equals(method)) {
             throw new IllegalArgumentException("西昌只支持附近实时车辆、线路详情和换乘规划");
         }
@@ -1173,8 +1592,12 @@ public final class BusBridge {
             }
             case "detail":
                 if (xc) return xcClientFor(args).lineDetail(args.optString("lineId"));
-                return mg ? mgClientFor(args).lineDetail(args.optString("lineId"))
-                          : clientFor(args).lineDetail(args.optString("lineId"));
+                if (mg) return mgClientFor(args).lineDetail(args.optString("lineId"));
+                {
+                    String lineId = args.optString("lineId");
+                    JSONObject cd = clientFor(args).lineDetail(lineId);
+                    return fallbackDetailOrOriginal(cd, lineId, args);
+                }
             case "stationStatus":
                 /* 站点完整状态：车辆 + 车来了的「上一班 N 分钟前过站」文案 */
                 if (xc || mg) {
@@ -1185,14 +1608,71 @@ public final class BusBridge {
                                 ? xcClientFor(args).arrivals(args.optString("lineId"), args.optJSONObject("station"))
                                 : mgClientFor(args).arrivals(args.optString("lineId"), args.optJSONObject("station")));
                 }
+                {
+                    String lineId = args.optString("lineId");
+                    MgMatch match = fallbackMatchFor(args, lineId, null);
+                    if (match != null) {
+                        try {
+                            return new org.json.JSONObject()
+                                    .put("depDesc", "")
+                                    .put("buses", fallbackClientFor(args).arrivals(
+                                            match.lineId, args.optJSONObject("station")));
+                        } catch (Exception ignored) {
+                            /* 回退失败继续走车来了 */
+                        }
+                    }
+                }
                 return clientFor(args).stationStatus(args.optString("lineId"), args.getJSONObject("station"));
-            case "arrivals":
+                            case "arrivals":
                 if (xc) {
                     return xcClientFor(args).arrivals(args.optString("lineId"),
                             args.optJSONObject("station"));
                 }
-                return mg ? mgClientFor(args).arrivals(args.optString("lineId"), args.getJSONObject("station"))
-                          : clientFor(args).arrivals(args.optString("lineId"), args.getJSONObject("station"));
+                                if (mg) return mgClientFor(args).arrivals(args.optString("lineId"), args.getJSONObject("station"));
+                                {
+                                    String lineId = args.optString("lineId");
+                                    MgMatch match = fallbackMatchFor(args, lineId, null);
+                                    if (match != null) {
+                                        try {
+                                            return fallbackClientFor(args).arrivals(
+                                                    match.lineId, args.getJSONObject("station"));
+                                        } catch (Exception ignored) {
+                                            /* 映射失败就走车来了：不能因为补充源失败让整条线报错 */
+                                        }
+                                    }
+                                    return clientFor(args).arrivals(lineId, args.getJSONObject("station"));
+                                }
+            case "timetable": {
+                if (mg) return mgClientFor(args).timetable(args.optString("lineId"));
+                String lineId = args.optString("lineId");
+                JSONObject tt = clientFor(args).timetable(lineId);
+                JSONArray segs = tt.optJSONArray("segments");
+                if (segs != null && segs.length() > 0) return tt;
+                /* 车来了当天/昨日历史时刻表都没有：若这条线在掌上公交有同线路，
+                   再用掌上公交的「计划时刻 / 历史推算班次」补一次。 */
+                MgMatch match = fallbackMatchFor(args, lineId, null);
+                if (match != null) {
+                    try {
+                        MyGolbsClient fmg = fallbackClientFor(args);
+                        JSONObject mgTt = fmg.timetable(match.lineId);
+                        JSONArray msegs = mgTt.optJSONArray("segments");
+                        if (msegs != null && msegs.length() > 0) {
+                            mgTt.put("lineId", lineId);
+                            String key = fallbackKey(cityIdOf(args), lineId);
+                            String display = fallbackLineNames.get(key);
+                            if (display != null && !display.isEmpty()) mgTt.put("name", display);
+                            if (!tt.optString("startSn", "").isEmpty()) mgTt.put("startSn", tt.optString("startSn"));
+                            if (!tt.optString("endSn", "").isEmpty()) mgTt.put("endSn", tt.optString("endSn"));
+                            String src = mgTt.optString("source", "");
+                            mgTt.put("source", src.isEmpty() ? "掌上公交" : "掌上公交 · " + src);
+                            return mgTt;
+                        }
+                    } catch (Exception e) {
+                        Log.w(TAG, "掌上公交回退时刻表失败：" + e.getMessage());
+                    }
+                }
+                return tt;
+            }
             case "synth": {
                 String base64 = speech.synthesizeBase64(args.optString("text"));
                 return new JSONObject().put("base64", base64).put("bytes", base64.length());
@@ -1204,10 +1684,29 @@ public final class BusBridge {
             case "matrix":
                 if (xc) return xcClientFor(args).stationMatrix(
                         args.optString("lineId"), args.optInt("fromOrder", 1), args.optInt("window", 10));
-                return mg ? mgClientFor(args).stationMatrix(
-                        args.optString("lineId"), args.optInt("fromOrder", 1), args.optInt("window", 10))
-                          : clientFor(args).stationMatrix(
+                if (mg) return mgClientFor(args).stationMatrix(
                         args.optString("lineId"), args.optInt("fromOrder", 1), args.optInt("window", 10));
+                {
+                    String lineId = args.optString("lineId");
+                    MgMatch match = fallbackMatchFor(args, lineId, null);
+                    if (match != null) {
+                        try {
+                            JSONObject out = fallbackClientFor(args).stationMatrix(
+                                    match.lineId, args.optInt("fromOrder", 1), args.optInt("window", 10));
+                            JSONObject line = out.optJSONObject("line");
+                            if (line != null) {
+                                line.put("lineId", lineId);
+                                String display = fallbackLineNames.get(fallbackKey(cityIdOf(args), lineId));
+                                if (display != null && !display.isEmpty()) line.put("name", display);
+                            }
+                            out.put("source", "mygolbs");
+                            return out;
+                        } catch (Exception e) {
+                            Log.w(TAG, "掌上公交矩阵回退失败：" + e.getMessage());
+                        }
+                    }
+                    return clientFor(args).stationMatrix(lineId, args.optInt("fromOrder", 1), args.optInt("window", 10));
+                }
             case "nearbyPhysical":
                 /* 附近物理站点（车来了 App 同款接口）：一次回全部附近站台，
                    用 physicalStId 区分同名的「招呼站」 */
@@ -1242,6 +1741,18 @@ public final class BusBridge {
             case "metroStationNames":
                 /* 站号 → 站名映射：按站名取站号，避免站号链跳站导致错位 */
                 return metro.stationNames(args.optString("lineNo", "01"));
+            case "metroTjArrivals":
+                /* 天津地铁实时到站：in 是高德抓包得到的加密查询串，按线路站点固定 */
+                return tianjinMetro.arrivals(args.optString("in", ""));
+            case "metroHfArrivals":
+                /* 合肥轨道实时到站：官方 H5 同款 RSA 签名 */
+                return hefeiMetro.arrivals(args.optString("stationNo", ""));
+            case "metroHfStationDetail":
+                /* 站点详情：经纬度/每方向首末班/出口/站区图（车站详情页同款接口） */
+                return hefeiMetro.stationDetail(args.optString("stationNo", ""));
+            case "metroHfNearbyBus":
+                /* 附近公交站：站名 + 距离 + 公交线路名 */
+                return hefeiMetro.nearbyBus(args.optString("stationNo", ""));
             case "location": {
                 long timeout = args.optLong("timeout", 12000);
                 Locator.Fix fix = Locator.current(activity, timeout);
@@ -1287,22 +1798,29 @@ public final class BusBridge {
                 return info;
             }
             case "citytable": {
-                /* 城市选择器：车来了城市 + 掌上公交补充城市合并。
-                   车来了表里有几条 covered=false 的占位（德阳/广元/广安/甘孜/阿坝），
-                   这些地方掌上公交已经有数据了，必须移除旧的「暂无数据」条目，
-                   否则同一个城市出现两行、用户点到灰的那行。凉山没数据，保留。 */
-                JSONArray all = ChelaileClient.cityTable();
+                /* 全国城市：车来了全国表（type=all）+ 掌上公交全国表（CMD=101）合并。
+                   两边都有 → 车来了主源（线路级缺实时再回退掌上公交）；
+                   只有掌上公交 → mg-城市名 直连掌上公交；
+                   两边都没有 → 不出现（定位到这类城市仍是「暂无实时数据」）。
+                   精选节点（四川全省 + 已接城市）保留省份分组，排最前；
+                   车来了动态城市按拼音首字母分组；掌上公交独有城市单独一组。 */
                 JSONArray kept = new JSONArray();
-                for (int i = 0; i < all.length(); i++) {
-                    JSONObject item = all.optJSONObject(i);
-                    if (item != null && !item.optBoolean("covered", true)) {
-                        String n = item.optString("name", "");
-                        String mgId = MyGolbsClient.cityIdOfName(n);
-                        if (mgId.isEmpty() && n.contains("甘孜")) mgId = "mg-ganzi";
-                        if (mgId.isEmpty() && n.contains("阿坝")) mgId = "mg-aba";
-                        if (!mgId.isEmpty()) continue;      // 已被掌上公交覆盖，丢掉旧占位
-                        /* 凉山：州府西昌已经有实时车辆（xc- 数据源），
-                           别再显示「全域暂无数据」的灰条，直接指到西昌 */
+                java.util.HashSet<String> seenIds = new java.util.HashSet<>();
+                java.util.HashSet<String> seenNames = new java.util.HashSet<>();
+                /* 只记「车来了确实有覆盖」的城市名（不含灰色占位）。
+                   掌上公交的自治州名是全称（湘西土家族苗族自治州），后续要拿它
+                   和车来了的简称（湘西）做前缀去重；灰色占位不能参与，否则会把
+                   掌上公交里唯一可用的城市（甘孜、阿坝）误删。 */
+                java.util.HashSet<String> chelaileNames = new java.util.HashSet<>();
+
+                /* ① 车来了精选节点（带省份；covered=false 的旧占位按全国表处理） */
+                JSONArray curated = ChelaileClient.cityTable();
+                for (int i = 0; i < curated.length(); i++) {
+                    JSONObject item = curated.optJSONObject(i);
+                    if (item == null) continue;
+                    String n = item.optString("name", "");
+                    if (!item.optBoolean("covered", true)) {
+                        /* 凉山：州府西昌有实时车辆（xc- 数据源），别显示灰条 */
                         if (n.contains("凉山")) {
                             JSONObject xcItem = new JSONObject();
                             xcItem.put("cityId", XichangClient.CITY_ID);
@@ -1313,13 +1831,84 @@ public final class BusBridge {
                             xcItem.put("transitOnly", true);
                             xcItem.put("note", "州府西昌 · 有实时车辆 · 无线路搜索");
                             kept.put(xcItem);
+                            seenIds.add(XichangClient.CITY_ID);
+                            seenNames.add("凉山");
                             continue;
                         }
+                        /* 掌上公交全国表能覆盖的旧占位（德阳/广元/广安/甘孜/阿坝/眉山…）丢掉，
+                           下面 ③ 会以 mg-城市名 重新出现 */
+                        if (!MyGolbsClient.cityIdOfName(n).isEmpty()) continue;
+                        /* 真的两边都没有的 → 保留灰条说明 */
                     }
-                    kept.put(all.opt(i));
+                    kept.put(item);
+                    seenIds.add(item.optString("cityId", ""));
+                    seenNames.add(n);
+                    if (item.optBoolean("covered", true)) chelaileNames.add(n);
                 }
-                JSONArray extra = MyGolbsClient.cityTable();
-                for (int i = 0; i < extra.length(); i++) kept.put(extra.opt(i));
+
+                /* ② 车来了全国动态城市（不在精选表里的），按拼音首字母分组 */
+                JSONArray nat = ChelaileClient.allCities();
+                for (int i = 0; i < nat.length(); i++) {
+                    JSONObject c = nat.optJSONObject(i);
+                    if (c == null) continue;
+                    String id = c.optString("cityId", "");
+                    String nm = c.optString("name", "");
+                    if (id.isEmpty() || nm.isEmpty()) continue;
+                    if (isCountyLevelName(nm)) continue;      /* 只要市级 */
+                    if (seenIds.contains(id) || seenNames.contains(nm)) continue;
+                    String py = c.optString("pinyin", "A");
+                    String letter = py.isEmpty() ? "#" : py.substring(0, 1).toUpperCase();
+                    JSONObject item = new JSONObject();
+                    item.put("cityId", id);
+                    item.put("name", nm);
+                    item.put("group", letter);
+                    item.put("province", letter);
+                    item.put("level", "city");
+                    item.put("source", "chelaile");
+                    kept.put(item);
+                    seenIds.add(id);
+                    seenNames.add(nm);
+                    chelaileNames.add(nm);
+                }
+
+                /* ③ 掌上公交全国城市（车来了没有的），id = mg-城市名 */
+                JSONArray mgAll = MyGolbsClient.allCities();
+                for (int i = 0; i < mgAll.length(); i++) {
+                    String nm = mgAll.optString(i, "");
+                    if (nm.isEmpty()) continue;
+                    if (isCountyLevelName(nm)) continue;      /* 只要市级 */
+                    if (nm.contains("凉山")) continue;        // 州级走西昌，别加灰条之外的行
+                    /* 掌上公交的城市名常带尾巴：括号是运营商名（临沂市(公交)、
+                       保定市(保运)），自治州写全称（湘西土家族苗族自治州、昌吉回族自治州）。
+                       车来了只有「临沂」「保定」「湘西」「昌吉」。只按原样比对，会把
+                       同一座城再补一张掌上公交卡 —— 本来车来了有数据，却显示成
+                       掌上公交城市（用户要求重查的误判）。先去括号、脱「市」，
+                       自治州/地区再看车来了有没有同名简称。 */
+                    String plain = nm.replaceAll("[（(][^）)]*[）)]", "").trim();
+                    String base = plain.endsWith("市") ? plain.substring(0, plain.length() - 1) : plain;
+                    boolean dup = seenNames.contains(nm) || seenNames.contains(base);
+                    if (!dup && (plain.endsWith("自治州") || plain.endsWith("州") || plain.endsWith("地区"))) {
+                        /* 车来了的甘孜节点一条线路都没有（康定没数据），别拿前缀把
+                           掌上公交甘孜藏族自治州删掉 —— 那是唯一能用的甘孜数据源。 */
+                        if (!plain.startsWith("甘孜")) {
+                            for (String cn : chelaileNames) {
+                                if (cn.length() >= 2 && plain.startsWith(cn)) { dup = true; break; }
+                            }
+                        }
+                    }
+                    if (dup) continue;
+                    JSONObject item = new JSONObject();
+                    item.put("cityId", "mg-" + nm);
+                    item.put("name", nm);
+                    item.put("group", "掌上公交");
+                    item.put("province", "掌上公交");
+                    item.put("level", "city");
+                    item.put("source", "mygolbs");
+                    kept.put(item);
+                    seenNames.add(nm);
+                }
+
+                /* ④ 西昌数据源 */
                 JSONArray xcTable = XichangClient.cityTable();
                 for (int i = 0; i < xcTable.length(); i++) kept.put(xcTable.opt(i));
                 return kept;

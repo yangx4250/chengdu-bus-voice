@@ -18,7 +18,7 @@ assert.ok(/"000"\.equals\(cityId\)\) return "湖北"/.test(java), 'Java province
 assert.ok(/武汉:'W'/.test(html), '前端 CITY_INITIAL 缺少武汉');
 assert.ok(/"湖北": 3/.test(html), '前端省份排序缺少湖北');
 assert.ok(/id === "000" \|\| \/武汉\//.test(html), '前端 provinceOf 缺少武汉兜底识别');
-assert.ok(/本 App 用于查询四川全省、珠海、呼和浩特、包头、武汉/.test(html), '许可协议文案未说明武汉');
-assert.ok(/覆盖四川全省、珠海、呼和浩特、包头、武汉/.test(html), '设置文案未说明武汉');
+assert.ok(/本\ App\ 用于查询全国城市公交班次与预计到达信息（车来了\ \+\ 掌上公交双源）/.test(html), '许可协议文案未改为全国口径');
+assert.ok(/覆盖全国：车来了城市\ \+\ 掌上公交补充城市/.test(html), '设置文案未改为全国口径');
 assert.ok(/以及湖北武汉（000）/.test(readme), 'README 未说明武汉');
 console.log('PASS 武汉公交：Java 城市表、注册表、定位、首字母、省份分组和文案均已接入');

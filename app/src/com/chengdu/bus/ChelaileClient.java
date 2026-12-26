@@ -71,6 +71,9 @@ public final class ChelaileClient {
         {"049", "呼和浩特", "呼和浩特"},
         {"067", "包头", "包头"},
         {"000", "武汉", "武汉"},
+        {"006", "天津", "天津"},
+        {"005", "合肥", "合肥"},
+        {"566", "西宁", "西宁"},
         // 区县节点
         {"271", "都江堰", "成都"},
         {"516", "崇州", "成都"},
@@ -207,6 +210,37 @@ public final class ChelaileClient {
             return out;
         }
 
+        // 1.5) 全国动态表：官方给的 cityId 在车来了全国列表里就算覆盖
+        //      （精选节点表只维护了四川+已接城市，全国 500 城都在这里认领）
+        if (officialId != null && !officialId.isEmpty()) {
+            JSONArray nat = allCities();
+            for (int i = 0; i < nat.length(); i++) {
+                JSONObject c = nat.optJSONObject(i);
+                if (c != null && officialId.equals(c.optString("cityId", ""))) {
+                    JSONObject out = new JSONObject();
+                    out.put("cityId", officialId);
+                    out.put("city", c.optString("name", officialName));
+                    out.put("covered", true);
+                    out.put("source", "chelaile");
+                    return out;
+                }
+            }
+        }
+
+        // 1.6) 车来了不覆盖、掌上公交覆盖 → 掌上公交（全国表，mg-城市名）
+        //      凉山除外：州里只有西昌有数据，走 xc- 数据源（见 UNCOVERED/BusBridge）
+        if (officialName == null || !officialName.contains("凉山")) {
+            String mgId = MyGolbsClient.cityIdOfName(officialName);
+            if (!mgId.isEmpty()) {
+                JSONObject out = new JSONObject();
+                out.put("cityId", mgId);
+                out.put("city", officialName);
+                out.put("covered", true);
+                out.put("source", "mygolbs");
+                return out;
+            }
+        }
+
         // 2) 官方只给了名字（「德阳」「凉山彝族自治州」）→ 可能是无数据市州
         for (String[] entry : UNCOVERED) {
             if (officialName != null && !officialName.isEmpty() && officialName.contains(entry[0])) {
@@ -225,7 +259,17 @@ public final class ChelaileClient {
             }
         }
 
-        // 3) 什么都没给 → 报错（前端会退到默认城市）
+        // 3) 官方只给名字、没有 cityId：本地城市表有同名节点就直接认（天津 006 实测城市列表省略 cityId）
+        String nameCityId = cityIdOf(officialName);
+        if (!nameCityId.isEmpty()) {
+            JSONObject out = new JSONObject();
+            out.put("cityId", nameCityId);
+            out.put("city", cityNameOf(nameCityId));
+            out.put("covered", true);
+            return out;
+        }
+
+        // 4) 什么都没给 → 报错（前端会退到默认城市）
         throw new ApiException("城市定位服务未返回所属城市");
     }
 
@@ -245,17 +289,30 @@ public final class ChelaileClient {
         for (String[] entry : CITY_TABLE) {
             if (entry[0].equals(id)) return id;
         }
+        /* 全国动态表：车来了支持的任意 cityId 都放行（城市选择器 / 定位给的） */
+        JSONArray all = allCities();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject c = all.optJSONObject(i);
+            if (c != null && id.equals(c.optString("cityId", ""))) return id;
+        }
         return "";
     }
 
     /** cityId → 显示名（不认识的返回 cityId 本身）。 */
     public static String cityNameOf(String id) {
         if (id == null) return CITY_NAME;
+        String t = id.trim();
         for (String[] entry : CITY_TABLE) {
-            if (entry[0].equals(id.trim())) return entry[1];
+            if (entry[0].equals(t)) return entry[1];
         }
         for (String[] alias : CITY_ALIAS) {
-            if (alias[0].equals(id.trim())) return cityNameOf(alias[1]);
+            if (alias[0].equals(t)) return cityNameOf(alias[1]);
+        }
+        /* 全国动态表：cityId → 城市名 */
+        JSONArray all = allCities();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject c = all.optJSONObject(i);
+            if (c != null && t.equals(c.optString("cityId", ""))) return c.optString("name", t);
         }
         return id;
     }
@@ -278,7 +335,63 @@ public final class ChelaileClient {
         if ("242".equals(cityId)) return "广东";
         if ("049".equals(cityId) || "067".equals(cityId)) return "内蒙古自治区";
         if ("000".equals(cityId)) return "湖北";
+        if ("006".equals(cityId)) return "天津";
+        if ("005".equals(cityId)) return "安徽";
+        if ("566".equals(cityId)) return "青海";
         return "四川";
+    }
+
+    private static volatile JSONArray allCitiesCache;
+    private static volatile long allCitiesAt;
+
+    /** 车来了全国支持城市（citylist?type=all，缓存 1 天）。
+     *  返回 [{cityId, name, pinyin}]；拉不到就返回空表（调用方各自兜底）。 */
+    public static JSONArray allCities() {
+        JSONArray cache = allCitiesCache;
+        if (cache != null && System.currentTimeMillis() - allCitiesAt < 86400000L) return cache;
+        try {
+            String url = "https://web.chelaile.net.cn/cdatasource/citylist"
+                    + "?type=all&s=android&v=3.80.0&src=webapp_default";
+            JSONObject root = new JSONObject(httpGet(url));
+            JSONObject data = root.optJSONObject("data");
+            JSONArray list = data == null ? null : data.optJSONArray("allRealtimeCity");
+            JSONArray out = new JSONArray();
+            if (list != null) {
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject c = list.optJSONObject(i);
+                    if (c == null) continue;
+                    String cid = c.optString("cityId", "").trim();
+                    String nm = c.optString("cityName", "").trim();
+                    if (cid.isEmpty() || nm.isEmpty()) continue;
+                    JSONObject item = new JSONObject();
+                    item.put("cityId", cid);
+                    item.put("name", nm);
+                    item.put("pinyin", c.optString("pinyin", ""));
+                    out.put(item);
+                }
+            }
+            if (out.length() > 0) {
+                allCitiesCache = out;
+                allCitiesAt = System.currentTimeMillis();
+                return out;
+            }
+        } catch (Exception ignored) {
+        }
+        return cache == null ? new JSONArray() : cache;
+    }
+
+    /** 城市名（或「城市名去市」）是否在车来了全国表里；是就返回 cityId。 */
+    public static String chelaileCityIdOfName(String name) {
+        if (name == null || name.trim().isEmpty()) return "";
+        String key = name.trim();
+        JSONArray all = allCities();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject c = all.optJSONObject(i);
+            if (c == null) continue;
+            String nm = c.optString("name", "");
+            if (nm.equals(key) || nm.replace("市", "").equals(key)) return c.optString("cityId", "");
+        }
+        return "";
     }
 
     /** 完整城市表（给前端城市选择器用）。 */
@@ -620,6 +733,8 @@ public final class ChelaileClient {
         JSONObject out = new JSONObject();
         out.put("lineId", actualLineId);
         out.put("name", line.optString("name"));
+        out.put("lineNo", line.optString("lineNo"));
+        out.put("direction", line.optInt("direction", 0));
         out.put("startSn", line.optString("startSn"));
         out.put("endSn", line.optString("endSn"));
         out.put("firstTime", line.optString("firstTime"));
@@ -632,8 +747,145 @@ public final class ChelaileClient {
         out.put("intervalLeft", data.optInt("intervalLeft", -1));
         out.put("intervalRight", data.optInt("intervalRight", -1));
         out.put("preArrivalTime", data.optString("preArrivalTime", ""));
+        /* 车来了对没有实时数据的线路会标 state<0 / sfNotOpen；
+           武汉蔡甸等线路据此回退到掌上公交（保留原 lineId）。 */
+        out.put("state", line.optInt("state", 0));
+        out.put("sfNotOpen", line.optBoolean("sfNotOpen", false));
         out.put("stations", outStations);
         return out;
+    }
+
+    /**
+     * 首站发车时刻表（车来了 preStartTimetableNew）。
+     * 车来了按「时段 → 班次时间」返回，今日预测缺失时退到昨日/前日实际班次。
+     */
+    public JSONObject timetable(String lineId) throws Exception {
+        JSONObject detail = lineDetail(lineId);
+        LinkedHashMap<String, String> extra = new LinkedHashMap<>();
+        extra.put("lineId", detail.optString("lineId", lineId));
+        extra.put("lineNo", detail.optString("lineNo", ""));
+        extra.put("direction", String.valueOf(detail.optInt("direction", 0)));
+        extra.put("tabType", "0");
+        JSONObject data = call("line!preStartTimetableNew.action", extra);
+
+        JSONObject today = data.optJSONObject("timetable");
+        JSONObject yesterday = data.optJSONObject("yesterdayTimetable");
+        JSONObject before = data.optJSONObject("beforeYesterdayTimetable");
+        JSONObject block = null;
+        String source = "";
+        if (hasTimetableSegments(today)) { block = today; source = "今日预测"; }
+        else if (hasTimetableSegments(yesterday)) { block = yesterday; source = "昨日实际"; }
+        else if (hasTimetableSegments(before)) { block = before; source = "前日实际"; }
+        else {
+            /* tabType=0 只回当天预测（无时刻表时 timetable 为空/type=2），不会带
+               yesterdayTimetable。没有当天时刻表时改为请求 tabType=1 历史班次：
+               先用昨日实际，其次前日实际，最后才用今日已跑出来的实际班次。 */
+            extra.put("tabType", "1");
+            JSONObject hist = null;
+            try {
+                hist = call("line!preStartTimetableNew.action", extra);
+            } catch (Exception ignored) {
+                /* 历史接口失败就保留当天响应（下面退回 interval/none 提示） */
+            }
+            if (hist != null) {
+                JSONObject hToday = hist.optJSONObject("timetable");
+                JSONObject hYest = hist.optJSONObject("yesterdayTimetable");
+                JSONObject hBefore = hist.optJSONObject("beforeYesterdayTimetable");
+                if (hasTimetableSegments(hYest)) {
+                    block = hYest;
+                    source = "昨日实际";
+                    data = hist;
+                } else if (hasTimetableSegments(hBefore)) {
+                    block = hBefore;
+                    source = "前日实际";
+                    data = hist;
+                } else if (hasTimetableSegments(hToday)) {
+                    block = hToday;
+                    source = "今日实际";
+                    data = hist;
+                }
+            }
+            if (block == null) {
+                if (today != null) block = today;
+                else if (yesterday != null) block = yesterday;
+            }
+        }
+
+        JSONArray segments = new JSONArray();
+        JSONArray rawSegments = block == null ? data.optJSONArray("timetable")
+                : block.optJSONArray("timetable");
+        if (rawSegments != null) {
+            for (int i = 0; i < rawSegments.length(); i++) {
+                JSONObject seg = rawSegments.optJSONObject(i);
+                if (seg == null) continue;
+                JSONArray times = new JSONArray();
+                JSONArray rawTimes = seg.optJSONArray("times");
+                if (rawTimes != null) {
+                    for (int k = 0; k < rawTimes.length(); k++) {
+                        Object t = rawTimes.opt(k);
+                        String clock = t instanceof JSONObject
+                                ? ((JSONObject) t).optString("time", "") : String.valueOf(t);
+                        if (clock != null && !clock.isEmpty()) times.put(clock);
+                    }
+                }
+                if (times.length() == 0) {
+                    JSONArray schedules = seg.optJSONArray("schedules");
+                    if (schedules != null) {
+                        for (int k = 0; k < schedules.length(); k++) {
+                            JSONObject t = schedules.optJSONObject(k);
+                            if (t == null) continue;
+                            String clock = t.optString("time", "");
+                            if (!clock.isEmpty()) times.put(clock);
+                        }
+                    }
+                }
+                String interval = seg.optString("depIntervalTips", "");
+                String from = seg.optString("fTime", "");
+                String to = seg.optString("eTime", "");
+                if (times.length() == 0 && interval.isEmpty() && from.isEmpty() && to.isEmpty()) continue;
+                JSONObject item = new JSONObject();
+                item.put("from", from);
+                item.put("to", to);
+                item.put("interval", interval);
+                item.put("times", times);
+                segments.put(item);
+            }
+        }
+
+        JSONObject line = data.optJSONObject("line");
+        JSONObject out = new JSONObject();
+        out.put("lineId", line == null ? detail.optString("lineId", lineId)
+                : line.optString("lineId", detail.optString("lineId", lineId)));
+        out.put("name", detail.optString("name", line == null ? "" : line.optString("name", "")));
+        out.put("startSn", detail.optString("startSn", line == null ? "" : line.optString("startSn", "")));
+        out.put("endSn", detail.optString("endSn", line == null ? "" : line.optString("endSn", "")));
+        out.put("direction", detail.optInt("direction", 0));
+        int tableType = data.optInt("timeTableType", block == null ? 0 : block.optInt("timeTableType", 0));
+        out.put("mode", segments.length() > 0 ? "scheduled" : (tableType == 2 ? "interval" : "none"));
+        out.put("source", source);
+        out.put("title", block == null ? "" : block.optString("depTitle", ""));
+        out.put("desc", block == null ? "" : block.optString("depDesc", ""));
+        out.put("tip", block == null ? data.optString("tip", "") : block.optString("tip", ""));
+        out.put("intervalM", block == null ? data.optInt("stnDepIntervalM", 0)
+                : block.optInt("stnDepIntervalM", 0));
+        out.put("segments", segments);
+        return out;
+    }
+
+    /** 时刻表块里是否真的有班次（不能把「只有空分组」当成有数据）。 */
+    private static boolean hasTimetableSegments(JSONObject block) {
+        if (block == null) return false;
+        JSONArray segs = block.optJSONArray("timetable");
+        if (segs == null) return false;
+        for (int i = 0; i < segs.length(); i++) {
+            JSONObject seg = segs.optJSONObject(i);
+            if (seg == null) continue;
+            JSONArray times = seg.optJSONArray("times");
+            JSONArray schedules = seg.optJSONArray("schedules");
+            if ((times != null && times.length() > 0)
+                    || (schedules != null && schedules.length() > 0)) return true;
+        }
+        return false;
     }
 
     /** 指定线路 + 站点的实时到站。 */
@@ -882,8 +1134,139 @@ public final class ChelaileClient {
         return out;
     }
 
-    /** 附近站点 + 各线路最近一辆车的到站。 */
+    /**
+     * 附近站点 + 各线路最近一辆车的到站。
+     *
+     * 数据源对齐参考 App（Trackr）：{@code stop!encryptedHomePage.action}
+     * （type=5、permission=0）。和旧接口的区别很关键：
+     * 旧 stop!homePageInfo.action（type=1）的 nearSts[].lines 是空数组，
+     * 只有顶层 lines 里「有实时车」的线路才带 endSn（方向）；
+     * encryptedHomePage 的 nearSts[].lines[] 每条都带完整 line 对象
+     * （endSn/startSn/firstTime/lastTime/direction）和 stnStates（最多 3 辆，
+     * travelTime 秒、value 站数）—— 首页每条线路的方向直接来自这里，
+     * 没实时车的线路也能显示方向，不用再按站名去反查。
+     */
     public JSONObject nearby(double lat, double lng, int limit) throws Exception {
+        try {
+            JSONObject r = nearbyFromHomePage(lat, lng);
+            if (r != null && r.optJSONArray("stops") != null && r.optJSONArray("stops").length() > 0) {
+                return r;
+            }
+        } catch (Exception ignored) {
+            /* 个别城市/接口抖动：退回旧接口，保证首页不是空白 */
+        }
+        return nearbyLegacy(lat, lng);
+    }
+
+    /** 新首页接口：每个站点带 full lines（含 endSn 方向）和 stnStates（实时）。 */
+    private JSONObject nearbyFromHomePage(double lat, double lng) throws Exception {
+        LinkedHashMap<String, String> extra = new LinkedHashMap<>();
+        extra.put("type", "5");
+        extra.put("act", "2");
+        extra.put("permission", "0");
+        extra.put("lat", String.valueOf(lat));
+        extra.put("lng", String.valueOf(lng));
+        extra.put("geo_lat", String.valueOf(lat));
+        extra.put("geo_lng", String.valueOf(lng));
+        JSONObject data = call("stop!encryptedHomePage.action", extra);
+        JSONArray nearSts = data.optJSONArray("nearSts");
+        if (nearSts == null) return null;
+
+        JSONArray stops = new JSONArray();
+        JSONArray allArrivals = new JSONArray();
+        for (int i = 0; i < nearSts.length(); i++) {
+            JSONObject st = nearSts.optJSONObject(i);
+            if (st == null) continue;
+            /* 地铁站不进公交首页（参考 App 同款过滤） */
+            if (st.optInt("isSubway", 0) == 1) continue;
+
+            JSONObject stop = new JSONObject();
+            stop.put("stationId", st.optString("sId"));
+            stop.put("name", st.optString("sn"));
+            stop.put("distanceMeters", st.optInt("distance"));
+            stop.put("namesakeStSize", st.optInt("namesakeStSize", 0));
+            stop.put("dispLineSize", st.optInt("dispLineSize", 0));
+            stop.put("sortPolicy", st.optString("sortPolicy", ""));
+            stop.put("hasBusInfo", st.optBoolean("hasBusInfo", false));
+            stop.put("lat", st.optDouble("lat", 0));
+            stop.put("lng", st.optDouble("lng", 0));
+
+            JSONArray lines = st.optJSONArray("lines");
+            JSONArray own = new JSONArray();
+            JSONArray names = new JSONArray();
+            java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+            StringBuilder nameJoin = new StringBuilder();
+            if (lines != null) {
+                for (int k = 0; k < lines.length(); k++) {
+                    JSONObject entry = lines.optJSONObject(k);
+                    if (entry == null) continue;
+                    JSONObject line = entry.optJSONObject("line");
+                    if (line == null) continue;
+                    String nm = line.optString("name", "");
+                    if (nm.isEmpty()) continue;
+                    if (seen.add(nm)) {
+                        names.put(nm);
+                        if (nameJoin.length() > 0) nameJoin.append("、");
+                        nameJoin.append(nm);
+                    }
+                    JSONObject target = entry.optJSONObject("targetStation");
+                    JSONObject item = new JSONObject();
+                    item.put("stationId", st.optString("sId"));
+                    item.put("stationName", st.optString("sn"));
+                    item.put("stationOrder", target == null ? 0 : target.optInt("order", 0));
+                    item.put("lineId", line.optString("lineId", ""));
+                    item.put("lineName", nm);
+                    item.put("toward", line.optString("endSn", ""));
+                    item.put("firstTime", line.optString("firstTime", ""));
+                    item.put("lastTime", line.optString("lastTime", ""));
+                    /* 车来了在「等待发车」时给预测发车区间（entry.preStartTime
+                       如 "13:55~14:05"，preArrivalTime 是到本站的预测），
+                       以前这里写死空串，首页「暂无到站时间」就没得显示。
+                       没车的线路靠这两个字段显示「预计下一辆发车时间」。 */
+                    item.put("preStartTime", entry.optString("preStartTime", ""));
+                    item.put("preArrivalTime", entry.optString("preArrivalTime",
+                            line.optString("preArrivalTime", "")));
+                    /* stnStates 按到站顺序排最多 3 辆车：挑最近一辆有效状态
+                       （travelTime 秒 / value 还有几站）。全是 -1 就是没实时，
+                       但 toward 照样有，首页能显示方向 +「暂无到站时间」。 */
+                    JSONArray states = entry.optJSONArray("stnStates");
+                    int away = -1;
+                    int eta = -1;
+                    if (states != null) {
+                        for (int z = 0; z < states.length(); z++) {
+                            JSONObject ss = states.optJSONObject(z);
+                            if (ss == null) continue;
+                            int v = ss.optInt("value", -1);
+                            int t = ss.optInt("travelTime", -1);
+                            if (v >= 0 || t > 0) { away = v; eta = t; break; }
+                        }
+                    }
+                    if (away >= 0 || eta > 0) {
+                        item.put("stationsAway", away >= 0 ? away : JSONObject.NULL);
+                        item.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
+                        item.put("arrived", away == 0);
+                    } else {
+                        item.put("stationsAway", JSONObject.NULL);
+                        item.put("etaSeconds", JSONObject.NULL);
+                        item.put("arrived", false);
+                    }
+                    own.put(item);
+                    allArrivals.put(item);
+                }
+            }
+            stop.put("lineNameList", names);
+            stop.put("lineNames", nameJoin.toString());
+            stop.put("arrivals", own);
+            stops.put(stop);
+        }
+        JSONObject out = new JSONObject();
+        out.put("stops", stops);
+        out.put("allArrivals", allArrivals);
+        return out;
+    }
+
+    /** 旧首页接口：个别城市 encryptedHomePage 没数据时兜底（type=1）。 */
+    private JSONObject nearbyLegacy(double lat, double lng) throws Exception {
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
         extra.put("type", "1");
         extra.put("act", "2");

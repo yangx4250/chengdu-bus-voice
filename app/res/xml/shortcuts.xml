@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 桌面长按应用图标的静态快捷方式：直接打开对应乘车码。
+     参照车来了（图：支付宝乘车码 / 云闪付乘车码）——我们支持的是支付宝、天府通和微信城市通。
+     intent 用自定义 action 指向 MainActivity，由它把「哪个乘车码」交给页面去开。 -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="ride_alipay"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_alipay"
+        android:shortcutShortLabel="@string/shortcut_alipay_short"
+        android:shortcutLongLabel="@string/shortcut_alipay_long">
+        <intent
+            android:action="com.chengdu.bus.action.RIDE_ALIPAY"
+            android:targetPackage="com.chengdu.bus"
+            android:targetClass="com.chengdu.bus.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ride_tft"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tft"
+        android:shortcutShortLabel="@string/shortcut_tft_short"
+        android:shortcutLongLabel="@string/shortcut_tft_long">
+        <intent
+            android:action="com.chengdu.bus.action.RIDE_TFT"
+            android:targetPackage="com.chengdu.bus"
+            android:targetClass="com.chengdu.bus.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ride_cst"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_cst"
+        android:shortcutShortLabel="@string/shortcut_cst_short"
+        android:shortcutLongLabel="@string/shortcut_cst_long">
+        <intent
+            android:action="com.chengdu.bus.action.RIDE_CITYTONG"
+            android:targetPackage="com.chengdu.bus"
+            android:targetClass="com.chengdu.bus.MainActivity" />
+    </shortcut>
+</shortcuts>

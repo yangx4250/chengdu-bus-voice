@@ -25,6 +25,6 @@ assert.equal(cities.coverageSummary().total, 21, '四川 21 个市州统计不�
 assert.ok(/"049"\.equals\(cityId\) \|\| "067"\.equals\(cityId\)\) return "内蒙古自治区"/.test(java), 'Java provinceOf 缺少内蒙古规则');
 assert.ok(/内蒙古自治区/.test(html) && /"内蒙古自治区": 2/.test(html), '前端省份分组缺少内蒙古');
 assert.ok(!/class="cityfoot"/.test(html), '城市选择器底部说明应取消');
-assert.ok(/本 App 用于查询四川全省、珠海、呼和浩特、包头/.test(html), '许可协议文案未说明新城市');
+assert.ok(/本\ App\ 用于查询全国城市公交班次与预计到达信息（车来了\ \+\ 掌上公交双源）/.test(html), '许可协议文案未改为全国口径');
 assert.ok(/另支持广东珠海（242）、内蒙古呼和浩特（049）和包头（067）/.test(readme), 'README 未说明新城市');
 console.log('PASS 呼和浩特/包头：Java 城市表、注册表、定位、首字母、省份分组和文案均已接入');

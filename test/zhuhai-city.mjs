@@ -21,15 +21,13 @@ assert.ok(/private static String provinceOf\(String cityId\)/.test(java) && /"24
 /* 前端首字母与文案 */
 assert.ok(/珠海:'Z'/.test(html), '前端 CITY_INITIAL 缺少珠海');
 assert.ok(!/class="cityfoot"/.test(html), '城市选择器底部说明应取消');
-assert.ok(/本 App 用于查询四川全省、珠海/.test(html), '许可协议文案未说明珠海');
-assert.ok(/覆盖四川全省.*珠海.*呼和浩特.*包头/.test(html), '设置文案未说明覆盖珠海/呼和浩特/包头');
-assert.ok(/placeholder="搜索城市"/.test(html), '城市搜索框占位应去掉示例');
+assert.ok(/本\ App\ 用于查询全国城市公交班次与预计到达信息（车来了\ \+\ 掌上公交双源）/.test(html), '许可协议文案未改为全国口径');
+assert.ok(/覆盖全国：车来了城市\ \+\ 掌上公交补充城市/.test(html), '设置文案未改为全国口径');
+assert.ok(/搜索城市中文名或拼音/.test(html), '城市搜索框应支持中文/拼音搜索');
 assert.ok(!/如 绵阳 \/ 都江堰/.test(html), '城市搜索框不应再有如绵阳示例');
 assert.ok(/function provinceOf\(item\)/.test(html) && /function provinceLabel\(p\)/.test(html), '缺少按省份分组辅助函数');
-assert.ok(/pickgroup province-group/.test(html) && /provinceLabel\(prov\)/.test(html), '城市选择器没有按省份分组');
-assert.ok(/others-toggle province-toggle/.test(html) && /cityPickFolded/.test(html), '省份标题缺少统一的展开/收起按钮');
-assert.ok(/\.pickgroup\.province-group \{[^}]*background: linear-gradient\(160deg/.test(html), '省份行缺少液态玻璃背景');
-assert.ok(/\.pickgroup\.province-group \{[^}]*border-radius: 14px/.test(html), '省份行背景应使用圆角');
+assert.ok(/id="cpProv"/.test(html) && /id="cpCities"/.test(html), '城市切换面板缺省份/城市两栏');
+assert.ok(/byProv\[p\]\.length/.test(html), '省份行没有城市数量');
 assert.ok(/html\[data-mode="dark"\] \.pickgroup\.province-group/.test(html), '省份行缺少深色背景');
 assert.ok(/另支持广东珠海/.test(readme), 'README 未说明珠海支持');
 

@@ -57,10 +57,13 @@ public final class MainActivity extends Activity {
     private BusBridge bridge;
     private Updater updater;
     private HotUpdate hotUpdate;
+    /** 桌面长按快捷方式（res/xml/shortcuts.xml）带来的乘车码 id：alipay / tft。 */
+    private String pendingRideShortcut = null;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        pendingRideShortcut = rideShortcutOf(getIntent());
 
         speech = new Speech(this);
         /* 清理上一测试版误加的独立播报渠道；盯站沿用自己的常驻通知。 */
@@ -133,6 +136,7 @@ public final class MainActivity extends Activity {
                 notifySystemTheme();
                 splashPageReady = true;
                 maybeHideSplash();
+                openPendingRideShortcut();
             }
         });
 
@@ -450,6 +454,42 @@ public final class MainActivity extends Activity {
         }
         // WebView 还没准备好时的兜底：同样退到后台，不要结束进程
         moveTaskToBack(true);
+    }
+
+    /** 桌面长按快捷方式的 action → 乘车码 id。 */
+    private static String rideShortcutOf(Intent intent) {
+        if (intent == null) return null;
+        String a = intent.getAction();
+        if ("com.chengdu.bus.action.RIDE_ALIPAY".equals(a)) return "alipay";
+        if ("com.chengdu.bus.action.RIDE_TFT".equals(a)) return "tft";
+        if ("com.chengdu.bus.action.RIDE_CITYTONG".equals(a)) return "cst";
+        return null;
+    }
+
+    /** App 已在运行时再点快捷方式（launchMode=singleTop）走这里。 */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String which = rideShortcutOf(intent);
+        if (which != null) {
+            pendingRideShortcut = which;
+            openPendingRideShortcut();
+        }
+    }
+
+    /** 页面就绪后，把快捷方式指定的乘车码直接交给页面打开（不等 onPageFinished 之后再点）。 */
+    private void openPendingRideShortcut() {
+        if (pendingRideShortcut == null || web == null || !splashPageReady) return;
+        final String which = pendingRideShortcut;
+        pendingRideShortcut = null;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                web.evaluateJavascript(
+                        "window.cdBusOpenRideShortcut && window.cdBusOpenRideShortcut('" + which + "')", null);
+            }
+        });
     }
 
     @Override

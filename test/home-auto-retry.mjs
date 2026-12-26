@@ -76,7 +76,7 @@ function boot({ failNearby = false, nearbyCallsBeforeOk = 1 } = {}) {
   const list = String(w.document.getElementById('list').innerHTML || '');
   assert.ok(list.includes('网络不太稳定'), '全部失败应显示中文网络提示，实际：' + list.slice(0, 160));
   assert.ok(!/SocketTimeout|java\.net/i.test(list), '全部失败也不应暴露英文异常');
-  assert.ok(intervals.includes(15000), '首次获取失败后仍应启动 15 秒首页自动刷新：' + intervals.join(','));
+  assert.ok(intervals.includes(5000), '首次获取失败后仍应启动 5 秒首页自动刷新：' + intervals.join(','));
   dom.window.close();
 }
 

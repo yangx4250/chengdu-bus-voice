@@ -184,14 +184,11 @@ const win = dom.window;
     if (cr(p.muted, p.card) < 3) fail.push(name + '模式次要文字对比度太低');
   }
 
-  /* 点整行聚焦外观选择器，不再意外切换主题。 */
+  /* 点整行打开玻璃选择浮层（#optSheet），不聚焦原生 select，也不意外切换主题。 */
   const before = root.getAttribute('data-mode');
-  let focused = false;
-  const originalFocus = sw.focus;
-  sw.focus = () => { focused = true; };
+  const sheet = doc.getElementById('optSheet');
   row.onclick();
-  sw.focus = originalFocus;
-  if (!focused) fail.push('点整行没有聚焦外观选择器');
+  if (sheet.classList.contains('hidden')) fail.push('点整行没有打开选择浮层 #optSheet');
   if (root.getAttribute('data-mode') !== before) fail.push('点整行意外切换了主题');
 }
 

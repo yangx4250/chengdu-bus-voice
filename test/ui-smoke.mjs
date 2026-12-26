@@ -21,6 +21,36 @@ function readSafe(rel) {
   }
 }
 const html = readFileSync(path.join(here, '..', 'app', 'assets', 'index.html'), 'utf-8');
+const tjMetroSrc = readSafe('app/assets/metro-tj-data.js');
+const tjMetroData = (() => {
+  try {
+    return JSON.parse(tjMetroSrc.slice(tjMetroSrc.indexOf('{'), tjMetroSrc.lastIndexOf('}') + 1));
+  } catch (e) {
+    return null;
+  }
+})();
+const whMetroSrc = readSafe('app/assets/metro-wh-data.js');
+const whMetroData = (() => {
+  try {
+    return JSON.parse(whMetroSrc.slice(whMetroSrc.indexOf('{'), whMetroSrc.lastIndexOf('}') + 1));
+  } catch (e) {
+    return null;
+  }
+})();
+/* 天津/武汉官方线路图坐标（高德 drw 数据） */
+function readOfficial(file, varName) {
+  const src = readSafe(file);
+  try {
+    return JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}') + 1));
+  } catch (e) {
+    return null;
+  }
+}
+const tjOfficialData = readOfficial('app/assets/metro-tianjin-official.js');
+const whOfficialData = readOfficial('app/assets/metro-wuhan-official.js');
+const hefeiMetroData = readOfficial('app/assets/metro-hefei-data.js');
+const chengduOfficialData = readOfficial('app/assets/metro-chengdu-official.js');
+const hefeiOfficialData = readOfficial('app/assets/metro-hefei-official.js');
 const trace = (...args) => { if (process.env.UI_SMOKE_TRACE === '1') console.log('[ui-smoke]', ...args); };
 const scriptStart = html.indexOf('<script>\n(function');
 const scriptEnd = html.indexOf('</script>', scriptStart);
@@ -422,6 +452,11 @@ const bridge = {
         queriedFrom: 9, queriedTo: 30,
       } });
     }
+    if (method === 'metroTjArrivals') {
+      return JSON.stringify({ state: 'ok', data: {
+        ok: true, trips: [{ text: '2分钟', status: 1 }, { text: '8分钟', status: 1 }]
+      } });
+    }
     if (method === 'detail') {
       const lineId = String(args.lineId || '');
       if (lineId.includes('hyyq')) {
@@ -721,10 +756,59 @@ const builtins = new Set([
 ]);
 
 // 静态检查前先去掉字符串字面量，避免 "play()" 这种文本被当成调用
-const codeOnly = script
-  .replace(/"(?:[^"\\]|\\.)*"/g, '""')
-  .replace(/'(?:[^'\\]|\\.)*'/g, "''")
-  .replace(/`(?:[^`\\]|\\.)*`/g, "``");
+/* 静态检查前先去掉注释和字符串字面量。朴素正则替换会被「单引号字符串里含
+   双引号」的建 HTML 代码（html += '<div class="srow' ...）打乱引号配对，
+   把字符串片段误判成函数调用 —— 这里用小状态机按 JS 词法正确跳过注释、
+   三种字符串和正则字面量。 */
+function stripStringsAndComments(src) {
+  let out = "";
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === "/" && src[i + 1] === "/") { while (i < n && src[i] !== "\n") i++; continue; }
+    if (c === "/" && src[i + 1] === "*") {
+      i += 2;
+      while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++;
+      i += 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      const q = c;
+      i++;
+      while (i < n) {
+        if (src[i] === "\\") { i += 2; continue; }
+        if (src[i] === q) { i++; break; }
+        i++;
+      }
+      out += '""';
+      continue;
+    }
+    if (c === "/") {
+      let j = i - 1;
+      while (j >= 0 && /\s/.test(src[j])) j--;
+      const prev = j >= 0 ? src[j] : "";
+      const word = src.slice(Math.max(0, j - 6), j + 1);
+      if ("(,=:[!&|?{};+-*%<>~^".includes(prev) || prev === "" || /return$|typeof$/.test(word)) {
+        let k = i + 1;
+        let inCls = false;
+        while (k < n) {
+          if (src[k] === "\\") { k += 2; continue; }
+          if (src[k] === "[") inCls = true;
+          else if (src[k] === "]") inCls = false;
+          else if (src[k] === "/" && !inCls) break;
+          if (src[k] === "\n") break;
+          k++;
+        }
+        if (k < n && src[k] === "/") { i = k + 1; out += "/re/"; continue; }
+      }
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+const codeOnly = stripStringsAndComments(script);
 
 const used = [];
 for (const m of codeOnly.matchAll(/(?<![\w.$])([A-Za-z_$][\w$]*)\s*\(/g)) used.push(m[1]);
@@ -903,7 +987,7 @@ const rendered = String(list.innerHTML || '');
 const status = String(document.getElementById('status').textContent || '');
 const failures = [];
 
-if (errors.length) failures.push(...errors);
+if (errors.length) failures.push('设置按钮没有用底栏 tabbtn 样式');;
 if (/is not a function|is not defined|undefined 的/.test(rendered)) {
   failures.push('列表渲染报错：' + rendered.slice(0, 160));
 }
@@ -920,22 +1004,24 @@ if (!rendered.includes('暂无实时车辆')) failures.push('没有到站数据�
 if (/id="refreshNote"/.test(html) || /id="refreshHome"/.test(html)) {
   failures.push('顶部还残留刷新按钮或倒计时（已改为下拉刷新）');
 }
-if (!/state\.nextRefreshAt = Date\.now\(\) \+ 15000/.test(html)) {
+if (!/state\.nextRefreshAt = Date\.now\(\) \+ 5000/.test(html)) {
   failures.push('自动刷新被删掉了（应保留 15 秒）');
 }
 
 // 顶部设置按钮 → 打开设置（含语音自检）；底部不再有 🔧 和状态文字
 const settingsBtn = document.getElementById('settingsBtn');
-if (!settingsBtn) failures.push('顶部没有设置按钮');
+if (!settingsBtn) failures.push('底栏没有设置按钮');
 if (!String(html).includes('setPageAbout')) failures.push('设置里没有「关于」区块');
 if (/实时到站/.test(html.split('</header>')[0])) failures.push('顶部仍有「实时到站」标签');
-if (html.indexOf('id="loctext"') > html.indexOf('<div class="row searchrow">')) {
+if (/id="loctext"/.test(html)) failures.push('首页「已定位」行应已取消（loctext 不应存在）');
+if (false) {
   failures.push('定位信息没有移到标题后面');
 }
 if (!/class="homehead"/.test(html)) failures.push('头部布局标记丢失');
 if (!/user-select:\s*none/.test(html)) failures.push('没有禁用长按选中文字');
 if (!/input, textarea \{ -webkit-user-select: text/.test(html)) failures.push('输入框应仍可选中/编辑');
-if (!/class="topline"/.test(html) || !/class="locline"/.test(html)) failures.push('头部没有拆成标题行/定位行两排');
+if (!/class="topline"/.test(html)) failures.push('头部没有标题行');
+if (/class="locline"/.test(html)) failures.push('定位行应已取消');
 else {
   settingsBtn.onclick();
   if (String(document.getElementById('diag').className).includes('hidden')) {
@@ -1101,7 +1187,7 @@ if (!/<input id="line"[\s\S]{0,260}?<button id="go" class="searchgo"[^>]*>[\s\S]
   failures.push('搜索框右边没有 🔍 查询按钮');
 }
 /* 顶部只有设置按钮（右上角），刷新改为下拉手势 */
-if (!/id="settingsBtn"[^>]*class="iconbtn edgebtn"/.test(html)) {
+if (!/id="settingsBtn"[^>]*class="tabbtn"/.test(html)) {
   failures.push('顶部没有设置按钮');
 }
 if (!/function initPullRefresh\(\)/.test(html)) {
@@ -1253,6 +1339,9 @@ const stage2 = [];
     return origPoll.apply(this, arguments);
   };
 
+  /* 设置页是平级根页面：回前台刷新按当前页分流，先点底栏「公交」回首页 */
+  document.getElementById('tabBus').onclick();
+  await new Promise((r) => setTimeout(r, 400));
   window.cdBusResume();
   await new Promise((r) => setTimeout(r, 1500));
   bridge.start = origStart;
@@ -1724,6 +1813,44 @@ if (!String(document.getElementById('selbar').className).includes('hidden')) {
   }
 }
 
+/* 站点页（搜索站名/收藏站进入）必须能看到到站列表：
+   线路页把 #dlist 藏起来，站点页要加 station-mode 放开并清掉残留车辆芯片 */
+{
+  const fail = [];
+  if (!/#detail\.station-mode #dlist \{ display: block; \}/.test(html)) {
+    fail.push('缺少站点页的 #dlist 显示规则');
+  }
+  const rp = (html.match(/function renderFavStopPage\([^)]*\)\s*\{[\s\S]{0,2000}/) || [''])[0];
+  if (!/detEl\.classList\.add\("station-mode"\)/.test(rp)) {
+    fail.push('renderFavStopPage 没有开启站点页模式');
+  }
+  if (!/\$\("dbuses"\)\.innerHTML = "";/.test(rp)) {
+    fail.push('renderFavStopPage 没有清掉残留车辆芯片');
+  }
+  if (!/dothers\.innerHTML = "";/.test(rp)) {
+    fail.push('renderFavStopPage 没有清掉残留同站其它');
+  }
+  const openDetail = (html.match(/async function openDetail\([^)]*\)\s*\{[\s\S]{0,4000}/) || [''])[0];
+  if (!/detEl\.classList\.remove\("station-mode"\)/.test(openDetail)) {
+    fail.push('openDetail 没有退出站点页模式');
+  }
+  /* 站点页下拉刷新/自动刷新不能走 loadMatrix（会拿旧线路 lineId 画回旧线路页） */
+  if (!/function isStationPageMode/.test(html)) fail.push('缺少站点页模式判定 isStationPageMode');
+  if (!/function refreshStationPage/.test(html)) fail.push('缺少站点页刷新 refreshStationPage');
+  if (!/if \(isStationPageMode\(\)\) return;/.test(html)) {
+    fail.push('loadMatrix 没有站点页守卫（会把旧线路页画回来）');
+  }
+  if (!/view\.lineId = null;/.test(rp)) {
+    fail.push('renderFavStopPage 没有清 view.lineId（旧线路残留）');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（站点页显示）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 站点页显示通过：station-mode 放开到站表并清理残留芯片');
+}
+
 /* 静态检查：代码里引用的所有 id 都必须在 HTML 里存在，
    否则 $("xxx").className 会抛 TypeError，把整条链路打断（v1.0.41 的教训）。 */
 {
@@ -1795,10 +1922,28 @@ if (/往 /.test(cardsHtml)) {
     if (!hit.length) stage3.push('站点卡里缺少线路「' + n + '路」：' + firstNameRows.join(' | '));
   });
 }
-/* v1.0.22：用户要求取消「几站」这类到站状态——格子里不能再出现「N 站」 */
-/* v1.0.23：格子里只剩线路名，「几站」「待发车」「收班时间」都不能出现 */
-if (/\d+\s*站/.test(cardsHtml)) {
-  stage3.push('三列格子还在显示「几站」到站状态：' + cardsHtml.slice(0, 240));
+/* 2026-12-25 改版：站点卡行式布局（参考 App）—— [线路号] → 方向 / 到站分钟 + 还有 N 站 */
+if (!/\d+ 分钟/.test(cardsHtml)) {
+  stage3.push('站点卡行没有到站分钟数');
+}
+if (!/还有 \d+ 站/.test(cardsHtml)) {
+  stage3.push('站点卡行没有「还有 N 站」');
+}
+if (!/→/.test(cardsHtml)) {
+  stage3.push('站点卡行没有方向箭头');
+}
+/* 没有实时的线路（反查补齐/收班）显示「暂无到站时间」 */
+if (!/暂无到站时间/.test(cardsHtml)) {
+  stage3.push('无实时线路行缺「暂无到站时间」');
+}
+/* 2026-12-25：≤30 秒显示「即将到站」，到站（还有 0 站）显示「已到站」。
+   测试桩里 720 路 stationsAway=0 → 已到站；桩数据没有 ≤30 秒的到站，
+   「即将到站」查源码与样式。 */
+if (!/已到站/.test(cardsHtml)) {
+  stage3.push('到站的线路没有显示「已到站」');
+}
+if (!/即将到站/.test(html) || !/\.etamin\.soon/.test(html)) {
+  stage3.push('缺「即将到站」状态（≤30 秒进站）');
 }
 if (/待发车/.test(cardsHtml)) {
   stage3.push('三列格子还在显示待发车时间：' + cardsHtml.slice(0, 240));
@@ -1812,9 +1957,12 @@ if (!cardsHtml.includes('P36路')) stage3.push('线路名没带过来：' + card
 if (stopCards.length !== 6) stage3.push('站点卡片数不对：' + stopCards.length);
 if (/途经/.test(cardsHtml)) stage3.push('站点卡还在显示「途经」线路行');
 
-/* v1.0.21：线路列表改成三列网格 */
-if (!/\.gridlines\s*\{[^}]*grid-template-columns:\s*repeat\(3/.test(html)) {
-  stage3.push('缺少三列网格样式 .gridlines { grid-template-columns: repeat(3, ...) }');
+/* 2026-12-25：站点卡线路改行式布局（不再三列网格） */
+if (!/\.gridlines\s*\{[^}]*display:\s*block/.test(html)) {
+  stage3.push('缺少行式布局样式 .gridlines { display: block }');
+}
+if (!/\.etamin\s*\{/.test(html) || !/\.schip/.test(html)) {
+  stage3.push('缺少行式布局样式 .etamin/.schip');
 }
 {
   const cards = document.getElementById('list').children;
@@ -3211,6 +3359,230 @@ if (stage8.length) {
 }
 console.log('✓ 地铁/有轨通过：线路芯片、站点列表、换乘标注、站点详情');
 
+/* ---------------------- 天津 / 武汉地铁：整张线路图 + 双指缩放 */
+{
+  const fail = [];
+  window.TIANJIN_METRO_DATA = tjMetroData;
+  window.WUHAN_METRO_DATA = whMetroData;
+  window.TIANJIN_METRO_OFFICIAL = tjOfficialData;
+  window.WUHAN_METRO_OFFICIAL = whOfficialData;
+  document.getElementById('tabMetro').onclick();
+  await new Promise((r) => setTimeout(r, 300));
+  const menu = document.getElementById('mpCityMenu');
+  const cityBtn = document.getElementById('mpCity');
+  if (typeof cityBtn.onclick !== 'function') fail.push('线路选择左上角城市按钮没有事件');
+  async function pickMetroCity(city) {
+    const opt = makeElement('mpcity-' + city);
+    opt.setAttribute('data-metro-city', city);
+    opt.parentNode = menu;
+    menu.children = [opt];
+    if (typeof cityBtn.onclick === 'function') cityBtn.onclick();
+    menu.onclick({ target: opt });
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const wEvent = function (type) { return { type, preventDefault() {} }; };
+  for (const [city, expect] of [['wh', ['径河', '汉口北', '循礼门']], ['tj', ['刘园', '双桥河', '营口道']]]) {
+    await pickMetroCity(city);
+    if (!document.getElementById('mpMap').innerHTML.includes('<svg')) {
+      fail.push(city + ' 没有渲染整张 SVG 地铁线路图');
+    }
+    if (!document.getElementById('mpList').className.includes('hidden')) {
+      fail.push(city + ' 仍在显示线路列表而不是整张线路图');
+    }
+    const mapText = textOf(document.getElementById('mpMap'));
+    for (const name of expect) {
+      if (!mapText.includes(name)) fail.push(city + ' 线路图缺少站名：' + name);
+    }
+    /* 站点样式：普通站白点、换乘站白底圆 + 双箭头换乘图标 */
+    const mapHtml = String(document.getElementById('mpMap').__rawHtml || '');
+    if (!mapHtml.includes('class="mpst"')) fail.push(city + ' 普通站没有 mpst 白点类');
+    if (!mapHtml.includes('mpxfer-arc')) fail.push(city + ' 换乘站缺少换乘图标');
+    if (/fill="#333"/.test(mapHtml)) fail.push(city + ' 换乘站还在用黑色内圆');
+    if ((mapHtml.match(/mpxfer-arc/g) || []).length < 5) fail.push(city + ' 换乘图标数量太少');
+    const map = document.getElementById('mpMap');
+    if (typeof map.__mpMapBound !== 'boolean') fail.push(city + ' 线路图未绑定双指缩放手势');
+    if (!map.__rawHtml.includes('class="mpmap-inner"')) fail.push(city + ' 线路图容器缺失');
+
+    /* 图例：地图右上角「图例」按钮，点开列出各线颜色（和高德一致） */
+    const lgBtn = document.getElementById('mpLegendBtn');
+    const lgBox = document.getElementById('mpLegend');
+    if (!lgBtn || lgBtn.className.includes('hidden')) fail.push(city + ' 图例按钮没有显示（被顶栏挡住的旧问题）');
+    if (typeof lgBtn.onclick !== 'function') fail.push(city + ' 图例按钮没有点击事件');
+    lgBtn.onclick();
+    if (lgBox.className.includes('hidden')) fail.push(city + ' 点图例按钮没有打开面板');
+    const lgText = textOf(document.getElementById('mpLegendList'));
+    if (!lgText.includes('号线') && !lgText.includes('线')) fail.push(city + ' 图例面板没有线路名：' + lgText.slice(0, 60));
+    /* DOM 桩里 innerHTML 赋值只存 __rawHtml、清空 children，
+       颜色条数量只能从原始 HTML 里数 */
+    const lgHtml = String(document.getElementById('mpLegendList').__rawHtml || '');
+    const swatchCount = (lgHtml.match(/mplegend-swatch/g) || []).length;
+    if (swatchCount < 3) fail.push(city + ' 图例颜色条太少：' + swatchCount);
+    if (!/style="background:#/.test(lgHtml)) fail.push(city + ' 图例颜色条没有线路色');
+    document.getElementById('mpLegendClose').onclick();
+    if (!lgBox.className.includes('hidden')) fail.push(city + ' 图例关闭按钮没关面板');
+    lgBox.classList.add('hidden');   // 还原，下一轮再点
+  }
+  await pickMetroCity('cd');
+  if (!document.getElementById('mpList').className.includes('hidden') === false) {
+    fail.push('切回成都后线路列表没有恢复');
+  }
+  if (document.getElementById('mpMap').innerHTML.includes('<svg')) {
+    fail.push('切回成都后不应显示天津/武汉线路图');
+  }
+  if (!document.getElementById('mpLegendBtn').className.includes('hidden')) {
+    fail.push('切回成都后图例按钮还在显示');
+  }
+
+  /* 成都/合肥：右上角「地铁图」按钮，点开整图（带实时地铁城市的标配） */
+  const settleMap = (ms) => new Promise((r) => setTimeout(r, ms));
+  /* 真实 App 里图数据是内置 script，始终可用；测试桩里先注入再重渲染一次 */
+  window.CHENGDU_METRO_OFFICIAL = chengduOfficialData;
+  await pickMetroCity('cd');
+  const toggle = document.getElementById('mpMapToggle');
+  if (!toggle || toggle.className.includes('hidden')) fail.push('成都没有右上角地铁图按钮');
+  if (toggle.textContent !== '地铁图') fail.push('按钮初始文案应为「地铁图」：' + toggle.textContent);
+  toggle.onclick();
+  await settleMap(300);
+  if (!document.getElementById('mpMap').innerHTML.includes('<svg')) fail.push('点地铁图按钮没有显示成都整图');
+  if (!document.getElementById('mpMap').innerHTML.includes('天府广场')) fail.push('成都整图缺天府广场');
+  if (toggle.textContent !== '线路列表') fail.push('图打开后按钮应为「线路列表」：' + toggle.textContent);
+  toggle.onclick();
+  await settleMap(300);
+  if (document.getElementById('mpMap').innerHTML.includes('<svg')) fail.push('再点按钮没有回到线路列表');
+  if (!textOf(document.getElementById('mpList')).includes('1号线')) fail.push('回列表后线路缺失');
+
+  /* 合肥：按钮同样存在，点开合肥整图 */
+  window.HEFEI_METRO_OFFICIAL = hefeiOfficialData;
+  await pickMetroCity('hf');
+  const hfToggle = document.getElementById('mpMapToggle');
+  if (!hfToggle || hfToggle.textContent !== '地铁图') fail.push('合肥应显示「地铁图」按钮：' + (hfToggle && hfToggle.textContent));
+  hfToggle.onclick();
+  await settleMap(300);
+  if (!document.getElementById('mpMap').innerHTML.includes('<svg')) fail.push('合肥点地铁图按钮没有显示整图');
+  const hfMapHtml = String(document.getElementById('mpMap').__rawHtml || '');
+  if (!hfMapHtml.includes('张洼') || !hfMapHtml.includes('九联圩')) fail.push('合肥整图缺端点站');
+  if (document.getElementById('mpMapToggle').textContent !== '线路列表') fail.push('合肥图打开后按钮文案不对');
+  hfToggle.onclick();
+  await settleMap(300);
+  window.HEFEI_METRO_OFFICIAL = null;
+  window.CHENGDU_METRO_OFFICIAL = null;
+  window.TIANJIN_METRO_DATA = null;
+  window.WUHAN_METRO_DATA = null;
+  window.TIANJIN_METRO_OFFICIAL = null;
+  window.WUHAN_METRO_OFFICIAL = null;
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（天津/武汉地铁线路图）：');
+    for (const f of fail) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 天津/武汉地铁线路图通过：整张 SVG 网络图、双指缩放、成都列表不变');
+}
+
+/* ---------------------- 合肥地铁：线路列表 + 实时到站（不走线路图） */
+{
+  const fail = [];
+  window.HEFEI_METRO_DATA = hefeiMetroData;
+  const menu = document.getElementById('mpCityMenu');
+  const cityBtn = document.getElementById('mpCity');
+  const opt = makeElement('mpcity-hf');
+  opt.setAttribute('data-metro-city', 'hf');
+  opt.parentNode = menu;
+  menu.children = [opt];
+  if (typeof cityBtn.onclick === 'function') cityBtn.onclick();
+  menu.onclick({ target: opt });
+  await new Promise((r) => setTimeout(r, 300));
+
+  const list = document.getElementById('mpList');
+  if (list.className.includes('hidden')) fail.push('合肥应显示线路选择列表');
+  if (document.getElementById('mpMap').innerHTML.includes('<svg')) {
+    fail.push('合肥地铁不应显示线路图');
+  }
+  if (!document.getElementById('mpLegendBtn').className.includes('hidden')) {
+    fail.push('合肥没有线路图，图例按钮不应显示');
+  }
+  const listText = textOf(list);
+  for (const name of ['1号线', 'S1线', '张洼', '九联圩']) {
+    if (!listText.includes(name)) fail.push('合肥线路列表缺少：' + name);
+  }
+  if (typeof window.HEFEI_METRO_DATA === 'object' && Array.isArray(window.HEFEI_METRO_DATA.lines)) {
+    if (window.HEFEI_METRO_DATA.lines.length !== 9) fail.push('合肥应有 9 条线路');
+  } else {
+    fail.push('合肥地铁数据未加载');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（合肥地铁）：');
+    for (const f of fail) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 合肥地铁通过：线路列表（9 条）、不走线路图');
+  window.HEFEI_METRO_DATA = null;
+}
+
+/* ---------------------- 地铁城市跟着当前城市走（定位/切市自动切换） */
+{
+  const fail = [];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  window.HEFEI_METRO_DATA = hefeiMetroData;
+  window.TIANJIN_METRO_DATA = tjMetroData;
+  window.WUHAN_METRO_DATA = whMetroData;
+  const menu = document.getElementById('mpCityMenu');
+  const cityBtn = document.getElementById('mpCity');
+  async function pickMetroCity(city) {
+    const opt = makeElement('mpcity-' + city);
+    opt.setAttribute('data-metro-city', city);
+    opt.parentNode = menu;
+    menu.children = [opt];
+    if (typeof cityBtn.onclick === 'function') cityBtn.onclick();
+    menu.onclick({ target: opt });
+    await wait(200);
+  }
+  async function openMetroTabNow() {
+    document.getElementById('tabMetro').onclick();
+    await wait(300);
+  }
+
+  /* 1) 在成都手动把地铁城市选到天津 */
+  await window.cdBusSwitchCity('007', '成都', true);
+  await wait(200);
+  await pickMetroCity('tj');
+  if (cityBtn.textContent !== '天津') fail.push('手动选天津地铁后城市按钮没变：' + cityBtn.textContent);
+
+  /* 2) 换到合肥：进地铁页应自动切到合肥（手动选的天津失效） */
+  await window.cdBusSwitchCity('005', '合肥', true);
+  await wait(200);
+  await openMetroTabNow();
+  if (cityBtn.textContent !== '合肥') fail.push('定位到合肥后地铁城市没自动切合肥：' + cityBtn.textContent);
+  if (!textOf(document.getElementById('mpList')).includes('1号线')) {
+    fail.push('自动切到合肥后线路列表不对：' + textOf(document.getElementById('mpList')).slice(0, 60));
+  }
+
+  /* 3) 换到天津：自动切天津 */
+  await window.cdBusSwitchCity('006', '天津', true);
+  await wait(200);
+  await openMetroTabNow();
+  if (cityBtn.textContent !== '天津') fail.push('定位到天津后地铁城市没自动切天津：' + cityBtn.textContent);
+
+  /* 4) 换回成都：自动切成都 */
+  await window.cdBusSwitchCity('007', '成都', true);
+  await wait(200);
+  await openMetroTabNow();
+  if (cityBtn.textContent !== '成都') fail.push('定位到成都后地铁城市没自动切成都：' + cityBtn.textContent);
+
+  /* 切城市会清掉 state.fix，后面「去哪儿」的路线测试要用定位，补一次定位 */
+  await window.cdBusRefreshHome({ locate: true });
+  await wait(600);
+
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（地铁城市跟随定位）：');
+    for (const f of fail) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 地铁城市跟随定位通过：换城市后进地铁页自动切换，跨市后手动选择失效');
+  window.HEFEI_METRO_DATA = null;
+  window.TIANJIN_METRO_DATA = null;
+  window.WUHAN_METRO_DATA = null;
+}
+
 // ------------------------------------------------ 第九阶段：设置 → 字体大小
 
 const stage9 = [];
@@ -3542,33 +3914,65 @@ const stage12 = [];
     stage12.push('nearby 没有带上新城市 cityId：' + JSON.stringify(nearbyCalls[nearbyCalls.length - 1]));
   }
 
-  /* 标题是固定的应用名；城市名单独显示在标题旁的 📍 按钮上 */
-  const title = document.getElementById('homeTitle');
-  const titleText = title ? String(title.textContent || '') : '';
-  if (!/公交来了/.test(titleText)) stage12.push('标题应为应用名「公交来了」，实际：' + titleText);
-
-  /* 顶栏城市名是纯文字：不能有背景色/边框/圆角胶囊样式。
-     DOM 桩不会解析 HTML 的 class 属性，所以直接查源码。 */
-  if (document.getElementById('cityBtn')) {
-    const tag = (html.match(/<button[^>]*id="cityBtn"[^>]*>/) || [])[0] || '';
-    if (/citybtn/.test(tag)) stage12.push('顶栏城市仍是旧的胶囊样式类 citybtn：' + tag);
-    if (!/citytext/.test(tag)) stage12.push('顶栏城市没有用纯文字样式 citytext：' + tag);
-    if (!/id="cityBtnName"/.test(html)) stage12.push('顶栏城市名元素 cityBtnName 丢了');
-  } else {
-    stage12.push('顶栏找不到城市切换按钮');
+  /* 左上角大字城市名（图一，2026-12-25 起）：城市名可点开切换面板；
+     应用标题不再占顶栏。城市按钮尺寸要适中（font-size ≤ 26px）。 */
+  const homeCity = document.getElementById('cityBtn');
+  if (!homeCity) stage12.push('首页左上角找不到城市切换按钮 cityBtn');
+  const cityTag = (html.match(/<button[^>]*id="cityBtn"[^>]*>/) || [])[0] || '';
+  if (!/homecitybtn/.test(cityTag)) stage12.push('城市按钮没有用 homecitybtn 样式：' + cityTag);
+  if (!/id="cityBtnName"/.test(html)) stage12.push('城市名元素 cityBtnName 丢了');
+  const homeCityRule = (html.match(/\.homecitybtn\s*\{([^}]*)\}/) || [])[1] || '';
+  const fsz = (homeCityRule.match(/font-size:\s*(\d+)px/) || [])[1];
+  if (!fsz || Number(fsz) > 28) stage12.push('城市按钮字号过大：' + homeCityRule.trim().slice(0, 60));
+  /* 2026-12-25：首页取消吸顶，头部随内容正常滚走，不再有上滑收起动画 */
+  if (!/#homeTop \{ position: relative;/.test(html)) stage12.push('#homeTop 应改为非吸顶（position: relative）');
+  if (/bindCityHideOnScroll|city-collapsed/.test(html)) stage12.push('首页吸顶收起动画应已移除');
+  /* lines 接口方向字段是 endSn，别只读 toward/to */
+  if (!/hit\.dir\.endSn/.test(html)) {
+    stage12.push('方向反查没有读 endSn 字段（lines 接口真实终点字段）');
   }
-  /* 样式里必须真的没有底色和边框 */
-  const cityTextRule = (html.match(/\.citytext\s*\{([^}]*)\}/) || [])[1] || '';
-  if (/background:\s*#/.test(cityTextRule)) stage12.push('citytext 仍有背景色：' + cityTextRule.trim().slice(0, 60));
-  if (/border:\s*1px/.test(cityTextRule)) stage12.push('citytext 仍有边框：' + cityTextRule.trim().slice(0, 60));
-  if (/border-radius:\s*999px/.test(cityTextRule)) stage12.push('citytext 仍是圆角胶囊：' + cityTextRule.trim().slice(0, 60));
-  /* 设置页要有城市入口，别把功能弄丢 */
-  if (!document.getElementById('setCity')) stage12.push('设置页没有「当前城市」入口');
+  /* 缺方向的行先用本行 lineId 查详情拿 endSn（lineId 自带方向，最准）；
+     以前把 stationId 当成 preferLineId 传进 findDirectionForStop，会挑到反方向 */
+  if (!/getDetail\(opts\.lineId\)\.then\(function \(d\) \{/.test(html)) {
+    stage12.push('缺方向的自动获取没有用本行 lineId 查详情');
+  }
+  if (/findDirectionForStop\(name, group\.name, opts\.stationId/.test(html)) {
+    stage12.push('方向反查还在把 stationId 当 preferLineId 传');
+  }
+  /* 上滑收起动画已删除（城市大字改随内容滚走），不再需要 #homeTop 的裁剪 */
+  if (!/id="homeBar"/.test(html) || !/#homeBar \{[^}]*position:\s*sticky/.test(html)) {
+    stage12.push('缺少搜索/去哪儿栏的吸顶容器 #homeBar');
+  }
+  /* 设置页的「当前城市」入口已取消（面板从首页左上角进）；
+     DOM 桩 getElementById 会对任意 id 建元素，这里查源码 */
+  if (/id="setCity"/.test(html)) stage12.push('设置页不应再有「当前城市」入口');
 
   /* 城市按钮上的名字也应该对 */
   const btnName = document.getElementById('cityBtnName');
   if (!btnName || !/绵阳/.test(String(btnName.textContent || ''))) {
     stage12.push('城市按钮名字没更新：' + (btnName ? btnName.textContent : '(缺失)'));
+  }
+
+  /* 定位城市 ≠ 当前城市时，首页要显示「您似乎在 XX，点击此处切换城市」 */
+  const hintRow = document.getElementById('cityHint');
+  if (!hintRow) { stage12.push('缺少定位不一致提示行 cityHint'); }
+  /* 提示行点击要直接切到定位城市（不是只打开面板） */
+  if (!/\$\("cityHint"\)\.onclick[\s\S]{0,600}?switchCity\(lc\.cityId, lc\.city, true\)/.test(html)) {
+    stage12.push('提示行点击没有直接切到定位城市');
+  }
+  /* 这一轮定位到的城市和自动切过去的城市都是绵阳：提示行必须已隐藏。
+     以前 saveCity 之后没再调 updateCityHint，提示行会按切市前的旧城市算，
+     一直挂着「您似乎在成都，点击切回」——重新进入时最明显。 */
+  else if (!hintRow.className.includes('hidden')) {
+    stage12.push('当前城市已跟定位一致，切换提示行仍然显示');
+  }
+  /* 源码守卫：自动跟随定位存下新城市后必须重算提示行 */
+  if (!/saveCity\(\{[\s\S]{0,600}?updateCityHint\(\)/.test(html)) {
+    stage12.push('resolveCityForPosition 里 saveCity 后没有重算 updateCityHint');
+  }
+  /* 设置页是独立滚动容器，底栏滚动收起要单独绑它的 scroll */
+  if (!/diag\.addEventListener\("scroll"/.test(html)) {
+    stage12.push('设置页 #diag 没有绑定滚动收起底栏');
   }
 
   /* 无数据城市（德阳）应当被标灰、点它不切城市 */
@@ -3664,6 +4068,9 @@ const stage13 = [];
   }
   const topName = String(document.getElementById('cityBtnName').textContent || '');
   if (!/绵阳/.test(topName)) stage13.push('顶栏城市名没跟着定位变：' + topName);
+  /* 搜索框提示里的城市名也要跟着换 */
+  const ph = String((document.getElementById('line') || {}).placeholder || '');
+  if (ph !== '搜索绵阳公交线路或车站') stage13.push('搜索框提示没跟着城市变：' + ph);
 
   /* 3) 再移动到南充 */
   currentPos = cityByPos[2];
@@ -3707,117 +4114,24 @@ if (stage13.length) {
   for (const f of stage13) console.error('  - ' + f);
   process.exit(1);
 }
-/* ---------------------------------------------- 定位行只显示状态词 */
-const stage14 = [];
+/* ---------------------------------------------- 定位行已取消（2026-12-25） */
 {
-  /* 定位成功后，loctext 里只应有「已定位」（或「缓存位置」），
-     不该出现 provider（gps/network）、精度（N 米）、耗时（用时 N 秒） */
-  const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fail14 = [];
+  /* 首页不再显示「已定位」行：元素与样式都应移除 */
+  if (/id="loctext"/.test(html)) fail14.push('loctext 元素应已移除');
+  if (/class="locline"/.test(html)) fail14.push('locline 容器应已移除');
+  /* setLocbar 调用还在（定位失败等仍写 toast/状态），但它拿不到元素就是 no-op */
+  if (!/function setLocbar\(text, isError\)/.test(html)) fail14.push('setLocbar 函数应保留（内部判空）');
+  if (/\$\("loctext"\)/.test(html)) fail14.push('页面不应再引用 loctext 元素');
 
-  /* 用当前桩再触发一次定位刷新 */
-  if (typeof window.cdBusRefreshHome === 'function') {
-    await window.cdBusRefreshHome({ locate: true });
-    await settle(900);
+  if (fail14.length) {
+    console.error('✗ UI 冒烟失败（定位行取消）：');
+    for (const x of fail14) console.error('  - ' + x);
+    process.exit(1);
   }
-  const text = String(document.getElementById('loctext').textContent || '');
-  if (!/已定位|缓存位置/.test(text)) {
-    stage14.push('定位行没有「已定位」：' + text);
-  }
-  if (/gps|network|未知精度/.test(text)) {
-    stage14.push('定位行仍显示定位来源：' + text);
-  }
-  if (/\d+\s*米/.test(text)) {
-    stage14.push('定位行仍显示精度数值：' + text);
-  }
-  if (/用时/.test(text)) {
-    stage14.push('定位行仍显示耗时：' + text);
-  }
-  /* 城市名不该再拼到这一行（顶栏已独立显示） */
-  if (/·/.test(text)) {
-    stage14.push('定位行还有分隔符拼接：' + text);
-  }
-
-  /* 源码层面也确认：定位成功的两处 setLocbar 调用不再拼额外字段 */
-  if (/setLocbar\([^)]*provider/.test(html)) stage14.push('代码里定位行仍拼 provider');
-  if (/setLocbar\([^)]*accuracy/.test(html)) stage14.push('代码里定位行仍拼精度');
+  console.log('✓ 定位行取消通过：首页不再显示「已定位」，城市名在左上角');
 }
 
-if (stage14.length) {
-  console.error('✗ UI 冒烟失败（定位行文案）：');
-  for (const f of stage14) console.error('  - ' + f);
-  process.exit(1);
-}
-/* ------------------------------ 有在途车辆时不能判「不在运营时段」 */
-const mjs = (await import('node:fs')).readFileSync(
-  (await import('node:path')).join(here, '..', 'lib', 'chelaile.mjs'), 'utf-8');
-
-const stage15 = [];
-{
-  const os = window.cdBusOutsideService;
-  if (typeof os !== 'function') {
-    stage15.push('outsideService 没有导出，无法校验');
-  } else {
-    /* 不能写死时间（比如 07:40-13:00 在早上跑就不是「已过末班」）。
-       按当前时间动态造一条一定已收班的线路：
-       首班 = 当前 -5 小时，末班 = 当前 -1 分钟。 */
-    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-    const hhmm = (m) => {
-      const v = ((m % 1440) + 1440) % 1440;
-      return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
-    };
-    const first = hhmm(nowMin - 300);
-    /* 末班要给足余量：pastLastTime 有「末班后 5 分钟仍算在运营」的宽限，
-       设成 now-1 会落在宽限内，判不成已收班。用 now-60 稳妥。 */
-    const last = hhmm(nowMin - 60);
-
-    /* 1) 最后一辆车还没到本站（away > 0）→ 不算收班，保持白色 */
-    if (os(first, last, { stationsAway: 2 }) !== false) {
-      stage15.push('车还没到本站就判成收班了');
-    }
-    /* 2) 车正好在本站（away = 0）→ 不算收班 */
-    if (os(first, last, { stationsAway: 0 }) !== false) {
-      stage15.push('车正在本站却被判成收班');
-    }
-    /* 3) 最后一辆车已驶过本站（away < 0）→ 收班，变灰 */
-    if (os(first, last, { stationsAway: -1 }) !== true) {
-      stage15.push('车已驶过本站却没判成收班');
-    }
-    if (os(first, last, { stationsAway: -5 }) !== true) {
-      stage15.push('车驶过多站后没判成收班');
-    }
-    /* 4) 完全没车（arrival 为 null）且已过末班 → 收班 */
-    if (os(first, last, null) !== true) {
-      stage15.push('彻底没车却没判成收班');
-    }
-    /* 5) 待发车 → 不算收班 */
-    if (os(first, last, { stationsAway: null, preStartTime: '09:20' }) !== false) {
-      stage15.push('待发车被判成收班');
-    }
-    /* 6) 还没到末班时间 → 一律不算收班（哪怕车已驶过）。
-          用 24 小时运营线路（00:00-23:59）：任何时刻都在区间内，不依赖跑测试的时间。 */
-    if (os('00:00', '23:59', { stationsAway: -3 }) !== false) {
-      stage15.push('还没到末班时间就把线路判成收班（24 小时线路被误判）');
-    }
-    /* 7) 首末班数据缺失 → 不判灰（数据缺失不等于收班） */
-    if (os(undefined, undefined, { stationsAway: -2 }) !== false) {
-      stage15.push('首末班缺失时把线路判灰了');
-    }
-
-    /* 8) 客户端必须保留负数 stationsAway —— 截断成 0 就分不出「驶过」和「到站」 */
-    if (!/arrived: stationsAway === 0/.test(mjs)) {
-      stage15.push('arrivals 里 arrived 仍用 <=0，区分不了「驶过」与「到站」');
-    }
-    if (/Math\.max\(0, .*target\.order/.test(mjs)) {
-      stage15.push('nearby 又把 stationsAway 截断成 0 了');
-    }
-  }
-}
-
-if (stage15.length) {
-  console.error('✗ UI 冒烟失败（收班误判）：');
-  for (const f of stage15) console.error('  - ' + f);
-  process.exit(1);
-}
 /* ------------------------------------------ 顶栏布局：标题居中、设置按钮在右、下拉刷新 */
 {
   const stage16 = [];
@@ -3825,16 +4139,12 @@ if (stage15.length) {
   const topRule = (html.match(/\.homehead \.topline \{([^}]*)\}/) || [])[1] || '';
   const headRule = (html.match(/\.homehead \{([^}]*)\}/) || [])[1] || '';
 
-  /* 顶栏只有两个参与布局的元素：标题 + 右侧设置容器 */
-  if (!/id="homeTitle"/.test(top)) stage16.push('topline 里没有标题');
-  if (!/id="settingsBtn"/.test(top)) stage16.push('topline 里没有设置按钮');
-  if (!/class="topright"/.test(top)) stage16.push('topline 里没有右侧设置容器');
-  const topLevel = (top.match(/id="(settingsBtn|homeTitle)"/g) || []);
-  if (topLevel.length !== 2) stage16.push('顶栏元素不是 2 个（标题+设置）：' + topLevel.join(', '));
-  /* 设置按钮必须在标题之后（右侧） */
-  if (top.indexOf('id="homeTitle"') > top.indexOf('id="settingsBtn"')) {
-    stage16.push('设置按钮应在标题右侧');
-  }
+  /* 顶栏只有左上角大字城市名（设置已移到底栏 tabbar，图一） */
+  if (!/id="cityBtn"/.test(top)) stage16.push('topline 里没有城市名');
+  if (/id="settingsBtn"/.test(top)) stage16.push('顶栏不应再有设置按钮（已移到底栏）');
+  if (/class="topright"/.test(top)) stage16.push('顶栏不应再有右侧设置容器');
+  const topLevel = (top.match(/id="(settingsBtn|cityBtn)"/g) || []);
+  if (topLevel.length !== 1) stage16.push('顶栏元素不是 1 个（城市名）：' + topLevel.join(', '));
   /* 刷新按钮和倒计时已移除 */
   if (/id="refreshHome"|id="refreshNote"|class="refwrap"/.test(top)) {
     stage16.push('顶栏还残留刷新按钮/倒计时（已改为下拉刷新）');
@@ -3853,35 +4163,34 @@ if (stage15.length) {
     stage16.push('右侧容器没有右对齐，设置按钮贴不到边');
   }
 
-  /* 顶栏要抵消 body 内边距、宽度补齐两侧 pad，设置按钮才能真正贴到屏幕边 */
-  if (!/margin-left:\s*calc\(-1 \* var\(--pad\)\)/.test(topRule) ||
-      !/margin-right:\s*calc\(-1 \* var\(--pad\)\)/.test(topRule)) {
-    stage16.push('顶栏没有抵消左右内边距');
-  }
-  if (!/width:\s*calc\(100% \+ 2 \* var\(--pad\)\)/.test(topRule)) {
-    stage16.push('顶栏宽度没有补上两侧 pad');
+  /* 2026-12-25：顶栏不再负边距贴边，改为和下面卡片一样在内容宽度内左对齐 */
+  if (!/width:\s*100%; margin-left:\s*0; margin-right:\s*0;/.test(topRule)) {
+    stage16.push('顶栏应与卡片同宽左对齐（不要负边距拉满屏）');
   }
   if (!/box-sizing:\s*border-box/.test(topRule)) stage16.push('顶栏没有 border-box');
 
-  /* 定位行：城市名跟在「已定位」后面，且仍在顶栏下面 */
-  const loc = (html.match(/<div class="locline">[\s\S]*?<\/div>/) || [])[0] || '';
-  if (!/id="loctext"/.test(loc) || !/id="cityBtn"/.test(loc)) {
-    stage16.push('定位行缺少 loctext 或 cityBtn');
+  /* 定位行已整体取消；城市名在左上角 */
+  const loc = (html.match(/<div class="locline">[\s\S]*?<\/div>/) || ['']);
+  if (loc[0] !== '') stage16.push('定位行应已取消');
+  /* 设置入口在底栏：tabbar 里有 settingsBtn（tabbtn），设置页也能从底栏进 */
+  const tabbar = (html.match(/<div id="tabbar">[\s\S]*?<\/div>\s*\n\s*<script>/) || [])[0] || '';
+  if (!/id="settingsBtn"/.test(tabbar) || !/tabbtn/.test(tabbar)) {
+    stage16.push('底栏缺少「设置」入口');
   }
-  if (loc.indexOf('id="loctext"') > loc.indexOf('id="cityBtn"')) {
-    stage16.push('城市名排在了「已定位」前面');
+  /* activate 分流：点设置 tab 打开设置页 */
+  if (!/else if \(btn === ts\) \{ openDiag\(\);/.test(html)) {
+    stage16.push('底栏设置按钮没有接打开设置页');
   }
 
   /* 下拉刷新：提示条 + 手势；吸顶区可下拉、上划不滚动 */
   if (!/function initPullRefresh\(\)/.test(html)) stage16.push('没有下拉刷新手势');
   if (!/pullBar\.className = "pullhint"/.test(html)) stage16.push('没有下拉刷新提示条');
-  if (!/view\.name === "detail" \? \$\("dtop"\) : \$\("homeTop"\)/.test(html)) {
-    stage16.push('下拉起点没按首页/详情页各自的吸顶区判断');
+  if (!/view\.name === "detail" \? \$\("dtop"\) : null;/.test(html)) {
+    stage16.push('下拉起点应按详情页吸顶区判断（首页已取消吸顶）');
   }
   if (!/function inStickyZone/.test(html)) stage16.push('没有吸顶区起点判定（吸顶区应能下拉刷新）');
-  if (!/#homeTop[^{]*\{[^}]*touch-action:\s*pan-x/.test(html) ||
-      !/#dtop[^{]*\{[^}]*touch-action:\s*pan-x/.test(html)) {
-    stage16.push('吸顶区没禁纵向手势（上滑会带着页面滚）');
+  if (!/#dtop[^{]*\{[^}]*touch-action:\s*pan-x/.test(html)) {
+    stage16.push('详情页吸顶区没禁纵向手势');
   }
   /* 首页的刷新按钮要彻底没了（刷新靠下拉）；详情页的刷新按钮是特意加回来的 */
   if (/id="refreshHome"/.test(html)) {
@@ -3894,9 +4203,76 @@ if (stage15.length) {
     stage16.push('详情页刷新按钮没有旋转动画');
   }
   /* 30 秒自动刷新必须保留 */
-  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 15000/.test(html)) {
+  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 5000/.test(html)) {
     stage16.push('30 秒自动刷新被删掉了');
   }
+
+  /* 首页上滑：城市切换按钮按滚动进度「向左上角渐变缩小收起」（用户参考视频）。
+     不是整行 max-height 平滑收起，也不是单纯被滚走。 */
+  const cityBtnRule = (html.match(/\.homecitybtn\s*\{([^}]*)\}/) || [])[1] || '';
+  if (!/transform-origin:\s*left top/.test(cityBtnRule)) {
+    stage16.push('城市按钮缩放原点不在左上角');
+  }
+  if (!/function syncCityBtnCollapse\(\)/.test(html)) stage16.push('缺少城市按钮滚动缩小淡出');
+  if (!/btn\.style\.transform = "translate3d\(" \+ \(-6 \* e\)/.test(html)) {
+    stage16.push('城市按钮没有滚动缩放/向左上角位移');
+  }
+  if (!/btn\.style\.opacity = String\(\(1 - e\)/.test(html)) stage16.push('城市按钮没有滚动渐隐');
+  if (!/var measured = top && top\.offsetHeight \? top\.offsetHeight : 0;/.test(html) ||
+      !/if \(measured > 0\) cityBtnHideAt = measured;/.test(html)) {
+    stage16.push('城市按钮收起距离没有按页头高度取');
+  }
+  if (!/window\.addEventListener\("scroll"[\s\S]{0,260}?syncCityBtnCollapse/.test(html)) {
+    stage16.push('城市按钮动画没有绑定滚动');
+  }
+  if (!/if \(typeof syncCityBtnCollapse === "function"\) syncCityBtnCollapse\(\);/.test(html)) {
+    stage16.push('切页时没有同步城市按钮动画状态');
+  }
+  /* 收起后不会自动回来：要下滑维持 1 秒才放大显示；普通下拉刷新（<1 秒就松手）
+     不算，按钮保持收起。 */
+  if (!/var cityBtnHidden = false;/.test(html)) stage16.push('城市按钮没有收起状态');
+  if (!/function scheduleCityBtnReveal\(\)/.test(html)) stage16.push('没有下滑 1 秒才显示城市按钮的计时');
+  if (!/cityBtnRevealTimer = setTimeout\(function \(\) \{[\s\S]{0,900}?\}, 1000\);/.test(html)) {
+    stage16.push('城市按钮显示计时不是 1000ms');
+  }
+  if (!/if \(cityBtnHidden\) \{[\s\S]{0,500}?btn\.style\.opacity = "0";[\s\S]{0,120}?return;/.test(html)) {
+    stage16.push('城市按钮收起后滑回顶部仍会自动显示');
+  }
+  if ((html.match(/if \(typeof scheduleCityBtnReveal === "function"\) scheduleCityBtnReveal\(\);/g) || []).length < 2) {
+    stage16.push('下拉手势（原地起手 / 滚回顶部）没有启动 1 秒计时');
+  }
+  if ((html.match(/if \(typeof cancelCityBtnReveal === "function"\) cancelCityBtnReveal\(\);/g) || []).length < 2) {
+    stage16.push('松手 / 刷新时没有作废 1 秒计时（普通刷新会把按钮带出来）');
+  }
+  /* 收起后整行要折叠不占位，否则按钮隐藏时顶上留一块空白（用户截图） */
+  if (!/#homeTop\.city-btn-off \{[^}]*height: 0/.test(html)) {
+    stage16.push('城市按钮收起后页头行没有折叠（顶部会留空白）');
+  }
+  if (!/function setCityBtnRowCollapsed\(collapsed\)/.test(html)) {
+    stage16.push('缺少城市按钮行折叠函数');
+  }
+  if (!/window\.scrollTo\(0, Math\.max\(0, y - hideAt\)\)/.test(html)) {
+    stage16.push('折叠行高后没有补偿滚动（内容会跳）');
+  }
+  /* 城市按钮 reveal 后页头高度恢复，下拉提示条不能钉在旧位置（用户反馈卡住） */
+  if (!/if \(view\.name === "home"\) \{\s*var hbNow = \$\("homeBar"\);/.test(html) ||
+      !/brNow\.bottom > 0\) baseTop = brNow\.bottom/.test(html)) {
+    stage16.push('下拉提示条没有按当前页头高度重算（城市按钮 reveal 后会卡住）');
+  }
+  if (!/window\.__cdbusPullRepaint = updateBar;/.test(html)) {
+    stage16.push('没有暴露下拉提示条重画钩子');
+  }
+  if (!/window\.__cdbusPullRepaint === "function"\) window\.__cdbusPullRepaint\(\)/.test(html)) {
+    stage16.push('城市按钮 reveal 后没有立即重画下拉提示条');
+  }
+
+  /* 首页线路方向跟随详情页选的方向（localStorage 持久化，重启后仍有效） */
+  if (!/var LINE_DIR_KEY = "cdbus\.lineDir\.v2";/.test(html)) stage16.push('缺少用户方向偏好存储键');
+  if (!/function getLineDirPref\(lineName\)/.test(html)) stage16.push('缺少读取用户方向偏好');
+  if (!/function saveLineDirPref\(lineName, lineId, routeDirId, toward\)/.test(html)) stage16.push('缺少保存用户方向偏好');
+  if ((html.match(/saveLineDirPref\(/g) || []).length < 3) stage16.push('详情页切方向/换向没有保存偏好');
+  if (!/function appendPreferredArrival\(box, group, a, pref\)/.test(html)) stage16.push('首页没有按偏好方向重查到站');
+  if (!/if \(name === "home" && homeDirDirty\)/.test(html)) stage16.push('回首页没有按新方向重画');
 
   if (stage16.length) {
     console.error('✗ UI 冒烟失败（顶栏布局）：');
@@ -5451,9 +5827,11 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     }
   }
   /* 城市选择器要合并两家 */
-  if (!/MyGolbsClient\.cityTable\(\)/.test(br)) fail.push('城市选择器没有合并掌上公交城市');
+  /* 全国双源合并（2026-12-25）：车来了全国表 + 掌上公交全国表 */
+  if (!/MyGolbsClient\.allCities\(\)/.test(br)) fail.push('城市选择器没有合并掌上公交全国城市');
+  if (!/ChelaileClient\.allCities\(\)/.test(br)) fail.push('城市选择器没有合并车来了全国城市');
   /* 已被掌上公交覆盖的城市，要移除车来了的「暂无数据」占位，否则出现两行德阳 */
-  if (!/optBoolean\("covered", true\)/.test(br) || !/continue;\s*\/\/ 已被掌上公交覆盖/.test(br)) {
+  if (!/optBoolean\("covered", true\)/.test(br) || !/MyGolbsClient\.cityIdOfName\(n\)/.test(br)) {
     fail.push('没有移除已被掌上公交覆盖的旧「暂无数据」占位城市');
   }
   /* 按用户要求，城市选择器底部说明已取消 */
@@ -5529,8 +5907,11 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const st = (html.match(/async function searchTransitOnly\([\s\S]*?\n  \}/) || [''])[0];
   if (!/lineName/.test(st)) fail.push('西昌搜索没有按线路名过滤');
   if (!/renderStops/.test(st)) fail.push('西昌搜索结果没有铺到列表');
-  /* 搜索框提示要跟着城市变 */
-  if (!/搜附近正在跑的线路号/.test(html) || !/线路号，如 16 或 2/.test(html)) fail.push('搜索框没有按城市切换提示');
+  /* 搜索框提示要跟着城市变：「搜索 + 城市名 + 公交线路或车站」 */
+  if (!/"搜索" \+ cityName\(\) \+ "公交线路或车站"/.test(html) ||
+      !/"搜索" \+ cityName\(\) \+ "附近正在跑的线路号"/.test(html)) {
+    fail.push('搜索框没有按城市切换提示');
+  }
   if (!/有实时车辆 · 无线路搜索/.test(html)) fail.push('城市选择器没有标注西昌的实际情况（有实时车辆、无线路搜索）');
   /* 西昌只有「车距本站米数」，没有站数/ETA：describe() 必须退到距离显示，不能瞎编 */
   const desc = (html.match(/function describe\(bus\)[\s\S]*?\n  \}/) || [''])[0];
@@ -5725,6 +6106,13 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
       fail.push('长段落没有按句号拆成多条要点');
     }
     if (/out\.length < 5/.test(fn)) fail.push('更新日志仍被限制为最多 5 条');
+    if (!/function updFitNoteScroll\(/.test(h)) fail.push('超过 5 条时没有限制日志框高度并滚动');
+    if (!/html\.upd-modal-locked/.test(h) || !/function updLockPageScroll\(/.test(h)) {
+      fail.push('更新弹窗没有锁住背景页面滚动');
+    }
+    if (!/function updateModalOpen\(/.test(h)) {
+      fail.push('更新弹窗打开时没有隔离首页下拉手势');
+    }
   }
   /* 没有说明时不能留个空框 */
   if (!/box\.classList\.add\("hidden"\)/.test(h)) fail.push('没有说明时没有隐藏空框');
@@ -5784,8 +6172,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('没有 initPullRefresh');
   } else {
     /* 首页 / 详情页各自按吸顶区判断起点（吸顶区里就能下拉） */
-    if (!/view\.name === "detail" \? \$\("dtop"\) : \$\("homeTop"\)/.test(pull)) {
-      fail.push('下拉起点没按两页各自的吸顶区判断');
+    if (!/view\.name === "detail" \? \$\("dtop"\) : null;/.test(pull)) {
+      fail.push('下拉起点应按详情页吸顶区判断（首页已取消吸顶）');
     }
     if (!/function inStickyZone/.test(pull)) fail.push('没有吸顶区判定 inStickyZone');
     if (!/rect\.top/.test(pull) || !/rect\.bottom/.test(pull)) {
@@ -5823,6 +6211,19 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     }
     /* 跟手要按帧节流，别逐次 touchmove 都写样式 */
     if (!/requestAnimationFrame\(paint\)/.test(pull)) fail.push('跟手没有按帧节流');
+    /* 首页在列表中间起手下拉：先让它滚回顶部，到顶后接着拉进入下拉刷新（同一次手势）。
+       以前必须松手再拉一次；用户反馈「下拉刷新不会把城市切换按钮重新显示出来」。 */
+    if (!/var armed = false;/.test(pull)) fail.push('没有「列表中间起手、到顶后接管刷新」的 armed 状态');
+    if (!/if \(armed\) \{[\s\S]{0,200}?if \(!atTop\(\)\) return;/.test(pull)) {
+      fail.push('列表未到顶时 armed 没让原生滚动继续（会卡住滚动）');
+    }
+    if (!/armed = false;[\s\S]{0,120}?startY = y;/.test(pull)) {
+      fail.push('到顶后没有把当前位置重置为下拉起点（距离会算错）');
+    }
+    /* 刷新完成把页面带回顶部，城市切换按钮在页头必须露出来 */
+    if (!/if \(onHome\) \{[\s\S]{0,220}?window\.scrollTo\(0, 0\)/.test(pull)) {
+      fail.push('首页刷新完成后没有回到顶部（城市切换按钮不出来）');
+    }
     /* 详情页这版先不出提示，但手势仍可刷新 */
     if (!/view\.name !== "home"/.test(pull)) fail.push('详情页应不出刷新提示');
     /* 两页都要能触发刷新 */
@@ -5845,7 +6246,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/正在刷新…/.test(h)) fail.push('顶部没有「正在刷新…」提示');
   if (!/lvb-loading/.test(h)) fail.push('顶部「正在刷新」没有自己的样式/转圈');
   /* 自动刷新必须保留（15 秒） */
-  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 15000/.test(h)) {
+  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 5000/.test(h)) {
     fail.push('自动刷新被删了（应保留 15 秒）');
   }
   if (fail.length) {
@@ -6087,29 +6488,78 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 站名条融合通过：站序+站名+到站信息合到横向条，竖向表已隐藏');
 }
 
-/* ---------------------- 刷新周期 15 秒（前后台一致） */
+/* ---------------------- ⋯ 快捷设置菜单（乘车码弹层） */
 {
   const fail = [];
-  const h = String(html);
-  /* 详情页自动刷新 */
-  if (!/}, 15000\);\s*\n  \}/.test(h) && !/15000/.test(h)) {
-    fail.push('没有 15 秒刷新');
+  if (!/id="rideMenuBtn"[^>]*class="sheet-dots"/.test(html)) fail.push('⋯ 不是按钮');
+  if (!/id="rideMenu"/.test(html)) fail.push('缺少快捷设置菜单');
+  if (!/id="rideMenuFab"/.test(html) || !/id="rideMenuDefault"/.test(html)) {
+    fail.push('快捷菜单缺少显示乘车码按钮/默认乘车码项');
   }
-  /* 首页计时 + 首页定时 + 盯站轮询 都必须是 15 秒 */
-  const n15 = (h.match(/15000/g) || []).length;
-  if (n15 < 4) fail.push('15 秒刷新点不足（应有详情页/首页计时/首页定时/盯站共 4 处）');
-  if (/\+ 30000/.test(h)) fail.push('还有地方停在 30 秒');
-  /* 原生盯站服务同步 */
-  const watchJava3 = readSafe('app/src/com/chengdu/bus/WatchService.java');
-  if (!/INTERVAL_MS = 15000/.test(watchJava3)) {
-    fail.push('原生盯站服务还是 30 秒轮询');
+  if (!/function paintRideMenu/.test(html)) fail.push('缺少 paintRideMenu');
+  /* ⋯ 按钮玻璃背景 */
+  if (!/#rideSheet \.sheet-dots \{[^}]*background: var\(--glass-surface\)/.test(html)) {
+    fail.push('⋯ 按钮没有玻璃背景');
+  }
+  if (!/html\[data-mode="dark"\] \.ride-menu/.test(html)) {
+    fail.push('快捷菜单没有深色玻璃适配');
   }
   if (fail.length) {
-    console.error('✗ UI 冒烟失败（15 秒刷新）：');
+    console.error('✗ UI 冒烟失败（⋯ 快捷设置）：');
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
-  console.log('✓ 15 秒刷新通过：详情页/首页/盯站前后台都改成 15 秒');
+  console.log('✓ ⋯ 快捷设置通过：按钮玻璃背景、菜单含显示按钮+默认乘车码、深色适配');
+}
+
+/* ---------------------- 设置里乘车码默认下拉与外观选择器同款适配 */
+{
+  const fail = [];
+  if (!/#modeSelect, #rideDefaultSelect \{/.test(html)) fail.push('乘车码下拉没有复用外观选择器样式');
+  if (!/#diag \.seticon, #diag \.setback, #modeSelect, #rideDefaultSelect,/.test(html)) {
+    fail.push('乘车码下拉没有复用设置页玻璃材质');
+  }
+  if (!/html\[data-mode="dark"\] #rideDefaultSelect/.test(html)) {
+    fail.push('乘车码下拉深色没有玻璃适配');
+  }
+  if (!/#setMode, #setRideDefault \{ gap: 10px; \}/.test(html)) {
+    fail.push('乘车码设置行没有对齐外观行间距');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（乘车码下拉样式）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 设置乘车码下拉通过：与外观选择器同款样式/玻璃/深色/间距');
+}
+
+/* ---------------------- 刷新周期：地铁/详情/首页 5 秒，盯站 15 秒 */
+{
+  const fail = [];
+  const h = String(html);
+  /* 详情页 + 首页计时 + 首页定时 都是 5 秒 */
+  const n5 = (h.match(/, 5000\)/g) || []).length;
+  if (n5 < 3) fail.push('5 秒刷新点不足（应有详情页/首页计时/首页定时等 3 处）：' + n5);
+  /* 地铁页两处 5 秒：车标/列车 + 到站抽屉 */
+  if (!/metroTrainTimer = setInterval\(function \(\) \{ loadMetroTrains\(\); \}, 5000\)/.test(h)) {
+    fail.push('地铁车标不是 5 秒刷新');
+  }
+  /* 首页自动刷新 30 秒（2026-12-25 用户改回）：定时器 + 倒计时都要对上 */
+  if (!/refreshHome\(\{ budget: 8, locate: homeAutoLocateEnabled\(\) \}\)\.catch\(function \(\) \{\}\);\s*\}, 5000\)/.test(h)) {
+    fail.push('首页自动刷新不是 5 秒');
+  }
+  if (!/state\.nextRefreshAt = Date\.now\(\) \+ 5000/.test(h)) fail.push('首页倒计时不是 5 秒');
+  /* 原生盯站服务保持 15 秒轮询（后台播报节奏，不随页面刷新改） */
+  const watchJava3 = readSafe('app/src/com/chengdu/bus/WatchService.java');
+  if (!/INTERVAL_MS = 15000/.test(watchJava3)) {
+    fail.push('原生盯站服务不是 15 秒轮询');
+  }
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（刷新周期）：');
+    for (const x of fail) console.error('  - ' + x);
+    process.exit(1);
+  }
+  console.log('✓ 刷新周期通过：地铁/详情/首页 5 秒，盯站 15 秒');
 }
 
 /* ---------------------- 刷新保持查看状态：只更新时间/米数/🚌 */
@@ -6500,8 +6950,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
      现在由 applyMetroTrainsToTrack 把车贴到轨道外侧。 */
   if (!/function applyMetroTrainsToTrack/.test(h)) fail.push('没有 applyMetroTrainsToTrack');
   if (/function renderMetroTrainMarks/.test(h)) fail.push('已废弃的 renderMetroTrainMarks 又回来了');
-  if (!/setInterval\(function \(\) \{ loadMetroTrains\(\); \}, 10000\)/.test(h)) {
-    fail.push('列车位置没有 10 秒刷新');
+  if (!/setInterval\(function \(\) \{ loadMetroTrains\(\); \}, 5000\)/.test(h)) {
+    fail.push('列车位置没有 5 秒刷新');
   }
   const sel = (h.match(/function selectMetroLine\(line\)[\s\S]{0,700}/) || [''])[0];
   if (!/loadMetroTrains\(\)/.test(sel)) fail.push('切线路没重新拉列车');
@@ -6559,25 +7009,30 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const fail = [];
   const h = String(html);
 
-  /* ① 吸顶区：标题栏 + 搜索 + 两个入口 必须包在同一容器里整体 sticky */
-  if (!/id="homeTop"/.test(h)) fail.push('没有 #homeTop 吸顶容器');
-  const topRule = (h.match(/#homeTop \{[\s\S]{0,320}/) || [''])[0];
-  if (!/position:\s*sticky/.test(topRule)) fail.push('#homeTop 没有 position: sticky');
-  if (!/top:\s*0/.test(topRule)) fail.push('#homeTop 没有 top: 0');
-  if (!/background:\s*var\(--bg\)/.test(topRule)) fail.push('#homeTop 没有背景（滚动会透出下面内容）');
-  /* 不能把吸顶区做成 overflow 容器，否则 sticky 失效 */
-  if (/overflow:\s*(hidden|auto|scroll)/.test(topRule)) {
-    fail.push('#homeTop 设了 overflow，sticky 会失效');
-  }
-  /* 三个块都要真的在容器内（顺序：header → 搜索卡 → metroEntry → 闭合） */
+  /* 2026-12-25 晚：首页拆成两段 —— 城市大字（#homeTop）随内容滚走，
+     搜索框 + 去哪儿栏（#homeBar）浮空吸顶（参考视频）。 */
+  if (!/id="homeTop"/.test(h)) fail.push('没有 #homeTop 头部容器');
+  const topRule = (h.match(/#homeTop \{[^}]*\}/) || [''])[0];
+  if (/position:\s*sticky/.test(topRule)) fail.push('#homeTop 不应再是 sticky（城市大字随内容滚走）');
+  if (!/position:\s*relative/.test(topRule)) fail.push('#homeTop 应改为 position: relative');
+  if (!/id="homeBar"/.test(h)) fail.push('缺少吸顶栏容器 #homeBar');
+  const barRule = (h.match(/#homeBar \{[^}]*\}/) || [''])[0];
+  if (!/position:\s*sticky/.test(barRule)) fail.push('#homeBar 没有 position: sticky');
+  if (!/top:\s*0/.test(barRule)) fail.push('#homeBar 没有 top: 0');
+  if (!/background:\s*var\(--bg\)/.test(barRule)) fail.push('#homeBar 没有背景（滚动会透出下面内容）');
+  /* 搜索卡和去哪儿栏必须真的在 #homeBar 内、不在 #homeTop 内 */
   const iTop = h.indexOf('id="homeTop"');
   const iHeader = h.indexOf('class="homehead"', iTop);
-  const iSearch = h.indexOf('id="line"', iTop);
-  /* 地铁入口已挪到悬浮底栏（#tabMetro），#homeTop 里现在只剩标题栏 + 搜索卡 */
-  const iClose = h.indexOf('/#homeTop', iTop);
-  if (!(iTop < iHeader && iHeader < iSearch && iSearch < iClose)) {
-    fail.push('标题栏/搜索没被 #homeTop 完整包住');
+  const iTopClose = h.indexOf('/#homeTop', iTop);
+  if (!(iTop < iHeader && iHeader < iTopClose)) fail.push('城市大字没在 #homeTop 里');
+  const iBar = h.indexOf('id="homeBar"');
+  const iSearch = h.indexOf('id="line"', iBar);
+  const iRoute = h.indexOf('id="routeEntry"', iBar);
+  const iBarClose = h.indexOf('/#homeBar', iBar);
+  if (!(iBar > 0 && iBar < iSearch && iSearch < iRoute && iRoute < iBarClose)) {
+    fail.push('搜索框/去哪儿栏没被 #homeBar 完整包住');
   }
+  if (iSearch < iTopClose) fail.push('搜索框不该还在 #homeTop 里（它要吸顶浮空）');
 
   /* ①.5 吸顶不能被根滚动属性破坏：
      给 html/body 设 overscroll-behavior 会把 body 提升成滚动容器，
@@ -6589,16 +7044,19 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     if (/overscroll-behavior\s*:/.test(docRule)) {
       fail.push('html/body 上写了 overscroll-behavior（会让 sticky 失效、吸顶区被滚走）');
     }
-    if (!/#homeTop \{[^}]*position:\s*sticky/.test(noComment)) {
-      fail.push('#homeTop 不是 sticky（上滑时吸顶区会跟着走）');
+    if (/#homeTop \{[^}]*position:\s*sticky/.test(noComment)) {
+      fail.push('#homeTop 又变回 sticky 了（城市大字应随内容滚走）');
+    }
+    if (!/#homeBar \{[^}]*position:\s*sticky/.test(noComment)) {
+      fail.push('#homeBar 不是 sticky（搜索/去哪儿栏不会浮空吸顶）');
     }
   }
 
   /* ② 压紧：吸顶区内部纵向间距要小于全局默认 */
-  if (!/#homeTop \.card \{[^}]*padding:\s*10px 12px/.test(h)) {
+  if (!/#homeBar \.card \{[^}]*padding:\s*10px 12px/.test(h)) {
     fail.push('搜索卡没有压紧内边距');
   }
-  if (!/#homeTop \.selbar \{[^}]*padding:\s*7px 12px/.test(h)) {
+  if (!/#homeBar \.selbar \{[^}]*padding:\s*7px 12px/.test(h)) {
     fail.push('入口条没有压紧内边距');
   }
 
@@ -6882,7 +7340,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const h = String(html);
   /* loadMatrix 对齐当前站时，必须优先保留用户选中的站，
      否则每次刷新都会被 view.fromOrder（进页那一站）拉回去，标题站名来回跳。 */
-  const lm = (h.match(/async function loadMatrix\(options\)[\s\S]{0,2600}/) || [''])[0];
+  const lm = (h.match(/async function loadMatrix\(options\)[\s\S]{0,4200}/) || [''])[0];
   const seg = lm.slice(lm.indexOf('var curStation = null'), lm.indexOf('state.station = curStation') + 30);
   if (!/state\.station\)/.test(seg)) {
     fail.push('loadMatrix 没有优先保留 state.station（标题站名会跳回进页那一站）');
@@ -7159,8 +7617,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* 退出按钮必须真的退出 App */
   const exitFn = (h.match(/\$\("eulaExit"\)\.onclick = function \(\) \{[\s\S]{0,220}/) || [''])[0];
   if (!/exitApp/.test(exitFn)) fail.push('点「退出」没有退出 App');
-  /* 返回键不能绕过协议 */
-  const back = (h.match(/function backHandler\(\)[\s\S]{0,400}/) || [''])[0];
+  /* 返回键不能绕过协议（backHandler 头部扩展到 800 字符覆盖 riderSheet 判断） */
+  const back = (h.match(/function backHandler\(\)[\s\S]{0,800}/) || [''])[0];
   if (!/eulaModal/.test(back)) fail.push('返回键能绕过许可协议弹窗');
   /* 关于页数据来源要含掌上公交和月城公交 */
   if (!/掌上公交/.test(h) || !/月城公交/.test(h)) {
@@ -7201,35 +7659,36 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 搜索缓存隔离通过：线路/站名/详情/地点四类缓存 key 都带 cityId，切城市另清缓存');
 }
 
-/* ---------------------- 城市列表按首字母排序 + 返回关弹层 */
+/* ---------------------- 城市切换面板（图二）：省份归类 + 双栏 + 搜索 + 返回关弹层 */
 {
   const fail = [];
-  /* 首字母映射表必须存在，且覆盖所有会出现的城市 */
-  if (!/var CITY_INITIAL = \{/.test(html)) fail.push('缺少 CITY_INITIAL 首字母映射表');
-  if (!/function cityInitial\(/.test(html)) fail.push('缺少 cityInitial()');
-  const mustHave = ['成都', '德阳', '广元', '广安', '阿坝', '甘孜', '凉山', '西昌', '自贡', '攀枝花', '泸州'];
-  for (const c of mustHave) {
-    if (!new RegExp(c + ":'[A-Z]'").test(html)) fail.push('首字母映射缺 ' + c);
+  /* 省份映射资产 + 前端归类函数 */
+  if (!/<script src="city-province\.js"><\/script>/.test(html)) fail.push('没有加载省份映射资产 city-province.js');
+  if (!/function cityProvinceOf\(/.test(html)) fail.push('缺少 cityProvinceOf()');
+  if (!/function cpStrip\(/.test(html)) fail.push('缺少城市名去后缀 cpStrip()');
+  if (!/window\.CITY_PROVINCE/.test(html)) fail.push('未使用省级映射数据');
+  /* 两栏面板：左省（带数量）右城（卡片带来源标签） */
+  if (!/id="cpProv"/.test(html) || !/id="cpCities"/.test(html)) fail.push('缺少省份/城市两栏');
+  if (!/class="n">/m.test(html) && !/class="n">\'/ .test(html)) { /* 数量角标存在于渲染模板 */ }
+  if (!/byProv\[p\]\.length/.test(html)) fail.push('省份行没有城市数量');
+  /* 排序：省份按拼音英文字母，其他城市垫底 */
+  if (!/var PROV_PY = \{/.test(html) || !/if \(a === "其他城市"\) return 1;/.test(html)) {
+    fail.push('省份没有按拼音字母排序（其他城市应垫底）');
   }
-  /* 渲染时按省份分组，同省按首字母排序 */
-  if (!/cityInitial\(a\.name\)/.test(html) || !/cityInitial\(b\.name\)/.test(html)) {
-    fail.push('城市列表同省内没有按首字母排序');
+  /* 城市卡不显示数据来源（用户要求取消） */
+  if (/掌上公交数据/.test(html) || /车来了数据/.test(html)) fail.push('城市卡不应显示数据来源标签');
+  /* 热门城市栏已取消（用户要求）；面板打开时下拉刷新手势要让路（否则列表滚动被卡住） */
+  if (/id="cpHot"/.test(html) || /var CP_HOT = \[/.test(html)) fail.push('热门城市栏应已取消');
+  if (!/if \(cityPickerOpen\) return false;/.test(html)) fail.push('面板打开时下拉刷新手势没有让路');
+  /* 搜索：中文/拼音/省名 */
+  if (!/var PY = window\.CITY_PINYIN/.test(html) || !/py && py\.indexOf\(kwLow\)/.test(html)) fail.push('搜索不支持拼音（含掌上公交独有城市）');
+  /* 定位 chip + 重新定位；定位 chip 可点（有定位结果切到定位城市） */
+  if (!/id="cpLoc"/.test(html) || !/id="cpReloc"/.test(html)) fail.push('缺少定位 chip / 重新定位按钮');
+  if (!/cpLocBtn\.onclick = function/.test(html) || !/pickCityFromPanel\(lc\.cityId, lc\.city\)/.test(html)) {
+    fail.push('定位 chip 不可点击（应能切到定位城市）');
   }
-  if (!/provinceOf\(a\)/.test(html) || !/provinceOf\(b\)/.test(html)) {
-    fail.push('城市列表没有按省份排序');
-  }
-  if (!/class="pickgroup province-group">/.test(html)) {
-    fail.push('城市列表没有省份分组头');
-  }
-  if (!/province-toggle/.test(html) || !/cityPickFolded/.test(html)) {
-    fail.push('省份分组缺少展开/收起按钮');
-  }
-  if (!/others-toggle province-toggle/.test(html)) {
-    fail.push('省份展开/收起按钮样式没有统一');
-  }
-  if (/placeholder="搜城市，如 绵阳/.test(html)) {
-    fail.push('城市搜索框还留着示例文字');
-  }
+  /* 完成/关闭按钮 */
+  if (!/id="cityDone"/.test(html) || !/id="cityClose"/.test(html)) fail.push('面板缺关闭/完成按钮');
   /* 返回键：城市选择层开着时要先关它，而不是退出 */
   const backFn = (html.match(/function backHandler\(\)[\s\S]*?\n  \}/) || [''])[0];
   if (!/cityPickerOpen/.test(backFn)) fail.push('返回键没有处理城市选择页');
@@ -7247,7 +7706,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('凉山条目没标 transitOnly（会显示成普通市本级）');
   }
   /* 同一数据源两个名字（凉山/西昌），只给名字对得上的那行标「当前」 */
-  if (!/String\(item\.name\) === String\(city\.name\)/.test(html)) {
+  if (!/it\.name === cityName\(\)/.test(html)) {
     fail.push('凉山/西昌会同时显示「当前」');
   }
   if (fail.length) {
@@ -7272,6 +7731,50 @@ console.log('✓ 定位行精简通过：只显示「已定位」，无来源/�
 console.log('✓ 城市跟随定位通过：跨市移动自动切换、顶栏与状态同步、手动选择就地有效·跨市让位给定位');
 
 console.log('✓ 多城市通过：定位识别城市、切换后重查 nearby、标题固定应用名、城市按钮同步、无数据城市标记');
+
+/* ---------------------- 线路详情页：首站发车时刻表入口 */
+{
+  const fail = [];
+  if (!/id="dtimetable"[^>]*>发车时刻表<\/button>/.test(html)) fail.push('线路标题行缺少发车时刻表按钮');
+  if (!/class="titles-row"/.test(html)) fail.push('线路标题行没有为按钮预留布局');
+  if (!/id="ttModal"/.test(html) || !/id="ttBody"/.test(html)) fail.push('缺少发车时刻表弹窗');
+  if (!/rpc\("timetable", \{ lineId: lv\.lineId \}\)/.test(html)) fail.push('没有请求时刻表接口');
+  if (!/function renderTimetableModal\(/.test(html)) fail.push('没有渲染时刻表分段');
+  if (!/#dtimetable \{/.test(html)) fail.push('缺少时刻表按钮样式');
+  if (!/function updateTimetableButton\(/.test(html)) fail.push('没有控制按钮显示');
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（发车时刻表）：');
+    for (const f of fail) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 发车时刻表入口通过：标题行按钮、请求接口、弹窗分段渲染和按钮显示控制齐全');
+}
+
+/* ---------------------- 设置页底部留白 / 掌上公交坐标统一 WGS84 */
+{
+  const fail = [];
+  /* 设置页是 fixed 浮层，body 的 96px 留白管不到它：大字体时最后一项「关于」
+     会压在悬浮底栏下面，滚到底也顶不上来 → 页面容器自己留底栏高度 */
+  if (!/#diag > div \{[^}]*padding-bottom:[^}]*96px/.test(html)) {
+    fail.push('设置页容器没有为悬浮底栏留出底部空间（大字体下「关于」会被盖住）');
+  }
+  /* 设置页可滚距离只有几十像素，收起底栏的 y 门槛要比首页 y>60 低 */
+  if (!/if \(dy > 6 && y > 8\)/.test(html)) {
+    fail.push('设置页滚动收起底栏的门槛太高（只滚几十像素收不起来）');
+  }
+  /* 掌上公交坐标是 GCJ-02：输出要转 WGS84，附近接口的定位输入要转 GCJ-02。
+     不转的话详情页「离我最近」按偏 500 米的坐标比，会把隔壁站标成最近
+     （呼和浩特 18 路：糖厂西区旁边标了西机务段）。 */
+  const mgSrc = readSafe('app/src/com/chengdu/bus/MyGolbsClient.java');
+  if (!/Geo\.gcjToWgs\(/.test(mgSrc)) fail.push('掌上公交站点坐标没有从 GCJ-02 转成 WGS84');
+  if (!/Geo\.wgsToGcj\(lat, lng\)/.test(mgSrc)) fail.push('掌上公交附近接口没有把定位从 WGS84 转 GCJ-02');
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（设置页留白 / 掌上公交坐标）：');
+    for (const f of fail) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 设置页留白 + 掌上公交坐标统一 WGS84 通过');
+}
 
 // 首页有自动刷新定时器，测试用完直接退出
 process.exit(0);

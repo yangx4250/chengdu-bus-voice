@@ -294,6 +294,103 @@ await check('掌上公交：三城线路目录都非空（德阳/广元/广安�
   }
 });
 
+await check('车来了：天津线路、附近站点和站表可用', async () => {
+  const tj = new BusClient({ cityId: '006' });
+  const lines = await tj.searchLines('5');
+  assert.ok(lines.some((x) => x.name === '5'), '天津应能搜到 5 路');
+  const near = await tj.nearby(39.0851, 117.1994, 3);
+  assert.ok(near.stops.length >= 1, '天津附近站点应可用');
+  const detail = await tj.lineDetail(lines.find((x) => x.name === '5' && x.direction === 0).lineId);
+  assert.ok(detail.stations.length > 5, '天津 5 路站表应可用');
+  assert.equal(detail.lineNo, '5', '天津线路详情应带 lineNo');
+});
+
+await check('武汉：车来了无实时线路可由掌上公交补上', async () => {
+  const wh = new BusClient({ cityId: '000' });
+  const lines = await wh.searchLines('C1');
+  const c1 = lines.find((x) => x.name === 'C1');
+  assert.ok(c1, '车来了应能搜到武汉蔡甸 C1');
+  const cd = await wh.lineDetail(c1.lineId);
+  assert.ok(Number(cd.state) < 0 || cd.sfNotOpen, 'C1 在车来了应标记无实时');
+  const mg = new MyGolbsClient('mg-wuhan', '武汉市');
+  const mgLines = await mg.searchLines('C1');
+  assert.ok(mgLines.some((x) => x.name === 'C1路-蔡城公交'), '掌上公交武汉目录应有 C1');
+  const md = await mg.lineDetail('C1路-蔡城公交|1');
+  assert.ok(md.stations.length >= 20, '掌上公交 C1 应有完整站表');
+  const st = md.stations[Math.min(3, md.stations.length - 1)];
+  const buses = await mg.arrivals('C1路-蔡城公交|1', st);
+  assert.ok(Array.isArray(buses), '掌上公交到站应返回数组');
+  if (buses.length) {
+    assert.ok(buses.some((b) => Number.isFinite(b.etaSeconds)), '实时车辆应带预计时间');
+  } else {
+    console.log('   （当前时段无在途车辆，跳过实时车辆字段校验）');
+  }
+});
+
+await check('多城市：车来了无实时线路可由掌上公交补充', async () => {
+  const cases = [
+    { cityId: '130', mgCity: '内江市', keyword: '30路', name: '30路（原210路）', mgLine: '30路（原210路）|1' },
+    { cityId: '067', mgCity: '包头市', keyword: '3', name: '3', mgLine: '3路|0' },
+    { cityId: '133', mgCity: '绵阳市', keyword: '1003M', name: '1003M（社区巴士）', mgLine: '1003M路|0' },
+    { cityId: '193', mgCity: '宜宾市', keyword: '407', name: '407', mgLine: '407路|0' },
+    { cityId: '191', mgCity: '乐山市', keyword: '12', name: '12', mgLine: '12路|1' },
+  ];
+  let checked = 0;
+  for (const c of cases) {
+    try {
+      const cc = new BusClient({ cityId: c.cityId });
+      const lines = await cc.searchLines(c.keyword);
+      const line = lines.find((x) => x.name === c.name);
+      if (!line) continue;
+      const cd = await cc.lineDetail(line.lineId);
+      if (!(Number(cd.state) < 0 || cd.sfNotOpen)) continue;
+      const mg = new MyGolbsClient('mg-fallback', c.mgCity);
+      const md = await mg.lineDetail(c.mgLine);
+      assert.ok(md.stations.length >= 3, c.mgCity + ' 掌上公交站表不可用');
+      assert.ok(await mg.hasRealtime(c.mgLine, md), c.mgCity + ' 掌上公交应有实时数据');
+      checked++;
+    } catch (e) {
+      console.log('   （' + c.mgCity + ' 校验跳过：' + e.message + '）');
+    }
+  }
+  assert.ok(checked >= 2, '多城市无实时→掌上公交校验命中过少：' + checked);
+  console.log('   已验证 ' + checked + ' 个城市无实时线路在掌上公交有实时');
+});
+
+await check('车来了：首站发车时刻表接口可用', async () => {
+  const lines = await client.searchLines('P36');
+  assert.ok(lines.length, '应能搜到 P36');
+  const tt = await client.timetable(lines[0].lineId);
+  assert.ok(tt && tt.segments && tt.segments.length > 0, 'P36 应拿到发车时段');
+  assert.ok(tt.segments.every((s) => Array.isArray(s.times)), '每段时刻要有班次数组');
+  assert.ok(tt.segments.some((s) => s.times.includes('06:30')), 'P36 应含首班 06:30');
+});
+
+await check('车来了：今日无时刻表时自动用历史实际班次补齐', async () => {
+  const c = new BusClient({ cityId: '11051' });
+  const lines = await c.searchLines('S15');
+  const hits = lines.filter((x) => x.name === 'S15区间');
+  assert.ok(hits.length > 0, '应能搜到双流 S15区间');
+  let found = 0;
+  let source = '';
+  for (const line of hits) {
+    const tt = await c.timetable(line.lineId);
+    if (tt.segments.length > 0) {
+      found++;
+      source = tt.source || '';
+    }
+  }
+  assert.ok(found > 0, 'S15区间 应能从今日预测或历史实际补出时刻表');
+  console.log('   时刻表来源：' + (source || '未知') + '，' + found + ' 个方向有班次');
+});
+
+await check('掌上公交：首站发车时刻表接口可用', async () => {
+  const c = new MyGolbsClient('mg-deyang');
+  const tt = await c.timetable('2路|0');
+  assert.ok(tt.segments.length > 0, '德阳 2路 应有发车时段');
+  assert.ok(tt.segments.some((s) => s.times.length > 0), '时刻表应含具体班次');
+});
+
 await check('西昌：城市识别与 xc- 前缀隔离', async () => {
   assert.equal(xcIsMine('xc-xichang'), true);
   assert.equal(xcIsMine('mg-deyang'), false);

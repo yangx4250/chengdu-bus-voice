@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">公交来了</string>
+    <!-- 桌面长按图标快捷方式（res/xml/shortcuts.xml） -->
+    <string name="shortcut_alipay_short">支付宝乘车码</string>
+    <string name="shortcut_alipay_long">打开支付宝乘车码</string>
+    <string name="shortcut_tft_short">天府通乘车码</string>
+    <string name="shortcut_tft_long">打开天府通乘车码</string>
+    <string name="shortcut_cst_short">城市通乘车码</string>
+    <string name="shortcut_cst_long">打开微信城市通乘车码</string>
 </resources>
