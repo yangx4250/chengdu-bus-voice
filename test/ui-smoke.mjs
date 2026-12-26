@@ -993,9 +993,10 @@ if (/is not a function|is not defined|undefined 的/.test(rendered)) {
 }
 if (!rendered.includes('花园永泉')) failures.push('没有渲染出站点「花园永泉」');
 if (!rendered.includes('龙溪村委会')) failures.push('没有渲染出站点「龙溪村委会」');
-/* v1.0.23：首页卡片取消「途经」和首末班时间，只剩站名 + 三列线路名 */
-if (/不在运营时段/.test(rendered)) {
-  failures.push('首页卡片还在显示收班时间：' + (rendered.match(/不在运营时段[^<]*/) || [''])[0]);
+/* 2026-12-27：首页已收班线路（末班驶过本站）显示「不在运营时段」，
+   不再显示「暂无到站时间」；首末班时间仍以「不在运营时段（首班…·末班…）」形式带出。 */
+if (!/不在运营时段/.test(rendered)) {
+  failures.push('首页收班线路没有显示「不在运营时段」');
 }
 if (!rendered.includes('暂无实时车辆')) failures.push('没有到站数据的站点没有标「暂无实时车辆」');
 /* 首页站点卡右上角要有 🧭 导航按钮，点了能调起地图 */
@@ -1932,9 +1933,13 @@ if (!/还有 \d+ 站/.test(cardsHtml)) {
 if (!/→/.test(cardsHtml)) {
   stage3.push('站点卡行没有方向箭头');
 }
-/* 没有实时的线路（反查补齐/收班）显示「暂无到站时间」 */
+/* 没有实时且未收班的线路（反查补齐）显示「暂无到站时间」；
+   已收班线路显示「不在运营时段」。 */
 if (!/暂无到站时间/.test(cardsHtml)) {
   stage3.push('无实时线路行缺「暂无到站时间」');
+}
+if (!/不在运营时段/.test(cardsHtml)) {
+  stage3.push('收班线路行缺「不在运营时段」');
 }
 /* 2026-12-25：≤30 秒显示「即将到站」，到站（还有 0 站）显示「已到站」。
    测试桩里 720 路 stationsAway=0 → 已到站；桩数据没有 ≤30 秒的到站，
@@ -1947,9 +1952,6 @@ if (!/即将到站/.test(html) || !/\.etamin\.soon/.test(html)) {
 }
 if (/待发车/.test(cardsHtml)) {
   stage3.push('三列格子还在显示待发车时间：' + cardsHtml.slice(0, 240));
-}
-if (/不在运营时段/.test(cardsHtml)) {
-  stage3.push('三列格子还在显示收班时间：' + cardsHtml.slice(0, 240));
 }
 if (!cardsHtml.includes('P36路')) stage3.push('线路名没带过来：' + cardsHtml.slice(0, 240));
 // 站点分组完全按车来了原生 nearSts：一个 stop 一张卡，不再做名字相似的二次合并
@@ -2000,12 +2002,18 @@ if (/\.armeta\.live\s*\{/.test(html) || /\.armeta\.hot\s/.test(html)) {
   stage3.push('样式表里还留着 .armeta.live / .armeta.hot 规则');
 }
 
-/* 首页取消变灰：这个物理站是双向共用，站序只对应一个方向，另一个方向的车
-   可能还在跑，所以首页任何线路格子都不该带 ended 类（详情页才判收班）。 */
-for (const ln of ['P02', 'P10', '716', 'P36', '45', '801']) {
+/* 首页有实时/未收班的线路不变灰；只有「末班已驶过本站」的线路才带 ended 类
+   并显示「不在运营时段」（双向共用站问题已由方向级 lineId 解决）。 */
+for (const ln of ['P02', 'P10', 'P36', '801']) {
   const cell = rowOf(ln + '路');
   if (cell && hasClass(cell, 'ended')) {
     stage3.push('首页线路 ' + ln + ' 仍被标成已收班变灰（首页不该变灰）');
+  }
+}
+for (const ln of ['716', '45']) {
+  const cell = rowOf(ln + '路');
+  if (cell && !hasClass(cell, 'ended')) {
+    stage3.push('首页已收班线路 ' + ln + ' 没有带 ended 类');
   }
 }
 

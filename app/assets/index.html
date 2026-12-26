@@ -5451,12 +5451,32 @@
     if (!t) return "";
     return "预计 " + t + " 发车";
   }
+  /* 是否在首班车发车前半小时（含跨夜线路：首班 00:30 时，前一日 23:59~00:00 也算）。
+     这个窗口里车来了还没给预测，也不该显示「不在运营时段」，而是显示首班发车时间。 */
+  function beforeFirstWindow(firstTime) {
+    var first = minutesOf(firstTime);
+    if (first === null) return false;
+    var now = new Date();
+    var cur = now.getHours() * 60 + now.getMinutes();
+    var diff = cur - first;
+    if (diff > 720) diff -= 1440;       /* 跨夜：凌晨 00:10 距首班 23:40 是 -30 分钟 */
+    return diff >= -30 && diff < 0;
+  }
+  /* 首班发车前半小时显示的「HH:MM 发车」文案。 */
+  function firstDepartureText(firstTime) {
+    var t = String(firstTime || "").trim();
+    return t ? ("预计 " + t + " 首班发车") : "";
+  }
+  /* 末班车已驶过本站 → 不在运营时段（仍带首末班时间供参考）。 */
+  function noServiceText(firstTime, lastTime) {
+    return endedText(firstTime, lastTime);
+  }
   /* 把「预计下一辆发车时间」画进到站行（覆盖原来的「暂无到站时间」）。 */
   function paintPreStartRow(row, text) {
     if (!row || !text) return;
     row.textContent = "";
     var ne = document.createElement("span");
-    ne.className = "noeta prestart";
+    ne.className = "noeta prestart" + (/不在运营时段/.test(text) ? " noservice" : "");
     ne.textContent = text;
     row.appendChild(ne);
   }
@@ -5533,8 +5553,15 @@
       paintEtaRow(etaRow, opts.eta, opts.away, opts.arrived);
     } else {
       var ne = document.createElement("span");
+      var firstTxt = beforeFirstWindow(opts.firstTime) ? firstDepartureText(opts.firstTime) : "";
       var preTxt = preStartText(opts.preStart);
-      if (preTxt) {
+      if (firstTxt) {
+        ne.className = "noeta prestart";
+        ne.textContent = firstTxt;
+      } else if (opts.ended) {
+        ne.className = "noeta noservice";
+        ne.textContent = noServiceText(opts.firstTime, opts.lastTime);
+      } else if (preTxt) {
         ne.className = "noeta prestart";
         ne.textContent = preTxt;
       } else {
@@ -5550,6 +5577,8 @@
         var hit2 = etaFillCache[ck2];
         if (hit2 && now - hit2.t < 60000) {
           if (hit2.eta !== null && hit2.eta !== undefined && hit2.eta > 0 || hit2.arrived) paintEtaRow(etaRow, hit2.eta, hit2.away, hit2.arrived);
+          else if (firstTxt) paintPreStartRow(etaRow, firstTxt);
+          else if (opts.ended) paintPreStartRow(etaRow, noServiceText(opts.firstTime, opts.lastTime));
           else if (hit2.pre) paintPreStartRow(etaRow, hit2.pre);
         } else {
           etaFillCache[ck2] = { t: now, eta: null, away: null, pre: "" };
@@ -5574,6 +5603,12 @@
               if (preRaw) pre = preStartText(preRaw);
               else if (res) pre = (departureText(res) || {}).text || "";
             }
+            /* 末班已驶过本站且确实没有在途车 → 显示「不在运营时段」，
+               不再显示「暂无到站时间」；首班前半小时则显示首班发车时间。 */
+            var ft = res && res.firstTime ? res.firstTime : opts.firstTime;
+            var lt = res && res.lastTime ? res.lastTime : opts.lastTime;
+            if (firstTxt) pre = firstTxt;
+            else if (opts.ended && !(eta > 0) && !arrived) pre = noServiceText(ft, lt);
             etaFillCache[ck2] = { t: now, eta: eta, away: away, arrived: arrived, pre: pre };
             if (eta !== null && eta !== undefined && eta > 0 || arrived) paintEtaRow(etaRow, eta, away, arrived);
             else if (pre) paintPreStartRow(etaRow, pre);
@@ -5616,7 +5651,13 @@
        原因：首页这个「站点」是双向共用的物理站，接口给的站序只对应其中一个方向，
        另一个方向的车可能还没到 —— 拿它算「最后一辆车是否驶过本站」不成立。
        收班判定只在详情页（明确方向、明确站序）用。 */
-    var ended = false;
+    /* 「末班车驶过本站」判定：过了末班时间且当前站没有在途车（含已驶过），
+       才显示「不在运营时段」；首班前半小时不算收班，另行显示首班发车时间。
+       注意：有车（eta/stationsAway/preStart）时绝不判收班。 */
+    var noBus = (a.stationsAway === null || a.stationsAway === undefined) &&
+      (a.etaSeconds === null || a.etaSeconds === undefined) && !a.arrived &&
+      !(a.preStartTime || a.preArrivalTime);
+    var ended = noBus && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime);
     var pref = getLineDirPref(a.lineName);
     if (pref && pref.lineId && String(pref.lineId) !== String(a.lineId)) {
       /* 用户上次选的方向和 nearby 返回的方向不一致：按偏好的方向重新查这一站，
@@ -5660,7 +5701,7 @@
         stationId: hit.stationId,
         stationOrder: hit.order,
         toward: (detail && detail.endSn) || pref.toward || a.toward,
-        ended: false,
+        ended: !(detail && detail.preArrivalTime) && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime),
         arrived: false,
         away: null,
         eta: null,
@@ -5719,7 +5760,7 @@
       stationId: station.stationId,
       stationOrder: station.order,
       /* 首页一律不变灰（双向共用站，收班判不准） */
-      ended: false,
+      ended: !(detail && detail.preArrivalTime) && pastLastTime(firstTime, lastTime) && !beforeFirstWindow(firstTime),
       preStart: (detail && detail.preArrivalTime) || "",
       firstTime: firstTime,
       lastTime: lastTime

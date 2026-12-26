@@ -1081,6 +1081,10 @@ public final class ChelaileClient {
         out.put("intervalRight", data.optInt("intervalRight", -1));
         out.put("preStartTime", data.optString("preStartTime", ""));
         out.put("predictionText", data.optString("predictionText", ""));
+        /* 首末班：前端据此判「不在运营时段」和「首班前半小时显示发车时间」。 */
+        JSONObject lineObj = data.optJSONObject("line");
+        out.put("firstTime", lineObj == null ? "" : lineObj.optString("firstTime", ""));
+        out.put("lastTime", lineObj == null ? "" : lineObj.optString("lastTime", ""));
         out.put("buses", arrivals(lineId, station));
         return out;
     }
