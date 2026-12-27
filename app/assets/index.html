@@ -3272,7 +3272,7 @@
      设置 → 老人模式开关（方案 2 + 3）：首页一站一屏大卡片 +
      语音播报 + 常用地点一键。底栏、城市头、普通列表都藏起来。 */
   body.elder #homeTop { display: none; }
-  body.elder #tabbar { display: none !important; }
+  body.elder-home #tabbar { display: none !important; }
   body.elder #homeBar { position: relative; top: auto; }
   body.elder #elderHome { display: block; }
   body.elder-home #favs,
@@ -13339,7 +13339,8 @@
         favBox.innerHTML += '<div class="elder-tip">还没有收藏方案，可以在去哪儿页收藏“回家”等常用地点</div>';
       } else plans.forEach(function (item) {
         var b = document.createElement("button"); b.type = "button"; b.className = "elder-fav";
-        b.textContent = savedPlanRouteText(item); b.onclick = function () { openRoutePlanner(); };
+        b.textContent = savedPlanRouteText(item);
+        b.onclick = function () { elderRunPlan(item); };
         favBox.appendChild(b);
       });
     }
@@ -13356,6 +13357,22 @@
     renderElderHome();
     elderSpokenOnce = true;
     speak(nearbyText([groups[elderGroupIndex]]), true);
+  }
+
+  /* 常用地点：直接按收藏方案的起终点开会去哪儿页并规划（不用再手动点「规划」） */
+  function elderRunPlan(item) {
+    if (!item || !item.dest || !isFinite(Number(item.dest.lat)) || !isFinite(Number(item.dest.lng))) return;
+    openRoutePlanner();
+    var dest = item.dest;
+    var origin = item.origin || {};
+    routeState.dest = { lat: Number(dest.lat), lng: Number(dest.lng), name: dest.name || "目的地" };
+    if (origin && isFinite(Number(origin.lat)) && isFinite(Number(origin.lng))) {
+      routeState.start = { lat: Number(origin.lat), lng: Number(origin.lng), name: origin.name || "我的位置", current: Boolean(origin.current) };
+    }
+    if ($("destInput")) $("destInput").value = routeState.dest.name;
+    if ($("startInput") && routeState.start) $("startInput").value = routeState.start.name;
+    if ($("rtitle")) $("rtitle").textContent = "去哪儿 · " + routeState.dest.name;
+    planRoute().catch(function () {});
   }
 
   applyElderMode();
