@@ -147,16 +147,24 @@ assert.ok(/btn\.textContent = Number\(st\.order\) \+ "\. " \+ \(st\.name/.test(h
   '换站列表缺站序和站名');
 assert.ok(/id="elderFavList"/.test(html) && /function renderElderFavorites\(\)/.test(html),
   '老人模式缺收藏列表');
+assert.ok(/class="elder-fav-title">我常坐的车<\/div>/.test(html),
+  '老人模式收藏区标题应为“我常坐的车”');
 assert.ok(/function renderElderFavorites\(\)[\s\S]*?loadFavs\(\)/.test(html),
   '老人模式收藏列表没有读取现有收藏');
-assert.ok(/item\.onclick = function \(\) \{[\s\S]*?openStationView\(fav\)/.test(html),
-  '老人模式收藏项目没有打开对应站点');
+const elderFavFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/document\.createElement\("div"\)/.test(elderFavFn) && !/item\.onclick/.test(elderFavFn),
+  '老人模式收藏项应是不可点击的信息行');
+assert.ok(!/elder-fav-open|textContent = "›"/.test(elderFavFn), '老人模式收藏项不应显示“›”');
 assert.ok(/watchingHere \? "不用叫我了" : "车快到时叫我"/.test(html),
   '盯站开启后按钮没有切换成“不用叫我了”');
 assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
   '老人模式盯站按钮再次点击没有停止盯站');
 assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
   '老人模式盯站按钮背景未加深');
+assert.ok(/\.elder-detail-alert\.active[\s\S]*?background: #fff/.test(html),
+  '盯站开启时按钮背景应为白色');
+assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
+  '盯站开启状态没有同步到按钮白底样式');
 const speakCurrent = (html.match(/function speakCurrentStation\(\) \{[\s\S]*?\n  \}/) || [''])[0];
 assert.ok(/开往" \+ toward/.test(speakCurrent), '详情页手动播报没有带上开往方向');
 

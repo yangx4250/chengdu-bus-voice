@@ -3309,13 +3309,10 @@
   .elder-fav-list { display: flex; flex-direction: column; gap: 10px; }
   .elder-fav-item { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px;
     box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 20px;
-    background: var(--glass-panel); box-shadow: var(--glass-shadow); color: var(--text); cursor: pointer; }
+    background: var(--glass-panel); box-shadow: var(--glass-shadow); color: var(--text); }
   .elder-fav-main { flex: 1 1 auto; min-width: 0; }
   .elder-fav-line { font-size: var(--fs-lg); font-weight: 800; overflow-wrap: anywhere; }
   .elder-fav-sub { margin-top: 4px; color: var(--muted); font-size: var(--fs); overflow-wrap: anywhere; }
-  .elder-fav-open { flex: 0 0 auto; min-width: 42px; min-height: 42px; border: 1px solid var(--glass-border);
-    border-radius: 50%; background: var(--glass-surface); box-shadow: var(--glass-shadow);
-    color: var(--text); font-size: var(--fs-lg); cursor: pointer; }
   .elder-fav-empty { padding: 16px; border: 1px solid var(--glass-border); border-radius: 18px;
     background: var(--glass-panel); color: var(--muted); font-size: var(--fs); }
   .elder-card { background: var(--glass-panel); border: 1px solid var(--glass-border); border-radius: 25px;
@@ -3392,6 +3389,8 @@
     border-color: rgba(65,112,166,.42); color: #174d82; }
   html[data-mode="dark"] .elder-detail-alert { background: linear-gradient(155deg, rgba(53,102,150,.62), rgba(35,72,112,.58));
     border-color: rgba(144,187,221,.32); color: #d8eeff; }
+  .elder-detail-alert.active,
+  html[data-mode="dark"] .elder-detail-alert.active { background: #fff; border-color: rgba(90,112,132,.35); color: #174d82; }
   .elder-detail-actions { display: flex; gap: 10px; margin-top: 10px; }
   .elder-detail-action { flex: 1; min-height: 58px; border: 1px solid var(--glass-border); border-radius: 40px;
     background: var(--glass-surface); box-shadow: var(--glass-shadow);
@@ -3638,7 +3637,7 @@
     </div>
     <div id="elderStops" class="elder-stops"></div>
     <section class="elder-fav-section">
-      <div class="elder-fav-title">我的收藏</div>
+      <div class="elder-fav-title">我常坐的车</div>
       <div id="elderFavList" class="elder-fav-list"></div>
     </section>
   </div>
@@ -13482,7 +13481,10 @@
     var watchingHere = Boolean(watch.on && watch.target &&
       String(watch.target.lineId) === String(view.lineId) &&
       Number(watch.target.order) === Number(view.fromOrder));
-    if (alert) alert.textContent = watchingHere ? "不用叫我了" : "车快到时叫我";
+    if (alert) {
+      alert.textContent = watchingHere ? "不用叫我了" : "车快到时叫我";
+      alert.classList.toggle("active", watchingHere);
+    }
     var fav = $("elderDetailFav");
     if (fav) fav.textContent = isFav(name) ? "★ 已收藏" : "☆ 收藏";
   }
@@ -13580,8 +13582,7 @@
       return;
     }
     favs.forEach(function (fav) {
-      var item = document.createElement("button");
-      item.type = "button";
+      var item = document.createElement("div");
       item.className = "elder-fav-item";
       var main = document.createElement("span"); main.className = "elder-fav-main";
       var title = document.createElement("span"); title.className = "elder-fav-line";
@@ -13595,19 +13596,7 @@
         sub.textContent = fav.stationName || ((fav.endSn || fav.startSn) ? "→ " + (fav.endSn || fav.startSn) : "线路详情");
       }
       main.appendChild(title); main.appendChild(sub);
-      var open = document.createElement("span"); open.className = "elder-fav-open"; open.textContent = "›";
-      item.appendChild(main); item.appendChild(open);
-      item.onclick = function () {
-        if (favType(fav) === "station") {
-          openStationView(fav);
-        } else if (fav.stationId) {
-          openDetail({ lineId: fav.lineId, routeDirId: fav.routeDirId || "", lineName: fav.lineName,
-            stationId: fav.stationId, stationName: fav.stationName, fromOrder: fav.order,
-            fromFavorite: true, title: luName(fav.lineName) + " · " + (fav.stationName || "") });
-        } else {
-          openLineView({ lineId: fav.lineId, lineName: fav.lineName, announce: false });
-        }
-      };
+      item.appendChild(main);
       box.appendChild(item);
     });
   }
