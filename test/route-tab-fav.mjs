@@ -138,8 +138,10 @@ assert.ok(/applyFontScale\(1\.6\)/.test(html) && /ELDER_FONT_KEY/.test(html),
   '开启老人模式没有锁定超大字号或保存原字号');
 assert.ok(/id="elderDetail"/.test(html) && /function renderElderDetail\(\)/.test(html),
   '老人模式缺专用详情页');
-assert.ok(/class="elder-detail-kicker">公交实时 · 当前方向<\/div>/.test(html),
-  '老人模式详情页缺少本 App 独有的实时方向提示');
+assert.ok(/class="elder-detail-kicker">实时到站<\/span>/.test(html),
+  '老人模式详情页缺少本 App 独有的实时提示');
+assert.ok(/class="elder-detail-hero"/.test(html) && /class="elder-detail-grid"/.test(html),
+  '老人模式详情页应使用线路 hero 卡 + 2x2 操作网格布局');
 for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen','elderDetailAlert',
   'elderDetailDirection','elderDetailFav']) assert.ok(new RegExp('id="' + id + '"').test(html),
   '老人模式详情页缺少操作按钮：' + id);
@@ -174,12 +176,18 @@ assert.ok(/watchingHere \? "不用叫我了" : "车快到时叫我"/.test(html),
   '盯站开启后按钮没有切换成“不用叫我了”');
 assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
   '老人模式盯站按钮再次点击没有停止盯站');
-assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
+assert.ok(/\.elder-detail-tile\.elder-detail-alert \{ background: linear-gradient/.test(html),
   '老人模式盯站按钮背景未加深');
-assert.ok(/\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
+assert.ok(/\.elder-detail-tile\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
   '盯站开启时按钮背景应为浅色玻璃');
 assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
   '盯站开启状态没有同步到按钮白底样式');
+assert.ok(/if \(elderStationPickerOpen\) \{ playBackPreview\(\$\("elderStationPicker"\), null, true\); closeElderStationPicker\(\); return true; \}/.test(html),
+  '换站面板打开时返回键应先关闭面板');
+assert.ok(/\.elder-line-name \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
+  '老人首页长线路名应自动换行而不是省略号');
+assert.ok(/\.elder-meta \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
+  '老人首页元信息应自动换行');
 const speakCurrent = (html.match(/function speakCurrentStation\(\) \{[\s\S]*?\n  \}/) || [''])[0];
 assert.ok(/elderModeEnabled\(\) && toward \? "，开往" \+ toward/.test(speakCurrent),
   '只有老人模式详情页播报才应带上开往方向');
