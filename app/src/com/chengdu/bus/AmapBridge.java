@@ -3,6 +3,10 @@ package com.chengdu.bus;
 import android.content.Context;
 
 import com.amap.api.services.busline.BusStationItem;
+import com.amap.api.services.geocoder.GeocodeSearch;
+import com.amap.api.services.geocoder.RegeocodeQuery;
+import com.amap.api.services.geocoder.RegeocodeAddress;
+import com.amap.api.services.geocoder.RegeocodeResult;
 import com.amap.api.services.core.LatLonPoint;
 import com.amap.api.services.core.PoiItem;
 import com.amap.api.services.poisearch.PoiResult;
@@ -121,6 +125,31 @@ final class AmapBridge {
             }
         }
         out.put("transits", plans);
+        return out;
+    }
+
+    /**
+     * 逆地理编码：坐标 → 地址。用于「我的位置」自动替换成真实地址。
+     * 返回 {name, address, lat, lng}；取不到返回 null。
+     * 注意 GeocodeSearch 这个版本只有 getFromLocation(...) 同步接口（search 不存在）。
+     */
+    JSONObject reverseGeocode(double lat, double lng) throws Exception {
+        GeocodeSearch search = new GeocodeSearch(context);
+        RegeocodeQuery query = new RegeocodeQuery(
+                new LatLonPoint(lat, lng), 1000f, GeocodeSearch.AMAP);
+        RegeocodeAddress addr = search.getFromLocation(query);
+        if (addr == null) return null;
+        JSONObject out = new JSONObject();
+        String fmt = addr.getFormatAddress();
+        String poi = addr.getPois() != null && addr.getPois().size() > 0
+                ? safe(addr.getPois().get(0).getTitle()) : "";
+        if (poi.isEmpty()) poi = safe(addr.getBuilding());
+        if (poi.isEmpty()) poi = safe(addr.getNeighborhood());
+        out.put("name", poi.isEmpty() ? (fmt == null ? "" : fmt) : poi);
+        out.put("address", fmt == null ? "" : fmt);
+        out.put("street", safe(addr.getBuilding()) + safe(addr.getNeighborhood()));
+        out.put("lat", lat);
+        out.put("lng", lng);
         return out;
     }
 

@@ -45,4 +45,26 @@ assert.ok(/detail\.classList\.add\("hidden"\)/.test(sp) && /head\.onclick = func
   '收藏方案应默认收起、点开才渲染详情');
 assert.ok(/renderPlan\(item\.plan/.test(sp), '展开时没有渲染完整方案');
 
-console.log('PASS 去哪儿平级底栏 + 固定视口内部滚动 + 方案收藏（紧凑起终点、点开详情）');
+/* 「我的位置」自动替换成真实地址（高德逆地理，WGS84→GCJ02 后请求 regeo） */
+const amap = fs.readFileSync(new URL('../app/src/com/chengdu/bus/AmapBridge.java', import.meta.url), 'utf8');
+const bridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge.java', import.meta.url), 'utf8');
+assert.ok(/JSONObject reverseGeocode\(double lat, double lng\)/.test(amap), '缺高德逆地理方法');
+assert.ok(/search\.getFromLocation\(query\)/.test(amap), '逆地理没用 getFromLocation 同步接口');
+assert.ok(/case "regeo"/.test(bridge), 'BusBridge 缺 regeo 分派');
+assert.ok(/regeo: 1/.test(html), 'regeo 没加 CITY_FREE_METHODS');
+assert.ok(/function myLocationName\(lat, lng\)/.test(html), '前端缺 myLocationName');
+assert.ok(/wgs84ToGcj02\(la, ln\)/.test(html), '逆地理前没转 GCJ02');
+const pr = (html.match(/async function planRoute\(\) \{[\s\S]{0,2500}/) || [''])[0];
+assert.ok(/await myLocationName\(fromLat, fromLng\)/.test(pr), 'planRoute 没把「我的位置」换成地址');
+assert.ok(/if \(addrName\)/.test(pr), '取不到地址时没有退回「我的位置」');
+const rs = (html.match(/async function resolveStart\(\) \{[\s\S]{0,900}/) || [''])[0];
+assert.ok(/myLocationName\(fix0\.lat, fix0\.lng\)/.test(rs), 'resolveStart 没替换空起始地');
+assert.ok(/item\.origin\.name === "我的位置"/.test(html), '旧收藏里的「我的位置」没有替换');
+
+/* 收藏按钮不再悬浮盖住标题：放进 planhead 末尾 */
+const rp = (html.match(/function renderPlan\(plan, idx, dest, origin\) \{[\s\S]{0,1800}/) || [''])[0];
+assert.ok(/head\.appendChild\(saveBtn\)/.test(rp), '收藏按钮应加到方案标题行');
+assert.ok(!/position: absolute;[^}]*plan-save-btn|\.plan-save-btn \{ position: absolute/.test(html), '收藏按钮不应绝对定位悬浮');
+assert.ok(/\.plan-save-btn \{[^}]*white-space: nowrap/.test(html), '收藏按钮缺不换行样式');
+
+console.log('PASS 去哪儿：平级底栏 + 固定视口 + 方案收藏 + 我的位置→地址 + 收藏按钮不盖标题');

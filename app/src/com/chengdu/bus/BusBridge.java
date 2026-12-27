@@ -1566,6 +1566,18 @@ public final class BusBridge {
                 if (mg) return new JSONArray();   // 掌上公交没有 POI 搜索
                 return clientFor(args).searchPois(args.optString("key"));
             }
+            case "regeo": {
+                /* 逆地理：坐标 → 地址（「我的位置」自动替换成真实地址） */
+                AmapBridge am = amap();
+                if (am != null) {
+                    try {
+                        JSONObject r = am.reverseGeocode(args.optDouble("lat", 0),
+                                args.optDouble("lng", 0));
+                        if (r != null) return r;
+                    } catch (Throwable e) { Log.w(TAG, "高德逆地理失败", e); }
+                }
+                return new JSONObject();
+            }
             case "transit": {
                 JSONObject from = args.optJSONObject("from");
                 JSONObject dest = args.optJSONObject("dest");

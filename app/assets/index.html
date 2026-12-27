@@ -1305,12 +1305,14 @@
   .savedplan.open .sp-chev { transform: rotate(90deg); }
   .sp-detail { padding: 0 2px 4px; }
   .sp-detail .plan { margin: 2px; border-color: var(--accent); }
-  .plan-save-btn { position: absolute; right: 10px; top: 10px; border: 1px solid var(--line);
-    background: var(--glass-surface); color: var(--fg); border-radius: 999px;
-    padding: 3px 10px; font-size: 12px; cursor: pointer; z-index: 2; }
-  .plan-save-btn.saved { color: #ffce4a; border-color: rgba(255,206,74,.5); }
+  .plan-save-btn { border: 1px solid var(--line); background: var(--glass-surface);
+    color: var(--muted); border-radius: 999px; padding: 3px 10px; font-size: 12px;
+    line-height: 1.3; cursor: pointer; white-space: nowrap; flex: 0 0 auto;
+    margin-left: auto; align-self: center; }
+  .plan-save-btn.saved { color: #d99a00; border-color: rgba(217,154,0,.55); }
   html[data-mode="dark"] .plan-save-btn { background: var(--glass-dark-card); color: var(--fg); }
-  .plan { position: relative; padding-right: 86px; }
+  html[data-mode="dark"] .plan-save-btn.saved { color: #ffce4a; }
+  .plan { position: relative; padding-right: 0; }
   #rtop { position: sticky; top: 0; z-index: 15; background: var(--bg);
     margin: 0 -14px; padding: 2px 14px 9px; border-bottom: 0; }
   #strategyRow { flex-wrap: wrap; }
@@ -4158,7 +4160,7 @@
     metroLimits: 1, metroNotices: 1,
     metroTrains: 1, metroNearby: 1, metroDistances: 1, metroTjArrivals: 1, metroHfArrivals: 1,
     metroHfStationDetail: 1, metroHfNearbyBus: 1, yibinTrains: 1, yibinSites: 1,
-    nearbyPhysical: 1
+    nearbyPhysical: 1, regeo: 1
   };
 
   function rpc(method, payload) {
@@ -12021,6 +12023,24 @@
     return { lat: lat + dLat, lng: lng + dLng };
   }
 
+  /* 我的位置 → 地址（逆地理）。坐标是 WGS84，高德要 GCJ02，先转换。
+     结果按坐标缓存；失败或超时返回空串，调用方退回「我的位置」。 */
+  var myLocNameCache = {};
+  function myLocationName(lat, lng) {
+    var la = Number(lat), ln = Number(lng);
+    if (!isFinite(la) || !isFinite(ln) || (!la && !ln)) return Promise.resolve("");
+    var key = la.toFixed(5) + "," + ln.toFixed(5);
+    if (myLocNameCache[key] !== undefined) return Promise.resolve(myLocNameCache[key]);
+    var gcj = wgs84ToGcj02(la, ln) || { lat: la, lng: ln };
+    return rpcWithTimeout("regeo", { lat: gcj.lat, lng: gcj.lng }, 4000).then(function (r) {
+      var name = (r && (r.name || r.address)) || "";
+      if (name === "我的位置") name = "";
+      myLocNameCache[key] = name;
+      return name;
+    }).catch(function () { return ""; });
+  }
+  window.cdBusMyLocationName = myLocationName;
+
   /* 候选地点离我多远（米）；没有定位或地点缺坐标时返回 -1。 */
   function poiDistanceMeters(poi, me) {
     if (!poi || !me) return -1;
@@ -17505,6 +17525,22 @@
     title.textContent = "收藏的方案（" + list.length + "）";
     box.appendChild(title);
     list.forEach(function (item) {
+      if (item && item.origin && item.origin.name === "我的位置" &&
+          isFinite(Number(item.origin.lat)) && isFinite(Number(item.origin.lng))) {
+        var ola = Number(item.origin.lat), oln = Number(item.origin.lng);
+        myLocationName(ola, oln).then(function (nm) {
+          if (!nm) return;
+          var all = loadSavedPlans();
+          var changed = false;
+          all.forEach(function (x) {
+            if (x && x.origin && x.origin.name === "我的位置" &&
+                Number(x.origin.lat) === ola && Number(x.origin.lng) === oln) {
+              x.origin.name = nm; changed = true;
+            }
+          });
+          if (changed) { saveSavedPlans(all); renderSavedPlans(); }
+        }).catch(function () {});
+      }
       var row = document.createElement("div");
       row.className = "savedplan";
       var head = document.createElement("div");
@@ -17804,7 +17840,14 @@
    *  用户要求「如果起始地没填就用当前位置」。 */
   async function resolveStart() {
     var txt = $("startInput") ? String($("startInput").value || "").trim() : "";
-    if (!txt) return { lat: null, lng: null, name: "我的位置", current: true };
+    if (!txt) {
+      var fix0 = state.fix;
+      var nm = "";
+      if (fix0 && isFinite(fix0.lat) && isFinite(fix0.lng)) {
+        nm = await myLocationName(fix0.lat, fix0.lng).catch(function () { return ""; });
+      }
+      return { lat: null, lng: null, name: nm || "我的位置", current: true };
+    }
     var list = await searchPoisFuzzy(txt).catch(function () { return []; });
     if (!list || !list.length) return { error: "没找到起始地「" + txt + "」" };
     var poi = list[0];
@@ -17919,6 +17962,14 @@
       fromLat = fix.lat;
       fromLng = fix.lng;
       fromName = "我的位置";
+      /* 「我的位置」自动替换成真实地址（逆地理有缓存，失败就保留 我的位置） */
+      var addrName = await myLocationName(fromLat, fromLng).catch(function () { return ""; });
+      if (addrName) {
+        fromName = addrName;
+        if ($("startInput") && !String($("startInput").value || "").trim()) {
+          $("startInput").value = addrName;
+        }
+      }
     }
     var box = $("routeBox");
     box.innerHTML = '<div class="empty">正在规划路线…</div>';
@@ -18089,21 +18140,6 @@
   function renderPlan(plan, idx, dest, origin) {
     var card = document.createElement("div");
     card.className = "plan";
-    if (plan && plan.duration !== undefined) {
-      var saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      var saved = isPlanSaved(plan);
-      saveBtn.className = "plan-save-btn" + (saved ? " saved" : "");
-      saveBtn.textContent = saved ? "★ 已收藏" : "☆ 收藏";
-      saveBtn.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        togglePlanSaved(plan, dest, origin);
-        var on = isPlanSaved(plan);
-        saveBtn.className = "plan-save-btn" + (on ? " saved" : "");
-        saveBtn.textContent = on ? "★ 已收藏" : "☆ 收藏";
-      };
-      card.appendChild(saveBtn);
-    }
     var head = document.createElement("div");
     head.className = "planhead";
     var time = document.createElement("span");
@@ -18120,6 +18156,22 @@
       tag.className = "plantag";
       tag.textContent = plan.tag;
       head.appendChild(tag);
+    }
+    if (plan && plan.duration !== undefined) {
+      var saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      var saved = isPlanSaved(plan);
+      saveBtn.className = "plan-save-btn" + (saved ? " saved" : "");
+      saveBtn.textContent = saved ? "★ 已收藏" : "☆ 收藏";
+      saveBtn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        togglePlanSaved(plan, dest, origin);
+        var on = isPlanSaved(plan);
+        saveBtn.className = "plan-save-btn" + (on ? " saved" : "");
+        saveBtn.textContent = on ? "★ 已收藏" : "☆ 收藏";
+        if (typeof renderSavedPlans === "function" && view.name === "route") renderSavedPlans();
+      };
+      head.appendChild(saveBtn);
     }
     card.appendChild(head);
 
