@@ -180,6 +180,11 @@ assert.ok(/\.elder-detail-tile\.elder-detail-alert \{ background: linear-gradien
   '老人模式盯站按钮背景未加深');
 assert.ok(/\.elder-detail-tile\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
   '盯站开启时按钮背景应为浅色玻璃');
+assert.ok(/elder-detail-route/.test(html) && /elder-detail-hero/.test(html),
+  '老人详情页线路 hero 应为独立上下两行结构');
+const elderDetailBlock = (html.match(/<div id="elderDetail">[\s\S]*?<div id="elderStationPicker">/) || [''])[0];
+assert.ok(elderDetailBlock && !/🔊|🔔|⇄|☆|★/.test(elderDetailBlock),
+  '老人详情页按钮不应带图标');
 assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
   '盯站开启状态没有同步到按钮白底样式');
 assert.ok(/if \(elderStationPickerOpen\) \{ playBackPreview\(\$\("elderStationPicker"\), null, true\); closeElderStationPicker\(\); return true; \}/.test(html),
