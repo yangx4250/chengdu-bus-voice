@@ -1280,7 +1280,19 @@
   .routepair .routepair-bottom input { flex: 1 1 0; width: auto; }
   .routepair .planbtn { flex: 0 0 auto; white-space: nowrap; }
 
-  /* 去哪儿（路线规划）页 */
+  /* 去哪儿（路线规划）页：与公交/轨道交通平级的主页面，自己占满视口，
+     顶部输入区固定，只有下面 #routeScroll 内部滚动 —— 整页不再跟着手指上下移动，
+     顶部输入也不会被滑走。 */
+  #route { position: fixed; left: 0; right: 0; top: 0; bottom: 0;
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+    overflow: hidden; background: var(--bg);
+    padding: var(--pad) var(--pad) calc(96px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box; z-index: 20; }
+  #route.hidden { display: none; }
+  #route #rtop { position: relative; top: auto; z-index: 2; margin: 0; padding: 0 0 9px;
+    flex: 0 0 auto; }
+  #routeScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   #savedPlans { margin: 8px 2px 14px; }
   #savedPlans .plan { border-color: var(--accent); }
   .plan-save-btn { position: absolute; right: 10px; top: 10px; border: 1px solid var(--line);
@@ -3841,8 +3853,10 @@
     <!-- POI 候选悬浮层：放在 rtop 内，top:100% 锚定整个输入区下沿 -->
     <div id="poiBox" class="hidden"></div>
   </div>
-  <div id="savedPlans" class="hidden"></div>
-  <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
+  <div id="routeScroll">
+    <div id="savedPlans" class="hidden"></div>
+    <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
+  </div>
 </div>
 
 <div id="pick" class="hidden">
@@ -6277,10 +6291,12 @@
     /* 各页面共用 window 作为滚动容器。线路选择页很长，滑过之后 scrollY 会停在
        某个位置；切到地铁详情页若不归零，详情页会「跟着」停在同一滚动位置
        （用户反馈：在选择页滑动，详情页也跟着动）。切换到这两个页面时归零。 */
-    if ((name === "metro" || name === "metroPick") && name !== prevView) {
+    if ((name === "metro" || name === "metroPick" || name === "route") && name !== prevView) {
       try { window.scrollTo(0, 0); } catch (e) {}
       if (document.documentElement) document.documentElement.scrollTop = 0;
       if (document.body) document.body.scrollTop = 0;
+      var rs = $("routeScroll");
+      if (rs && rs.scrollTop) rs.scrollTop = 0;
     }
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
     /* 乘车码按钮：首页和详情页都显示（用户要求） */

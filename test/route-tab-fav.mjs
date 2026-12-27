@@ -28,4 +28,11 @@ assert.ok(/plan-save-btn/.test(html), '方案卡片缺收藏按钮');
 /* 首页收藏只读 cdbus.favorites，方案收藏写 cdbus.planFavorites */
 assert.ok(/var FAV_KEY = "cdbus\.favorites"/.test(html), '首页收藏键不对');
 
-console.log('PASS 去哪儿平级底栏 + 方案收藏（仅去哪儿页显示）');
+/* 去哪儿页固定视口，内部滚动，顶部输入区不随手指移动 */
+assert.ok(/#route \{ position: fixed;[^}]*display: flex; flex-direction: column/.test(html),
+  '#route 没有固定视口并有独立滚动容器');
+assert.ok(/#routeScroll \{[^}]*overflow-y: auto/.test(html), '#routeScroll 没有内部滚动');
+assert.ok(/id="routeScroll"[\s\S]*id="savedPlans"[\s\S]*id="routeBox"/.test(html),
+  '收藏方案和结果列表没放进 #routeScroll');
+
+console.log('PASS 去哪儿平级底栏 + 固定视口内部滚动 + 方案收藏（仅去哪儿页显示）');
