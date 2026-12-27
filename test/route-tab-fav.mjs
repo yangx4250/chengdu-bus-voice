@@ -160,6 +160,12 @@ assert.ok(/document\.createElement\("div"\)/.test(elderFavFn) && /favType\(fav\)
   '老人模式收藏站点应可点击打开');
 assert.ok(/item\.classList\.add\("station-clickable"\)/.test(elderFavFn),
   '老人模式收藏站点应有可点击状态样式');
+assert.ok(/elder-fav-badge/.test(elderFavFn) && /elder-fav-where/.test(elderFavFn) &&
+  /elder-fav-toward/.test(elderFavFn) && /elder-fav-status/.test(elderFavFn) &&
+  /elder-fav-speak/.test(elderFavFn),
+  '老人模式收藏站点卡片应包含线路号、上车站、方向、状态和“读给我听”');
+assert.ok(/function elderFavoriteArrival\(fav\)/.test(html),
+  '老人模式收藏站点缺少实时到站匹配');
 const elderHomeFn = (html.match(/function renderElderHome\(\) \{[\s\S]*?\n  \}/) || [''])[0];
 assert.ok(!/elder-card-arrow|head\.onclick|openStationView\(\{ stationId: group\.stationId/.test(elderHomeFn),
   '老人模式附近站卡片标题不应有箭头或点击行为');
@@ -170,8 +176,8 @@ assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
   '老人模式盯站按钮再次点击没有停止盯站');
 assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
   '老人模式盯站按钮背景未加深');
-assert.ok(/\.elder-detail-alert\.active[\s\S]*?background: #fff/.test(html),
-  '盯站开启时按钮背景应为白色');
+assert.ok(/\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
+  '盯站开启时按钮背景应为浅色玻璃');
 assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
   '盯站开启状态没有同步到按钮白底样式');
 const speakCurrent = (html.match(/function speakCurrentStation\(\) \{[\s\S]*?\n  \}/) || [''])[0];

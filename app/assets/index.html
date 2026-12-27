@@ -3311,6 +3311,25 @@
   .elder-fav-item { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px;
     box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 20px;
     background: var(--glass-panel); box-shadow: var(--glass-shadow); color: var(--text); }
+  .elder-fav-item.station-card { display: block; padding: 18px 16px 16px; }
+  .elder-fav-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .elder-fav-badge { flex: 0 0 auto; max-width: 46%; padding: 8px 14px; border-radius: 18px;
+    background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: calc(var(--fs-lg) * 1.05); font-weight: 800; line-height: 1.1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .elder-fav-where { flex: 1 1 auto; min-width: 0; font-size: var(--fs-lg); font-weight: 700;
+    overflow-wrap: anywhere; }
+  .elder-fav-toward { margin-top: 10px; color: var(--text); font-size: calc(var(--fs-lg) * .95);
+    overflow-wrap: anywhere; }
+  .elder-fav-status { margin-top: 8px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.05);
+    font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+  .elder-fav-status.live { color: #0a8f4c; }
+  .elder-fav-status.soon { color: #d27d00; }
+  .elder-fav-speak { display: block; width: 100%; min-height: 52px; margin-top: 14px;
+    border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass-surface);
+    box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs-lg); font-weight: 700;
+    cursor: pointer; }
+  .elder-fav-speak:active { background: var(--glass-border); }
   .elder-fav-item.station-clickable { cursor: pointer; }
   .elder-fav-item.station-clickable:active { background: var(--glass-border); }
   .elder-fav-main { flex: 1 1 auto; min-width: 0; }
@@ -3397,8 +3416,10 @@
     border-color: rgba(65,112,166,.42); color: #174d82; }
   html[data-mode="dark"] .elder-detail-alert { background: linear-gradient(155deg, rgba(53,102,150,.62), rgba(35,72,112,.58));
     border-color: rgba(144,187,221,.32); color: #d8eeff; }
-  .elder-detail-alert.active,
-  html[data-mode="dark"] .elder-detail-alert.active { background: #fff; border-color: rgba(90,112,132,.35); color: #174d82; }
+  .elder-detail-alert.active { background: linear-gradient(155deg, rgba(255,255,255,.86), rgba(235,245,255,.66) 55%, rgba(252,254,255,.84));
+    border-color: var(--glass-border); box-shadow: var(--glass-shadow); color: #174d82; }
+  html[data-mode="dark"] .elder-detail-alert.active { background: var(--glass-dark);
+    border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); color: #d8eeff; }
   .elder-detail-actions { display: flex; gap: 10px; margin-top: 10px; }
   .elder-detail-action { flex: 1; min-height: 58px; border: 1px solid var(--glass-border); border-radius: 40px;
     background: var(--glass-surface); box-shadow: var(--glass-shadow);
@@ -13589,27 +13610,58 @@
     favs.forEach(function (fav) {
       var item = document.createElement("div");
       item.className = "elder-fav-item";
-      var main = document.createElement("span"); main.className = "elder-fav-main";
-      var title = document.createElement("span"); title.className = "elder-fav-line";
-      var sub = document.createElement("span"); sub.className = "elder-fav-sub";
       if (favType(fav) === "station") {
-       title.textContent = fav.stationName || "收藏站点";
-        sub.textContent = (fav.lineName ? luName(fav.lineName) : "站点") +
-          (fav.toward ? " · → " + fav.toward : "");
+        item.classList.add("station-card");
+        var head = document.createElement("div"); head.className = "elder-fav-head";
+        var badge = document.createElement("span"); badge.className = "elder-fav-badge";
+        badge.textContent = luName(fav.lineName || "公交线路");
+        var where = document.createElement("span"); where.className = "elder-fav-where";
+        where.textContent = (fav.stationName || "当前站") + " 上车";
+        head.appendChild(badge); head.appendChild(where);
+        var dir = document.createElement("div"); dir.className = "elder-fav-toward";
+        dir.textContent = fav.toward ? "→ " + fav.toward : "方向信息暂无";
+        var arrival = elderFavoriteArrival(fav);
+        var status = arrival ? elderEtaText(arrival) : { text: "暂无在途车辆", cls: "none" };
+        var statusEl = document.createElement("div");
+        statusEl.className = "elder-fav-status " + status.cls;
+        statusEl.textContent = status.text;
+        var speakBtn = document.createElement("button");
+        speakBtn.type = "button"; speakBtn.className = "elder-fav-speak";
+        speakBtn.textContent = "读给我听";
+        speakBtn.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          speak(luName(fav.lineName || "") +
+            (fav.toward ? "，开往" + fav.toward : "") + "，" +
+            stationLabel(fav.stationName || "") + "，" + status.text + "。", true);
+        };
+        item.appendChild(head); item.appendChild(dir); item.appendChild(statusEl); item.appendChild(speakBtn);
+        item.classList.add("station-clickable");
+        item.onclick = function () { openStationView(fav); };
+        item.setAttribute("role", "button");
+        item.setAttribute("tabindex", "0");
       } else {
+        var main = document.createElement("span"); main.className = "elder-fav-main";
+        var title = document.createElement("span"); title.className = "elder-fav-line";
+        var sub = document.createElement("span"); sub.className = "elder-fav-sub";
         title.textContent = luName(fav.lineName || "公交线路");
         sub.textContent = fav.stationName || ((fav.endSn || fav.startSn) ? "→ " + (fav.endSn || fav.startSn) : "线路详情");
+        main.appendChild(title); main.appendChild(sub);
+        item.appendChild(main);
       }
-       main.appendChild(title); main.appendChild(sub);
-       item.appendChild(main);
-       if (favType(fav) === "station") item.classList.add("station-clickable");
-       if (favType(fav) === "station") {
-         item.onclick = function () { openStationView(fav); };
-         item.setAttribute("role", "button");
-         item.setAttribute("tabindex", "0");
-       }
        box.appendChild(item);
     });
+  }
+
+  function elderFavoriteArrival(fav) {
+    if (!fav || !fav.lineId) return null;
+    var groups = state.groups || [];
+    for (var i = 0; i < groups.length; i++) {
+      var arrivals = groups[i].arrivals || [];
+      for (var j = 0; j < arrivals.length; j++) {
+        if (String(arrivals[j].lineId) === String(fav.lineId)) return arrivals[j];
+      }
+    }
+    return null;
   }
 
   /* 常用地点：直接按收藏方案的起终点开会去哪儿页并规划（不用再手动点「规划」） */
