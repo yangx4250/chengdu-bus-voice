@@ -3290,7 +3290,8 @@
   body.elder-home #cityHint,
   body.elder-home #list { display: none !important; }
   body.elder-home #fabRide { display: none !important; }
-  body.elder-home #elderRideFab { display: flex; }
+  body.elder-home #elderRideFab { display: none; }
+  body.elder-home.ride-fab-on #elderRideFab { display: flex; }
   #elderHome.hidden { display: none; }
   #elderHome { margin: 0 -1px 18px; }
   .elder-head { height: 64px; display: flex; align-items: center; justify-content: space-between;
@@ -3298,11 +3299,12 @@
   .elder-city { border: 0; background: transparent; color: var(--text); padding: 0;
     font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; cursor: pointer; }
   .elder-city::after { content: "▾"; font-size: .68em; margin-left: 5px; vertical-align: .14em; }
-  .elder-settings { width: 52px; height: 52px; border: 0; background: transparent; color: var(--text);
-    font-size: 36px; line-height: 1; cursor: pointer; }
+  .elder-settings { width: auto; min-width: 82px; height: 52px; padding: 0 16px; border: 1px solid var(--glass-border);
+    border-radius: 999px; background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text);
+    font-size: var(--fs); line-height: 1; cursor: pointer; }
   .elder-stops { display: flex; flex-direction: column; gap: 14px; }
-  .elder-card { background: var(--card); border: 1px solid transparent; border-radius: 25px;
-    overflow: hidden; box-sizing: border-box; }
+  .elder-card { background: var(--glass-panel); border: 1px solid var(--glass-border); border-radius: 25px;
+    box-shadow: var(--glass-shadow); overflow: hidden; box-sizing: border-box; }
   .elder-card-head { display: flex; align-items: center; gap: 12px; padding: 22px 18px 18px;
     border-bottom: 1px solid var(--line); cursor: pointer; }
   .elder-card-head-main { flex: 1 1 auto; min-width: 0; }
@@ -3316,7 +3318,8 @@
     padding: 20px 18px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
   .elder-line:last-child { border-bottom: 0; }
   .elder-line-name { flex: 0 0 auto; max-width: 48%; padding: 8px 14px; border-radius: 18px;
-    background: #1556bd; color: #fff; font-size: calc(var(--fs-lg) * 1.05); font-weight: 800;
+    background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: calc(var(--fs-lg) * 1.05); font-weight: 800;
     line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .elder-line-detail { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
   .elder-line-toward { color: var(--text); font-size: calc(var(--fs-lg) * .95); line-height: 1.25;
@@ -3331,10 +3334,50 @@
   .elder-pager, .elder-actions, #elderFavs, .elder-links { display: none !important; }
   #elderRideFab { display: none; position: fixed; left: 12px; right: 12px;
     bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 46; height: 76px;
-    align-items: center; justify-content: center; gap: 14px; border: 0; border-radius: 40px;
-    background: #087c3e; color: #fff; box-shadow: 0 5px 14px rgba(0,80,38,.25);
+    align-items: center; justify-content: center; gap: 14px; border: 1px solid var(--glass-border); border-radius: 40px;
+    background: var(--glass-surface); color: var(--text); box-shadow: var(--glass-shadow);
     font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; cursor: pointer; }
-  #elderRideFab:active { background: #066a35; }
+  #elderRideFab:active { background: var(--glass-border); }
+
+  /* 老人模式线路详情：大字、少信息、按钮全部落在屏幕下半区。 */
+  body.elder-detail #detail > *:not(#elderDetail) { display: none !important; }
+  body.elder-detail #elderDetail { display: block; }
+  #elderDetail { display: none; position: fixed; inset: 0; z-index: 55; overflow-y: auto;
+    box-sizing: border-box; padding: 28px 12px calc(112px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg); color: var(--text); }
+  .elder-detail-back { display: inline-flex; align-items: center; min-height: 58px; padding: 0 22px;
+    border: 1px solid var(--glass-border); border-radius: 30px; background: var(--glass-surface);
+    box-shadow: var(--glass-shadow); color: var(--text);
+    font-size: calc(var(--fs-lg) * 1.05); cursor: pointer; }
+  .elder-detail-route { display: flex; align-items: center; gap: 16px; margin: 46px 0 22px; }
+  .elder-detail-line { flex: 0 0 auto; padding: 13px 18px; border-radius: 20px; background: var(--glass-surface);
+    border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); color: var(--text);
+    font-size: calc(var(--fs-xl) * 1.1); font-weight: 800; line-height: 1; }
+  .elder-detail-toward { min-width: 0; font-size: calc(var(--fs-xl) * 1.1); line-height: 1.18;
+    font-weight: 700; overflow-wrap: anywhere; }
+  .elder-detail-service { margin: 0 4px 28px; color: var(--text); font-size: calc(var(--fs-lg) * 1.05); }
+  .elder-detail-card { padding: 32px 28px 28px; border-radius: 28px; background: var(--glass-panel);
+    border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); box-sizing: border-box; }
+  .elder-detail-board { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    font-size: calc(var(--fs-lg) * 1.12); font-weight: 700; }
+  .elder-detail-switch { flex: 0 0 auto; min-width: 116px; min-height: 76px; border: 0; border-radius: 50%;
+    background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: calc(var(--fs-lg) * 1.05); cursor: pointer; }
+  .elder-detail-status { margin-top: 36px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.35);
+    font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+  .elder-detail-status.live { color: #0a8f4c; }
+  .elder-detail-status.soon { color: #d27d00; }
+  .elder-detail-status.none { color: #8b4c08; }
+  .elder-detail-card-service { margin-top: 28px; font-size: calc(var(--fs-lg) * .98); }
+  .elder-detail-listen, .elder-detail-alert { width: 100%; min-height: 82px; margin-top: 16px;
+    border: 1px solid var(--glass-border); border-radius: 42px; background: var(--glass-surface);
+    box-shadow: var(--glass-shadow); color: var(--text); font-size: calc(var(--fs-lg) * 1.1);
+    font-weight: 700; cursor: pointer; }
+  .elder-detail-alert { background: var(--glass-panel); color: var(--accent); }
+  .elder-detail-actions { display: flex; gap: 14px; margin-top: 16px; }
+  .elder-detail-action { flex: 1; min-height: 78px; border: 1px solid var(--glass-border); border-radius: 40px;
+    background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: calc(var(--fs-lg) * 1.05); font-weight: 700; cursor: pointer; }
 
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
@@ -3554,7 +3597,7 @@
   <div id="elderHome" class="hidden">
     <div class="elder-head">
       <button id="elderCity" class="elder-city" type="button">成都</button>
-      <button id="elderSet" class="elder-settings" type="button" aria-label="设置">⚙</button>
+      <button id="elderSet" class="elder-settings" type="button">设置</button>
     </div>
     <div id="elderStops" class="elder-stops"></div>
   </div>
@@ -4056,6 +4099,29 @@
     <div id="depbar" class="locbar depbar-line"><span class="dot"></span><span id="deptext">发车预测</span></div>
     <div id="dothers" class="chips hidden"></div>
     <div id="dlist"></div>
+  </div>
+</div>
+
+<div id="elderDetail">
+  <button id="elderDetailBack" class="elder-detail-back" type="button">← 返回</button>
+  <div class="elder-detail-route">
+    <span id="elderDetailLine" class="elder-detail-line">—</span>
+    <span id="elderDetailToward" class="elder-detail-toward">—</span>
+  </div>
+  <div id="elderDetailService" class="elder-detail-service">运营 —</div>
+  <div class="elder-detail-card">
+    <div class="elder-detail-board">
+      <span id="elderDetailBoard">在当前站上车</span>
+      <button id="elderDetailSwitchStop" class="elder-detail-switch" type="button">换站</button>
+    </div>
+    <div id="elderDetailStatus" class="elder-detail-status none">暂无在途车辆</div>
+    <div id="elderDetailCardService" class="elder-detail-card-service">运营 —</div>
+  </div>
+  <button id="elderDetailListen" class="elder-detail-listen" type="button">读给我听</button>
+  <button id="elderDetailAlert" class="elder-detail-alert" type="button">车快到时叫我</button>
+  <div class="elder-detail-actions">
+    <button id="elderDetailDirection" class="elder-detail-action" type="button">换方向</button>
+    <button id="elderDetailFav" class="elder-detail-action" type="button">收藏</button>
   </div>
 </div>
 
@@ -9043,6 +9109,7 @@
          下面的到站表（现在已并进站名条，DOM 保留但隐藏）保持不动。 */
       view.scrollOnLoad = false;
       renderTimes({ scroll: false, nearest: false });
+      renderElderDetail();
     } catch (err) {
       $("dsub").textContent = "";
       $("dlist").innerHTML = '<div class="empty">' + (err.message || "加载失败") + "</div>";
@@ -9268,7 +9335,8 @@
            走轻量路径（只换文字和 🚌，不重建 DOM、不动横向滚动）。
            以前这里只重画车辆芯片和到站表，站名条要等下一次 30 秒刷新
            才变 —— 用户看到的就是「切换车辆不刷新到站信息」。 */
-        renderLineStations({ busesOnly: true });
+    renderLineStations({ busesOnly: true });
+    renderElderDetail();
         layoutLchipsTrack();               /* 文字宽度变了，圆点/连线先摆正 */
         renderBusChips();
         renderLineBuses();                 /* 顶部「这辆 N分钟前开走」跟着换车 */
@@ -9314,6 +9382,7 @@
 
     /* 用户已明确点了某站，别再滚动把视图拉走 */
     renderLineView({ scroll: false });
+    renderElderDetail();
     window.cdBusLastPick = { order: st.order, name: st.name, stationId: st.stationId };
 
     /* 不走 run()：它有 state.busy 守卫，盯站轮询 / 自动刷新期间点站会被静默吞掉，
@@ -13199,6 +13268,7 @@
     var on = rideFabEnabled();
     var el = $("fabRide");
     if (el && !on) { el.classList.add("hidden"); el.classList.remove("show"); }
+    if (document.body && document.body.classList) document.body.classList.toggle("ride-fab-on", on);
     var cb = $("rideFabToggle");
     if (cb) cb.checked = on;
     var sub = $("setRideFabSub");
@@ -13253,9 +13323,11 @@
     var on = elderModeEnabled();
     document.body.classList.toggle("elder", on);
     document.body.classList.toggle("elder-home", on && view.name === "home");
+    document.body.classList.toggle("elder-detail", on && view.name === "detail");
     var box = $("elderHome");
     if (box) box.classList.toggle("hidden", !(on && view.name === "home"));
     if (on && view.name === "home") renderElderHome();
+    if (on && view.name === "detail") renderElderDetail();
   }
 
   function applyElderMode() {
@@ -13318,6 +13390,43 @@
       fromOrder: a.stationOrder || 0, nearLat: fx.lat, nearLng: fx.lng,
       title: luName(a.lineName) + " · " + ((src && src.stationName) || group.name)
     });
+  }
+
+  function renderElderDetail() {
+    if (!elderModeEnabled() || view.name !== "detail") return;
+    var lineEl = $("elderDetailLine"), towardEl = $("elderDetailToward");
+    var name = luName(view.lineName || (view.data && view.data.line && view.data.line.name) || "公交线路");
+    if (lineEl) lineEl.textContent = name;
+    var toward = (state.lineView && state.lineView.endSn) ||
+      (view.data && view.data.line && view.data.line.endSn) || "方向信息加载中";
+    if (towardEl) towardEl.textContent = "→ " + toward;
+    var first = (state.lineView && state.lineView.firstTime) || view.firstTime || "";
+    var last = (state.lineView && state.lineView.lastTime) || view.lastTime || "";
+    var service = first && last ? "运营 " + first + "–" + last : (first || last ? "运营 " + (first || last) : "运营时间暂无");
+    var serviceEl = $("elderDetailService"), cardService = $("elderDetailCardService");
+    if (serviceEl) serviceEl.textContent = service;
+    if (cardService) cardService.textContent = service;
+    var board = $("elderDetailBoard");
+    if (board) board.textContent = "在「" + (state.station && state.station.name || view.stationName || "当前站") + "」上车";
+    var statusEl = $("elderDetailStatus"), bus = (view.buses || [])[view.index], status = null;
+    if (bus) {
+      var slice = busSliceAt(bus, view.fromOrder);
+      if (Number(bus.order) > Number(view.fromOrder) || (slice && slice.passed)) {
+        status = { text: "已过本站", cls: "none" };
+      } else if (Number(bus.order) === Number(view.fromOrder) || (slice && slice.arrived)) {
+        status = { text: "车辆已到站", cls: "live" };
+      } else if (slice && slice.etaSeconds !== null && slice.etaSeconds !== undefined && Number(slice.etaSeconds) >= 0) {
+        var away = Math.max(0, Number(view.fromOrder) - Number(bus.order));
+        status = { text: away + "站 · " + etaWords(slice.etaSeconds), cls: Number(slice.etaSeconds) <= 30 ? "soon" : "live" };
+      }
+    }
+    if (!status) status = { text: view.departure ? view.departure : "暂无在途车辆", cls: "none" };
+    if (statusEl) { statusEl.textContent = status.text; statusEl.className = "elder-detail-status " + status.cls; }
+    var alert = $("elderDetailAlert");
+    if (alert) alert.textContent = alightRunning && alightDest && Number(alightDest.order) === Number(view.fromOrder)
+      ? "已开启下车提醒 · 点此取消" : "车快到时叫我";
+    var fav = $("elderDetailFav");
+    if (fav) fav.textContent = isFav(name) ? "★ 已收藏" : "☆ 收藏";
   }
 
   function renderElderHome() {
@@ -19732,6 +19841,36 @@
   $("elderCity").onclick = function () { openCityPicker(); };
   $("elderSet").onclick = function () { openDiag(); };
   $("elderRideFab").onclick = function () { openTianfuRideCode(); };
+  $("elderDetailBack").onclick = backHandler;
+  $("elderDetailListen").onclick = speakCurrentStation;
+  $("elderDetailAlert").onclick = function () {
+    startAlight(view.fromOrder);
+    renderElderDetail();
+  };
+  $("elderDetailFav").onclick = function () {
+    var button = $("dfav");
+    if (button && button.click) button.click();
+    renderElderDetail();
+  };
+  $("elderDetailSwitchStop").onclick = function () {
+    var stations = (view.data && view.data.stations) || [];
+    if (!stations.length) { showToast("站点信息还在加载", true); return; }
+    var current = -1;
+    for (var i = 0; i < stations.length; i++) {
+      if (Number(stations[i].order) === Number(view.fromOrder)) { current = i; break; }
+    }
+    var next = stations[(current + 1 + stations.length) % stations.length];
+    if (next) pickStation(next.order);
+  };
+  $("elderDetailDirection").onclick = function () {
+    var dirs = view.directions || [];
+    if (dirs.length < 2) { showToast("当前线路暂无其它方向", true); return; }
+    var next = null;
+    for (var i = 0; i < dirs.length; i++) {
+      if (String(dirs[i].lineId) !== String(view.lineId)) { next = dirs[i]; break; }
+    }
+    if (next) switchDetailDirection(next.lineId, next.routeDirId || next.lineId);
+  };
   /* 设置里的「当前城市」入口已取消（2026-12-25）：城市切换从首页左上角进 */
   $("guideBack").onclick = function () { backFromDiag(); };
   $("setFont").onclick = function () { enterSet("setPageFont"); };

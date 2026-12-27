@@ -123,6 +123,9 @@ assert.ok(/\.elder-card-head/.test(html) && /\.elder-line-status/.test(html),
   '老人模式缺站点卡片和线路状态');
 assert.ok(/id="elderRideFab"/.test(html) && /openTianfuRideCode\(\)/.test(html),
   '老人模式缺底部乘车码快捷按钮');
+assert.ok(/body\.elder-home\.ride-fab-on #elderRideFab/.test(html) &&
+  /classList\.toggle\("ride-fab-on", on\)/.test(html), '老人模式乘车码未服从乘车码按钮开关');
+assert.ok(/id="elderSet"[^>]*>设置<\/button>/.test(html), '老人模式顶部设置入口应显示“设置”文字');
 assert.ok(/function renderElderHome\(\)[\s\S]*?groups\.forEach/.test(html),
   '老人模式没有显示所有附近站点卡片');
 assert.ok(!/setTimeout\(function \(\) \{ if \(elderModeEnabled\(\)[\s\S]*?speak\(nearbyText/.test(html),
@@ -131,6 +134,11 @@ assert.ok(/if \(announce && voiceOn\(\) && !elderModeEnabled\(\)\)/.test(html),
   '老人模式刷新时仍会自动播报');
 assert.ok(/applyFontScale\(1\.6\)/.test(html) && /ELDER_FONT_KEY/.test(html),
   '开启老人模式没有锁定超大字号或保存原字号');
+assert.ok(/id="elderDetail"/.test(html) && /function renderElderDetail\(\)/.test(html),
+  '老人模式缺专用详情页');
+for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen','elderDetailAlert',
+  'elderDetailDirection','elderDetailFav']) assert.ok(new RegExp('id="' + id + '"').test(html),
+  '老人模式详情页缺少操作按钮：' + id);
 
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
 assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');
