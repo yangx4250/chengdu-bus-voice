@@ -35,4 +35,14 @@ assert.ok(/#routeScroll \{[^}]*overflow-y: auto/.test(html), '#routeScroll 没�
 assert.ok(/id="routeScroll"[\s\S]*id="savedPlans"[\s\S]*id="routeBox"/.test(html),
   '收藏方案和结果列表没放进 #routeScroll');
 
-console.log('PASS 去哪儿平级底栏 + 固定视口内部滚动 + 方案收藏（仅去哪儿页显示）');
+/* 收藏的方案默认是紧凑「起点 → 终点」一行，点开才展开完整方案详情 */
+assert.ok(/function savedPlanRouteText\(item\)/.test(html), '缺收藏方案起终点标题');
+assert.ok(/return from \+ " → " \+ to;/.test(html), '收藏方案标题不是「起点 → 终点」');
+assert.ok(/\.sp-head \{[^}]*cursor: pointer/.test(html), '收藏方案行不可点');
+assert.ok(/\.sp-detail \.hidden|\.sp-detail/.test(html), '缺收藏详情容器');
+const sp = (html.match(/function renderSavedPlans\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/detail\.classList\.add\("hidden"\)/.test(sp) && /head\.onclick = function \(\)/.test(sp),
+  '收藏方案应默认收起、点开才渲染详情');
+assert.ok(/renderPlan\(item\.plan/.test(sp), '展开时没有渲染完整方案');
+
+console.log('PASS 去哪儿平级底栏 + 固定视口内部滚动 + 方案收藏（紧凑起终点、点开详情）');

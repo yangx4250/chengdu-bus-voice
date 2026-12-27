@@ -1295,6 +1295,16 @@
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   #savedPlans { margin: 8px 2px 14px; }
   #savedPlans .plan { border-color: var(--accent); }
+  .savedplan { border: 1px solid var(--line); border-radius: 12px; margin: 6px 2px;
+    background: var(--card); overflow: hidden; }
+  .savedplan.open { border-color: var(--accent); }
+  .sp-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
+  .sp-route { flex: 1; min-width: 0; font-weight: 600; font-size: 14px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp-chev { flex: 0 0 auto; color: var(--muted); font-size: 18px; transition: transform .18s ease; }
+  .savedplan.open .sp-chev { transform: rotate(90deg); }
+  .sp-detail { padding: 0 2px 4px; }
+  .sp-detail .plan { margin: 2px; border-color: var(--accent); }
   .plan-save-btn { position: absolute; right: 10px; top: 10px; border: 1px solid var(--line);
     background: var(--glass-surface); color: var(--fg); border-radius: 999px;
     padding: 3px 10px; font-size: 12px; cursor: pointer; z-index: 2; }
@@ -17463,7 +17473,26 @@
     saveSavedPlans(list);
     return idx < 0;
   }
-  /* 去哪儿页顶部「收藏的方案」区块：只在去哪儿页显示，不进首页收藏 */
+  /* 收藏方案的「从哪到哪」标题：优先用保存下来的起终点名，
+     旧数据没有就退回首段出发 / 末段到达。 */
+  function savedPlanRouteText(item) {
+    var p = item && item.plan || {};
+    var segs = p.segments || [];
+    var firstFrom = "", lastTo = "";
+    for (var i = 0; i < segs.length; i++) {
+      if (segs[i] && segs[i].mode !== "walk" && !firstFrom) firstFrom = segs[i].from || "";
+    }
+    if (!firstFrom && segs[0]) firstFrom = segs[0].from || "";
+    for (var j = segs.length - 1; j >= 0; j--) {
+      if (segs[j] && segs[j].mode !== "walk") { lastTo = segs[j].to || ""; break; }
+    }
+    var from = (item && item.origin && item.origin.name) || firstFrom || "我的位置";
+    var to = (item && item.dest && item.dest.name) || lastTo || "终点";
+    return from + " → " + to;
+  }
+
+  /* 去哪儿页顶部「收藏的方案」区块：只在去哪儿页显示，不进首页收藏。
+     默认是紧凑的一行「起点 → 终点」，点开才渲染完整方案详情。 */
   function renderSavedPlans() {
     var box = $("savedPlans");
     if (!box) return;
@@ -17476,20 +17505,41 @@
     title.textContent = "收藏的方案（" + list.length + "）";
     box.appendChild(title);
     list.forEach(function (item) {
-      var card = renderPlan(item.plan, 0, item.dest || { name: "收藏方案" }, item.origin || { name: "我的位置" });
-      card.classList.add("plan-saved");
-      var rm = document.createElement("button");
-      rm.type = "button";
-      rm.className = "plan-save-btn saved";
-      rm.textContent = "★ 已收藏";
-      rm.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        togglePlanSaved(item.plan, item.dest, item.origin);
-        renderSavedPlans();
+      var row = document.createElement("div");
+      row.className = "savedplan";
+      var head = document.createElement("div");
+      head.className = "sp-head";
+      var txt = document.createElement("span");
+      txt.className = "sp-route";
+      txt.textContent = savedPlanRouteText(item);
+      var chev = document.createElement("span");
+      chev.className = "sp-chev";
+      chev.textContent = "›";
+      head.appendChild(txt);
+      head.appendChild(chev);
+      row.appendChild(head);
+      var detail = document.createElement("div");
+      detail.className = "sp-detail hidden";
+      row.appendChild(detail);
+      var open = false;
+      head.onclick = function () {
+        open = !open;
+        row.classList.toggle("open", open);
+        if (!open) { detail.classList.add("hidden"); return; }
+        detail.classList.remove("hidden");
+        detail.innerHTML = "";
+        var card = renderPlan(item.plan, 0, item.dest || { name: "收藏方案" }, item.origin || { name: "我的位置" });
+        var rm = card.querySelector ? card.querySelector(".plan-save-btn") : null;
+        if (rm) {
+          rm.onclick = function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            togglePlanSaved(item.plan, item.dest, item.origin);
+            renderSavedPlans();
+          };
+        }
+        detail.appendChild(card);
       };
-      var head = card.querySelector ? card.querySelector(".planhead") : null;
-      if (head) head.appendChild(rm);
-      box.appendChild(card);
+      box.appendChild(row);
     });
   }
 
