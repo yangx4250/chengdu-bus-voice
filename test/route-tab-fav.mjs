@@ -101,6 +101,12 @@ assert.ok(/left:\s*0;\s*right:\s*0/.test(poiCss), '候选浮层没有和输入�
 assert.ok(/body\.tabbar-tucked #route \{[\s\S]*?padding-bottom:/.test(html),
   '底栏收起后 #route 仍留着给底栏的底部留白');
 assert.ok(/classList\.toggle\("tabbar-tucked"/.test(html), 'tuckTabbar 没同步 body.tabbar-tucked');
+/* 底栏没收起时，底部留白也要按底栏实际顶边算，不能比底栏高一截（会空出一条） */
+assert.ok(/function syncTabbarReserve\(\)/.test(html), '缺 syncTabbarReserve');
+assert.ok(/--tabbar-reserve/.test(html), '没有用 --tabbar-reserve 变量');
+const routeCss = (html.match(/#route \{[\s\S]*?\}/) || [''])[0];
+assert.ok(/padding-bottom: var\(--tabbar-reserve/.test(routeCss), '#route 底部留白没有用底栏实测高度');
+assert.ok(/setProperty\("--tabbar-reserve"/.test(html), 'syncTabbarReserve 没写 CSS 变量');
 
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
 assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');

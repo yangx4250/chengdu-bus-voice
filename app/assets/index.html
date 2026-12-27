@@ -1290,6 +1290,9 @@
     display: flex; flex-direction: column; height: 100vh; height: 100dvh;
     overflow: hidden; background: var(--bg);
     padding: var(--pad) var(--pad) calc(96px + env(safe-area-inset-bottom, 0px));
+    /* --tabbar-reserve 由 syncTabbarReserve() 按底栏实际顶边现算（底栏浮空 20px + 高约 66px，
+       写死 96px 会比底栏高一截，列表底下就空出一条） */
+    padding-bottom: var(--tabbar-reserve, calc(96px + env(safe-area-inset-bottom, 0px)));
     box-sizing: border-box; z-index: 20; }
   /* 底栏被收起（下滑隐藏 / 候选浮层展开）后不再给它留 96px，
      否则屏幕底部空出一截。 */
@@ -2992,6 +2995,11 @@
     padding: 2px 9px; border-radius: 999px; color: #175c98;
     background: linear-gradient(155deg, rgba(214,235,255,.9), rgba(168,208,246,.5));
     border: 1px solid rgba(110,168,222,.5); white-space: nowrap; }
+  /* 候选条目第二行：距离 + 地址同一行（地址跟在公里数后面），过长省略 */
+  .poiitem .pmer { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .poiitem .pmer .pdist { align-self: center; flex: 0 0 auto; }
+  .poiitem .pmer .paddr { flex: 1 1 auto; min-width: 0; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
   html[data-mode="dark"] .poiitem .pdist { color: #c7e5ff;
     background: linear-gradient(155deg, #294968, #1c334c); border-color: #4a7aa8; }
   .poiitem:active { background: linear-gradient(155deg, rgba(207,231,252,.90), rgba(182,213,244,.68));
@@ -6356,6 +6364,7 @@
       playPageTransition(name, prevView);
     }
     tuckTabbar(false);        /* 切页先把收起的底栏放回来 */
+    if (typeof syncTabbarReserve === "function") syncTabbarReserve();
     if (name !== "detail") view.pickedStation = null;
     if (!opts || !opts.push) {
       var top = viewStack[viewStack.length - 1];
@@ -14008,6 +14017,23 @@
     }
   }
 
+  /* 底栏实际占的高度（含底部间距）→ CSS 变量 --tabbar-reserve。
+     #route 的底部留白按它算：底栏是浮空胶囊（bottom 20px + 高 66px 左右），
+     以前写死 96px + 安全区，比底栏顶边高一截，列表底下看着空一条。 */
+  function syncTabbarReserve() {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    var bar = $("tabbar");
+    if (!bar || !bar.getBoundingClientRect) return;
+    var r = bar.getBoundingClientRect();
+    var vh = (typeof window.innerHeight === "number" && window.innerHeight) || 0;
+    if (!vh || !r.height) return;
+    if (r.top < vh * 0.4) return;      // 还没量到位置/不在屏幕底部，别乱设
+    var reserve = Math.max(0, Math.round(vh - r.top) + 6);
+    if (document.documentElement && document.documentElement.style) {
+      document.documentElement.style.setProperty("--tabbar-reserve", reserve + "px");
+    }
+  }
+
   function bindTabbarScrollHide() {
     if (window.__tabbarScrollBound) return;
     window.__tabbarScrollBound = true;
@@ -14169,11 +14195,13 @@
     if (tr) tr.onclick = function () { activate(tr); };
     if (ts) ts.onclick = function () { activate(ts); };
     updateTabbar(view.name || "home");
+    syncTabbarReserve();
+    if (window.addEventListener) window.addEventListener("resize", syncTabbarReserve);
     bindTabbarScrollHide();
     /* 首帧布局好了再摆一次气泡位置 */
     moveTabPill(currentTabBtn(), false);
     if (window.requestAnimationFrame) {
-      window.requestAnimationFrame(function () { moveTabPill(currentTabBtn(), false); });
+      window.requestAnimationFrame(function () { moveTabPill(currentTabBtn(), false); syncTabbarReserve(); });
     }
   })();
 
@@ -17835,12 +17863,25 @@
     if (fix && isFinite(fix.lat) && isFinite(fix.lng) && (fix.lat || fix.lng)) {
       me = wgs84ToGcj02(Number(fix.lat), Number(fix.lng)) || { lat: fix.lat, lng: fix.lng };
     }
+    /* 排序：名字和关键词一致的最先（精准匹配），其次前缀、包含，最后才按远近。
+       以前纯按距离排，搜「武侯祠」会把 30 公里外的「成都七中墨池书院中学」（地址在武侯区）
+       排在第一，真正叫「武侯祠大街」的反倒靠后。 */
+    var kwUpper = String(key || "").trim().toUpperCase();
+    function matchRank(name) {
+      var n = String(name || "").trim().toUpperCase();
+      if (!kwUpper || !n) return 3;
+      if (n === kwUpper) return 0;
+      if (n.indexOf(kwUpper) === 0) return 1;
+      if (n.indexOf(kwUpper) >= 0) return 2;
+      return 3;
+    }
     var ordered = (pois || []).map(function (poi, i) {
-      return { poi: poi, i: i, d: me ? poiDistanceMeters(poi, me) : -1 };
+      return { poi: poi, i: i, d: me ? poiDistanceMeters(poi, me) : -1, r: matchRank(poi && poi.name) };
     });
-    if (me) {
+    if (me || kwUpper) {
       ordered.sort(function (a, b) {
-        /* 缺坐标的排到最后，其余按距离升序；距离相同保持原顺序 */
+        /* ① 精准匹配优先 ② 有定位时按距离升序（缺坐标排最后）③ 保持原顺序 */
+        if (a.r !== b.r) return a.r - b.r;
         var da = a.d < 0 ? Number.MAX_SAFE_INTEGER : a.d;
         var db = b.d < 0 ? Number.MAX_SAFE_INTEGER : b.d;
         if (da !== db) return da - db;
@@ -17855,16 +17896,20 @@
       nm.className = "pname";
       nm.textContent = poi.name;
       item.appendChild(nm);
+      /* 距离 + 地址同一行：地址跟在公里数后面，卡片不再占三行 */
+      var mer = document.createElement("div");
+      mer.className = "pmer";
       if (entry.d >= 0) {
         var dist = document.createElement("span");
         dist.className = "pdist";
         dist.textContent = entry.d >= 1000 ? (entry.d / 1000).toFixed(1) + " 公里" : Math.round(entry.d) + " 米";
-        item.appendChild(dist);
+        mer.appendChild(dist);
       }
       var ad = document.createElement("span");
       ad.className = "paddr";
       ad.textContent = poi.address || "";
-      item.appendChild(ad);
+      mer.appendChild(ad);
+      item.appendChild(mer);
       if (role === "start") {
         item.onclick = function () { chooseStart(poi, item); };
       } else {

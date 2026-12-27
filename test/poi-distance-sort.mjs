@@ -33,5 +33,23 @@ assert.deepEqual(items3.map(i=>i.querySelector('.pname').textContent),['近','�
 assert.equal(items3[1].querySelector('.pdist'),null,'缺坐标不显示距离');
 // 不修改传入数组
 assert.equal(pois[0].name,'远处');
-console.log('PASS 候选按距离由近到远；无定位保持原顺序；缺坐标排最后且无距离标签；距离标签正确；不改动入参数组');
+// 精准匹配优先：搜「武侯祠」时同名最前，其次以它开头、再包含，最后才是其它（即便更近）
+dom.window.document.getElementById('poiBox').innerHTML='';
+c.state.fix={lat:30.65,lng:104.06};
+const nameTest=[
+  {name:'成都七中墨池书院中学',lat:30.652,lng:104.061,address:'武侯区-武青西三路666号'},
+  {name:'武侯祠大街89号-27幢',lat:30.75,lng:104.15,address:'武侯区-武侯祠大街89号'},
+  {name:'武侯祠',lat:30.80,lng:104.20,address:'武侯区-武侯祠'},
+  {name:'成都融悦庭酒店(武侯祠宽窄巷子店)',lat:30.70,lng:104.10,address:'青羊区-芳邻路10号'},
+];
+c.renderPoiCandidates('武侯祠',nameTest,'dest');
+const items4=[...dom.window.document.querySelectorAll('#poiBox .poiitem')];
+assert.deepEqual(items4.map(i=>i.querySelector('.pname').textContent),
+  ['武侯祠','武侯祠大街89号-27幢','成都融悦庭酒店(武侯祠宽窄巷子店)','成都七中墨池书院中学'],
+  '精准匹配（同名→前缀→包含）应排在距离前面');
+// 地址跟在公里数后面：同一行容器 .pmer 内先距离后地址
+const mer0=items4[0].querySelector('.pmer');
+assert.ok(mer0,'候选条目应有 .pmer 行');
+assert.deepEqual([...mer0.children].map(k=>k.className),['pdist','paddr'],'地址应排在距离后面，同一行');
+console.log('PASS 候选精准匹配优先（同名→前缀→包含→其它）再按距离；无定位保持原顺序；缺坐标排最后且无距离标签；地址排在距离后面同一行；不改动入参数组');
 dom.window.close();
