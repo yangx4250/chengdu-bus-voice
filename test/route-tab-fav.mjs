@@ -107,6 +107,11 @@ assert.ok(/--tabbar-reserve/.test(html), '没有用 --tabbar-reserve 变量');
 const routeCss = (html.match(/#route \{[\s\S]*?\}/) || [''])[0];
 assert.ok(/padding-bottom: var\(--tabbar-reserve/.test(routeCss), '#route 底部留白没有用底栏实测高度');
 assert.ok(/setProperty\("--tabbar-reserve"/.test(html), 'syncTabbarReserve 没写 CSS 变量');
+/* 调出输入法时底栏不跟着抬高（藏下去），键盘收起再回来 */
+assert.ok(/function detectKeyboard\(\)/.test(html), '缺 detectKeyboard 键盘检测');
+assert.ok(/body\.kbd-open #tabbar \{/.test(html), '键盘弹出时底栏没有藏下去');
+assert.ok(/classList\.toggle\("kbd-open"/.test(html), 'detectKeyboard 没切 kbd-open');
+assert.ok(/kbdBaseH - h\) > 120/.test(html), '键盘检测阈值不对');
 
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
 assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');

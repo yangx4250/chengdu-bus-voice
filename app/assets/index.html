@@ -649,6 +649,12 @@
     transform: translateX(-50%) translateY(78px);
     opacity: 0; pointer-events: none;
   }
+  /* 调出输入法（软键盘）时底栏不跟着抬高：视口被键盘压矮后 fixed bottom 的底栏
+     会浮到键盘上方盖住列表；这里按 tucked 同样位移藏下去，键盘收起再回来。 */
+  body.kbd-open #tabbar {
+    transform: translateX(-50%) translateY(78px);
+    opacity: 0; pointer-events: none;
+  }
   .tabbtn {
     position: relative; z-index: 1;
     display: flex; flex-direction: column; align-items: center;
@@ -14022,6 +14028,7 @@
      以前写死 96px + 安全区，比底栏顶边高一截，列表底下看着空一条。 */
   function syncTabbarReserve() {
     if (typeof window === "undefined" || typeof document === "undefined") return;
+    if (typeof kbdShown !== "undefined" && kbdShown) return;   // 键盘弹出时底栏是藏着的，量不准
     var bar = $("tabbar");
     if (!bar || !bar.getBoundingClientRect) return;
     var r = bar.getBoundingClientRect();
@@ -14032,6 +14039,33 @@
     if (document.documentElement && document.documentElement.style) {
       document.documentElement.style.setProperty("--tabbar-reserve", reserve + "px");
     }
+  }
+
+  /* 调出输入法时底栏不跟着抬高（视口被键盘压矮，fixed bottom:20px 就浮到键盘上面，
+     盖住列表/候选）—— 键盘弹出时给 body 加 kbd-open，CSS 把底栏藏下去，收起再回来。 */
+  var kbdBaseH = 0, kbdBaseW = 0, kbdShown = false;
+  function detectKeyboard() {
+    if (typeof window === "undefined") return;
+    var h = Number(window.innerHeight) || 0;
+    var w = Number(window.innerWidth) || 0;
+    if (!h) return;
+    /* 首次/旋转/键盘收起后高度回升：重新记「无键盘」基准 */
+    if (!kbdBaseH || Math.abs(w - kbdBaseW) > 30 || h > kbdBaseH) {
+      kbdBaseH = h;
+      kbdBaseW = w;
+    }
+    var open = (kbdBaseH - h) > 120;
+    if (open === kbdShown) return;
+    kbdShown = open;
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.toggle("kbd-open", open);
+    }
+  }
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("resize", detectKeyboard);
+  }
+  if (typeof window !== "undefined" && window.visualViewport && window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener("resize", detectKeyboard);
   }
 
   function bindTabbarScrollHide() {
@@ -14196,6 +14230,7 @@
     if (ts) ts.onclick = function () { activate(ts); };
     updateTabbar(view.name || "home");
     syncTabbarReserve();
+    detectKeyboard();
     if (window.addEventListener) window.addEventListener("resize", syncTabbarReserve);
     bindTabbarScrollHide();
     /* 首帧布局好了再摆一次气泡位置 */
