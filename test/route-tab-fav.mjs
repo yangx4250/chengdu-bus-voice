@@ -67,4 +67,28 @@ assert.ok(/head\.appendChild\(saveBtn\)/.test(rp), '收藏按钮应加到方案�
 assert.ok(!/position: absolute;[^}]*plan-save-btn|\.plan-save-btn \{ position: absolute/.test(html), '收藏按钮不应绝对定位悬浮');
 assert.ok(/\.plan-save-btn \{[^}]*white-space: nowrap/.test(html), '收藏按钮缺不换行样式');
 
+/* 待选地（POI 候选）要浮起且能滚：类名必须带 suggestfloat，不能写 className = "" */
+const poiCss = (html.match(/#poiBox\.suggestfloat \{[\s\S]*?\}/)?.[0] || '');
+assert.ok(/position:\s*absolute/.test(poiCss), '候选浮层缺绝对定位');
+assert.ok(/max-height:/.test(poiCss) && /overflow-y:\s*auto/.test(poiCss), '候选浮层缺限高滚动');
+assert.ok(/touch-action:\s*pan-y/.test(poiCss), '候选浮层缺纵向手势放开');
+const rpcFn = (html.match(/function renderPoiCandidates\(key, pois, role\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(rpcFn, '缺 renderPoiCandidates');
+assert.ok((rpcFn.match(/className = "suggestfloat"/g) || []).length >= 2,
+  '候选浮层显示时必须带 suggestfloat（空结果和正常结果两处都要）');
+assert.ok(!/box\.className = ""\s*;/.test(rpcFn), '候选浮层不能再用 className = "" 清掉 suggestfloat');
+assert.ok(/box\.style\.maxHeight = Math\.max\(/.test(rpcFn), '候选浮层没按剩余视口高度设 maxHeight');
+
+/* 待选区展开时自动收起悬浮底栏，收起时放回来 */
+assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');
+assert.ok(/function setPoiBoxOpen\(open\) \{[\s\S]*?tuckTabbar\(poiBoxOpen\)/.test(html),
+  'setPoiBoxOpen 没有联动底栏');
+assert.ok(/setPoiBoxOpen\(true\)/.test(rpcFn), '候选浮层展开时没有收起底栏');
+const hideFn = (html.match(/function hidePoiCandidates\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/setPoiBoxOpen\(false\)/.test(hideFn), '候选浮层收起时没有恢复底栏');
+
+/* 去哪儿页内部滚动也要能收起/露出底栏（#routeScroll 是独立滚动容器） */
+assert.ok(/var rscroll = \$\("routeScroll"\)/.test(html), '去哪儿内部滚动没绑底栏收起');
+assert.ok(/else if \(dy < -6 && !poiBoxOpen\)/.test(html), '待选地展开时回滚会错误露出底栏');
+
 console.log('PASS 去哪儿：平级底栏 + 固定视口 + 方案收藏 + 我的位置→地址 + 收藏按钮不盖标题');

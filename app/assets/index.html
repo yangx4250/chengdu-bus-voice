@@ -160,7 +160,8 @@
   /* 去哪儿的悬浮候选：同样浮起、限高滚动（复用 .suggest 的条目样式） */
   #poiBox.suggestfloat { position: absolute; left: 12px; right: 12px; z-index: 30;
     top: 100%; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
-    touch-action: pan-y;
+    /* 纵向手势留给候选自己滚，别穿透给下面的 #routeScroll */
+    touch-action: pan-y; overscroll-behavior: contain;
     background: var(--card); border: 1px solid var(--line); border-radius: 14px;
     box-shadow: 0 12px 32px rgba(0,0,0,.18); }
 
@@ -6311,6 +6312,7 @@
       if (document.body) document.body.scrollTop = 0;
       var rs = $("routeScroll");
       if (rs && rs.scrollTop) rs.scrollTop = 0;
+      if (typeof window.cdBusResetRouteScroll === "function") window.cdBusResetRouteScroll();
     }
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
     /* 乘车码按钮：首页和详情页都显示（用户要求） */
@@ -14031,6 +14033,27 @@
         diagLastY = 0;
       };
     }
+
+    /* 去哪儿页也是内部滚动（#route 固定视口 + #routeScroll），window scroll 收不到，
+       同样单独绑一份：下滑收起底栏、回滚露出。待选地浮层展开时底栏保持收起。 */
+    var rscroll = $("routeScroll");
+    if (rscroll) {
+      var routeLastY = rscroll.scrollTop || 0;
+      rscroll.addEventListener("scroll", function () {
+        var y = rscroll.scrollTop || 0;
+        var dy = y - routeLastY;
+        if (dy > 6 && y > 8) {
+          tuckTabbar(true);
+        } else if (dy < -6 && !poiBoxOpen) {
+          tuckTabbar(false);
+        }
+        routeLastY = y;
+      }, { passive: true });
+      window.cdBusResetRouteScroll = function () {
+        rscroll.scrollTop = 0;
+        routeLastY = 0;
+      };
+    }
   }
 
   function currentTabBtn() {
@@ -17581,7 +17604,17 @@
   var routeState = { strategy: "0", pois: [], startPois: [], dest: null, start: null, savedPlans: [] };
   var routePickedEl = null;        /* 目的地候选中被选中的那一项 */
   var routePickedStartEl = null;   /* 起始地候选中被选中的那一项 */
+  /* 待选地（POI 候选浮层）是否展开。展开时自动把悬浮底栏收起来，
+     否则底栏压在候选列表底部，最后几条被挡住。 */
+  var poiBoxOpen = false;
   window.cdBusRouteState = function () { return routeState; };
+
+  /** 展开/收起待选地浮层时联动底栏：展开就收起腾屏幕，收起再放回来。 */
+  function setPoiBoxOpen(open) {
+    poiBoxOpen = !!open;
+    tuckTabbar(poiBoxOpen);
+  }
+  window.cdBusPoiBoxOpen = function () { return poiBoxOpen; };
 
   function openRoutePlanner() {
     resetRouteState();
@@ -17594,8 +17627,9 @@
    *  进页面清一次，**退出时也清一次**（用户要求：退出去哪儿就清空缓存），
    *  否则下次进来还是上一次的起点/终点和结果。 */
   function resetRouteState() {
+    setPoiBoxOpen(false);
     if ($("routeBox")) $("routeBox").innerHTML = '<div class="empty">输入目的地，点「规划」搜索地点</div>';
-    if ($("poiBox")) { $("poiBox").className = "hidden"; $("poiBox").innerHTML = ""; }
+    if ($("poiBox")) { $("poiBox").className = "hidden"; $("poiBox").innerHTML = ""; $("poiBox").style.maxHeight = ""; }
     if ($("destInput")) $("destInput").value = "";
     if ($("startInput")) $("startInput").value = "";
     if ($("rtitle")) $("rtitle").textContent = "去哪儿";
@@ -17716,6 +17750,8 @@
    *  目的地点选后直接规划（和以前一致）。 */
   function renderPoiCandidates(key, pois, role) {
     var box = $("poiBox");
+    /* 候选浮层一出来就收起底栏，给列表腾地方（收起候选时再放回来） */
+    if (typeof setPoiBoxOpen === "function") setPoiBoxOpen(true);
     /* 悬浮层锚定到**当前正在编辑的输入框**下方，不固定 rtop 底边 */
     (function anchorPoiBox() {
       var rtop = $("rtop");
@@ -17724,11 +17760,24 @@
       var rr = rtop.getBoundingClientRect();
       var ir = input.getBoundingClientRect();
       box.style.top = Math.max(0, ir.bottom - rr.top + 4) + "px";
+      /* 高度按「输入框以下到屏幕底部」算：60vh 在输入框偏下时会顶出屏幕，
+         列表底部被 #route 的 overflow:hidden 裁掉，看起来就是「滑不动」。 */
+      var vh = (typeof window !== "undefined" && Number(window.innerHeight)) || 0;
+      if (vh > 0) {
+        /* 底栏已收起时不用给它留 96px，只留一点呼吸位 */
+        var open = (typeof poiBoxOpen !== "undefined") && poiBoxOpen;
+        var gap = open ? 16 : (96 + 8);
+        var usable = vh - ir.bottom - gap;
+        box.style.maxHeight = Math.max(180, usable) + "px";
+      }
     })();
+
     box.innerHTML = "";
     if (!pois || !pois.length) {
       box.innerHTML = '<div class="empty">没找到「' + key + '」相关地点，换个关键词试试</div>';
-      box.className = "";
+      /* 必须带 suggestfloat：绝对定位 + 限高滚动 + touch-action 全靠这个类，
+         写 className = "" 会退化成铺在 #rtop 里的普通 div，越界被裁掉、滑不动。 */
+      box.className = "suggestfloat";
       return;
     }
     /* 按离我由近到远排。候选坐标是 GCJ-02，先把当前定位（WGS84）转成同一坐标系。
@@ -17775,7 +17824,7 @@
       }
       box.appendChild(item);
     });
-    box.className = "";
+    box.className = "suggestfloat";
     setStatus("找到 " + pois.length + " 个地点，选一个");
   }
 
@@ -17862,9 +17911,11 @@
     /* 递增序号：让还在跑的两段式补全请求作废，收起后不会被后台结果重新画出来 */
     poiSugSeq++;
     var box = $("poiBox");
+    setPoiBoxOpen(false);      /* 候选收起 → 底栏放回来 */
     if (!box) return;
     box.className = "hidden";
     box.innerHTML = "";
+    box.style.maxHeight = "";
     routeState.pois = [];
     routeState.startPois = [];
     routePickedEl = null;
