@@ -158,7 +158,9 @@
   .suggest .sug-kind { color: var(--accent); font-size: 11px; flex: 0 0 auto;
     margin-left: auto; }
   /* 去哪儿的悬浮候选：同样浮起、限高滚动（复用 .suggest 的条目样式） */
-  #poiBox.suggestfloat { position: absolute; left: 12px; right: 12px; z-index: 30;
+  /* 与输入框同宽（#rtop 内容区），浮在输入框正下方；之前 inset 12px，
+     比输入框窄一截、还露出后面策略芯片的边，看着不齐。 */
+  #poiBox.suggestfloat { position: absolute; left: 0; right: 0; z-index: 30;
     top: 100%; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
     /* 纵向手势留给候选自己滚，别穿透给下面的 #routeScroll */
     touch-action: pan-y; overscroll-behavior: contain;
@@ -1289,6 +1291,10 @@
     overflow: hidden; background: var(--bg);
     padding: var(--pad) var(--pad) calc(96px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box; z-index: 20; }
+  /* 底栏被收起（下滑隐藏 / 候选浮层展开）后不再给它留 96px，
+     否则屏幕底部空出一截。 */
+  body.tabbar-tucked #route {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   #route.hidden { display: none; }
   #route #rtop { position: relative; top: auto; z-index: 2; margin: 0; padding: 0 0 9px;
     flex: 0 0 auto; }
@@ -13991,8 +13997,13 @@
   var tabbarLastY = 0;
   function tuckTabbar(tuck) {
     var bar = $("tabbar");
-    if (!bar) return;
-    bar.classList.toggle("tucked", !!tuck);
+    if (bar) bar.classList.toggle("tucked", !!tuck);
+    /* 底栏收起（下滑隐藏 / 候选浮层展开）后 body 上记一笔：
+       固定视口的页面（#route）据此把给底栏预留的 96px 收掉，
+       否则底栏没了，屏幕底部还空着一截。 */
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.toggle("tabbar-tucked", !!tuck);
+    }
   }
 
   function bindTabbarScrollHide() {
@@ -17607,6 +17618,9 @@
   /* 待选地（POI 候选浮层）是否展开。展开时自动把悬浮底栏收起来，
      否则底栏压在候选列表底部，最后几条被挡住。 */
   var poiBoxOpen = false;
+  /* 当前候选浮层是给哪个输入框（start / dest）弹的：窗口/键盘尺寸变化时
+     按它重新锚定位置和最大高度。 */
+  var poiBoxRole = "";
   window.cdBusRouteState = function () { return routeState; };
 
   /** 展开/收起待选地浮层时联动底栏：展开就收起腾屏幕，收起再放回来。 */
@@ -17615,6 +17629,53 @@
     tuckTabbar(poiBoxOpen);
   }
   window.cdBusPoiBoxOpen = function () { return poiBoxOpen; };
+
+  /** 候选浮层的位置与最大高度：锚在当前输入框正下方，高度用到可视区底部。
+   *  键盘弹出/收起、窗口尺寸变化都会改变可用高度，必须跟着重算 ——
+   *  只在渲染时算一次的话，收起键盘后浮层还停在小高度，下面空一大截。 */
+  function layoutPoiBox() {
+    var box = $("poiBox");
+    if (!box || typeof poiBoxRole === "undefined" || !poiBoxRole) return;
+    if (typeof poiBoxOpen === "undefined" || !poiBoxOpen) return;
+    var rtop = $("rtop");
+    var input = $(poiBoxRole === "start" ? "startInput" : "destInput");
+    if (!rtop || !input || !box.getBoundingClientRect) return;
+    var rr = rtop.getBoundingClientRect();
+    var ir = input.getBoundingClientRect();
+    box.style.top = Math.max(0, ir.bottom - rr.top + 4) + "px";
+    var vv = (typeof window !== "undefined" && window.visualViewport) || null;
+    var vh = (typeof window !== "undefined" && Number(window.innerHeight)) || 0;
+    /* visualViewport 的 bottom = 键盘顶上那一线（软键盘弹出时比 innerHeight 准） */
+    var bottom = vv && vv.height ? (vv.offsetTop || 0) + vv.height : vh;
+    if (!bottom) return;
+    var open = (typeof poiBoxOpen !== "undefined") && poiBoxOpen;
+    /* 底栏收起时不给它留 96px，只留一点呼吸位 */
+    var gap = open ? 12 : (96 + 8);
+    box.style.maxHeight = Math.max(160, bottom - ir.bottom - gap) + "px";
+  }
+  /* 键盘弹出/收起（页面 resize）、可视视口变化时重新适配候选浮层 */
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("resize", function () { if (poiBoxOpen) layoutPoiBox(); });
+  }
+  if (typeof window !== "undefined" && window.visualViewport &&
+      window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener("resize", function () { if (poiBoxOpen) layoutPoiBox(); });
+    window.visualViewport.addEventListener("scroll", function () { if (poiBoxOpen) layoutPoiBox(); });
+  }
+  /* 软键盘弹出/收起有动画，resize 可能早于最终高度：聚焦变化后再补算两次 */
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("focusin", function (ev) {
+      var t = ev && ev.target;
+      if (!t || (t.id !== "startInput" && t.id !== "destInput")) return;
+      if (!poiBoxOpen) return;
+      setTimeout(layoutPoiBox, 260);
+      setTimeout(layoutPoiBox, 520);
+    });
+    document.addEventListener("focusout", function () {
+      /* 收起键盘后把浮层重新撑到屏幕底部 */
+      if (poiBoxOpen) setTimeout(layoutPoiBox, 300);
+    });
+  }
 
   function openRoutePlanner() {
     resetRouteState();
@@ -17752,25 +17813,10 @@
     var box = $("poiBox");
     /* 候选浮层一出来就收起底栏，给列表腾地方（收起候选时再放回来） */
     if (typeof setPoiBoxOpen === "function") setPoiBoxOpen(true);
-    /* 悬浮层锚定到**当前正在编辑的输入框**下方，不固定 rtop 底边 */
-    (function anchorPoiBox() {
-      var rtop = $("rtop");
-      var input = $(role === "start" ? "startInput" : "destInput");
-      if (!rtop || !input || !box.getBoundingClientRect) return;
-      var rr = rtop.getBoundingClientRect();
-      var ir = input.getBoundingClientRect();
-      box.style.top = Math.max(0, ir.bottom - rr.top + 4) + "px";
-      /* 高度按「输入框以下到屏幕底部」算：60vh 在输入框偏下时会顶出屏幕，
-         列表底部被 #route 的 overflow:hidden 裁掉，看起来就是「滑不动」。 */
-      var vh = (typeof window !== "undefined" && Number(window.innerHeight)) || 0;
-      if (vh > 0) {
-        /* 底栏已收起时不用给它留 96px，只留一点呼吸位 */
-        var open = (typeof poiBoxOpen !== "undefined") && poiBoxOpen;
-        var gap = open ? 16 : (96 + 8);
-        var usable = vh - ir.bottom - gap;
-        box.style.maxHeight = Math.max(180, usable) + "px";
-      }
-    })();
+    /* 悬浮层锚定到**当前正在编辑的输入框**下方，不固定 rtop 底边。
+       位置/高度统一由 layoutPoiBox 算（键盘/窗口变化时还会再调）。 */
+    if (typeof poiBoxRole === "string") poiBoxRole = role;
+    if (typeof layoutPoiBox === "function") layoutPoiBox();
 
     box.innerHTML = "";
     if (!pois || !pois.length) {

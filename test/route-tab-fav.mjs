@@ -77,7 +77,22 @@ assert.ok(rpcFn, '缺 renderPoiCandidates');
 assert.ok((rpcFn.match(/className = "suggestfloat"/g) || []).length >= 2,
   '候选浮层显示时必须带 suggestfloat（空结果和正常结果两处都要）');
 assert.ok(!/box\.className = ""\s*;/.test(rpcFn), '候选浮层不能再用 className = "" 清掉 suggestfloat');
-assert.ok(/box\.style\.maxHeight = Math\.max\(/.test(rpcFn), '候选浮层没按剩余视口高度设 maxHeight');
+/* 位置/高度收进 layoutPoiBox：键盘弹出/收起、窗口尺寸变化都要重算 */
+const layoutFn = (html.match(/function layoutPoiBox\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(layoutFn, '缺 layoutPoiBox');
+assert.ok(/box\.style\.maxHeight = Math\.max\(/.test(layoutFn), '候选浮层没按剩余视口高度设 maxHeight');
+assert.ok(/box\.style\.top = Math\.max\(0, ir\.bottom - rr\.top \+ 4\)/.test(layoutFn),
+  '候选浮层没锚在输入框下方');
+assert.ok(/visualViewport/.test(layoutFn), '候选浮层没按可视视口（软键盘）算高度');
+assert.ok(/layoutPoiBox\(\)/.test(rpcFn), 'renderPoiCandidates 没调用 layoutPoiBox');
+assert.ok(/addEventListener\("resize"[^;]*layoutPoiBox\(\)/.test(html), '键盘/窗口变化没重算候选浮层');
+/* 候选浮层与输入框同宽（不再 inset 12px，露出后面芯片边） */
+assert.ok(/left:\s*0;\s*right:\s*0/.test(poiCss), '候选浮层没有和输入框同宽');
+
+/* 底栏收起后 #route 不再留 96px，避免底部空一截 */
+assert.ok(/body\.tabbar-tucked #route \{[\s\S]*?padding-bottom:/.test(html),
+  '底栏收起后 #route 仍留着给底栏的底部留白');
+assert.ok(/classList\.toggle\("tabbar-tucked"/.test(html), 'tuckTabbar 没同步 body.tabbar-tucked');
 
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
 assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');
