@@ -2318,8 +2318,13 @@
   .setpage .setbody { padding: 10px var(--pad) 24px; }
   .setcard { background: var(--card); border: 1px solid transparent;
     border-radius: 20px; padding: 4px 12px; margin-bottom: 12px; }
-  /* 设置主页整块：Miuix 是一个大圆角里放所有行 */
-  #setHome .setlist { background: var(--card); border-radius: 22px; overflow: hidden; }
+  /* 设置主页：按「显示 / 出行 / 播报 / 其它」分类，一组一张圆角卡片（仿系统设置）。
+     组标题在卡片外上方（灰色小字），卡片内是一组 setitem。 */
+  #setHome .setgroup { margin-bottom: 14px; padding: 0 var(--pad); }
+  #setHome .setgrouptitle { font-size: var(--fs-sm); color: var(--muted);
+    margin: 6px 4px 7px; letter-spacing: .3px; font-weight: 500; }
+  #setHome .setlist { background: var(--card); border-radius: 22px; overflow: hidden;
+    padding: 0; }
   #setHome .setlist .setitem { padding-left: 14px; padding-right: 14px; }
   /* 分组标题：Miuix 用强调色小字，跟在组上方，不再塞进卡片里 */
   .setcardtitle { font-size: var(--fs-sm); color: var(--accent); margin: 4px 2px 8px;
@@ -3642,7 +3647,9 @@
       <button id="dClose" class="setback">‹</button>
       <div class="settitle">设置</div>
     </div>
-    <div class="setlist">
+    <div class="setgroup">
+      <div class="setgrouptitle">显示</div>
+      <div class="setlist">
       <div class="setitem" id="setElder">
         <div class="seticon">👴</div>
         <div class="setinfo"><div class="setname">老人模式</div>
@@ -3651,12 +3658,6 @@
           <input type="checkbox" id="elderToggle" aria-label="老人模式">
           <span class="sw-track"></span><span class="sw-knob"></span>
         </label>
-      </div>
-      <div class="setitem" id="setGuide">
-        <div class="seticon">📖</div>
-        <div class="setinfo"><div class="setname">使用说明</div>
-          <div class="setsub">各按钮作用 · 图解</div></div>
-        <div class="setarrow">›</div>
       </div>
       <div class="setitem" id="setFont">
         <div class="seticon">🔤</div>
@@ -3677,6 +3678,11 @@
           </select>
         </div>
       </div>
+      </div>
+    </div>
+    <div class="setgroup">
+      <div class="setgrouptitle">出行</div>
+      <div class="setlist">
       <div class="setitem" id="setRideDefault">
         <div class="seticon">🎫</div>
         <div class="setinfo"><div class="setname">乘车码</div>
@@ -3711,6 +3717,11 @@
           <span class="sw-track"></span><span class="sw-knob"></span>
         </label>
       </div>
+      </div>
+    </div>
+    <div class="setgroup">
+      <div class="setgrouptitle">播报</div>
+      <div class="setlist">
       <div class="setitem" id="setWatchVoice">
         <div class="seticon">🔊</div>
         <div class="setinfo"><div class="setname">盯站播报</div>
@@ -3729,6 +3740,17 @@
           <span class="sw-track"></span><span class="sw-knob"></span>
         </label>
       </div>
+      </div>
+    </div>
+    <div class="setgroup">
+      <div class="setgrouptitle">其它</div>
+      <div class="setlist">
+      <div class="setitem" id="setGuide">
+        <div class="seticon">📖</div>
+        <div class="setinfo"><div class="setname">使用说明</div>
+          <div class="setsub">各按钮作用 · 图解</div></div>
+        <div class="setarrow">›</div>
+      </div>
       <div class="setitem" id="setDiag">
         <div class="seticon">🛠</div>
         <div class="setinfo"><div class="setname">后台诊断</div>
@@ -3740,6 +3762,7 @@
         <div class="setinfo"><div class="setname">关于</div>
           <div class="setsub" id="setVersionSub">版本 v—</div></div>
         <div class="setarrow">›</div>
+      </div>
       </div>
     </div>
   </div>
