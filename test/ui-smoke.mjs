@@ -3348,15 +3348,20 @@ else {
   }
 }
 
-// 原生返回键：地铁页回到首页
+// 原生返回键：地铁详情页从哪来回哪去 —— 回线路选择页，再返回才回首页
 if (typeof window.cdBusBackView === 'function') {
   window.cdBusBackView();
-  if (!String(document.getElementById('home').className).includes('hidden') &&
-      !String(document.getElementById('metro').className).includes('hidden')) {
-    stage8.push('返回后首页和地铁页同时可见');
-  }
   if (String(document.getElementById('metro').className).indexOf('hidden') < 0) {
     stage8.push('系统返回没有离开地铁页');
+  }
+  if (String(document.getElementById('metroPick').className).includes('hidden')) {
+    stage8.push('地铁详情页返回没有回到线路选择页（应从哪来回哪去）');
+  }
+  window.cdBusBackView();
+  // 线路选择页是平级根页：点公交 tab 回首页
+  document.getElementById('tabBus').onclick();
+  if (String(document.getElementById('home').className).includes('hidden')) {
+    stage8.push('点公交 tab 没有回到首页');
   }
 }
 

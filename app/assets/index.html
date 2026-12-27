@@ -3800,7 +3800,7 @@
     <div class="detail-head">
       <!-- 地铁详情页不显示底栏，所以这里要有返回键（回线路选择页） -->
       <div class="dh-row">
-        <button id="mback">← 线路</button>
+        <button id="mback">← 返回</button>
         <div class="dh-actions">
           <span id="mupdate" class="dh-update"></span>
           <button id="mrefresh" class="iconbtn" title="刷新" aria-label="刷新">
@@ -6288,9 +6288,11 @@
 
   function showView(name, opts) {
     if (VIEWS.indexOf(name) < 0) name = "home";
-    /* 从「去哪儿」离开（返回按钮、系统返回键、手势都走这里）：
-       清空这一页的输入/候选/已选地点/方案（用户要求「退出去哪儿就清空」）。 */
-    if (view.name === "route" && name !== "route" && typeof resetRouteState === "function") {
+    /* 离开「去哪儿」去平级主页面（公交 / 轨道）时才清空这一页的输入/候选/
+       已选地点/方案（用户要求「退出去哪儿就清空」）。
+       进子页（详情/搜索/设置）再返回属于「从哪来回哪去」，保留路线状态。 */
+    if (view.name === "route" && (name === "home" || name === "metroPick") &&
+        typeof resetRouteState === "function") {
       resetRouteState();
     }
     var prevView = view.name;
@@ -6350,9 +6352,9 @@
     if (!opts || !opts.push) {
       var top = viewStack[viewStack.length - 1];
       if (top !== name) {
-        /* 根页面（公交首页 / 轨道公交）入栈时清空栈 ——
-           它们是平级的主页面，互相之间没有「上一层」。
-           设置页不算根页面：从设置返回要回公交首页（用户要求）。 */
+        /* 三个平级根页面（公交首页 / 轨道线路选择页 / 去哪儿）入栈时清空栈 ——
+           它们互相之间没有「上一层」，切换不记历史。
+           设置页不算根页面，地铁详情页也不算：进入时压栈，返回时按栈回来源。 */
         if (name === "home" || name === "metroPick" || name === "route") viewStack = [name];
         else viewStack.push(name);
         while (viewStack.length > 10) viewStack.splice(1, 1);
@@ -6387,22 +6389,17 @@
   }
 
   /* 返回上一页；已经在栈底返回 false（交给原生退回桌面，不杀进程） */
-  /* 两个平级的主页面：公交首页 和 轨道公交（选择页/地铁详情页）。
-     它们之间互不隶属 —— 从轨道页返回不会跑回公交页。 */
-  /* 设置页不是根页面（2026-12-25 用户要求）：从设置返回 = 回公交首页，
-     不再两次返回退桌面。 */
-  var ROOT_VIEWS = { home: 1, metroPick: 1, metro: 1, route: 1 };
+  /* 三个平级的主页面：公交首页 / 轨道公交（线路选择页）/ 去哪儿。
+     它们之间互不隶属 —— 互相切换不记「上一层」，返回在它们之上退桌面。
+     地铁详情页（metro）不是平级：它是从线路选择页进的子页，返回按栈回来源。 */
+  /* 设置页不算根页面：从设置返回要回到进入它的那一页（从哪来回哪去）。 */
+  var ROOT_VIEWS = { home: 1, metroPick: 1, route: 1 };
   /* 两次返回退桌面：记录上一次按返回的时间（2 秒内算连按） */
   var lastBackAt = 0;
 
   function goBack() {
-    /* 地铁详情页 → 回线路选择页（上一级），选择页再返回才算「到底」 */
-    if (view.name === "metro") {
-      playBackPreview($("metro"), $("metroPick"));
-      viewStack = ["metroPick"];
-      openMetroPick();
-      return true;
-    }
+    /* 从哪来回哪去：按栈回到进入当前页时的那一页（地铁详情页也走这里，
+       不再固定回线路选择页）。 */
     if (viewStack.length > 1) {
       var next = viewStack[viewStack.length - 2] || "home";
       playBackPreview($(view.name), $(next));
@@ -10417,7 +10414,9 @@
       restoreDetail(prev);
       return;
     }
-    showView("home");
+    /* 从哪来回哪去：没有详情历史时，按栈回到进入详情页时的那一页
+       （首页 / 搜索结果页 / 去哪儿方案 …），不再固定回首页。 */
+    goBack();
     updateWatchUI();
   }
 
@@ -13236,7 +13235,7 @@
 
   function closeDiag() {
     if (view.name === "diag") goBack();
-    else showView("home");
+    else goBack();
     if (diagTimer) { clearInterval(diagTimer); diagTimer = null; }
   }
 
@@ -19631,7 +19630,9 @@
   }
 
 
-  $("back").onclick = closeDetail;
+  /* 详情页返回：统一走 backHandler —— 覆盖层先关、详情历史先弹、
+     再按栈从哪来回哪去。 */
+  $("back").onclick = backHandler;
   /* 手动刷新：刷新数据、挪动 🚌，但顶栏站名和站名条的位置/选中都保持不动
      —— 用户正看着某几站时，点刷新不应该被拽回最近站。 */
 
@@ -19924,7 +19925,7 @@
 
   function exitSearchView() {
     searching = false;
-    if (view.name !== "home") showView("home");
+    if (view.name !== "home") goBack();
     state.stationView = null;
     state.detail = null;
     state.directions = [];
@@ -20027,8 +20028,9 @@
     };
   });
 
-  /* 地铁详情页的返回：回线路选择页 */
-  if ($("mback")) $("mback").onclick = function () { openMetroPick(); };
+  /* 地铁详情页的返回：从哪来回哪去（按栈回进入它时的那一页，
+     可能是线路选择页，也可能是首页提醒卡等），统一走 backHandler。 */
+  if ($("mback")) $("mback").onclick = function () { backHandler(); };
 
   /* 地铁页没有返回按钮了（底栏可切回公交），这里不再绑定 */
 

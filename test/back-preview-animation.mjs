@@ -20,9 +20,9 @@ assert.ok(/cloneNode\(true\)/.test(fn), '滑出层没有 clone 当前页');
 assert.ok(/back-sheet-out/.test(fn) && /back-out-right/.test(fn) && /back-in-left/.test(fn), '滑出/滑入类没用上');
 assert.ok(/removeChild\(ghost\)/.test(fn), '动画结束没有清理 ghost');
 
-/* goBack 所有返回路径 */
+/* goBack 所有返回路径：栈回来源 + 栈底兜底回首页，两条都要播动画 */
 const goBack = (html.match(/function goBack\(\) \{[\s\S]*?\n  \}/) || [''])[0];
-assert.equal((goBack.match(/playBackPreview\(/g) || []).length, 3, 'goBack 三条返回路径都要播动画');
+assert.equal((goBack.match(/playBackPreview\(/g) || []).length, 2, 'goBack 两条返回路径都要播动画');
 
 /* backHandler 所有关闭分支 */
 const bh = (html.match(/function backHandler\(\) \{[\s\S]*?\n  \}/) || [''])[0];

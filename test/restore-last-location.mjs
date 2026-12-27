@@ -78,7 +78,8 @@ function boot({ withLast = true } = {}) {
 
 /* 设置页返回 = 回公交首页（设置不是根页面） */
 assert.ok(!/ROOT_VIEWS = \{ home: 1, metroPick: 1, metro: 1, diag: 1 \}/.test(html), 'diag 不应再是根页面');
-assert.ok(/var ROOT_VIEWS = \{ home: 1, metroPick: 1, metro: 1 \};/.test(html), 'ROOT_VIEWS 应只含首页/轨道公交');
+assert.ok(!/var ROOT_VIEWS = \{ home: 1, metroPick: 1, metro: 1 \};/.test(html), 'metro 不应再是平级根页面（它是从线路选择页进的子页）');
+assert.ok(/var ROOT_VIEWS = \{ home: 1, metroPick: 1, route: 1 \};/.test(html), 'ROOT_VIEWS 应只含三个平级：首页/轨道线路选择/去哪儿');
 assert.ok(/设置页不算根页面/.test(html), '缺少设置页非根页面的说明');
 /* 首页取消吸顶：头部随内容滚走，不再有 sticky 与上滑收起动画 */
 assert.ok(/#homeTop \{ position: relative;/.test(html), '首页 #homeTop 应改为非吸顶');
