@@ -113,17 +113,22 @@ assert.ok(/body\.kbd-open #tabbar \{/.test(html), '键盘弹出时底栏没有�
 assert.ok(/classList\.toggle\("kbd-open"/.test(html), 'detectKeyboard 没切 kbd-open');
 assert.ok(/kbdBaseH - h\) > 120/.test(html), '键盘检测阈值不对');
 
-/* 老人模式：方案 2（ 一站一屏）+ 方案 3（语音/常用地点） */
+/* 老人模式：附近站点卡片列表，手动播报，不自动出声 */
 assert.ok(/id="setElder"/.test(html) && /id="elderToggle"/.test(html), '设置页缺老人模式开关');
 assert.ok(/var ELDER_KEY = "cdbus\.elderMode"/.test(html), '缺老人模式本地存储键');
 assert.ok(/function renderElderHome\(\)/.test(html), '缺老人模式一站一屏渲染');
-assert.ok(/id="elderCard"/.test(html) && /id="elderPrev"/.test(html) && /id="elderNext"/.test(html),
-  '老人模式缺站点大卡片/切站按钮');
-assert.ok(/id="elderListen"/.test(html) && /id="elderRide"/.test(html), '老人模式缺听下一班/我要坐这趟');
-assert.ok(/function elderMove\(delta\)/.test(html) && /speak\(nearbyText\(\[groups\[elderGroupIndex\]/.test(html),
-  '老人模式切站没有同步语音播报');
-assert.ok(/id="elderFavs"/.test(html) && /loadSavedPlans\(\)\.slice\(0, 3\)/.test(html),
-  '老人模式缺常用地点（收藏方案）');
+assert.ok(/id="elderStops"/.test(html) && /class="elder-head"/.test(html),
+  '老人模式缺城市头部与附近站点列表');
+assert.ok(/\.elder-card-head/.test(html) && /\.elder-line-status/.test(html),
+  '老人模式缺站点卡片和线路状态');
+assert.ok(/id="elderRideFab"/.test(html) && /openTianfuRideCode\(\)/.test(html),
+  '老人模式缺底部乘车码快捷按钮');
+assert.ok(/function renderElderHome\(\)[\s\S]*?groups\.forEach/.test(html),
+  '老人模式没有显示所有附近站点卡片');
+assert.ok(!/setTimeout\(function \(\) \{ if \(elderModeEnabled\(\)[\s\S]*?speak\(nearbyText/.test(html),
+  '老人模式不应自动播报');
+assert.ok(/if \(announce && voiceOn\(\) && !elderModeEnabled\(\)\)/.test(html),
+  '老人模式刷新时仍会自动播报');
 assert.ok(/applyFontScale\(1\.6\)/.test(html) && /ELDER_FONT_KEY/.test(html),
   '开启老人模式没有锁定超大字号或保存原字号');
 
