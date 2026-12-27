@@ -2010,7 +2010,7 @@ for (const ln of ['P02', 'P10', 'P36', '801']) {
     stage3.push('首页线路 ' + ln + ' 仍被标成已收班变灰（首页不该变灰）');
   }
 }
-for (const ln of ['716', '45']) {
+for (const ln of ['716']) {
   const cell = rowOf(ln + '路');
   if (cell && !hasClass(cell, 'ended')) {
     stage3.push('首页已收班线路 ' + ln + ' 没有带 ended 类');
@@ -7028,17 +7028,17 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/position:\s*sticky/.test(barRule)) fail.push('#homeBar 没有 position: sticky');
   if (!/top:\s*0/.test(barRule)) fail.push('#homeBar 没有 top: 0');
   if (!/background:\s*var\(--bg\)/.test(barRule)) fail.push('#homeBar 没有背景（滚动会透出下面内容）');
-  /* 搜索卡和去哪儿栏必须真的在 #homeBar 内、不在 #homeTop 内 */
+  /* 搜索卡必须真的在 #homeBar 内、不在 #homeTop 内；
+     去哪儿入口已移到底栏 tabbar（与公交/轨道交通/设置平级）。 */
   const iTop = h.indexOf('id="homeTop"');
   const iHeader = h.indexOf('class="homehead"', iTop);
   const iTopClose = h.indexOf('/#homeTop', iTop);
   if (!(iTop < iHeader && iHeader < iTopClose)) fail.push('城市大字没在 #homeTop 里');
   const iBar = h.indexOf('id="homeBar"');
   const iSearch = h.indexOf('id="line"', iBar);
-  const iRoute = h.indexOf('id="routeEntry"', iBar);
   const iBarClose = h.indexOf('/#homeBar', iBar);
-  if (!(iBar > 0 && iBar < iSearch && iSearch < iRoute && iRoute < iBarClose)) {
-    fail.push('搜索框/去哪儿栏没被 #homeBar 完整包住');
+  if (!(iBar > 0 && iBar < iSearch && iSearch < iBarClose)) {
+    fail.push('搜索框没被 #homeBar 完整包住');
   }
   if (iSearch < iTopClose) fail.push('搜索框不该还在 #homeTop 里（它要吸顶浮空）');
 

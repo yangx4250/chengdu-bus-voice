@@ -520,7 +520,7 @@
 
   #tabbar {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    display: flex; gap: 4px; padding: 5px 6px; z-index: 60;
+    display: flex; gap: 2px; padding: 5px 6px; z-index: 60;
     border-radius: 30px;
     /* 三层叠加做「液态玻璃」：顶部亮 → 中部薄 → 底部回亮，模拟玻璃厚度 */
     background:
@@ -1281,6 +1281,14 @@
   .routepair .planbtn { flex: 0 0 auto; white-space: nowrap; }
 
   /* 去哪儿（路线规划）页 */
+  #savedPlans { margin: 8px 2px 14px; }
+  #savedPlans .plan { border-color: var(--accent); }
+  .plan-save-btn { position: absolute; right: 10px; top: 10px; border: 1px solid var(--line);
+    background: var(--glass-surface); color: var(--fg); border-radius: 999px;
+    padding: 3px 10px; font-size: 12px; cursor: pointer; z-index: 2; }
+  .plan-save-btn.saved { color: #ffce4a; border-color: rgba(255,206,74,.5); }
+  html[data-mode="dark"] .plan-save-btn { background: var(--glass-dark-card); color: var(--fg); }
+  .plan { position: relative; padding-right: 86px; }
   #rtop { position: sticky; top: 0; z-index: 15; background: var(--bg);
     margin: 0 -14px; padding: 2px 14px 9px; border-bottom: 0; }
   #strategyRow { flex-wrap: wrap; }
@@ -3225,6 +3233,9 @@
   <button id="tabMetro" class="tabbtn" type="button">
     <span class="tbicon">🚇</span><span class="tblabel">轨道交通</span>
   </button>
+  <button id="tabRoute" class="tabbtn" type="button">
+    <span class="tbicon">🧭</span><span class="tblabel">去哪儿</span>
+  </button>
   <button id="settingsBtn" class="tabbtn" type="button">
     <span class="tbicon">⚙️</span><span class="tblabel">设置</span>
   </button>
@@ -3421,10 +3432,6 @@
       <div id="history" class="chips hidden"></div>
     </section>
 
-    <div id="routeEntry" class="selbar">
-      <span class="seltext">🧭 去哪儿 · 搜目的地，自动规划公交/地铁路线</span>
-      <button id="openRoute">规划</button>
-    </div>
   </div><!-- /#homeBar -->
 
   <!-- 首页内容块：下拉刷新手势让这一块整体位移，
@@ -3810,10 +3817,6 @@
 <div id="route" class="hidden">
   <div id="rtop" style="position:relative">
     <div class="detail-head">
-      <div class="dh-row">
-        <button id="rback">← 返回</button>
-
-      </div>
       <div class="titles">
         <div id="rtitle">去哪儿</div>
         <div id="rsub">起始地不填就用当前位置</div>
@@ -3838,6 +3841,7 @@
     <!-- POI 候选悬浮层：放在 rtop 内，top:100% 锚定整个输入区下沿 -->
     <div id="poiBox" class="hidden"></div>
   </div>
+  <div id="savedPlans" class="hidden"></div>
   <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
 </div>
 
@@ -6321,7 +6325,7 @@
         /* 根页面（公交首页 / 轨道公交）入栈时清空栈 ——
            它们是平级的主页面，互相之间没有「上一层」。
            设置页不算根页面：从设置返回要回公交首页（用户要求）。 */
-        if (name === "home" || name === "metroPick") viewStack = [name];
+        if (name === "home" || name === "metroPick" || name === "route") viewStack = [name];
         else viewStack.push(name);
         while (viewStack.length > 10) viewStack.splice(1, 1);
       }
@@ -6359,7 +6363,7 @@
      它们之间互不隶属 —— 从轨道页返回不会跑回公交页。 */
   /* 设置页不是根页面（2026-12-25 用户要求）：从设置返回 = 回公交首页，
      不再两次返回退桌面。 */
-  var ROOT_VIEWS = { home: 1, metroPick: 1, metro: 1 };
+  var ROOT_VIEWS = { home: 1, metroPick: 1, metro: 1, route: 1 };
   /* 两次返回退桌面：记录上一次按返回的时间（2 秒内算连按） */
   var lastBackAt = 0;
 
@@ -13831,18 +13835,20 @@
     /* 底栏在首页/线路选择/设置页显示。
        地铁详情页（metro）不显示 —— 用户要求，给轨道腾空间。 */
     var onMetroTab = (viewName === "metroPick");
+    var onRoute = (viewName === "route");
     var onDiag = (viewName === "diag");
     if (bar) {
-      var show = viewName === "home" || onMetroTab || onDiag;
+      var show = viewName === "home" || onMetroTab || onRoute || onDiag;
       bar.classList.toggle("hidden", !show);
     }
-    var tb = $("tabBus"), tm = $("tabMetro"), ts = $("settingsBtn");
+    var tb = $("tabBus"), tm = $("tabMetro"), tr = $("tabRoute"), ts = $("settingsBtn");
     if (tb) tb.classList.toggle("on", viewName === "home");
     if (tm) tm.classList.toggle("on", onMetroTab);
+    if (tr) tr.classList.toggle("on", onRoute);
     if (ts) ts.classList.toggle("on", onDiag);
     /* 气泡跟着切过去 */
     if (typeof moveTabPill === "function") {
-      var target = onDiag ? ts : (onMetroTab ? tm : tb);
+      var target = onDiag ? ts : (onRoute ? tr : (onMetroTab ? tm : tb));
       moveTabPill(target, true);
       if (window.requestAnimationFrame) {
         window.requestAnimationFrame(function () {
@@ -13984,13 +13990,14 @@
 
   function currentTabBtn() {
     if (view.name === "metroPick" || view.name === "metro") return $("tabMetro");
+    if (view.name === "route") return $("tabRoute");
     if (view.name === "diag") return $("settingsBtn");
     return $("tabBus");
   }
 
   (function bindTabbar() {
     var bar = $("tabbar"), pill = $("tabPill");
-    var tb = $("tabBus"), tm = $("tabMetro"), ts = $("settingsBtn");
+    var tb = $("tabBus"), tm = $("tabMetro"), tr = $("tabRoute"), ts = $("settingsBtn");
 
     /* 点击和滑动共用轨道入口，始终先到线路选择页。 */
     function enterMetroTab() {
@@ -14005,13 +14012,14 @@
     var drag = null, suppressClickUntil = 0;
     function activate(btn) {
       if (btn === tm) enterMetroTab();
+      else if (btn === tr) { openRoutePlanner(); moveTabPill(tr, true); }
       else if (btn === ts) { openDiag(); moveTabPill(ts, true); }
       else if (view.name === "home") { catchUpHome(); moveTabPill(tb, true); }
       else showView("home");
     }
     function tabAt(target) {
       while (target && target !== bar) {
-        if (target === tb || target === tm || target === ts) return target;
+        if (target === tb || target === tm || target === tr || target === ts) return target;
         target = target.parentNode;
       }
       return null;
@@ -14053,7 +14061,7 @@
           /* 使用未变形的逻辑坐标，磨砂动画缩放不会改变导航判定。
              三个 tab（公交/轨道公交/设置）都按中心距离取最近。 */
           var cx = last.left + last.next + last.pw / 2;
-          var cands = [tb, tm, ts], bestD = Infinity;
+          var cands = [tb, tm, tr, ts], bestD = Infinity;
           near = tb;
           for (var ci = 0; ci < cands.length; ci++) {
             var rc = cands[ci].getBoundingClientRect();
@@ -14077,6 +14085,7 @@
     }
     if (tb) tb.onclick = function () { activate(tb); };
     if (tm) tm.onclick = function () { activate(tm); };
+    if (tr) tr.onclick = function () { activate(tr); };
     if (ts) ts.onclick = function () { activate(ts); };
     updateTabbar(view.name || "home");
     bindTabbarScrollHide();
@@ -17398,7 +17407,77 @@
 
   /* ------------------------------------------------------------ 去哪儿（路线规划） */
 
-  var routeState = { strategy: "0", pois: [], startPois: [], dest: null, start: null };
+  var PLAN_FAV_KEY = "cdbus.planFavorites";
+  function loadSavedPlans() {
+    try {
+      var raw = localStorage.getItem(PLAN_FAV_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function saveSavedPlans(list) {
+    try { localStorage.setItem(PLAN_FAV_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function planFavKey(plan) {
+    return JSON.stringify({
+      d: plan && plan.duration,
+      t: plan && plan.transferCount,
+      w: plan && plan.walkingDistance,
+      s: (plan && plan.segments || []).map(function (x) {
+        return [x.mode, x.name, x.from, x.to].join("|");
+      })
+    });
+  }
+  function isPlanSaved(plan) {
+    var key = planFavKey(plan);
+    return loadSavedPlans().some(function (x) { return x.key === key; });
+  }
+  function togglePlanSaved(plan, dest, origin) {
+    var list = loadSavedPlans(), key = planFavKey(plan), idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) { idx = i; break; }
+    if (idx >= 0) { list.splice(idx, 1); setStatus("已取消收藏方案"); }
+    else {
+      list.unshift({
+        key: key, plan: plan, dest: dest, origin: origin,
+        at: Date.now(), cityId: cityId()
+      });
+      if (list.length > 30) list.length = 30;
+      setStatus("已收藏方案");
+    }
+    saveSavedPlans(list);
+    return idx < 0;
+  }
+  /* 去哪儿页顶部「收藏的方案」区块：只在去哪儿页显示，不进首页收藏 */
+  function renderSavedPlans() {
+    var box = $("savedPlans");
+    if (!box) return;
+    var list = loadSavedPlans();
+    if (!list.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.classList.remove("hidden");
+    box.innerHTML = "";
+    var title = document.createElement("div");
+    title.className = "favtitle";
+    title.textContent = "收藏的方案（" + list.length + "）";
+    box.appendChild(title);
+    list.forEach(function (item) {
+      var card = renderPlan(item.plan, 0, item.dest || { name: "收藏方案" }, item.origin || { name: "我的位置" });
+      card.classList.add("plan-saved");
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "plan-save-btn saved";
+      rm.textContent = "★ 已收藏";
+      rm.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        togglePlanSaved(item.plan, item.dest, item.origin);
+        renderSavedPlans();
+      };
+      var head = card.querySelector ? card.querySelector(".planhead") : null;
+      if (head) head.appendChild(rm);
+      box.appendChild(card);
+    });
+  }
+
+  var routeState = { strategy: "0", pois: [], startPois: [], dest: null, start: null, savedPlans: [] };
   var routePickedEl = null;        /* 目的地候选中被选中的那一项 */
   var routePickedStartEl = null;   /* 起始地候选中被选中的那一项 */
   window.cdBusRouteState = function () { return routeState; };
@@ -17406,7 +17485,9 @@
   function openRoutePlanner() {
     resetRouteState();
     showView("route");
+    renderSavedPlans();
   }
+  window.cdBusOpenRoutePlanner = openRoutePlanner;
 
   /** 清空「去哪儿」这一页的全部状态：两个输入框、候选列表、已选地点、方案。
    *  进页面清一次，**退出时也清一次**（用户要求：退出去哪儿就清空缓存），
@@ -17426,6 +17507,8 @@
     routePickedStartEl = null;
     /* 策略回到「推荐」，不然上次选的「少步行」会带到下一次 */
     routeState.strategy = "0";
+    /* 收藏的方案独立存储，不随页面状态清空 */
+    if (!Array.isArray(routeState.savedPlans)) routeState.savedPlans = loadSavedPlans();
     (function () {
       var row = $("strategyRow");
       if (!row || !row.children) return;
@@ -17940,6 +18023,21 @@
   function renderPlan(plan, idx, dest, origin) {
     var card = document.createElement("div");
     card.className = "plan";
+    if (plan && plan.duration !== undefined) {
+      var saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      var saved = isPlanSaved(plan);
+      saveBtn.className = "plan-save-btn" + (saved ? " saved" : "");
+      saveBtn.textContent = saved ? "★ 已收藏" : "☆ 收藏";
+      saveBtn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        togglePlanSaved(plan, dest, origin);
+        var on = isPlanSaved(plan);
+        saveBtn.className = "plan-save-btn" + (on ? " saved" : "");
+        saveBtn.textContent = on ? "★ 已收藏" : "☆ 收藏";
+      };
+      card.appendChild(saveBtn);
+    }
     var head = document.createElement("div");
     head.className = "planhead";
     var time = document.createElement("span");
@@ -19732,15 +19830,10 @@
 
   $("exitSearch").onclick = exitSearchView;
 
-  $("openRoute").onclick = function () { openRoutePlanner(); };
-  $("rback").onclick = function () {
-    /* 退出去哪儿 = 清空这一页的缓存（两个输入框、候选、已选地点、方案、策略） */
-    resetRouteState();
-    showView("home");
-  };
   /* 输入行里的「规划」：目的地已经选好就直接规划，
      否则先把目的地文字搜成 POI（用户可能改了关键词） */
   $("rplan").onclick = function () { run(planFromInputs); };
+
   if ($("destInput")) {
     $("destInput").onkeydown = function (ev) {
       if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {

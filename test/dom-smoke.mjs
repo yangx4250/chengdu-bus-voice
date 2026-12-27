@@ -57,7 +57,7 @@ if (errors.length) {
 /* 首页 / 各页的入口按钮：绑定必须是函数，点下去要真的切页面 */
 const entries = [
   { id: 'tabMetro', view: 'metroPick', label: '底栏轨道公交' },
-  { id: 'openRoute', view: 'route', label: '去哪儿规划' },
+  { id: 'tabRoute', view: 'route', label: '底栏去哪儿' },
 ];
 for (const e of entries) {
   const el = doc.getElementById(e.id);
