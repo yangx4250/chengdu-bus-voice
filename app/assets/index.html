@@ -12042,7 +12042,9 @@
     return rpcWithTimeout("regeo", { lat: gcj.lat, lng: gcj.lng }, 4000).then(function (r) {
       var name = (r && (r.name || r.address)) || "";
       if (name === "我的位置") name = "";
-      myLocNameCache[key] = name;
+      /* 空结果（高德没返回/超时）不缓存：缓存了空串，这一轮里再也不会重试，
+         收藏方案就永远停在「我的位置」。 */
+      if (name) myLocNameCache[key] = name;
       return name;
     }).catch(function () { return ""; });
   }
@@ -17558,7 +17560,7 @@
     title.textContent = "收藏的方案（" + list.length + "）";
     box.appendChild(title);
     list.forEach(function (item) {
-      if (item && item.origin && item.origin.name === "我的位置" &&
+      if (item && item.origin && (!item.origin.name || item.origin.name === "我的位置") &&
           isFinite(Number(item.origin.lat)) && isFinite(Number(item.origin.lng))) {
         var ola = Number(item.origin.lat), oln = Number(item.origin.lng);
         myLocationName(ola, oln).then(function (nm) {
@@ -17566,7 +17568,7 @@
           var all = loadSavedPlans();
           var changed = false;
           all.forEach(function (x) {
-            if (x && x.origin && x.origin.name === "我的位置" &&
+            if (x && x.origin && (!x.origin.name || x.origin.name === "我的位置") &&
                 Number(x.origin.lat) === ola && Number(x.origin.lng) === oln) {
               x.origin.name = nm; changed = true;
             }

@@ -1528,6 +1528,36 @@ public final class BusBridge {
         return amap;
     }
 
+    /** 逆地理兜底：系统 GeoCoder（部分 ROM 自带网络地理编码服务）。失败返回 null。 */
+    private JSONObject systemReverseGeocode(double lat, double lng) {
+        try {
+            if (!android.location.Geocoder.isPresent()) return null;
+            android.location.Geocoder gc =
+                    new android.location.Geocoder(activity, java.util.Locale.CHINA);
+            java.util.List<android.location.Address> list = gc.getFromLocation(lat, lng, 1);
+            if (list == null || list.isEmpty()) return null;
+            android.location.Address a = list.get(0);
+            String admin = a.getAdminArea() == null ? "" : a.getAdminArea();
+            String city = a.getLocality() == null ? "" : a.getLocality();
+            String district = a.getSubLocality() == null ? "" : a.getSubLocality();
+            String street = a.getThoroughfare() == null ? "" : a.getThoroughfare();
+            String num = a.getSubThoroughfare() == null ? "" : a.getSubThoroughfare();
+            String addr = admin + city + district + street + num;
+            String name = a.getFeatureName() == null ? "" : a.getFeatureName();
+            if (name.isEmpty()) name = street.isEmpty() ? addr : street + num;
+            if (name.isEmpty() && addr.isEmpty()) return null;
+            JSONObject out = new JSONObject();
+            out.put("name", name);
+            out.put("address", addr);
+            out.put("street", a.getAddressLine(0) == null ? "" : a.getAddressLine(0));
+            out.put("lat", lat);
+            out.put("lng", lng);
+            return out;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     private Object dispatch(String method, JSONObject args) throws Exception {
         /* 按城市分流：掌上公交城市（mg-）走 MyGolbsClient，其余走车来了。
            两家输出 JSON 结构一致，页面无需感知数据源。 */
@@ -1556,15 +1586,22 @@ public final class BusBridge {
                 return mg ? mgClientFor(args).searchStations(args.optString("key"))
                           : clientFor(args).searchStations(args.optString("key"));
             case "pois": {
+                /* 车来了优先：候选列表的多轮模糊搜索（searchPoisFuzzy）是按车来了
+                   单次 3 条的行为调的，换成高德会一轮打 12 个请求。高德只做兜底。 */
+                if (!mg) {
+                    try {
+                        JSONArray r = clientFor(args).searchPois(args.optString("key"));
+                        if (r != null && r.length() > 0) return r;
+                    } catch (Throwable e) { Log.w(TAG, "车来了POI失败，回退高德", e); }
+                }
                 AmapBridge am = amap();
                 if (am != null) {
                     try {
                         JSONArray r = am.searchPois(args.optString("key"));
                         if (r != null && r.length() > 0) return r;
-                    } catch (Throwable e) { Log.w(TAG, "高德POI失败，回退车来了", e); }
+                    } catch (Throwable e) { Log.w(TAG, "高德POI失败", e); }
                 }
-                if (mg) return new JSONArray();   // 掌上公交没有 POI 搜索
-                return clientFor(args).searchPois(args.optString("key"));
+                return new JSONArray();   // 掌上公交没有 POI 搜索
             }
             case "regeo": {
                 /* 逆地理：坐标 → 地址（「我的位置」自动替换成真实地址） */
@@ -1573,10 +1610,12 @@ public final class BusBridge {
                     try {
                         JSONObject r = am.reverseGeocode(args.optDouble("lat", 0),
                                 args.optDouble("lng", 0));
-                        if (r != null) return r;
+                        if (r != null && r.optString("name", "").length() > 0) return r;
                     } catch (Throwable e) { Log.w(TAG, "高德逆地理失败", e); }
                 }
-                return new JSONObject();
+                JSONObject sys = systemReverseGeocode(args.optDouble("lat", 0),
+                        args.optDouble("lng", 0));
+                return sys != null ? sys : new JSONObject();
             }
             case "transit": {
                 JSONObject from = args.optJSONObject("from");
@@ -1589,18 +1628,27 @@ public final class BusBridge {
                             args.optString("strategy", "0"));
                 }
                 if (mg) throw new IllegalArgumentException("该城市暂不支持跨城换乘规划");
+                /* 车来了优先：换乘方案的公交段带 lineId，点一下能进线路详情；
+                   高德方案的段没有 lineId，而且 RouteSearch 里城市写死「成都」，
+                   外地会算错。高德只在车来了没结果时兜底。 */
+                Exception firstErr = null;
+                try {
+                    JSONObject r = clientFor(args).transit(
+                            from.optDouble("lat"), from.optDouble("lng"), from.optString("name"),
+                            dest.optDouble("lat"), dest.optDouble("lng"), dest.optString("name"),
+                            args.optString("strategy", "0"));
+                    if (r != null) return r;   // 空结果也原样给前端（显示「没查到方案」）
+                } catch (Exception e) { firstErr = e; Log.w(TAG, "车来了规划失败，回退高德", e); }
                 AmapBridge am = amap();
                 if (am != null) {
                     try {
                         JSONObject r = am.transit(from.optDouble("lat"), from.optDouble("lng"), from.optString("name"),
                                 dest.optDouble("lat"), dest.optDouble("lng"), dest.optString("name"));
                         if (r != null && r.optJSONArray("transits") != null && r.optJSONArray("transits").length() > 0) return r;
-                    } catch (Throwable e) { Log.w(TAG, "高德规划失败，回退车来了", e); }
+                    } catch (Throwable e) { Log.w(TAG, "高德规划失败", e); }
                 }
-                return clientFor(args).transit(
-                        from.optDouble("lat"), from.optDouble("lng"), from.optString("name"),
-                        dest.optDouble("lat"), dest.optDouble("lng"), dest.optString("name"),
-                        args.optString("strategy", "0"));
+                if (firstErr != null) throw firstErr;
+                return new JSONObject();
             }
             case "detail":
                 if (xc) return xcClientFor(args).lineDetail(args.optString("lineId"));

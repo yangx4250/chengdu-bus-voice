@@ -9,6 +9,7 @@ import com.amap.api.services.geocoder.RegeocodeAddress;
 import com.amap.api.services.geocoder.RegeocodeResult;
 import com.amap.api.services.core.LatLonPoint;
 import com.amap.api.services.core.PoiItem;
+import com.amap.api.services.core.ServiceSettings;
 import com.amap.api.services.poisearch.PoiResult;
 import com.amap.api.services.poisearch.PoiSearch;
 import com.amap.api.services.route.BusPath;
@@ -31,7 +32,17 @@ import java.util.List;
 final class AmapBridge {
     private final Context context;
 
-    AmapBridge(Context context) { this.context = context.getApplicationContext(); }
+    AmapBridge(Context context) {
+        this.context = context.getApplicationContext();
+        /* 高德搜索 SDK 必须先声明隐私合规（updatePrivacyShow / updatePrivacyAgree），
+           不调用的话 PoiSearch / RouteSearch / GeocodeSearch 一律失败：
+           POI 搜索和换乘规划会悄悄回退到车来了（页面看不出来），
+           「我的位置」逆地理永远返回空 → 一直显示「我的位置」。 */
+        try {
+            ServiceSettings.updatePrivacyShow(this.context, true, true);
+            ServiceSettings.updatePrivacyAgree(this.context, true);
+        } catch (Throwable ignored) {}
+    }
 
     static boolean available(Context context) {
         try {

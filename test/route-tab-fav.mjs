@@ -50,16 +50,24 @@ const amap = fs.readFileSync(new URL('../app/src/com/chengdu/bus/AmapBridge.java
 const bridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge.java', import.meta.url), 'utf8');
 assert.ok(/JSONObject reverseGeocode\(double lat, double lng\)/.test(amap), '缺高德逆地理方法');
 assert.ok(/search\.getFromLocation\(query\)/.test(amap), '逆地理没用 getFromLocation 同步接口');
+/* 高德搜索 SDK 不调用隐私合规会直接抛异常（POI/换乘一直悄悄回退车来了，逆地理永远为空） */
+assert.ok(/ServiceSettings\.updatePrivacyShow\(/.test(amap) && /ServiceSettings\.updatePrivacyAgree\(/.test(amap),
+  '高德搜索 SDK 没做隐私合规初始化');
 assert.ok(/case "regeo"/.test(bridge), 'BusBridge 缺 regeo 分派');
+assert.ok(/systemReverseGeocode\(/.test(bridge), '缺 Android Geocoder 兜底逆地理');
 assert.ok(/regeo: 1/.test(html), 'regeo 没加 CITY_FREE_METHODS');
 assert.ok(/function myLocationName\(lat, lng\)/.test(html), '前端缺 myLocationName');
 assert.ok(/wgs84ToGcj02\(la, ln\)/.test(html), '逆地理前没转 GCJ02');
+const mln = (html.match(/function myLocationName\(lat, lng\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/if \(name\) myLocNameCache\[key\] = name;/.test(mln), '逆地理失败的空结果被缓存，之后不会再重试');
 const pr = (html.match(/async function planRoute\(\) \{[\s\S]{0,2500}/) || [''])[0];
 assert.ok(/await myLocationName\(fromLat, fromLng\)/.test(pr), 'planRoute 没把「我的位置」换成地址');
 assert.ok(/if \(addrName\)/.test(pr), '取不到地址时没有退回「我的位置」');
 const rs = (html.match(/async function resolveStart\(\) \{[\s\S]{0,900}/) || [''])[0];
 assert.ok(/myLocationName\(fix0\.lat, fix0\.lng\)/.test(rs), 'resolveStart 没替换空起始地');
 assert.ok(/item\.origin\.name === "我的位置"/.test(html), '旧收藏里的「我的位置」没有替换');
+assert.ok(/!item\.origin\.name \|\| item\.origin\.name === "我的位置"/.test(html),
+  '收藏方案起点名为空时也要尝试替换地址');
 
 /* 收藏按钮不再悬浮盖住标题：放进 planhead 末尾 */
 const rp = (html.match(/function renderPlan\(plan, idx, dest, origin\) \{[\s\S]{0,1800}/) || [''])[0];
