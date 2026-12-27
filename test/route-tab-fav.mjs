@@ -139,6 +139,26 @@ assert.ok(/id="elderDetail"/.test(html) && /function renderElderDetail\(\)/.test
 for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen','elderDetailAlert',
   'elderDetailDirection','elderDetailFav']) assert.ok(new RegExp('id="' + id + '"').test(html),
   '老人模式详情页缺少操作按钮：' + id);
+assert.ok(/#elderDetail \{[^}]*overflow: hidden/s.test(html), '老人详情页应固定一屏显示');
+assert.ok(/height: calc\(100% - 64px\); overflow-y: auto/.test(html), '换站列表应单独纵向滚动');
+assert.ok(/function openElderStationPicker\(\)[\s\S]*?stations\.slice\(\)\.sort/.test(html),
+  '换站面板没有按站序列出全部站名');
+assert.ok(/btn\.textContent = Number\(st\.order\) \+ "\. " \+ \(st\.name/.test(html),
+  '换站列表缺站序和站名');
+assert.ok(/id="elderFavList"/.test(html) && /function renderElderFavorites\(\)/.test(html),
+  '老人模式缺收藏列表');
+assert.ok(/function renderElderFavorites\(\)[\s\S]*?loadFavs\(\)/.test(html),
+  '老人模式收藏列表没有读取现有收藏');
+assert.ok(/item\.onclick = function \(\) \{[\s\S]*?openStationView\(fav\)/.test(html),
+  '老人模式收藏项目没有打开对应站点');
+assert.ok(/watchingHere \? "不用叫我了" : "车快到时叫我"/.test(html),
+  '盯站开启后按钮没有切换成“不用叫我了”');
+assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
+  '老人模式盯站按钮再次点击没有停止盯站');
+assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
+  '老人模式盯站按钮背景未加深');
+const speakCurrent = (html.match(/function speakCurrentStation\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/开往" \+ toward/.test(speakCurrent), '详情页手动播报没有带上开往方向');
 
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
 assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');

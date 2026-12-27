@@ -3291,7 +3291,8 @@
   body.elder-home #list { display: none !important; }
   body.elder-home #fabRide { display: none !important; }
   body.elder-home #elderRideFab { display: none; }
-  body.elder-home.ride-fab-on #elderRideFab { display: flex; }
+  body.elder-home.ride-fab-on #elderRideFab,
+  body.elder-detail.ride-fab-on #elderRideFab { display: flex; }
   #elderHome.hidden { display: none; }
   #elderHome { margin: 0 -1px 18px; }
   .elder-head { height: 64px; display: flex; align-items: center; justify-content: space-between;
@@ -3303,6 +3304,20 @@
     border-radius: 999px; background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text);
     font-size: var(--fs); line-height: 1; cursor: pointer; }
   .elder-stops { display: flex; flex-direction: column; gap: 14px; }
+  .elder-fav-section { margin-top: 22px; }
+  .elder-fav-title { margin: 0 2px 10px; color: var(--text); font-size: var(--fs-xl); font-weight: 800; }
+  .elder-fav-list { display: flex; flex-direction: column; gap: 10px; }
+  .elder-fav-item { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px;
+    box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 20px;
+    background: var(--glass-panel); box-shadow: var(--glass-shadow); color: var(--text); cursor: pointer; }
+  .elder-fav-main { flex: 1 1 auto; min-width: 0; }
+  .elder-fav-line { font-size: var(--fs-lg); font-weight: 800; overflow-wrap: anywhere; }
+  .elder-fav-sub { margin-top: 4px; color: var(--muted); font-size: var(--fs); overflow-wrap: anywhere; }
+  .elder-fav-open { flex: 0 0 auto; min-width: 42px; min-height: 42px; border: 1px solid var(--glass-border);
+    border-radius: 50%; background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: var(--fs-lg); cursor: pointer; }
+  .elder-fav-empty { padding: 16px; border: 1px solid var(--glass-border); border-radius: 18px;
+    background: var(--glass-panel); color: var(--muted); font-size: var(--fs); }
   .elder-card { background: var(--glass-panel); border: 1px solid var(--glass-border); border-radius: 25px;
     box-shadow: var(--glass-shadow); overflow: hidden; box-sizing: border-box; }
   .elder-card-head { display: flex; align-items: center; gap: 12px; padding: 22px 18px 18px;
@@ -3333,7 +3348,7 @@
   .elder-empty { padding: 22px 18px; color: var(--muted); font-size: var(--fs); }
   .elder-pager, .elder-actions, #elderFavs, .elder-links { display: none !important; }
   #elderRideFab { display: none; position: fixed; left: 12px; right: 12px;
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 46; height: 76px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 60; height: 62px;
     align-items: center; justify-content: center; gap: 14px; border: 1px solid var(--glass-border); border-radius: 40px;
     background: var(--glass-surface); color: var(--text); box-shadow: var(--glass-shadow);
     font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; cursor: pointer; }
@@ -3342,42 +3357,64 @@
   /* 老人模式线路详情：大字、少信息、按钮全部落在屏幕下半区。 */
   body.elder-detail #detail > *:not(#elderDetail) { display: none !important; }
   body.elder-detail #elderDetail { display: block; }
-  #elderDetail { display: none; position: fixed; inset: 0; z-index: 55; overflow-y: auto;
-    box-sizing: border-box; padding: 28px 12px calc(112px + env(safe-area-inset-bottom, 0px));
+  #elderDetail { display: none; position: fixed; inset: 0; z-index: 55; overflow: hidden;
+    box-sizing: border-box; padding: 12px 12px calc(82px + env(safe-area-inset-bottom, 0px));
     background: var(--bg); color: var(--text); }
-  .elder-detail-back { display: inline-flex; align-items: center; min-height: 58px; padding: 0 22px;
+  .elder-detail-back { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px;
     border: 1px solid var(--glass-border); border-radius: 30px; background: var(--glass-surface);
     box-shadow: var(--glass-shadow); color: var(--text);
-    font-size: calc(var(--fs-lg) * 1.05); cursor: pointer; }
-  .elder-detail-route { display: flex; align-items: center; gap: 16px; margin: 46px 0 22px; }
-  .elder-detail-line { flex: 0 0 auto; padding: 13px 18px; border-radius: 20px; background: var(--glass-surface);
+    font-size: var(--fs-lg); cursor: pointer; }
+  .elder-detail-route { display: flex; align-items: center; gap: 12px; margin: 20px 0 10px; }
+  .elder-detail-line { flex: 0 0 auto; padding: 9px 14px; border-radius: 16px; background: var(--glass-surface);
     border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); color: var(--text);
-    font-size: calc(var(--fs-xl) * 1.1); font-weight: 800; line-height: 1; }
-  .elder-detail-toward { min-width: 0; font-size: calc(var(--fs-xl) * 1.1); line-height: 1.18;
+    font-size: var(--fs-xl); font-weight: 800; line-height: 1; }
+  .elder-detail-toward { min-width: 0; font-size: var(--fs-xl); line-height: 1.08;
     font-weight: 700; overflow-wrap: anywhere; }
-  .elder-detail-service { margin: 0 4px 28px; color: var(--text); font-size: calc(var(--fs-lg) * 1.05); }
-  .elder-detail-card { padding: 32px 28px 28px; border-radius: 28px; background: var(--glass-panel);
+  .elder-detail-service { margin: 0 4px 12px; color: var(--text); font-size: var(--fs-lg); }
+  .elder-detail-card { padding: 18px 20px 16px; border-radius: 22px; background: var(--glass-panel);
     border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); box-sizing: border-box; }
-  .elder-detail-board { display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    font-size: calc(var(--fs-lg) * 1.12); font-weight: 700; }
-  .elder-detail-switch { flex: 0 0 auto; min-width: 116px; min-height: 76px; border: 0; border-radius: 50%;
+  .elder-detail-board { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    font-size: var(--fs-lg); font-weight: 700; }
+  .elder-detail-switch { flex: 0 0 auto; min-width: 92px; min-height: 58px; border: 0; border-radius: 50%;
     background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
-    color: var(--text); font-size: calc(var(--fs-lg) * 1.05); cursor: pointer; }
-  .elder-detail-status { margin-top: 36px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.35);
+    color: var(--text); font-size: var(--fs-lg); cursor: pointer; }
+  .elder-detail-status { margin-top: 18px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.05);
     font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
   .elder-detail-status.live { color: #0a8f4c; }
   .elder-detail-status.soon { color: #d27d00; }
   .elder-detail-status.none { color: #8b4c08; }
-  .elder-detail-card-service { margin-top: 28px; font-size: calc(var(--fs-lg) * .98); }
-  .elder-detail-listen, .elder-detail-alert { width: 100%; min-height: 82px; margin-top: 16px;
+  .elder-detail-card-service { margin-top: 12px; font-size: var(--fs-lg); }
+  .elder-detail-listen, .elder-detail-alert { width: 100%; min-height: 60px; margin-top: 10px;
     border: 1px solid var(--glass-border); border-radius: 42px; background: var(--glass-surface);
-    box-shadow: var(--glass-shadow); color: var(--text); font-size: calc(var(--fs-lg) * 1.1);
+    box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs-lg);
     font-weight: 700; cursor: pointer; }
-  .elder-detail-alert { background: var(--glass-panel); color: var(--accent); }
-  .elder-detail-actions { display: flex; gap: 14px; margin-top: 16px; }
-  .elder-detail-action { flex: 1; min-height: 78px; border: 1px solid var(--glass-border); border-radius: 40px;
+  .elder-detail-alert { background: linear-gradient(155deg, rgba(83,137,196,.42), rgba(55,106,166,.32));
+    border-color: rgba(65,112,166,.42); color: #174d82; }
+  html[data-mode="dark"] .elder-detail-alert { background: linear-gradient(155deg, rgba(53,102,150,.62), rgba(35,72,112,.58));
+    border-color: rgba(144,187,221,.32); color: #d8eeff; }
+  .elder-detail-actions { display: flex; gap: 10px; margin-top: 10px; }
+  .elder-detail-action { flex: 1; min-height: 58px; border: 1px solid var(--glass-border); border-radius: 40px;
     background: var(--glass-surface); box-shadow: var(--glass-shadow);
-    color: var(--text); font-size: calc(var(--fs-lg) * 1.05); font-weight: 700; cursor: pointer; }
+    color: var(--text); font-size: var(--fs-lg); font-weight: 700; cursor: pointer; }
+  #elderStationPicker { display: none; position: fixed; inset: 0; z-index: 70; padding: 12px;
+    box-sizing: border-box; background: rgba(20,36,56,.24); -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px); }
+  body.elder-station-picker #elderStationPicker { display: block; }
+  .elder-station-panel { height: 100%; box-sizing: border-box; overflow: hidden; padding: 16px 0;
+    border: 1px solid var(--glass-border); border-radius: 26px; background: var(--glass-panel);
+    box-shadow: var(--glass-shadow); }
+  .elder-station-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 18px 14px; border-bottom: 1px solid var(--glass-border); }
+  .elder-station-title { font-size: var(--fs-xl); font-weight: 800; }
+  .elder-station-close { min-height: 44px; padding: 0 16px; border: 1px solid var(--glass-border);
+    border-radius: 999px; background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: var(--fs); cursor: pointer; }
+  #elderStationList { height: calc(100% - 64px); overflow-y: auto; padding: 8px 14px 20px; }
+  .elder-station-item { display: block; width: 100%; min-height: 56px; margin: 7px 0; padding: 12px 16px;
+    box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 16px;
+    background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text);
+    text-align: left; font-size: var(--fs-lg); cursor: pointer; }
+  .elder-station-item.current { border-color: var(--accent); color: var(--accent); font-weight: 800; }
 
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
@@ -3600,6 +3637,10 @@
       <button id="elderSet" class="elder-settings" type="button">设置</button>
     </div>
     <div id="elderStops" class="elder-stops"></div>
+    <section class="elder-fav-section">
+      <div class="elder-fav-title">我的收藏</div>
+      <div id="elderFavList" class="elder-fav-list"></div>
+    </section>
   </div>
   <div id="favs"></div>
   <div id="watchcard"></div>
@@ -4122,6 +4163,15 @@
   <div class="elder-detail-actions">
     <button id="elderDetailDirection" class="elder-detail-action" type="button">换方向</button>
     <button id="elderDetailFav" class="elder-detail-action" type="button">收藏</button>
+  </div>
+</div>
+<div id="elderStationPicker">
+  <div class="elder-station-panel">
+    <div class="elder-station-head">
+      <div class="elder-station-title">选择上车站</div>
+      <button id="elderStationClose" class="elder-station-close" type="button">关闭</button>
+    </div>
+    <div id="elderStationList"></div>
   </div>
 </div>
 
@@ -6532,6 +6582,9 @@
     }
     view.name = name;
     view.open = name !== "home";
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle("elder-station-picker", false);
+    }
     updateTabbar(name);
     /* 地铁页把 body 的底部大留白收小，避免和 #metro 的留白叠加成一大块空白 */
     if (document.body && document.body.classList) {
@@ -10752,6 +10805,7 @@
     else list.push(fav);
     saveFavs(list);
     renderFavs();
+    if (elderModeEnabled()) renderElderHome();
     updateFavStar();
     updateSelbar();
     setStatus(idx >= 0 ? "已取消收藏" : "已收藏 " + luName(fav.lineName));
@@ -10767,6 +10821,7 @@
     else list.push(fav);
     saveFavs(list);
     renderFavs();
+    if (elderModeEnabled()) renderElderHome();
     setStatus(idx >= 0 ? "已取消收藏站点" : "已收藏站点 " + fav.stationName);
   }
 
@@ -13273,6 +13328,7 @@
     if (cb) cb.checked = on;
     var sub = $("setRideFabSub");
     if (sub) sub.textContent = on ? "在首页显示乘车码快捷入口" : "已隐藏乘车码快捷入口";
+    if (typeof syncElderView === "function") syncElderView();
   }
   function setRideFab(on) {
     try { localStorage.setItem(RIDE_FAB_KEY, on ? "1" : "0"); } catch (e) {}
@@ -13423,10 +13479,32 @@
     if (!status) status = { text: view.departure ? view.departure : "暂无在途车辆", cls: "none" };
     if (statusEl) { statusEl.textContent = status.text; statusEl.className = "elder-detail-status " + status.cls; }
     var alert = $("elderDetailAlert");
-    if (alert) alert.textContent = alightRunning && alightDest && Number(alightDest.order) === Number(view.fromOrder)
-      ? "已开启下车提醒 · 点此取消" : "车快到时叫我";
+    var watchingHere = Boolean(watch.on && watch.target &&
+      String(watch.target.lineId) === String(view.lineId) &&
+      Number(watch.target.order) === Number(view.fromOrder));
+    if (alert) alert.textContent = watchingHere ? "不用叫我了" : "车快到时叫我";
     var fav = $("elderDetailFav");
     if (fav) fav.textContent = isFav(name) ? "★ 已收藏" : "☆ 收藏";
+  }
+
+  function closeElderStationPicker() {
+    if (document.body && document.body.classList) document.body.classList.remove("elder-station-picker");
+  }
+
+  function openElderStationPicker() {
+    var list = $("elderStationList");
+    var stations = (view.data && view.data.stations) || [];
+    if (!list) return;
+    list.innerHTML = "";
+    stations.slice().sort(function (a, b) { return Number(a.order) - Number(b.order); }).forEach(function (st) {
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "elder-station-item";
+      if (state.station && Number(state.station.order) === Number(st.order)) btn.classList.add("current");
+      btn.textContent = Number(st.order) + ". " + (st.name || "未命名站");
+      btn.onclick = function () { pickStation(st.order); closeElderStationPicker(); };
+      list.appendChild(btn);
+    });
+    if (document.body && document.body.classList) document.body.classList.add("elder-station-picker");
   }
 
   function renderElderHome() {
@@ -13436,6 +13514,7 @@
     if (city) city.textContent = cityName();
     if (!box) return;
     box.innerHTML = "";
+    renderElderFavorites();
     if (!groups.length) {
       var empty = document.createElement("div"); empty.className = "elder-card elder-empty";
       empty.textContent = "正在查找附近站点…"; box.appendChild(empty);
@@ -13483,6 +13562,53 @@
         noLines.textContent = "当前站点暂无线路信息"; lines.appendChild(noLines);
       }
       card.appendChild(lines); box.appendChild(card);
+    });
+  }
+
+  function renderElderFavorites() {
+    var box = $("elderFavList");
+    if (!box) return;
+    box.innerHTML = "";
+    var favs = loadFavs().slice().sort(function (a, b) {
+      return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+    });
+    if (!favs.length) {
+      var empty = document.createElement("div");
+      empty.className = "elder-fav-empty";
+      empty.textContent = "还没有收藏线路或站点";
+      box.appendChild(empty);
+      return;
+    }
+    favs.forEach(function (fav) {
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "elder-fav-item";
+      var main = document.createElement("span"); main.className = "elder-fav-main";
+      var title = document.createElement("span"); title.className = "elder-fav-line";
+      var sub = document.createElement("span"); sub.className = "elder-fav-sub";
+      if (favType(fav) === "station") {
+        title.textContent = fav.stationName || "收藏站点";
+        sub.textContent = (fav.lineName ? luName(fav.lineName) : "站点") +
+          (fav.toward ? " · → " + fav.toward : "");
+      } else {
+        title.textContent = luName(fav.lineName || "公交线路");
+        sub.textContent = fav.stationName || ((fav.endSn || fav.startSn) ? "→ " + (fav.endSn || fav.startSn) : "线路详情");
+      }
+      main.appendChild(title); main.appendChild(sub);
+      var open = document.createElement("span"); open.className = "elder-fav-open"; open.textContent = "›";
+      item.appendChild(main); item.appendChild(open);
+      item.onclick = function () {
+        if (favType(fav) === "station") {
+          openStationView(fav);
+        } else if (fav.stationId) {
+          openDetail({ lineId: fav.lineId, routeDirId: fav.routeDirId || "", lineName: fav.lineName,
+            stationId: fav.stationId, stationName: fav.stationName, fromOrder: fav.order,
+            fromFavorite: true, title: luName(fav.lineName) + " · " + (fav.stationName || "") });
+        } else {
+          openLineView({ lineId: fav.lineId, lineName: fav.lineName, announce: false });
+        }
+      };
+      box.appendChild(item);
     });
   }
 
@@ -19844,7 +19970,24 @@
   $("elderDetailBack").onclick = backHandler;
   $("elderDetailListen").onclick = speakCurrentStation;
   $("elderDetailAlert").onclick = function () {
-    startAlight(view.fromOrder);
+    var watchingHere = Boolean(watch.on && watch.target &&
+      String(watch.target.lineId) === String(view.lineId) &&
+      Number(watch.target.order) === Number(view.fromOrder));
+    if (watchingHere) {
+      stopWatch();
+    } else {
+      var station = state.station || {};
+      startWatch({
+        lineId: view.lineId, lineName: view.lineName,
+        stationId: station.stationId || view.stationId,
+        stationName: station.name || view.stationName,
+        order: station.order !== undefined ? station.order : view.fromOrder,
+        lat: station.lat || 0, lng: station.lng || 0,
+        toward: (state.lineView && state.lineView.endSn) || "",
+        firstTime: (state.lineView && state.lineView.firstTime) || "",
+        lastTime: (state.lineView && state.lineView.lastTime) || ""
+      });
+    }
     renderElderDetail();
   };
   $("elderDetailFav").onclick = function () {
@@ -19855,13 +19998,9 @@
   $("elderDetailSwitchStop").onclick = function () {
     var stations = (view.data && view.data.stations) || [];
     if (!stations.length) { showToast("站点信息还在加载", true); return; }
-    var current = -1;
-    for (var i = 0; i < stations.length; i++) {
-      if (Number(stations[i].order) === Number(view.fromOrder)) { current = i; break; }
-    }
-    var next = stations[(current + 1 + stations.length) % stations.length];
-    if (next) pickStation(next.order);
+    openElderStationPicker();
   };
+  $("elderStationClose").onclick = closeElderStationPicker;
   $("elderDetailDirection").onclick = function () {
     var dirs = view.directions || [];
     if (dirs.length < 2) { showToast("当前线路暂无其它方向", true); return; }
@@ -20241,7 +20380,9 @@
     var order = Number((picked && picked.order) || view.fromOrder);
     if (!stationName) { setStatus("还没有选站点", true); return; }
 
-    var text = luName(lineName) + "，" + stationLabel(stationName);
+    var toward = (state.lineView && state.lineView.endSn) ||
+      (view.data && view.data.line && view.data.line.endSn) || view.toward || "";
+    var text = luName(lineName) + (toward ? "，开往" + toward : "") + "，" + stationLabel(stationName);
     var bus = (view.buses || [])[view.index];
     var slice = null;
     if (bus) {
