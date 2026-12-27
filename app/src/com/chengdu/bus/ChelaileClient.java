@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -1162,6 +1163,141 @@ public final class ChelaileClient {
         return nearbyLegacy(lat, lng);
     }
 
+    /** 线路站序 → 站点 sId 缓存：校验 nearby 里「这条线是不是真的停这一站」。 */
+    private static final ConcurrentHashMap<String, LineStationIndex> LINE_STATION_CACHE =
+            new ConcurrentHashMap<>();
+    private static final long LINE_STATION_TTL = 6 * 3600 * 1000L;
+
+    private static final class LineStationIndex {
+        final long at;
+        final HashMap<Integer, String> sidByOrder;
+        LineStationIndex(long at, HashMap<Integer, String> sidByOrder) {
+            this.at = at;
+            this.sidByOrder = sidByOrder;
+        }
+    }
+
+    /**
+     * 取一条线「站序 → 站点 sId」表（缓存 6 小时）。
+     *
+     * encryptedHomePage 的 nearSts[].lines[] 会把线路挂到名字相近的站上
+     * （实测都江堰201A 被挂到「龙溪村委会」，它真正的站在 sId 028-23801
+     * 「龙溪村村委会」），拿线路自己的站表按 targetStation.order 核对 sId
+     * 才能发现串线。取不到返回 null，调用方保留原样（宁可多显示，不能删真线路）。
+     */
+    private HashMap<Integer, String> lineStationSids(String lineId) {
+        LineStationIndex hit = LINE_STATION_CACHE.get(lineId);
+        if (hit != null && System.currentTimeMillis() - hit.at < LINE_STATION_TTL) {
+            return hit.sidByOrder;
+        }
+        try {
+            LinkedHashMap<String, String> extra = new LinkedHashMap<>();
+            extra.put("lineId", lineId);
+            extra.put("lat", "");
+            extra.put("lng", "");
+            extra.put("geo_lat", "");
+            extra.put("geo_lng", "");
+            JSONObject data = call("line!encryptedLineDetail.action", extra);
+            JSONArray stations = data.optJSONArray("stations");
+            HashMap<Integer, String> map = new HashMap<>();
+            if (stations != null) {
+                for (int i = 0; i < stations.length(); i++) {
+                    JSONObject st = stations.optJSONObject(i);
+                    if (st == null) continue;
+                    String sid = st.optString("sId", "");
+                    if (sid.isEmpty()) continue;
+                    int raw = st.optInt("order", 0);
+                    int real = st.has("specialOrder") && !st.isNull("specialOrder")
+                            ? st.optInt("specialOrder", raw) : raw;
+                    map.put(real, sid);
+                    if (raw != real) map.put(raw, sid);
+                }
+            }
+            if (map.isEmpty()) return null;
+            LINE_STATION_CACHE.put(lineId, new LineStationIndex(System.currentTimeMillis(), map));
+            return map;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 剔除串到别的站的线路。
+     *
+     * 车来了 nearSts[].lines[] 会把同名 / 名字只差一个字的站的线路混在一起
+     * （都江堰201A 挂到「龙溪村委会」卡上，实际它停的是「龙溪村村委会」）。
+     * 用线路自己的站表核对 targetStation.order 对应的 sId：对不上就剔除，
+     * 同时重算该站的 lineNameList / lineNames。站表拿不到、站序对不上时保留原样。
+     */
+    private void filterMisattributedLines(JSONArray stops) throws Exception {
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (int i = 0; i < stops.length(); i++) {
+            JSONObject stop = stops.optJSONObject(i);
+            JSONArray arr = stop == null ? null : stop.optJSONArray("arrivals");
+            if (arr == null) continue;
+            for (int k = 0; k < arr.length(); k++) {
+                JSONObject item = arr.optJSONObject(k);
+                String lid = item == null ? "" : item.optString("lineId", "");
+                if (!lid.isEmpty()) ids.add(lid);
+            }
+        }
+        if (ids.isEmpty()) return;
+
+        List<String> need = new ArrayList<>();
+        for (String lid : ids) {
+            LineStationIndex hit = LINE_STATION_CACHE.get(lid);
+            if (hit == null || System.currentTimeMillis() - hit.at >= LINE_STATION_TTL) need.add(lid);
+        }
+        if (need.size() == 1) {
+            lineStationSids(need.get(0));
+        } else if (need.size() > 1) {
+            ExecutorService pool = Executors.newFixedThreadPool(Math.min(6, need.size()));
+            List<Future<?>> futures = new ArrayList<>();
+            for (final String lid : need) {
+                futures.add(pool.submit(new Runnable() {
+                    @Override
+                    public void run() {
+                        lineStationSids(lid);
+                    }
+                }));
+            }
+            for (Future<?> f : futures) {
+                try { f.get(); } catch (Exception ignored) {}
+            }
+            pool.shutdown();
+        }
+
+        for (int i = 0; i < stops.length(); i++) {
+            JSONObject stop = stops.optJSONObject(i);
+            if (stop == null) continue;
+            JSONArray arr = stop.optJSONArray("arrivals");
+            if (arr == null || arr.length() == 0) continue;
+            String sid = stop.optString("stationId", "");
+            JSONArray kept = new JSONArray();
+            JSONArray names = new JSONArray();
+            LinkedHashSet<String> seenName = new LinkedHashSet<>();
+            StringBuilder join = new StringBuilder();
+            for (int k = 0; k < arr.length(); k++) {
+                JSONObject item = arr.optJSONObject(k);
+                if (item == null) continue;
+                LineStationIndex idx = LINE_STATION_CACHE.get(item.optString("lineId", ""));
+                String realSid = idx == null ? null
+                        : idx.sidByOrder.get(item.optInt("stationOrder", 0));
+                if (realSid != null && !sid.isEmpty() && !realSid.equals(sid)) continue;
+                kept.put(item);
+                String nm = item.optString("lineName", "");
+                if (!nm.isEmpty() && seenName.add(nm)) {
+                    names.put(nm);
+                    if (join.length() > 0) join.append("、");
+                    join.append(nm);
+                }
+            }
+            stop.put("arrivals", kept);
+            stop.put("lineNameList", names);
+            stop.put("lineNames", join.toString());
+        }
+    }
+
     /** 新首页接口：每个站点带 full lines（含 endSn 方向）和 stnStates（实时）。 */
     private JSONObject nearbyFromHomePage(double lat, double lng) throws Exception {
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
@@ -1177,7 +1313,6 @@ public final class ChelaileClient {
         if (nearSts == null) return null;
 
         JSONArray stops = new JSONArray();
-        JSONArray allArrivals = new JSONArray();
         for (int i = 0; i < nearSts.length(); i++) {
             JSONObject st = nearSts.optJSONObject(i);
             if (st == null) continue;
@@ -1255,13 +1390,24 @@ public final class ChelaileClient {
                         item.put("arrived", false);
                     }
                     own.put(item);
-                    allArrivals.put(item);
                 }
             }
             stop.put("lineNameList", names);
             stop.put("lineNames", nameJoin.toString());
             stop.put("arrivals", own);
             stops.put(stop);
+        }
+        /* 串线校验：把挂错站的线路剔掉（都江堰201A 不再出现在龙溪村委会） */
+        filterMisattributedLines(stops);
+        JSONArray allArrivals = new JSONArray();
+        for (int i = 0; i < stops.length(); i++) {
+            JSONObject stop = stops.optJSONObject(i);
+            JSONArray arr = stop == null ? null : stop.optJSONArray("arrivals");
+            if (arr == null) continue;
+            for (int k = 0; k < arr.length(); k++) {
+                JSONObject item = arr.optJSONObject(k);
+                if (item != null) allArrivals.put(item);
+            }
         }
         JSONObject out = new JSONObject();
         out.put("stops", stops);
