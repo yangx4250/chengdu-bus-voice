@@ -113,6 +113,20 @@ assert.ok(/body\.kbd-open #tabbar \{/.test(html), '键盘弹出时底栏没有�
 assert.ok(/classList\.toggle\("kbd-open"/.test(html), 'detectKeyboard 没切 kbd-open');
 assert.ok(/kbdBaseH - h\) > 120/.test(html), '键盘检测阈值不对');
 
+/* 老人模式：方案 2（ 一站一屏）+ 方案 3（语音/常用地点） */
+assert.ok(/id="setElder"/.test(html) && /id="elderToggle"/.test(html), '设置页缺老人模式开关');
+assert.ok(/var ELDER_KEY = "cdbus\.elderMode"/.test(html), '缺老人模式本地存储键');
+assert.ok(/function renderElderHome\(\)/.test(html), '缺老人模式一站一屏渲染');
+assert.ok(/id="elderCard"/.test(html) && /id="elderPrev"/.test(html) && /id="elderNext"/.test(html),
+  '老人模式缺站点大卡片/切站按钮');
+assert.ok(/id="elderListen"/.test(html) && /id="elderRide"/.test(html), '老人模式缺听下一班/我要坐这趟');
+assert.ok(/function elderMove\(delta\)/.test(html) && /speak\(nearbyText\(\[groups\[elderGroupIndex\]/.test(html),
+  '老人模式切站没有同步语音播报');
+assert.ok(/id="elderFavs"/.test(html) && /loadSavedPlans\(\)\.slice\(0, 3\)/.test(html),
+  '老人模式缺常用地点（收藏方案）');
+assert.ok(/applyFontScale\(1\.6\)/.test(html) && /ELDER_FONT_KEY/.test(html),
+  '开启老人模式没有锁定超大字号或保存原字号');
+
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
 assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');
 assert.ok(/function setPoiBoxOpen\(open\) \{[\s\S]*?tuckTabbar\(poiBoxOpen\)/.test(html),
