@@ -125,6 +125,8 @@ assert.ok(/id="elderRideFab"/.test(html) && /openTianfuRideCode\(\)/.test(html),
   '老人模式缺底部乘车码快捷按钮');
 assert.ok(/body\.elder-home\.ride-fab-on #elderRideFab/.test(html) &&
   /classList\.toggle\("ride-fab-on", on\)/.test(html), '老人模式乘车码未服从乘车码按钮开关');
+assert.ok(/body\.elder #tabbar \{ display: none !important; \}/.test(html),
+  '老人模式下底栏（含设置页）应隐藏');
 assert.ok(/id="elderSet"[^>]*>设置<\/button>/.test(html), '老人模式顶部设置入口应显示“设置”文字');
 assert.ok(/function renderElderHome\(\)[\s\S]*?groups\.forEach/.test(html),
   '老人模式没有显示所有附近站点卡片');
@@ -136,6 +138,8 @@ assert.ok(/applyFontScale\(1\.6\)/.test(html) && /ELDER_FONT_KEY/.test(html),
   '开启老人模式没有锁定超大字号或保存原字号');
 assert.ok(/id="elderDetail"/.test(html) && /function renderElderDetail\(\)/.test(html),
   '老人模式缺专用详情页');
+assert.ok(/class="elder-detail-kicker">公交实时 · 当前方向<\/div>/.test(html),
+  '老人模式详情页缺少本 App 独有的实时方向提示');
 for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen','elderDetailAlert',
   'elderDetailDirection','elderDetailFav']) assert.ok(new RegExp('id="' + id + '"').test(html),
   '老人模式详情页缺少操作按钮：' + id);
@@ -152,8 +156,13 @@ assert.ok(/class="elder-fav-title">我常坐的车<\/div>/.test(html),
 assert.ok(/function renderElderFavorites\(\)[\s\S]*?loadFavs\(\)/.test(html),
   '老人模式收藏列表没有读取现有收藏');
 const elderFavFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?\n  \}/) || [''])[0];
-assert.ok(/document\.createElement\("div"\)/.test(elderFavFn) && !/item\.onclick/.test(elderFavFn),
-  '老人模式收藏项应是不可点击的信息行');
+assert.ok(/document\.createElement\("div"\)/.test(elderFavFn) && /favType\(fav\) === "station"[\s\S]*?item\.onclick = function \(\) \{ openStationView\(fav\); \}/.test(elderFavFn),
+  '老人模式收藏站点应可点击打开');
+assert.ok(/item\.classList\.add\("station-clickable"\)/.test(elderFavFn),
+  '老人模式收藏站点应有可点击状态样式');
+const elderHomeFn = (html.match(/function renderElderHome\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(!/elder-card-arrow|head\.onclick|openStationView\(\{ stationId: group\.stationId/.test(elderHomeFn),
+  '老人模式附近站卡片标题不应有箭头或点击行为');
 assert.ok(!/elder-fav-open|textContent = "›"/.test(elderFavFn), '老人模式收藏项不应显示“›”');
 assert.ok(/watchingHere \? "不用叫我了" : "车快到时叫我"/.test(html),
   '盯站开启后按钮没有切换成“不用叫我了”');
@@ -166,7 +175,8 @@ assert.ok(/\.elder-detail-alert\.active[\s\S]*?background: #fff/.test(html),
 assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
   '盯站开启状态没有同步到按钮白底样式');
 const speakCurrent = (html.match(/function speakCurrentStation\(\) \{[\s\S]*?\n  \}/) || [''])[0];
-assert.ok(/开往" \+ toward/.test(speakCurrent), '详情页手动播报没有带上开往方向');
+assert.ok(/elderModeEnabled\(\) && toward \? "，开往" \+ toward/.test(speakCurrent),
+  '只有老人模式详情页播报才应带上开往方向');
 
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
 assert.ok(/var poiBoxOpen = false;/.test(html), '缺待选地展开状态');

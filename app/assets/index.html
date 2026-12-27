@@ -3277,7 +3277,8 @@
      设置 → 老人模式开关（方案 2 + 3）：首页一站一屏大卡片 +
      语音播报 + 常用地点一键。底栏、城市头、普通列表都藏起来。 */
   body.elder-home #homeTop { display: none; }
-  body.elder-home #tabbar { display: none !important; }
+  body.elder #tabbar { display: none !important; }
+  body.elder #diag > div { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
   body.elder-home #homeBar { display: none; }
   body.elder-home #elderHome { display: block; }
   body.elder-home #home { padding-bottom: 132px; }
@@ -3310,6 +3311,8 @@
   .elder-fav-item { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px;
     box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 20px;
     background: var(--glass-panel); box-shadow: var(--glass-shadow); color: var(--text); }
+  .elder-fav-item.station-clickable { cursor: pointer; }
+  .elder-fav-item.station-clickable:active { background: var(--glass-border); }
   .elder-fav-main { flex: 1 1 auto; min-width: 0; }
   .elder-fav-line { font-size: var(--fs-lg); font-weight: 800; overflow-wrap: anywhere; }
   .elder-fav-sub { margin-top: 4px; color: var(--muted); font-size: var(--fs); overflow-wrap: anywhere; }
@@ -3318,13 +3321,12 @@
   .elder-card { background: var(--glass-panel); border: 1px solid var(--glass-border); border-radius: 25px;
     box-shadow: var(--glass-shadow); overflow: hidden; box-sizing: border-box; }
   .elder-card-head { display: flex; align-items: center; gap: 12px; padding: 22px 18px 18px;
-    border-bottom: 1px solid var(--line); cursor: pointer; }
+    border-bottom: 1px solid var(--line); }
   .elder-card-head-main { flex: 1 1 auto; min-width: 0; }
   .elder-name { font-size: calc(var(--fs-xl) * 1.2); font-weight: 800; line-height: 1.2;
     color: var(--text); overflow-wrap: anywhere; }
   .elder-meta { margin-top: 8px; color: var(--muted); font-size: var(--fs);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .elder-card-arrow { flex: 0 0 auto; color: var(--text); font-size: 48px; line-height: 1; }
   .elder-lines { display: block; }
   .elder-line { display: flex; align-items: flex-start; gap: 14px; min-height: 108px;
     padding: 20px 18px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
@@ -3362,6 +3364,10 @@
     box-shadow: var(--glass-shadow); color: var(--text);
     font-size: var(--fs-lg); cursor: pointer; }
   .elder-detail-route { display: flex; align-items: center; gap: 12px; margin: 20px 0 10px; }
+  .elder-detail-kicker { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px;
+    margin: 0 4px 8px; border: 1px solid var(--glass-border); border-radius: 999px;
+    background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--accent);
+    font-size: var(--fs-sm); font-weight: 700; }
   .elder-detail-line { flex: 0 0 auto; padding: 9px 14px; border-radius: 16px; background: var(--glass-surface);
     border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); color: var(--text);
     font-size: var(--fs-xl); font-weight: 800; line-height: 1; }
@@ -3377,6 +3383,8 @@
     color: var(--text); font-size: var(--fs-lg); cursor: pointer; }
   .elder-detail-status { margin-top: 18px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.05);
     font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+  .elder-detail-status-label { margin-top: 16px; color: var(--muted); font-size: var(--fs-sm);
+    font-weight: 700; }
   .elder-detail-status.live { color: #0a8f4c; }
   .elder-detail-status.soon { color: #d27d00; }
   .elder-detail-status.none { color: #8b4c08; }
@@ -4143,7 +4151,8 @@
 </div>
 
 <div id="elderDetail">
-  <button id="elderDetailBack" class="elder-detail-back" type="button">← 返回</button>
+  <button id="elderDetailBack" class="elder-detail-back" type="button">← 回到线路</button>
+  <div class="elder-detail-kicker">公交实时 · 当前方向</div>
   <div class="elder-detail-route">
     <span id="elderDetailLine" class="elder-detail-line">—</span>
     <span id="elderDetailToward" class="elder-detail-toward">—</span>
@@ -4151,17 +4160,18 @@
   <div id="elderDetailService" class="elder-detail-service">运营 —</div>
   <div class="elder-detail-card">
     <div class="elder-detail-board">
-      <span id="elderDetailBoard">在当前站上车</span>
-      <button id="elderDetailSwitchStop" class="elder-detail-switch" type="button">换站</button>
+      <span id="elderDetailBoard">当前上车站</span>
+      <button id="elderDetailSwitchStop" class="elder-detail-switch" type="button">选择站点</button>
     </div>
+    <div class="elder-detail-status-label">实时到站状态</div>
     <div id="elderDetailStatus" class="elder-detail-status none">暂无在途车辆</div>
-    <div id="elderDetailCardService" class="elder-detail-card-service">运营 —</div>
+    <div id="elderDetailCardService" class="elder-detail-card-service">服务时间 —</div>
   </div>
-  <button id="elderDetailListen" class="elder-detail-listen" type="button">读给我听</button>
+  <button id="elderDetailListen" class="elder-detail-listen" type="button">播报当前站</button>
   <button id="elderDetailAlert" class="elder-detail-alert" type="button">车快到时叫我</button>
   <div class="elder-detail-actions">
-    <button id="elderDetailDirection" class="elder-detail-action" type="button">换方向</button>
-    <button id="elderDetailFav" class="elder-detail-action" type="button">收藏</button>
+    <button id="elderDetailDirection" class="elder-detail-action" type="button">切换方向</button>
+    <button id="elderDetailFav" class="elder-detail-action" type="button">收藏线路</button>
   </div>
 </div>
 <div id="elderStationPicker">
@@ -13534,12 +13544,7 @@
       meta.textContent = (isFinite(dist) && dist > 0 ? dist + "米 · " : "") + lineCount + "条线路" +
         (sameCount > 1 ? " · " + sameCount + "个同名站台" : "");
       main.appendChild(name); main.appendChild(meta); head.appendChild(main);
-      var arrow = document.createElement("span"); arrow.className = "elder-card-arrow"; arrow.textContent = "›"; head.appendChild(arrow);
-      head.onclick = function () {
-        openStationView({ stationId: group.stationId, stationName: group.name, name: group.name,
-          lat: group.lat || (state.fix && state.fix.lat) || 0, lng: group.lng || (state.fix && state.fix.lng) || 0 });
-      };
-      card.appendChild(head);
+       card.appendChild(head);
       var lines = document.createElement("div"); lines.className = "elder-lines";
       var rows = (group.arrivals || []).slice().sort(function (a, b) {
         return String(a.lineName || "").localeCompare(String(b.lineName || ""), "zh");
@@ -13588,16 +13593,22 @@
       var title = document.createElement("span"); title.className = "elder-fav-line";
       var sub = document.createElement("span"); sub.className = "elder-fav-sub";
       if (favType(fav) === "station") {
-        title.textContent = fav.stationName || "收藏站点";
+       title.textContent = fav.stationName || "收藏站点";
         sub.textContent = (fav.lineName ? luName(fav.lineName) : "站点") +
           (fav.toward ? " · → " + fav.toward : "");
       } else {
         title.textContent = luName(fav.lineName || "公交线路");
         sub.textContent = fav.stationName || ((fav.endSn || fav.startSn) ? "→ " + (fav.endSn || fav.startSn) : "线路详情");
       }
-      main.appendChild(title); main.appendChild(sub);
-      item.appendChild(main);
-      box.appendChild(item);
+       main.appendChild(title); main.appendChild(sub);
+       item.appendChild(main);
+       if (favType(fav) === "station") item.classList.add("station-clickable");
+       if (favType(fav) === "station") {
+         item.onclick = function () { openStationView(fav); };
+         item.setAttribute("role", "button");
+         item.setAttribute("tabindex", "0");
+       }
+       box.appendChild(item);
     });
   }
 
@@ -20371,7 +20382,8 @@
 
     var toward = (state.lineView && state.lineView.endSn) ||
       (view.data && view.data.line && view.data.line.endSn) || view.toward || "";
-    var text = luName(lineName) + (toward ? "，开往" + toward : "") + "，" + stationLabel(stationName);
+    var directionText = elderModeEnabled() && toward ? "，开往" + toward : "";
+    var text = luName(lineName) + directionText + "，" + stationLabel(stationName);
     var bus = (view.buses || [])[view.index];
     var slice = null;
     if (bus) {
