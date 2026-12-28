@@ -374,6 +374,7 @@
 
   .vbadge { font-style: normal; font-size: 10px; color: var(--accent);
     border: 1px solid var(--accent); border-radius: 999px; padding: 0 6px; line-height: 1.6; }
+  .vbadge.watchbadge { color: var(--ok); border-color: var(--ok); }
 
   /* 站名芯片竖排（像车来了的站点条）：横向滑动、每个站名从上往下读 */
   /* 站与站之间留宽一点，圆点和连线才有呼吸感 */
@@ -7071,6 +7072,7 @@
         stopWatch();
         setStatus("已取消盯站");
       } else {
+        var wb = watchBusFromView();
         startWatch({
           lineId: state.lineView.lineId,
           lineName: state.lineView.name,
@@ -7081,7 +7083,9 @@
           lng: target.lng || 0,
           toward: state.lineView.endSn || "",
           firstTime: state.lineView.firstTime || "",
-          lastTime: state.lineView.lastTime || ""
+          lastTime: state.lineView.lastTime || "",
+          busId: wb ? String(wb.busId || wb.plate || "") : "",
+          busPlate: wb ? (wb.plate || "") : ""
         });
       }
       renderLineNav();   // 重画导航行，按钮状态跟着变
@@ -9485,19 +9489,7 @@
       var v1 = chip.children[0], v2 = chip.children[1];
       if (v1) {
         v1.textContent = bus.plate || String(bus.busId).slice(-4);
-        var oldBadge = null;
-        for (var b = v1.children.length - 1; b >= 0; b--) {
-          if (v1.children[b] && String(v1.children[b].className).indexOf("vbadge") >= 0) {
-            oldBadge = v1.children[b];
-          }
-        }
-        if (isNearest && !oldBadge) {
-          var badge = document.createElement("i");
-          badge.className = "vbadge"; badge.textContent = "最近";
-          v1.appendChild(badge);
-        } else if (!isNearest && oldBadge && oldBadge.parentNode) {
-          oldBadge.parentNode.removeChild(oldBadge);
-        }
+        paintBusBadges(v1, isNearest, busIsWatched(bus));
       }
       if (v2) {
         var part;
@@ -9569,6 +9561,47 @@
   }
   window.cdBusBusAwayFromSelected = busAwayFromSelected;
 
+  /* 当前选中的车辆（用户点过车号就用 highlightBusId，否则用当前显示的那辆） */
+  function watchBusFromView() {
+    var list = view.buses || [];
+    var want = String(view.highlightBusId || view.selectedBusId || "");
+    if (want) {
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].busId || list[i].plate || "") === want) return list[i];
+      }
+    }
+    var idx = Number(view.index);
+    if (isFinite(idx) && list[idx]) return list[idx];
+    return null;
+  }
+
+  function busIsWatched(bus) {
+    if (typeof watch === "undefined" || !watch || !watch.on || !watch.target) return false;
+    if (!watch.target.busId) return false;
+    var lv = state.lineView || {};
+    if (String(watch.target.lineId) !== String(lv.lineId || view.lineId)) return false;
+    var st = state.station || {};
+    if (st && (String(watch.target.stationId) !== String(st.stationId) ||
+        Number(watch.target.order) !== Number(st.order))) return false;
+    return String(watch.target.busId) === String(bus.busId || bus.plate || "");
+  }
+
+  function paintBusBadges(v1, isNearest, isWatched) {
+    if (!v1) return;
+    if (isNearest) {
+      var badge = document.createElement("i");
+      badge.className = "vbadge";
+      badge.textContent = "最近";
+      v1.appendChild(badge);
+    }
+    if (isWatched) {
+      var wb = document.createElement("i");
+      wb.className = "vbadge watchbadge";
+      wb.textContent = "盯";
+      v1.appendChild(wb);
+    }
+  }
+
   function renderBusChips() {
     var box = $("dbuses");
     /* 刷新时优先增量更新文字，不重建 DOM、不重置横向滚动 */
@@ -9604,12 +9637,7 @@
       var line1 = document.createElement("span");
       line1.className = "v1";
       line1.textContent = bus.plate || String(bus.busId).slice(-4);
-      if (isNearest) {
-        var badge = document.createElement("i");
-        badge.className = "vbadge";
-        badge.textContent = "最近";
-        line1.appendChild(badge);
-      }
+      paintBusBadges(line1, isNearest, busIsWatched(bus));
 
       var line2 = document.createElement("span");
       line2.className = "v2";
@@ -9645,6 +9673,8 @@
            换方向、从同站其它返回，站名条都还卡在单车上，大片空白）。 */
         view.pickedBusId = String(hitBus.busId || hitBus.plate || "");
         view.highlightBusId = hitBus.busId;   /* 只有主动点车号才切高亮 */
+        /* 盯站中：点别的车 = 换盯这辆车（不是只换到站表显示） */
+        if (typeof switchWatchBus === "function") switchWatchBus(hitBus);
         /* 换车后站名条那一列的「几分几秒」是这辆车自己的预测，必须立刻重算：
            走轻量路径（只换文字和 🚌，不重建 DOM、不动横向滚动）。
            以前这里只重画车辆芯片和到站表，站名条要等下一次 30 秒刷新
@@ -10184,6 +10214,7 @@
       if (Number(list[i].order) === Number(order)) { st = list[i]; break; }
     }
     if (!st) return;
+    var wb = watchBusFromView();
     startWatch({
       /* 用页面实际显示的线路（state.lineView），它来自 matrix 返回的 lineId；
          view.lineId 是「请求的线路」，换方向/别名时可能和显示的不一致 */
@@ -10197,7 +10228,9 @@
       lng: st.lng || 0,
       toward: (view.data && view.data.line && view.data.line.endSn) || "",
       firstTime: view.firstTime || "",
-      lastTime: view.lastTime || ""
+      lastTime: view.lastTime || "",
+      busId: wb ? String(wb.busId || wb.plate || "") : "",
+      busPlate: wb ? (wb.plate || "") : ""
     });
   }
 
@@ -12188,7 +12221,8 @@
 
     var sub = document.createElement("div");
     sub.className = "wc-sub";
-    sub.textContent = watch.target.stationName +
+    sub.textContent = (watch.target.busPlate ? watch.target.busPlate + " · " : "") +
+      watch.target.stationName +
       (watch.target.toward ? " · 往 " + watch.target.toward : "") +
       (watch.liveText ? " · " + watch.liveText : " · 每 15 秒刷新");
 
@@ -12234,8 +12268,31 @@
       toward: target.toward || "", order: target.order,
       cityId: target.cityId || cityId(), city: target.city || cityName(),
       routeDirId: target.routeDirId == null ? "" : String(target.routeDirId),
+      busId: target.busId || "",
       lat: target.lat || 0, lng: target.lng || 0
     });
+  }
+
+  /* 盯站中换车：换到用户点选的这辆车，并同步重启后台服务（服务按 busId 追踪） */
+  function switchWatchBus(bus) {
+    if (!watch.on || !watch.target || !bus) return false;
+    var lv = state.lineView || {};
+    if (String(watch.target.lineId) !== String(lv.lineId || view.lineId)) return false;
+    var st = state.station || {};
+    if (st && (String(watch.target.stationId) !== String(st.stationId) ||
+        Number(watch.target.order) !== Number(st.order))) return false;
+    var id = String(bus.busId || bus.plate || "");
+    if (!id || String(watch.target.busId || "") === id) return false;
+    watch.target.busId = id;
+    watch.target.busPlate = bus.plate || "";
+    watch.liveText = "";
+    watchMarks = { busId: id, ten: false, five: false, two: false, one: false, arrived: false, depart: false };
+    startBackgroundWatch();
+    setStatus("换盯 " + (bus.plate || "这辆车") + " · 每 15 秒刷新");
+    repaintWatchState();
+    if (typeof renderBusChips === "function") renderBusChips();
+    watchTick().catch(function () {});
+    return true;
   }
 
   function startBackgroundWatch() {
@@ -12274,7 +12331,7 @@
     /* 先刷 UI 再调原生服务：startWatchService 是跨 JNI 的同步调用，
        放在前面会让图标「点了过一会儿才变灰」。 */
     setStatus("盯站中 · " + (target.toward ? "往 " + target.toward + " · " : "") +
-      (target.stationName || "当前站点"));
+      (target.stationName || "当前站点") + (target.busPlate ? " · " + target.busPlate : ""));
     repaintWatchState();      // 站名高亮、「📌 已盯站」按钮立即更新，不等轮询
     startBackgroundWatch();   // 交给前台服务，后台也能播
     showBackgroundTip();      // 首次开启时提示放开后台限制（按机型）
@@ -12372,8 +12429,6 @@
       station: { stationId: t.stationId, order: t.order, rawOrder: t.rawOrder, name: t.stationName,
                  lat: t.lat || 0, lng: t.lng || 0 }
     });
-    var first = buses && buses.length ? buses[0] : null;
-
     /* 回前台时先把后台已播的节点同步过来，避免重复播报 */
     if (!document.hidden) {
       var stSync = syncWatchMarksFromNative();
@@ -12393,6 +12448,23 @@
         watchArrivedCleanup();
         return;
       }
+    }
+
+    var first = null;
+    if (t.busId) {
+      var listW = buses || [];
+      for (var wi = 0; wi < listW.length; wi++) {
+        if (String(listW[wi].busId || listW[wi].plate || "") === String(t.busId)) { first = listW[wi]; break; }
+      }
+    } else {
+      first = buses && buses.length ? buses[0] : null;
+    }
+    if (t.busId && !first) {
+      /* 盯的是用户选的车：它不在列表里就保持盯这辆，不自动换成最近的另一辆 */
+      watch.liveText = "盯的车暂无位置";
+      updateWatchUI();
+      if (!view.open) setStatus(clockTime() + " 盯站 · " + watch.liveText);
+      return;
     }
 
     /* 【回退到可靠版本】页面自己播报。

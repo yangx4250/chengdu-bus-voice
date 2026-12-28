@@ -853,6 +853,7 @@ public final class BusBridge {
             intent.putExtra("order", args.optInt("order", 1));
             intent.putExtra("lat", args.optDouble("lat", 0));
             intent.putExtra("lng", args.optDouble("lng", 0));
+            intent.putExtra("busId", args.optString("busId", ""));
             // 盯站要跨城市：把当前城市带进去，服务重启后也能恢复
             String cityId = args.optString("cityId", "");
             if (cityId.isEmpty()) {

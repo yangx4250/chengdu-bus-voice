@@ -68,6 +68,8 @@ public final class WatchService extends Service {
     private int order = 1;
     private double lat = 0;
     private double lng = 0;
+    /** 用户指定的要盯的车辆 busId；空 = 默认盯最近那辆。 */
+    private String targetBusId = "";
 
     private static volatile String currentBusId = "";
     /** 上一轮这辆车离目标站还有几站（-1 表示还没读到过）。
@@ -267,6 +269,8 @@ public final class WatchService extends Service {
             order = intent.getIntExtra("order", 1);
             lat = intent.getDoubleExtra("lat", 0);
             lng = intent.getDoubleExtra("lng", 0);
+            targetBusId = intent.getStringExtra("busId");
+            if (targetBusId == null) targetBusId = "";
             String wantedCity = intent.getStringExtra("cityId");
             if (wantedCity != null && !wantedCity.isEmpty()) {
                 cityId = wantedCity;
@@ -286,7 +290,7 @@ public final class WatchService extends Service {
             saveTarget();
         }
 
-        currentBusId = "";
+        currentBusId = targetBusId == null ? "" : targetBusId;
         CANCELLED_BY_USER = false;
         lastAway = -1;
         lastEta = -1;
@@ -337,6 +341,7 @@ public final class WatchService extends Service {
                 .putString("stationId", stationId)
                 .putString("stationName", stationName)
                 .putString("toward", toward)
+                .putString("busId", targetBusId == null ? "" : targetBusId)
                 .putString("cityId", cityId)
                 .putInt("order", order)
                 .putFloat("lat", (float) lat)
@@ -351,6 +356,7 @@ public final class WatchService extends Service {
         stationId = p.getString("stationId", "");
         stationName = p.getString("stationName", "");
         toward = p.getString("toward", "");
+        targetBusId = p.getString("busId", "");
         cityId = p.getString("cityId", ChelaileClient.CITY_ID);
         cityName = ChelaileClient.cityNameOf(cityId);
         client = new ChelaileClient().setCity(cityId);
