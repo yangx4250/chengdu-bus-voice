@@ -163,6 +163,11 @@ assert.ok(/class="elder-fav-title">我常坐的车<\/div>/.test(html),
 assert.ok(html.indexOf('elder-fav-section') > 0 &&
   html.indexOf('elder-fav-section') < html.indexOf('id="elderStops"'),
   '老人首页“我常坐的车”收藏区应显示在附近站点上方');
+const elderHomeBlock = (html.match(/<div id="elderHome"[\s\S]*?<div id="favs">/) || [''])[0];
+assert.ok(/class="elder-stops-title">附近站点<\/div>/.test(elderHomeBlock) &&
+  elderHomeBlock.indexOf('elder-stops-title') > elderHomeBlock.indexOf('elderFavList') &&
+  elderHomeBlock.indexOf('elder-stops-title') < elderHomeBlock.indexOf('id="elderStops"'),
+  '老人首页收藏与附近站点之间应有“附近站点”分组标题');
 assert.ok(/function renderElderFavorites\(\)[\s\S]*?loadFavs\(\)/.test(html),
   '老人模式收藏列表没有读取现有收藏');
 const elderFavFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?\n  \}/) || [''])[0];

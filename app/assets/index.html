@@ -3306,7 +3306,8 @@
     font-size: var(--fs); line-height: 1; cursor: pointer; }
   .elder-stops { display: flex; flex-direction: column; gap: 14px; }
   .elder-fav-section { margin-top: 22px; }
-  .elder-fav-title { margin: 0 2px 10px; color: var(--text); font-size: var(--fs-xl); font-weight: 800; }
+  .elder-fav-title, .elder-stops-title { margin: 0 2px 10px; color: var(--text); font-size: var(--fs-xl); font-weight: 800; }
+  .elder-stops-title { margin-top: 22px; }
   .elder-fav-list { display: flex; flex-direction: column; gap: 10px; }
   .elder-fav-item { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px;
     box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 20px;
@@ -3671,6 +3672,7 @@
       <div class="elder-fav-title">我常坐的车</div>
       <div id="elderFavList" class="elder-fav-list"></div>
     </section>
+    <div class="elder-stops-title">附近站点</div>
     <div id="elderStops" class="elder-stops"></div>
   </div>
   <div id="favs"></div>
