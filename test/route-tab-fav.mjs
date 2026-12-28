@@ -143,6 +143,8 @@ assert.ok(/id="elderDetail"/.test(html) && /function renderElderDetail\(\)/.test
   '老人模式缺专用详情页');
 assert.ok(/id="elderDetailBack"[^>]*>← 返回<\/button>/.test(html),
   '老人详情页返回按钮应显示“← 返回”');
+assert.ok(/<div class="elder-detail-top">[\s\S]*?id="elderDetailBack"[\s\S]*?id="elderDetailLine"[\s\S]*?<\/div>/.test(html),
+  '老人详情页线路号应在返回按钮后面同一行');
 assert.ok(!/elder-detail-kicker/.test((html.match(/<div id="elderDetail">[\s\S]*?<div id="elderStationPicker">/) || [''])[0]),
   '老人详情页不应再有“公交实时 · 当前方向”提示行');
 assert.ok(/class="elder-detail-card"/.test(html) && /class="elder-detail-actions"/.test(html),
