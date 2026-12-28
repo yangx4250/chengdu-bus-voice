@@ -112,6 +112,7 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - 官网首屏演示用普通模式真机图（2026-12-28）：`#back` 手机演示改用 `docs/shots/home.jpg`（普通首页）与 `docs/shots/detail.jpg`（普通线路详情）两张截图，点首页进详情、点左上角热区返回；版本状态行加系统标签（Android / iOS 徽标），避免两个版本号分不清是哪个端。
 - 官网功能卡片加老人模式独立卡片（2026-12-28）：功能网格新增「老人模式」卡片（大字站点卡片 + 锁定超大字号 + 一屏看清线路/方向/到站状态），语音播报与深浅色·字号两张卡片文案去掉老人模式描述，避免重复。
 - 官网加酷安链接（2026-12-28）：顶栏右侧和页脚加「酷安」链接到 https://www.coolapk.com/u/1220670（新窗口打开）；官网已推送上线：main 与 gh-pages（GitHub Pages 实际发布分支）均同步新版页面和 docs/shots 截图。
+- 酷安链接直跳修复（2026-12-28）：顶栏「酷安」去掉 `target=_blank` 改为同页直跳（WebView 里新开标签页会被拦），并把 `.brand` 设为 `margin-right:auto`、`.topnav` 的 `margin-left:auto` 去掉，手机端隐藏 nav 后「酷安」仍固定在顶栏最右、与红框位置一致。页脚酷安链接同样直跳。
 - 首页收藏卡到站补拉（2026-12-28）：`renderElderFavorites` 的 `status.cls === "none"` 且匹配到 arrival 时也调用 `fillElderDeparture`（用 arrival 的 group/stationOrder），并让 `paintElderDepartureStatus` 保留元素原有 class 前缀（`elder-fav-status`/`elder-line-status`）；「读给我听」实时读 `statusEl.textContent`。`fillElderDeparture` 回写 `a.etaSeconds/stationsAway/arrived` 或 `a._fillPre`，`elderEtaText` 识别 `_fillPre`，从首页点进详情首帧预览直接用真实时间，不再闪「暂无到站时间」。
 - 换向矩阵缓存（2026-12-28）：新增 `dirMatrixCache`/`prefetchDirMatrix`（15 秒 TTL，按 cityId+lineId 存 `matrix fromOrder=1 window=80`），`loadDetailDirections` 结束后 900ms 后台预取另一方向 matrix；`switchDetailDirection` 优先用 `cachedDirMatrix`，换向不再每次重新查整条线到站。
 - 老人详情卡片底部下一辆车（2026-12-28）：`#elderDetailCardService` 不再显示运营时间（顶部已有 `elderDetailService`），改为计算当前显示车之后的下一条可用车辆（`elderBusArrivalInfo`/`elderNextBusText`），显示「下一辆 · N 站 · 大约 X 分钟」；没有下一辆时 `display:none`（静态 HTML 默认隐藏）。
