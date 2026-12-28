@@ -792,7 +792,80 @@ public final class ChelaileClient {
         out.put("sfNotOpen", line.optBoolean("sfNotOpen", false));
         out.put("roads", normalizeRoads(data.optJSONArray("roads")));
         out.put("traffic", data.optInt("traffic", 0));
+        /* 车来了给的道路几何地址（ljx 路径接口，含真实经纬度点串） */
+        out.put("jxPath", data.optString("jxPath", ""));
+        out.put("realCityId", line.optString("realCityId", ""));
         out.put("stations", outStations);
+        return out;
+    }
+
+    /**
+     * 线路道路几何（车来了 ljx 路径接口）。
+     * 返回 {lineId, gpsType, points:[{lat,lng}], source}；没有几何时 points 为空数组。
+     * 路径点串是 WGS84，和站点 wgsLat/wgsLng 同一坐标系。
+     */
+    public JSONObject linePath(String lineId) throws Exception {
+        String key = lineId == null ? "" : lineId;
+        Object[] hit = LINE_PATH_CACHE.get(key);
+        if (hit != null && System.currentTimeMillis() - (Long) hit[0] < 12 * 3600 * 1000L) {
+            return (JSONObject) hit[1];
+        }
+        JSONObject detail = lineDetail(lineId);
+        String jxPath = detail.optString("jxPath", "");
+        JSONObject out = new JSONObject();
+        out.put("lineId", detail.optString("lineId", lineId));
+        out.put("gpsType", "wgs");
+        out.put("source", "chelaile");
+        if (jxPath == null || jxPath.isEmpty()) {
+            out.put("points", new JSONArray());
+            LINE_PATH_CACHE.put(key, new Object[]{System.currentTimeMillis(), out});
+            return out;
+        }
+        String url = jxPath.replaceFirst("^http://", "https://");
+        JSONObject data = null;
+        Exception last = null;
+        for (int attempt = 0; attempt <= RETRIES; attempt++) {
+            try {
+                JSONObject env = extractJson(httpGet(url));
+                JSONObject jsonr = env.optJSONObject("jsonr");
+                if (jsonr == null) throw new ApiException("线路路径返回异常");
+                String status = jsonr.optString("status", "");
+                if (!status.isEmpty() && !"00".equals(status) && !"0".equals(status) && !"0000".equals(status)) {
+                    throw new ApiException(jsonr.optString("errmsg", "线路路径状态 " + status));
+                }
+                data = jsonr.optJSONObject("data");
+                if (data != null) break;
+            } catch (Exception e) {
+                last = e;
+                if (attempt < RETRIES) {
+                    try { Thread.sleep(400L * (attempt + 1)); } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+        }
+        if (data == null) throw last == null ? new ApiException("线路道路几何为空") : last;
+        JSONArray points = new JSONArray();
+        String tra = data.optString("tra", "");
+        if (!tra.isEmpty()) {
+            String[] segs = tra.split(";");
+            for (int i = 0; i < segs.length; i++) {
+                String[] parts = segs[i].split(",");
+                if (parts.length < 2) continue;
+                try {
+                    double lng = Double.parseDouble(parts[0]);
+                    double lat = Double.parseDouble(parts[1]);
+                    if (Double.isNaN(lat) || Double.isNaN(lng) || Double.isInfinite(lat) || Double.isInfinite(lng)) continue;
+                    if (lat == 0 && lng == 0) continue;
+                    if (lat < -85 || lat > 85 || lng < -180 || lng > 180) continue;
+                    points.put(new JSONObject().put("lat", lat).put("lng", lng));
+                } catch (Exception ignored) {}
+            }
+        }
+        out.put("gpsType", data.optString("gpsType", "wgs"));
+        out.put("points", points);
+        LINE_PATH_CACHE.put(key, new Object[]{System.currentTimeMillis(), out});
         return out;
     }
 
@@ -1213,6 +1286,9 @@ public final class ChelaileClient {
     private static final ConcurrentHashMap<String, LineStationIndex> LINE_STATION_CACHE =
             new ConcurrentHashMap<>();
     private static final long LINE_STATION_TTL = 6 * 3600 * 1000L;
+
+    /** 线路道路几何缓存：lineId → {时间, JSONObject}（12 小时） */
+    private static final ConcurrentHashMap<String, Object[]> LINE_PATH_CACHE = new ConcurrentHashMap<>();
 
     private static final class LineStationIndex {
         final long at;

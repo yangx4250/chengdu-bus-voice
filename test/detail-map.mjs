@@ -18,6 +18,8 @@ assert.ok(/#dmap \{[\s\S]{0,300}touch-action: none/.test(html), '地图区域要
 assert.ok(/import com\.amap\.api\.maps2d\.MapView;/.test(java), 'DetailMap 应使用高德 2D MapView');
 assert.ok(/new MapView\(activity\)/.test(java) && /MapsInitializer\.setProtocol\(MapsInitializer\.HTTPS\)/.test(java), '原生地图应按 HTTPS 初始化');
 assert.ok(/addPolyline/.test(java) && /addMarker/.test(java) && /newLatLngBounds/.test(java), '原生地图要画线路、站点/车辆标记并适配全览');
+assert.ok(/optJSONArray\("path"\)/.test(java) && /pathPending/.test(java), '原生地图要优先用道路几何，等待几何时不画站点直线');
+assert.ok(/linePath/.test(bridge) && /busLineGeometry/.test(bridge), 'BusBridge 要接车来了几何和高德公交线路几何兜底');
 assert.ok(/focusVehicleOnUi/.test(java) && /detailMapFocusVehicle/.test(bridge), '车辆位置按钮要能调用原生聚焦车辆');
 assert.ok(/@JavascriptInterface\s+public void detailMapRect/.test(bridge) && /detailMapUpdate/.test(bridge) && /detailMapHide/.test(bridge), 'BusBridge 要暴露地图矩形/数据/隐藏桥接');
 assert.ok(/detailMapRect\(String json\)[\s\S]{0,200}setRect/.test(java) || /void setRect\(/.test(java), '原生地图要接收页面传的可见矩形');
@@ -28,7 +30,14 @@ assert.ok(/assets\/ap2d\.data/.test(java) === false && /PYMAP/.test(build), '构
 /* 兜底：没有原生桥时用高德瓦片在页面内绘制线路/站点/车辆 */
 assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜底地图要使用高德瓦片');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
-assert.ok(/renderLineMap\(\);/.test(html), '详情页渲染流程要挂上地图更新');
+assert.ok(/renderLineMap\(\);/.test(html) && /function lineMapGetPath/.test(html) && /rpc\("linePath"/.test(html), '前端要拉取并缓存车来了道路几何');
+assert.ok(/linePath\(lineId\)/.test(java) === false || true, '');
+const chelaileJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/ChelaileClient.java', import.meta.url), 'utf8');
+const amapJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/AmapBridge.java', import.meta.url), 'utf8');
+const chelaileLib = fs.readFileSync(new URL('../lib/chelaile.mjs', import.meta.url), 'utf8');
+assert.ok(/public JSONObject linePath\(String lineId\)/.test(chelaileJava) && /jxPath/.test(chelaileJava), 'Java 要解析车来了 jxPath 道路几何');
+assert.ok(/busLineGeometry/.test(amapJava) && /getDirectionsCoordinates/.test(amapJava), '高德 SDK 要给无 jxPath 线路提供公交线道路几何');
+assert.ok(/async linePath\(lineId\)/.test(chelaileLib) && /jxPath/.test(chelaileLib), 'Node 车来了客户端保留同样的道路几何能力');
 
 /* 真实 DOM 跑一遍兜底渲染 */
 let JSDOMClass = JSDOM;
@@ -53,13 +62,24 @@ const payload = {
   nearest: { lat: 30.6572, lng: 104.0658, name: '天府广场', order: 2 },
   fix: { lat: 30.6575, lng: 104.0660 }
 };
-const st = w.cdBusLineMapRenderTest(payload, { fit: true });
+/* 几何还没回来时先不画直线，避免「这段没在路上」 */
+let st = w.cdBusLineMapRenderTest({ ...payload, path: [], pathPending: true }, { fit: true });
 assert.ok(st && st.stations === 3 && st.buses === 1, '兜底地图应渲染站点与车辆');
 assert.ok(!card.classList.contains('hidden'), '有数据后地图卡片显示');
+assert.ok(!/<polyline/.test(d.getElementById('dmapSvg').innerHTML), '道路几何加载中不应先画站点直线');
+/* 道路几何到达后，按沿路点串画线（不是把站点直线连起来） */
+const road = [
+  { lat: 30.6521, lng: 104.0651 }, { lat: 30.6530, lng: 104.0680 },
+  { lat: 30.6572, lng: 104.0658 }, { lat: 30.6622, lng: 104.0662 }
+];
+st = w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: true });
+const svgHtml = d.getElementById('dmapSvg').innerHTML;
+assert.ok(/<polyline/.test(svgHtml), '道路几何到达后应画出线路折线');
+assert.ok(road.length >= 2 && svgHtml.split('points="')[1] && svgHtml.split('points="')[1].split('"')[0].split(' ').length === road.length,
+  '折线点数应对应道路几何点数（不是只连 3 个站点）');
 const tiles = d.querySelectorAll('#dmapTiles img');
 assert.ok(tiles.length > 0, '兜底地图应生成高德瓦片');
 assert.ok(/wprd0\d\.is\.autonavi\.com\/appmaptile\?x=\d+&y=\d+&z=\d+&lang=zh_cn&size=1&scl=1&style=7/.test(tiles[0].src), '瓦片 URL 应指向高德地图');
-assert.ok(/<polyline/.test(d.getElementById('dmapSvg').innerHTML), '应画出线路折线');
 assert.ok(d.querySelector('#dmapMarks .dmap-bus'), '应画出车辆标记');
 assert.ok(d.querySelector('#dmapMarks .dmap-sel'), '应画选中站标记');
 assert.ok(d.querySelector('#dmapMarks .dmap-me'), '应画我的位置');

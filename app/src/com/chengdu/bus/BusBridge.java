@@ -1609,6 +1609,7 @@ public final class BusBridge {
                 && !"appInfo".equals(method) && !"backend".equals(method)
                 && !"navApps".equals(method)
                 && !"metroTjArrivals".equals(method)
+                && !"linePath".equals(method)
                 && !"yibinTrains".equals(method) && !"yibinSites".equals(method)) {
             throw new IllegalArgumentException("西昌只支持附近实时车辆、线路详情和换乘规划");
         }
@@ -1692,6 +1693,30 @@ public final class BusBridge {
                     JSONObject cd = clientFor(args).lineDetail(lineId);
                     return fallbackDetailOrOriginal(cd, lineId, args);
                 }
+            case "linePath": {
+                /* 地图道路几何：车来了 jxPath 为主，掌上公交/西昌或无 jxPath 的线用高德公交线路几何兜底 */
+                String lineId = args.optString("lineId", "");
+                JSONObject out = null;
+                if (!xc && !mg) {
+                    try { out = clientFor(args).linePath(lineId); }
+                    catch (Throwable e) { Log.w(TAG, "车来了线路几何失败，回退高德", e); }
+                }
+                JSONArray pts = out == null ? null : out.optJSONArray("points");
+                if (pts == null || pts.length() < 2) {
+                    AmapBridge am = amap();
+                    if (am != null) {
+                        try {
+                            JSONObject geo = am.busLineGeometry(args.optString("cityName", ""),
+                                    args.optString("lineName", ""), args.optString("startSn", ""),
+                                    args.optString("endSn", ""));
+                            if (geo != null && geo.optJSONArray("points") != null
+                                    && geo.optJSONArray("points").length() >= 2) return geo;
+                        } catch (Throwable e) { Log.w(TAG, "高德公交线路几何失败", e); }
+                    }
+                }
+                if (out != null) return out;
+                return new JSONObject().put("lineId", lineId).put("points", new JSONArray());
+            }
             case "stationStatus":
                 /* 站点完整状态：车辆 + 车来了的「上一班 N 分钟前过站」文案 */
                 if (xc || mg) {

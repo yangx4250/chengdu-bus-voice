@@ -268,12 +268,30 @@ final class DetailMap {
             }
             if (pts.size() >= 2) {
                 routeBounds = bounds.build();
-                map.addPolyline(new PolylineOptions().addAll(pts)
-                        .width(dp(8)).color(0xE6FFFFFF).zIndex(2));
-                map.addPolyline(new PolylineOptions().addAll(pts)
-                        .width(dp(5)).color(0xFF18A058).zIndex(3));
             } else if (pts.size() == 1) {
                 routeBounds = null;
+            }
+            /* 道路几何：优先用 jxPath/高德公交线返回的沿路点串；还在加载时先不画",
+               避免站点直线连起来出现「不在路上」的斜线；加载失败才退回站点连线。 */
+            JSONArray pathArr = o.optJSONArray("path");
+            List<LatLng> pathPts = new ArrayList<>();
+            if (pathArr != null) {
+                for (int i = 0; i < pathArr.length(); i++) {
+                    JSONObject p = pathArr.optJSONObject(i);
+                    if (p == null) continue;
+                    double lat = p.optDouble("lat", 0);
+                    double lng = p.optDouble("lng", 0);
+                    if (valid(lat, lng)) pathPts.add(new LatLng(lat, lng));
+                }
+            }
+            boolean pathPending = o.optBoolean("pathPending", false);
+            List<LatLng> linePts = pathPts.size() >= 2 ? pathPts
+                    : (pathPending ? new ArrayList<LatLng>() : pts);
+            if (linePts.size() >= 2) {
+                map.addPolyline(new PolylineOptions().addAll(linePts)
+                        .width(dp(8)).color(0xE6FFFFFF).zIndex(2));
+                map.addPolyline(new PolylineOptions().addAll(linePts)
+                        .width(dp(5)).color(0xFF18A058).zIndex(3));
             }
 
             /* 站点小圆点 */

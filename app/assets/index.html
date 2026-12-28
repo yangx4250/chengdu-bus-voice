@@ -12849,6 +12849,8 @@
   var lineMapRectPending = false;
   var lineMapOverlayTimer = null;
   var lineMapPausedByOverlay = false;
+  var lineMapPathCache = {};
+  var lineMapPathLoading = {};
   var LINE_MAP_BUS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/></svg>';
 
   function lineMapNativeAvailable() {
@@ -12891,6 +12893,60 @@
     }
     return "https://wprd0" + sub + ".is.autonavi.com/appmaptile?x=" +
       x + "&y=" + y + "&z=" + z + "&lang=zh_cn&size=1&scl=1&style=7";
+  }
+
+  function lineMapPathKey(lv) {
+    return String(lv && lv.lineId || "") + "|" + String(lv && lv.routeDirId || "");
+  }
+  function lineMapNormalizePath(res) {
+    var pts = (res && res.points) || [];
+    var gps = String((res && res.gpsType) || "wgs");
+    var out = [];
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      var lat = Number(p && p.lat), lng = Number(p && p.lng);
+      if (!lineMapValidCoord(lat, lng)) continue;
+      if (gps === "gcj" || gps === "gcj02") {
+        out.push({ lat: lat, lng: lng });
+      } else {
+        var g = lineMapGcj(lat, lng);
+        if (g) out.push(g);
+      }
+    }
+    return out;
+  }
+  function lineMapGetPath(lv) {
+    var key = lineMapPathKey(lv);
+    if (Object.prototype.hasOwnProperty.call(lineMapPathCache, key)) {
+      return { points: lineMapPathCache[key].points || [], pending: false };
+    }
+    if (lineMapPathLoading[key]) return { points: [], pending: true };
+    if (!bridge || typeof rpc !== "function") return { points: [], pending: false };
+    lineMapPathLoading[key] = true;
+    try {
+      rpc("linePath", {
+        lineId: lv.lineId || "",
+        lineName: lv.name || "",
+        cityName: (typeof cityName === "function" ? cityName() : ""),
+        startSn: lv.startSn || "",
+        endSn: lv.endSn || ""
+      }).then(function (res) {
+        lineMapPathLoading[key] = false;
+        lineMapPathCache[key] = { points: lineMapNormalizePath(res), at: Date.now() };
+        if (view.name === "detail" && state.lineView && lineMapPathKey(state.lineView) === key) {
+          renderLineMap();
+        }
+      }).catch(function () {
+        lineMapPathLoading[key] = false;
+        lineMapPathCache[key] = { points: [], at: Date.now(), failed: true };
+        if (view.name === "detail" && state.lineView && lineMapPathKey(state.lineView) === key) {
+          renderLineMap();
+        }
+      });
+    } catch (e) {
+      lineMapPathLoading[key] = false;
+    }
+    return { points: [], pending: true };
   }
 
   function lineMapBuildPayload() {
@@ -12948,7 +13004,9 @@
       selectedKey = String(nearest.order) + "|" + nearest.name;
     }
     var lineKey = String(lv.lineId || "") + "|" + String(lv.routeDirId || "") + "|" + stations.length;
+    var pathInfo = lineMapGetPath(lv);
     return { stations: stations, buses: buses, selected: selected, nearest: nearest, fix: fix,
+      path: pathInfo.points, pathPending: pathInfo.pending,
       lineKey: lineKey, selectedKey: selectedKey };
   }
 
@@ -12965,6 +13023,8 @@
       buses: payload.buses.map(function (p) {
         return { lat: p.lat, lng: p.lng, plate: p.plate || "", on: !!p.on };
       }),
+      path: (payload.path || []).map(function (p) { return { lat: p.lat, lng: p.lng }; }),
+      pathPending: !!payload.pathPending,
       selected: simple(payload.selected),
       nearest: simple(payload.nearest),
       fix: payload.fix ? { lat: payload.fix.lat, lng: payload.fix.lng } : null
@@ -13315,8 +13375,16 @@
       var s = screen(p); return { p: p, x: s.x, y: s.y };
     });
     var svg = "";
-    if (pts.length >= 2) {
-      var linePts = pts.map(function (o) {
+    var routePts = [];
+    if (st.path && st.path.length >= 2) {
+      routePts = st.path.map(function (p) {
+        var s = screen(p); return { x: s.x, y: s.y };
+      });
+    } else if (!st.pathPending && pts.length >= 2) {
+      routePts = pts;
+    }
+    if (routePts.length >= 2) {
+      var linePts = routePts.map(function (o) {
         return o.x.toFixed(1) + "," + o.y.toFixed(1);
       }).join(" ");
       svg += '<polyline points="' + linePts + '" fill="none" stroke="#ffffff" stroke-opacity=".92" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -13407,6 +13475,8 @@
     st.selected = payload.selected || null;
     st.nearest = payload.nearest || null;
     st.fix = payload.fix || null;
+    st.path = payload.path || [];
+    st.pathPending = !!payload.pathPending;
     var el = st.el;
     var w = el.clientWidth || (el.getBoundingClientRect && el.getBoundingClientRect().width) || 340;
     var h = el.clientHeight || 220;

@@ -2,6 +2,10 @@ package com.chengdu.bus;
 
 import android.content.Context;
 
+import com.amap.api.services.busline.BusLineItem;
+import com.amap.api.services.busline.BusLineQuery;
+import com.amap.api.services.busline.BusLineResult;
+import com.amap.api.services.busline.BusLineSearch;
 import com.amap.api.services.busline.BusStationItem;
 import com.amap.api.services.geocoder.GeocodeSearch;
 import com.amap.api.services.geocoder.RegeocodeQuery;
@@ -81,6 +85,61 @@ final class AmapBridge {
             out.put(p);
         }
         return out;
+    }
+
+    /**
+     * 公交线路道路几何（高德公交线路搜索）。给没有 jxPath 的线路/掌上公交城市兜底。
+     * 返回 {points:[{lat,lng}], gpsType:"gcj", source:"amap", lineName}；查不到返回 null。
+     * directionsCoordinates 是沿道路的完整折线，比站点直线连起来准。
+     */
+    JSONObject busLineGeometry(String cityName, String lineName, String startSn, String endSn) throws Exception {
+        if (lineName == null || lineName.trim().isEmpty()) return null;
+        String city = cityName == null ? "" : cityName.trim();
+        BusLineQuery query = new BusLineQuery(lineName.trim(), BusLineQuery.SearchType.BY_LINE_NAME, city);
+        query.setPageSize(30);
+        query.setExtensions(BusLineSearch.EXTENSIONS_ALL);
+        BusLineSearch search = new BusLineSearch(context, query);
+        BusLineResult result = search.searchBusLine();
+        if (result == null || result.getBusLines() == null) return null;
+        BusLineItem best = null;
+        int bestScore = -1;
+        for (BusLineItem item : result.getBusLines()) {
+            if (item == null) continue;
+            List<LatLonPoint> pts = item.getDirectionsCoordinates();
+            if (pts == null || pts.size() < 2) continue;
+            int score = 1;
+            if (sameStationName(item.getOriginatingStation(), startSn)) score += 2;
+            if (sameStationName(item.getTerminalStation(), endSn)) score += 2;
+            if (score > bestScore) { bestScore = score; best = item; }
+        }
+        if (best == null || best.getDirectionsCoordinates() == null) return null;
+        JSONArray points = new JSONArray();
+        for (LatLonPoint p : best.getDirectionsCoordinates()) {
+            if (p == null) continue;
+            double lat = p.getLatitude(), lng = p.getLongitude();
+            if (Double.isNaN(lat) || Double.isNaN(lng) || Double.isInfinite(lat) || Double.isInfinite(lng)) continue;
+            if (lat == 0 && lng == 0) continue;
+            if (lat < -85 || lat > 85 || lng < -180 || lng > 180) continue;
+            points.put(new JSONObject().put("lat", lat).put("lng", lng));
+        }
+        if (points.length() < 2) return null;
+        JSONObject out = new JSONObject();
+        out.put("points", points);
+        out.put("gpsType", "gcj");
+        out.put("source", "amap");
+        out.put("lineName", safe(best.getBusLineName()));
+        return out;
+    }
+
+    private static boolean sameStationName(String a, String b) {
+        String x = normStation(a), y = normStation(b);
+        if (x.isEmpty() || y.isEmpty()) return false;
+        return x.equals(y) || x.contains(y) || y.contains(x);
+    }
+    private static String normStation(String raw) {
+        String s = raw == null ? "" : raw.trim().replaceAll("\\s+", "");
+        s = s.replaceAll("\\([^)]*\\)|（[^）]*）", "").replaceAll("[市县区]$", "");
+        return s;
     }
 
     /** 公交路径规划：返回 {transits:[...]}，与车来了结构一致。 */
