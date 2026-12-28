@@ -219,6 +219,10 @@ assert.ok(/var homeScrollMemory = 0;/.test(html) &&
 assert.ok(/function fillElderDeparture\(statusEl, group, a\)/.test(html) &&
   /preStartText\(a\.preStartTime \|\| a\.preArrivalTime/.test(html),
   '老人模式没车时应显示下一班发车时间');
+assert.ok(/function paintElderDepartureStatus\(statusEl, eta, away, arrived, pre\)/.test(html) &&
+  /if \(status\.cls === "none"\) \{\s*\n\s*fillElderDeparture\(statusEl, group, a\);/.test(html) &&
+  /hit && now - hit\.t < 60000[\s\S]{0,220}?paintElderDepartureStatus\(statusEl, hit\.eta, hit\.away, hit\.arrived, hit\.pre\)/.test(html),
+  '老人首页缓存命中时应重画实时车/预发车，不能二次渲染回“暂无到站时间”');
 assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\)/.test(html) &&
   /optimisticDirectionSwitch\(lineId, routeDirId\);\n    \$\("dbuses"\)/.test(html),
   '切换方向应先回显再等网络');

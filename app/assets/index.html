@@ -13547,15 +13547,36 @@
   }
 
   /* 没车且 nearby 没带预测时，和普通首页一样补拉 stationStatus 拿下一班发车时间。 */
+  var elderFillWaiters = {};
+  function paintElderDepartureStatus(statusEl, eta, away, arrived, pre) {
+    if (!statusEl) return;
+    if (eta !== null && eta !== undefined && eta > 0 || arrived) {
+      statusEl.textContent = arrived ? "已到站" : (eta <= 30 ? "即将到站" : "大约 " + Math.max(1, Math.round(eta / 60)) + " 分钟") +
+        (away !== null && away !== undefined ? "，还有 " + away + " 站" : "");
+      statusEl.className = "elder-line-status " + (eta > 30 ? "live" : "soon");
+    } else if (pre) {
+      statusEl.textContent = pre;
+      statusEl.className = "elder-line-status noservice";
+    }
+  }
   function fillElderDeparture(statusEl, group, a) {
     if (!statusEl || !a || !a.lineId) return;
-    var ck = cityId() + "@" + String(a.lineId) + "@" + String(a.stationId || group.stationId || "");
+    var ck = cityId() + "@" + String(a.lineId) + "@" + String(a.stationId || group.stationId || "") +
+      "@" + String(a.stationOrder || 0);
     var now = Date.now(), hit = etaFillCache[ck];
     if (hit && now - hit.t < 60000) {
-      if (hit.pre) { statusEl.textContent = hit.pre; statusEl.className = "elder-line-status noservice"; }
+      if (!hit.pending) {
+        /* 有实时车（eta/已到站）也要重画：以前只重画缓存里的 pre，
+           一有二次渲染就把有车的线路又显示成「暂无到站时间」。 */
+        paintElderDepartureStatus(statusEl, hit.eta, hit.away, hit.arrived, hit.pre);
+      } else {
+        if (!elderFillWaiters[ck]) elderFillWaiters[ck] = [];
+        if (elderFillWaiters[ck].indexOf(statusEl) < 0) elderFillWaiters[ck].push(statusEl);
+      }
       return;
     }
-    etaFillCache[ck] = { t: now, eta: null, away: null, arrived: false, pre: "" };
+    etaFillCache[ck] = { t: now, pending: true, eta: null, away: null, arrived: false, pre: "" };
+    elderFillWaiters[ck] = [statusEl];
     rpc("stationStatus", { lineId: a.lineId, station: {
       stationId: String(a.stationId || group.stationId || ""),
       order: Number(a.stationOrder || 0),
@@ -13572,16 +13593,18 @@
         if (preRaw) pre = preStartText(preRaw);
         else if (res) pre = (departureText(res) || {}).text || "";
       }
-      etaFillCache[ck] = { t: now, eta: eta, away: away, arrived: arrived, pre: pre };
-      if (eta !== null && eta !== undefined && eta > 0 || arrived) {
-        statusEl.textContent = arrived ? "已到站" : (eta <= 30 ? "即将到站" : "大约 " + Math.max(1, Math.round(eta / 60)) + " 分钟") +
-          (away !== null && away !== undefined ? "，还有 " + away + " 站" : "");
-        statusEl.className = "elder-line-status " + (eta > 30 ? "live" : "soon");
-      } else if (pre) {
-        statusEl.textContent = pre;
-        statusEl.className = "elder-line-status noservice";
-      }
-    }).catch(function () {});
+      etaFillCache[ck] = { t: now, pending: false, eta: eta, away: away, arrived: arrived, pre: pre };
+      var waiters = elderFillWaiters[ck] || [];
+      delete elderFillWaiters[ck];
+      if (waiters.indexOf(statusEl) < 0) waiters.push(statusEl);
+      waiters.forEach(function (el) {
+        if (el && el.parentNode) paintElderDepartureStatus(el, eta, away, arrived, pre);
+      });
+    }).catch(function () {
+      var waiters = elderFillWaiters[ck] || [];
+      delete elderFillWaiters[ck];
+      etaFillCache[ck] = { t: 0, pending: false, eta: null, away: null, arrived: false, pre: "" };
+    });
   }
 
   function elderOpenLine(group, a) {
@@ -13726,7 +13749,7 @@
         toward.textContent = a.toward ? "→ " + a.toward : "方向信息暂无";
         var status = elderEtaText(a); var statusEl = document.createElement("div");
         statusEl.className = "elder-line-status " + status.cls; statusEl.textContent = status.text;
-        if (status.cls === "none" && !(a.preStartTime || a.preArrivalTime) && a.etaSeconds === null && !a.arrived) {
+        if (status.cls === "none") {
           fillElderDeparture(statusEl, group, a);
         }
         detail.appendChild(toward); detail.appendChild(statusEl); row.appendChild(ln); row.appendChild(detail);
