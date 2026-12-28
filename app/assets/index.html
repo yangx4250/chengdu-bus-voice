@@ -13919,8 +13919,11 @@
       speakBtn.textContent = "读给我听";
       speakBtn.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
+        var spokenStatus = String(statusEl.textContent || status.text || "").replace(/[。.]+$/, "");
+        if (/^已到站$/.test(spokenStatus)) spokenStatus = "已到";
+        else if (/^已经?过了?$/.test(spokenStatus)) spokenStatus = "已经过";
         speak(lineName + (toward ? "，开往" + toward : "") + "，" +
-          (stationName ? stationName + "，" : "") + (statusEl.textContent || status.text) + "。", true);
+          spokenStatus + (stationName ? "到" + stationLabel(stationName) : "") + "。", true);
       };
       item.appendChild(head); item.appendChild(dir); item.appendChild(statusEl); item.appendChild(speakBtn);
       if (isStation) {
@@ -20751,23 +20754,27 @@
 
     var toward = (state.lineView && state.lineView.endSn) ||
       (view.data && view.data.line && view.data.line.endSn) || view.toward || "";
-    var directionText = elderModeEnabled() && toward ? "，开往" + toward : "";
-    var text = luName(lineName) + directionText + "，" + stationLabel(stationName);
     var bus = (view.buses || [])[view.index];
     var slice = null;
     if (bus) {
       (bus.times || []).forEach(function (t) { if (Number(t.order) === order) slice = t; });
     }
-
+    var statusPart = "暂无到站时间";
     if (slice && slice.passed) {
-      text += "，已经过了。";
+      statusPart = "已经过";
     } else if (bus && order === Number(bus.order)) {
-      text += "，已到站。";
+      statusPart = "已到";
     } else if (slice && slice.etaSeconds !== null && Number(slice.etaSeconds) >= 0) {
       var away = Math.max(0, order - Number(bus.order));
-      text += "，还有 " + away + " 站，" + etaWords(slice.etaSeconds) + "。";
+      statusPart = "还有 " + away + " 站，" + etaWords(slice.etaSeconds);
+    }
+    var text;
+    if (elderModeEnabled()) {
+      /* 老人模式：线路名，开往方向，当前到站状态到站名站。 */
+      text = luName(lineName) + (toward ? "，开往" + toward : "") +
+        "，" + statusPart + "到" + stationLabel(stationName) + "。";
     } else {
-      text += "，暂无到站时间。";
+      text = luName(lineName) + "，" + stationLabel(stationName) + "，" + statusPart + "。";
     }
     speak(text, true);
   }

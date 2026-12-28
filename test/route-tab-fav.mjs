@@ -231,6 +231,8 @@ assert.ok(/function paintElderDepartureStatus\(statusEl, eta, away, arrived, pre
   /if \(status\.cls === "none"\) \{\s*\n\s*fillElderDeparture\(statusEl, group, a\);/.test(html) &&
   /hit && now - hit\.t < 60000[\s\S]{0,220}?paintElderDepartureStatus\(statusEl, hit\.eta, hit\.away, hit\.arrived, hit\.pre\)/.test(html),
   '老人首页缓存命中时应重画实时车/预发车，不能二次渲染回“暂无到站时间”');
+assert.ok(/statusPart \+ "到" \+ stationLabel\(stationName\) \+ "。"/.test(html),
+  '老人模式手动播报应为 线路名 + 开往方向 + 到站状态 + 到站名站');
 assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\)/.test(html) &&
   /optimisticDirectionSwitch\(lineId, routeDirId\);\n    \$\("dbuses"\)/.test(html),
   '切换方向应先回显再等网络');
@@ -255,7 +257,7 @@ assert.ok(/\.elder-detail-route \{[^}]*flex-wrap: wrap/.test(html) &&
 assert.ok(/\.elder-meta \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
   '老人首页元信息应自动换行');
 const speakCurrent = (html.match(/function speakCurrentStation\(\) \{[\s\S]*?\n  \}/) || [''])[0];
-assert.ok(/elderModeEnabled\(\) && toward \? "，开往" \+ toward/.test(speakCurrent),
+assert.ok(/if \(elderModeEnabled\(\)\) \{[\s\S]{0,220}?toward \? "，开往" \+ toward/.test(speakCurrent),
   '只有老人模式详情页播报才应带上开往方向');
 
 /* 待选区展开时自动收起悬浮底栏，收起时放回来 */
