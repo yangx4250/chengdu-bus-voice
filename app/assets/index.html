@@ -3382,24 +3382,27 @@
     border: 1px solid var(--glass-border); border-radius: 30px; background: var(--glass-surface);
     box-shadow: var(--glass-shadow); color: var(--text);
     font-size: var(--fs-lg); cursor: pointer; }
-  .elder-detail-route { display: flex; align-items: center; gap: 12px; margin: 20px 0 10px; }
+  .elder-detail-route { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 20px 0 10px; }
   .elder-detail-kicker { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px;
     margin: 0 4px 8px; border: 1px solid var(--glass-border); border-radius: 999px;
     background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--accent);
     font-size: var(--fs-sm); font-weight: 700; }
-  .elder-detail-line { flex: 0 0 auto; padding: 9px 14px; border-radius: 16px; background: var(--glass-surface);
-    border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); color: var(--text);
-    font-size: var(--fs-xl); font-weight: 800; line-height: 1; }
-  .elder-detail-toward { min-width: 0; font-size: var(--fs-xl); line-height: 1.08;
+  .elder-detail-line { flex: 0 0 auto; max-width: 100%; padding: 9px 14px; border-radius: 16px;
+    background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: var(--fs-xl); font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+  /* 长线路名/长站名：方向文字给一个最小宽度，横排放不下时整体换到下一行占满宽度，
+     不再被挤成竖着一列一个字。 */
+  .elder-detail-toward { flex: 1 1 150px; min-width: 0; font-size: var(--fs-xl); line-height: 1.15;
     font-weight: 700; overflow-wrap: anywhere; }
   .elder-detail-service { margin: 0 4px 12px; color: var(--text); font-size: var(--fs-lg); }
   .elder-detail-card { padding: 18px 20px 16px; border-radius: 22px; background: var(--glass-panel);
     border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); box-sizing: border-box; }
-  .elder-detail-board { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    font-size: var(--fs-lg); font-weight: 700; }
-  .elder-detail-switch { flex: 0 0 auto; min-width: 92px; min-height: 58px; border: 0; border-radius: 50%;
-    background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
-    color: var(--text); font-size: var(--fs-lg); cursor: pointer; }
+  .elder-detail-board { display: flex; align-items: center; justify-content: space-between; gap: 10px 12px;
+    flex-wrap: wrap; font-size: var(--fs); font-weight: 700; }
+  #elderDetailBoard { flex: 1 1 140px; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+  .elder-detail-switch { flex: 0 0 auto; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--glass-border);
+    border-radius: 999px; background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: var(--fs); cursor: pointer; }
   .elder-detail-status { margin-top: 18px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.05);
     font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
   .elder-detail-status-label { margin-top: 16px; color: var(--muted); font-size: var(--fs-sm);

@@ -222,6 +222,11 @@ assert.ok(/var hapticLastAt = 0;/.test(html) && /document\.addEventListener\("po
   '缺少全局按钮震动反馈');
 assert.ok(/\.elder-line-name \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
   '老人首页长线路名应自动换行而不是省略号');
+assert.ok(/\.elder-detail-route \{[^}]*flex-wrap: wrap/.test(html) &&
+  /\.elder-detail-toward \{[^}]*flex: 1 1 150px/.test(html) &&
+  /\.elder-detail-board \{[^}]*flex-wrap: wrap/.test(html) &&
+  /#elderDetailBoard \{[^}]*min-width: 0[^}]*overflow-wrap: anywhere/.test(html),
+  '老人详情页应适配长线路名与长站名（flex-wrap + min-width:0）');
 assert.ok(/\.elder-meta \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
   '老人首页元信息应自动换行');
 const speakCurrent = (html.match(/function speakCurrentStation\(\) \{[\s\S]*?\n  \}/) || [''])[0];
