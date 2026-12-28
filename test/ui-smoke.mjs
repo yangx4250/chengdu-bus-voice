@@ -6985,7 +6985,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/id="homeBar"/.test(h)) fail.push('缺少吸顶栏容器 #homeBar');
   const barRule = (h.match(/#homeBar \{[^}]*\}/) || [''])[0];
   if (!/position:\s*sticky/.test(barRule)) fail.push('#homeBar 没有 position: sticky');
-  if (!/top:\s*var\(--homeTopH, 61px\)/.test(barRule)) fail.push('#homeBar 应贴在吸顶城市按钮下方');
+  if (!/top:\s*0/.test(barRule)) fail.push('#homeBar 没有 top: 0');
   if (!/background:\s*var\(--bg\)/.test(barRule)) fail.push('#homeBar 没有背景（滚动会透出下面内容）');
   /* 搜索卡必须真的在 #homeBar 内、不在 #homeTop 内；
      去哪儿入口已移到底栏 tabbar（与公交/轨道交通/设置平级）。 */
