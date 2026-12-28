@@ -9230,7 +9230,24 @@
         for (var bi = 0; bi < buses.length; bi++) {
           if (buses[bi].busId === view.selectedBusId) { keep = bi; break; }
         }
-        view.index = keep >= 0 ? keep : nearestIndex;
+        /* 当前显示的车已经开过本站：不再钉着旧车显示「暂无到站时间」，
+           自动切到下一辆还没过站的车。 */
+        var keepPassed = false;
+        if (keep >= 0) {
+          var keepBus = buses[keep];
+          var keepSlice = busSliceAt(keepBus, fromOrd);
+          keepPassed = isFinite(fromOrd) &&
+            (Number(keepBus.order) > fromOrd || (keepSlice && keepSlice.passed));
+        }
+        if (keep >= 0 && !keepPassed) {
+          view.index = keep;
+        } else {
+          view.index = nearestIndex;
+          if (keep >= 0 && keepPassed) {
+            view.pickedBusId = "";
+            view.highlightBusId = undefined;
+          }
+        }
       } else {
         view.index = nearestIndex;
       }
