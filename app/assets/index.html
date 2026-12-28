@@ -2034,7 +2034,12 @@
     margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .titles-row { display: flex; align-items: flex-start; gap: 10px; }
   .titles-row .titles { flex: 1 1 auto; min-width: 0; }
-  #dtimetable { flex: 0 0 auto; margin-top: 2px; padding: 5px 10px; border-radius: 12px;
+  /* 方向芯片取消：换向按钮放标题行右侧，发车时刻表移到下方一行 */
+  #detail #ddirs { display: none !important; }
+  #detail.station-mode #dtimebar, #detail.station-mode #dswitchDir { display: none !important; }
+  #dtimebar { display: flex; justify-content: flex-end; margin: 0 0 4px; }
+  #dtimebar #dtimetable { margin-top: 0; }
+  #dtimetable, #dswitchDir { flex: 0 0 auto; margin-top: 2px; padding: 5px 10px; border-radius: 12px;
     font-size: var(--fs-xs, 12px); line-height: 1.2; font-weight: 600;
     color: var(--accent-soft); white-space: nowrap; position: relative;
     background: linear-gradient(160deg,
@@ -2045,9 +2050,9 @@
     box-shadow: 0 4px 14px rgba(60, 90, 130, .10),
       inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .10);
   }
-  html[data-mode="dark"] #dtimetable { background: var(--glass-dark); color: var(--text);
+  html[data-mode="dark"] #dtimetable, html[data-mode="dark"] #dswitchDir { background: var(--glass-dark); color: var(--text);
     border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); }
-  #dtimetable:active { transform: scale(.98); }
+  #dtimetable:active, #dswitchDir:active { transform: scale(.98); }
 
   /* 更新弹窗里的「本版更新」列表：完整要点，超出可滚 */
   .updnotes { margin: 10px 0 2px; padding: 10px 12px;
@@ -4297,7 +4302,7 @@
           <div id="dtitle">—</div>
           <div id="dsub"></div>
         </div>
-        <button id="dtimetable" style="display:none">发车时刻表</button>
+        <button id="dswitchDir" style="display:none">⇄ 换向</button>
       </div>
     </div>
     <div id="alightbar" class="selbar hidden">
@@ -4306,6 +4311,9 @@
       <span id="alightStop" class="dwatchstop">取消</span>
     </div>
     <div id="ddirs" class="chips"></div>
+    <div id="dtimebar" class="dtimebar" style="display:none">
+      <button id="dtimetable" style="display:none">发车时刻表</button>
+    </div>
     <div id="lvbuses" class="lvbuses hidden"></div>
   </div>
   <!-- 吸顶区到这里结束：标题 + 方向 + 车辆数（用户画的「红线上部分」）。
@@ -7014,6 +7022,22 @@
       var btn = $(id);
       if (btn) btn.style.display = show;
     });
+    var bar = $("dtimebar");
+    if (bar) bar.style.display = show;
+  }
+  /* 标题行右侧「换向」按钮：有另一方向才显示，点一下切到另一方向（芯片已隐藏） */
+  function updateSwitchDirButton() {
+    var btn = $("dswitchDir");
+    if (!btn) return;
+    var dirs = view.directions || (state.lineView && state.lineView.directions) || [];
+    var active = dirChipFallback(dirs);
+    var other = null;
+    if (dirs.length > 1) {
+      for (var i = 0; i < dirs.length; i++) {
+        if (i !== active && dirs[i]) { other = dirs[i]; break; }
+      }
+    }
+    btn.style.display = other ? "" : "none";
   }
 
   function renderLineView(opts) {
@@ -8037,6 +8061,7 @@
         if (state.lineView && state.lineView.directions === lv.directions) renderLineDirections();
       }).catch(function () {});
     }
+    if (typeof updateSwitchDirButton === "function") updateSwitchDirButton();
   }
 
   var nearestRetrying = false;
@@ -9145,6 +9170,7 @@
     $("dsub").textContent = "正在算这辆车到沿途各站的时间…";
     $("dbuses").innerHTML = "";
     $("ddirs").innerHTML = "";
+    if (typeof updateSwitchDirButton === "function") updateSwitchDirButton();
     var detEl = $("detail");
     if (detEl) detEl.classList.remove("station-mode");
     $("lchips").innerHTML = "";
@@ -9244,6 +9270,7 @@
       box.appendChild(chip);
       centerActiveChip(box);
     });
+    if (typeof updateSwitchDirButton === "function") updateSwitchDirButton();
   }
 
   /* 换向用的方向矩阵缓存：进详情后台预取另一方向，切过去直接复用，
@@ -22591,6 +22618,20 @@
       openTimetableModal();
     };
   });
+  if ($("dswitchDir")) $("dswitchDir").onclick = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    var dirs = view.directions || (state.lineView && state.lineView.directions) || [];
+    if (dirs.length < 2) { setStatus("当前线路没有其它方向", true); return; }
+    var active = dirChipFallback(dirs);
+    var next = null;
+    for (var i = 1; i <= dirs.length; i++) {
+      var idx = (active + i) % dirs.length;
+      if (idx !== active && dirs[idx]) { next = dirs[idx]; break; }
+    }
+    if (!next) { setStatus("当前线路没有其它方向", true); return; }
+    view.activeDirIdx = dirs.indexOf(next);
+    switchDetailDirection(next.lineId, next.routeDirId || next.lineId);
+  };
   if ($("ttClose")) $("ttClose").onclick = closeTimetableModal;
   if ($("ttModal")) $("ttModal").onclick = function (ev) {
     if (ev && ev.target === this) closeTimetableModal();

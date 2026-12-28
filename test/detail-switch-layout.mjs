@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
+const titleRow=(html.match(/<div class="titles-row">[\s\S]*?<\/div>\s*<\/div>/)||[''])[0];
+assert.ok(/id="dswitchDir"[^>]*>⇄ 换向<\/button>/.test(html),'标题行右侧应有换向按钮');
+assert.ok(/id="dtitle"[\s\S]{0,500}id="dswitchDir"/.test(html),'换向按钮应在标题行右侧（原发车时刻表位置）');
+assert.ok(/id="dswitchDir"[\s\S]{0,120}<\/div>\s*<div id="alightbar"/.test(html),'换向按钮位置应在标题行内');
+assert.ok(/id="ddirs"[\s\S]{0,200}<div id="dtimebar"[\s\S]{0,200}<button id="dtimetable"/.test(html),'发车时刻表应移到方向芯片下方的新行');
+assert.ok(!/id="dtitle"[\s\S]{0,300}id="dtimetable"/.test(html),'发车时刻表不应再留在标题行');
+assert.ok(/#detail #ddirs \{ display: none !important; \}/.test(html),'两个方向芯片应取消显示');
+assert.ok(/#dtimebar \{ display: flex; justify-content: flex-end/.test(html),'发车时刻表新行应靠右显示');
+assert.ok(/function updateSwitchDirButton/.test(html) && /dirs\.length > 1/.test(html),'换向按钮应在有其它方向时显示');
+assert.ok(/dswitchDir"\)\.onclick[\s\S]{0,800}switchDetailDirection/.test(html),'换向按钮应调用现有换向逻辑');
+assert.ok(/#detail\.station-mode #dtimebar, #detail\.station-mode #dswitchDir \{ display: none !important; \}/.test(html),'站点页应隐藏换向和时刻表按钮');
+console.log('PASS 详情页方向区：取消两个方向芯片，标题行换向按钮，发车时刻表下移');
