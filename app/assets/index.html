@@ -346,7 +346,11 @@
 
   #dnavpickList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
     margin: 4px 0 14px; }
-  #dnavpickList .navbtn { justify-content: center; padding: 10px 6px; }
+  #dnavpickList .navbtn { justify-content: center; padding: 10px 6px;
+    display: flex; align-items: center; gap: 6px; }
+  #dnavpickList .navbtn .navico { width: 20px; height: 20px; flex: 0 0 20px;
+    object-fit: contain; display: block; }
+  html[data-mode="dark"] #dnavpickList .navbtn .navico { filter: invert(1); }
 
   /* 「同站其它」标签行：左边站名可能很长（如「郫都区中医医院（新院区）」），
      字号调到特大/超大后如果整行 nowrap，就会把右边的「展开 ▾」顶出屏幕。
@@ -659,6 +663,9 @@
     transition: transform .16s ease, background .18s ease, color .18s ease, box-shadow .18s ease;
   }
   .tabbtn .tbicon { font-size: 20px; line-height: 1; }
+  .tabbtn .tbicon.navimg { width: 20px; height: 20px; object-fit: contain; display: block; opacity: .86; }
+  .tabbtn.on .tbicon.navimg { opacity: 1; }
+  html[data-mode="dark"] .tabbtn .tbicon.navimg { filter: invert(1) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
   .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px;
     white-space: nowrap; }
   /* 选中/未选中都不再画自己的底 —— 统一由 #tabPill 那块滑动玻璃表现 */
@@ -1894,6 +1901,9 @@
   .mabtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .mabtn { flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; font-size: var(--fs);
     background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); }
+  .mabtn .navico { width: 18px; height: 18px; object-fit: contain; vertical-align: -3px;
+    margin-right: 4px; display: inline-block; }
+  html[data-mode="dark"] .mabtn .navico { filter: invert(1); }
   .mabtn.on { background: var(--err-bg); border-color: var(--hot); color: var(--err); }
   .mabtn:active { opacity: .75; }
   /* 地铁站出入口 */
@@ -2037,8 +2047,17 @@
   /* 方向芯片取消：换向按钮放标题行右侧，发车时刻表移到下方一行 */
   #detail #ddirs { display: none !important; }
   #detail.station-mode #dtimebar, #detail.station-mode #dswitchDir { display: none !important; }
-  #dtimebar { display: flex; justify-content: flex-end; margin: 2px 0 2px; }
+  /* 发车时刻表和运营状态同一行：状态占左侧，时刻表贴右 */
+  .dstatusrow { display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; min-width: 0; }
+  .dstatusrow #lvbuses { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden;
+    padding: 2px 4px 4px; }
+  .dstatusrow #lvbuses > * { flex: 0 0 auto; white-space: nowrap; }
+  .dstatusrow #lvbuses .lvb-upd { margin-left: auto; }
+  .dstatusrow #lvbuses .lvb-empty { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #dtimebar { flex: 0 0 auto; display: flex; justify-content: flex-end; margin: 0 0 0 auto; }
   #dtimebar #dtimetable { margin-top: 0; }
+  #detail.station-mode .dstatusrow { display: none !important; }
   /* 换向按钮做大，和返回按钮同级操作尺寸 */
   #dswitchDir { padding: 9px 16px; min-height: 42px; min-width: 96px; border-radius: 14px;
     font-size: var(--fs); font-weight: 700; margin-top: 0; }
@@ -2170,6 +2189,8 @@
     padding: 18px; }
   .guidemodal .gmhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .guidemodal .gmicon { flex: 0 0 auto; font-size: 30px; }
+  .guidemodal .gmicon.navimg { width: 30px; height: 30px; object-fit: contain; display: block; }
+  html[data-mode="dark"] .gmicon.navimg { filter: invert(1); }
   .guidemodal .gmtext { min-width: 0; }
   .guidemodal .gmtitle { font-size: var(--fs-lg); font-weight: 700; }
   .guidemodal .gmsub { font-size: var(--fs-sm); color: var(--muted); margin-top: 3px; }
@@ -2194,6 +2215,8 @@
   .gitem { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0;
     border-bottom: 1px solid var(--line); }
   .gitem:last-child { border-bottom: none; }
+  .gitem .gico .giconimg { width: 26px; height: 26px; object-fit: contain; display: block; }
+  html[data-mode="dark"] .gitem .gico .giconimg { filter: invert(1); }
   .gitem .gico { flex: 0 0 auto; width: 34px; height: 34px; display: flex;
     align-items: center; justify-content: center; font-size: 18px;
     background: var(--card2); border: 1px solid var(--line); border-radius: 10px; }
@@ -3289,7 +3312,10 @@
     -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
     box-shadow: var(--glass-shadow); color: var(--accent-soft); border-radius: 999px;
   }
-  .segwalknav { margin: 0; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+  .segwalknav { margin: 0; padding: 3px 10px; font-size: 12px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px; }
+  .segwalknav .navico { width: 15px; height: 15px; object-fit: contain; display: block; }
+  html[data-mode="dark"] .segwalknav .navico { filter: invert(1); }
   .mcur-r { padding: 5px 9px; }
   .msheet-x { min-width: 30px; min-height: 30px; display: flex; align-items: center; justify-content: center; padding: 0; }
   .msheet { background: var(--glass-panel); border: 1px solid var(--glass-border);
@@ -3607,6 +3633,90 @@
   .elder-station-item.approaching { color: #0a8f4c; }
   html[data-mode="dark"] .elder-station-item.approaching { color: #5fd08a; }
 
+
+  /* ================= 详情页按钮统一液态玻璃 =================
+     与底栏/导航行同一套材质：多层高光渐变 + 高饱和背景模糊 + 白色亮边 + 内缘反光。 */
+  :root {
+    --liquid-btn-bg:
+      radial-gradient(130% 100% at 16% 0%, rgba(255,255,255,.96) 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(160deg, rgba(255,255,255,.80) 0%, rgba(232,246,255,.58) 46%, rgba(207,231,255,.50) 72%, rgba(255,255,255,.74) 100%);
+    --liquid-btn-border: rgba(255,255,255,.86);
+    --liquid-btn-shadow:
+      0 8px 22px rgba(49,107,167,.15),
+      0 1px 2px rgba(49,107,167,.08),
+      inset 0 1px 0 rgba(255,255,255,.98),
+      inset 0 -1px 2px rgba(96,145,185,.14),
+      inset 0 0 18px rgba(255,255,255,.22);
+    --liquid-btn-pressed: inset 0 2px 7px rgba(49,107,167,.18), 0 2px 8px rgba(49,107,167,.10);
+  }
+  html[data-mode="dark"] {
+    --liquid-btn-bg:
+      radial-gradient(130% 100% at 16% 0%, rgba(180,220,255,.20) 0%, rgba(180,220,255,0) 55%),
+      linear-gradient(155deg, rgba(70,105,140,.82) 0%, rgba(31,52,74,.74) 55%, rgba(52,82,112,.84) 100%);
+    --liquid-btn-border: rgba(196,225,246,.28);
+    --liquid-btn-shadow:
+      0 8px 24px rgba(0,0,0,.32),
+      inset 0 1px 0 rgba(232,246,255,.20),
+      inset 0 -1px 2px rgba(0,0,0,.24),
+      inset 0 0 18px rgba(150,200,255,.06);
+    --liquid-btn-pressed: inset 0 2px 8px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.18);
+  }
+  #detail #back, #detail #drefresh, #detail #dfav, #detail #dswitchDir, #detail #dtimetable,
+  #detail #alightStop, #detail .navrow .navbtn, #detail .others-toggle,
+  #detail .chip.vchip:not(.on), #detail .chip.otherline, #detail .bus, #detail .srow,
+  #detail .dmap-ctrl button, #dmapPage .dmap-ctrl button,
+  #dmapPage #dmapPageBack, #dmapPage #dmapPageLocate {
+    background: var(--liquid-btn-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    backdrop-filter: blur(24px) saturate(190%);
+    border: 1px solid var(--liquid-btn-border);
+    box-shadow: var(--liquid-btn-shadow);
+    color: #1f2b3a;
+    transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
+  }
+  #detail #dswitchDir, #detail #dtimetable, #detail .others-toggle,
+  #dmapPage #dmapPageLocate { color: var(--accent-soft); }
+  html[data-mode="dark"] #detail #back, html[data-mode="dark"] #detail #drefresh,
+  html[data-mode="dark"] #detail #dfav, html[data-mode="dark"] #detail #dswitchDir,
+  html[data-mode="dark"] #detail #dtimetable, html[data-mode="dark"] #detail #alightStop,
+  html[data-mode="dark"] #detail .navrow .navbtn, html[data-mode="dark"] #detail .others-toggle,
+  html[data-mode="dark"] #detail .chip.vchip:not(.on), html[data-mode="dark"] #detail .chip.otherline,
+  html[data-mode="dark"] #detail .bus, html[data-mode="dark"] #detail .srow,
+  html[data-mode="dark"] #detail .dmap-ctrl button, html[data-mode="dark"] #dmapPage .dmap-ctrl button,
+  html[data-mode="dark"] #dmapPage #dmapPageBack, html[data-mode="dark"] #dmapPage #dmapPageLocate {
+    color: var(--text);
+  }
+  html[data-mode="dark"] #detail #dswitchDir, html[data-mode="dark"] #detail #dtimetable,
+  html[data-mode="dark"] #detail .others-toggle, html[data-mode="dark"] #dmapPage #dmapPageLocate {
+    color: #d8eeff;
+  }
+  html[data-mode="dark"] #detail .navrow .navbtn.stationfav.on { color: #f4d28c; border-color: #b79754; }
+  html[data-mode="dark"] #detail .navrow .navbtn.stationwatch.on { color: #8ee2b9; border-color: #53a982; }
+  html[data-mode="dark"] #detail .navrow .navbtn.alightbtn.on { color: #ffb2b4; border-color: #d07b82; }
+  #detail .srow.current, #detail .srow.picked { border-color: var(--accent); }
+  #detail .srow.nearest { border-color: var(--ok); }
+  #detail .srow.picked { box-shadow: var(--liquid-btn-shadow), inset 0 0 0 1px var(--accent); }
+  #detail #back:active, #detail #drefresh:active, #detail #dfav:active, #detail #dswitchDir:active,
+  #detail #dtimetable:active, #detail #alightStop:active, #detail .navrow .navbtn:active,
+  #detail .others-toggle:active, #detail .chip.vchip:active, #detail .chip.otherline:active,
+  #detail .bus:active, #detail .bus.tap:active, #detail .srow:active, #detail .dmap-ctrl button:active,
+  #dmapPage .dmap-ctrl button:active, #dmapPage #dmapPageBack:active, #dmapPage #dmapPageLocate:active {
+    transform: scale(.98);
+    background: var(--liquid-btn-bg);
+    box-shadow: var(--liquid-btn-pressed);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #detail #back, #detail #drefresh, #detail #dfav, #detail #dswitchDir, #detail #dtimetable,
+    #detail #alightStop, #detail .navrow .navbtn, #detail .others-toggle,
+    #detail .chip.vchip, #detail .chip.otherline, #detail .bus, #detail .srow,
+    #detail .dmap-ctrl button, #dmapPage .dmap-ctrl button,
+    #dmapPage #dmapPageBack, #dmapPage #dmapPageLocate { transition: none; }
+    #detail #back:active, #detail #drefresh:active, #detail #dfav:active, #detail #dswitchDir:active,
+    #detail #dtimetable:active, #detail #alightStop:active, #detail .navrow .navbtn:active,
+    #detail .others-toggle:active, #detail .chip.vchip:active, #detail .chip.otherline:active,
+    #detail .bus:active, #detail .srow:active, #detail .dmap-ctrl button:active,
+    #dmapPage .dmap-ctrl button:active, #dmapPage #dmapPageBack:active, #dmapPage #dmapPageLocate:active { transform: none; }
+  }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -3618,7 +3728,7 @@
     <span class="tbicon">🚇</span><span class="tblabel">轨道交通</span>
   </button>
   <button id="tabRoute" class="tabbtn" type="button">
-    <span class="tbicon">🧭</span><span class="tblabel">去哪儿</span>
+    <img class="tbicon navimg" src="nav-icons/nav.png" alt=""><span class="tblabel">去哪儿</span>
   </button>
   <button id="settingsBtn" class="tabbtn" type="button">
     <span class="tbicon">⚙️</span><span class="tblabel">设置</span>
@@ -4320,9 +4430,11 @@
       <span id="alightStop" class="dwatchstop">取消</span>
     </div>
     <div id="ddirs" class="chips"></div>
-    <div id="lvbuses" class="lvbuses hidden"></div>
-    <div id="dtimebar" class="dtimebar" style="display:none">
-      <button id="dtimetable" style="display:none">发车时刻表</button>
+    <div class="dstatusrow">
+      <div id="lvbuses" class="lvbuses hidden"></div>
+      <div id="dtimebar" class="dtimebar" style="display:none">
+        <button id="dtimetable" style="display:none">发车时刻表</button>
+      </div>
     </div>
   </div>
   <!-- 吸顶区到这里结束：标题 + 方向 + 车辆数（用户画的「红线上部分」）。
@@ -4422,7 +4534,7 @@
 <div id="dnavpick" class="guidemodal hidden">
       <div class="gmbox">
         <div class="gmhead">
-          <span class="gmicon">🧭</span>
+          <img class="gmicon navimg" src="nav-icons/nav.png" alt="">
           <div>
             <div class="gmtitle" id="dnavpickTitle">导航到公交站</div>
             <div class="gmsub">选一个地图 App，步行导航</div>
@@ -7088,11 +7200,6 @@
     });
   }
 
-  function navIcon(id) {
-    var map = { amap: "🧭", baidu: "🗺", tencent: "🧭", google: "🌐", here: "🧭", petal: "🌸" };
-    return map[id] || "🧭";
-  }
-
   /* 导航到当前选中的站（没选站时导航到「离我最近」的那站） */
   function navToStation(appId) {
     /* navPickTarget：从别处（地铁站面板）点「导航」时临时指定的目标，
@@ -7356,9 +7463,10 @@
       var btn = document.createElement("span");
       btn.className = "navbtn";
       btn.setAttribute("data-nav", id);
-      var ico = document.createElement("span");
+      var ico = document.createElement("img");
       ico.className = "navico";
-      ico.textContent = navIcon(id);
+      ico.src = "nav-icons/nav.png";
+      ico.alt = "";
       btn.appendChild(ico);
       var txt = document.createElement("span");
       txt.textContent = text;
@@ -14410,7 +14518,7 @@
       { icon: "👆", name: "点车号看位置",
         desc: "点任意一辆车：站名条立刻滚到它 🚌 所在的那一站并居中，右侧时间列当场换成这辆车的预测，不用等下一次刷新。",
         demo: "点 P1130 → 站名条滚到 🚌 所在站" },
-      { icon: "🧭", name: "导航 · 收藏 · 盯站 · 提醒",
+      { icon: '<img class="giconimg" src="nav-icons/nav.png" alt="">', name: "导航 · 收藏 · 盯站 · 提醒",
         desc: "顶部一排四个按钮，作用对象都是当前选中的那一站：导航（选地图 App）、收藏、盯站、下车提醒。开启后按钮会变色。",
         img: "guide/detail-btns.jpg" },
       { icon: "🚏", name: "同站其它",
@@ -14448,9 +14556,9 @@
       { icon: "🔔", name: "下车提醒",
         desc: "点圆点进来的抽屉里，卡片底部是「🔔 到 X 提醒我下车」。开启后同时看两件事：手机定位判断你是不是还在车上，列车位置判断车还有多久到站，到站前会提醒。再点一次取消。",
         demo: "🔔 到 天府广场 提醒我下车\n→ 🔔 提醒中 · 到 天府广场 已开" },
-      { icon: "🧭", name: "导航",
-        desc: "点站名整行进来的抽屉里，同样的位置换成「🧭 导航到 X」，点了可以选高德/百度等地图 App 导航到这个地铁站。",
-        demo: "🧭 导航到 天府广场" },
+      { icon: '<img class="giconimg" src="nav-icons/nav.png" alt="">', name: "导航",
+        desc: "点站名整行进来的抽屉里，同样的位置换成「导航到 X」，点了可以选高德/百度等地图 App 导航到这个地铁站。",
+        demo: "导航到 天府广场" },
       { icon: "📊", name: "刷新与限流",
         desc: "列车位置每 10 秒自动刷新，右上角「HH:MM 更新」显示上次成功时间，点 ⟳ 可手动立刻刷一次（转圈动画）。另外车站限流信息每 2 分钟刷一次，有车站限流时顶部会出一条橙色提示。",
         demo: "[15:40 更新] [⟳]\n⚠ 当前有 2 座车站限流" },
@@ -19703,7 +19811,7 @@
 
   /* 站面板里的导航按钮：站台坐标 + 站名交给地图 App */
   function metroNavBtnHtml(st) {
-    return '<span class="mabtn" id="mnavBtn">🧭 导航到 ' + escHtml(st.name) + '</span>';
+    return '<span class="mabtn" id="mnavBtn"><img class="navico" src="nav-icons/nav.png" alt="">导航到 ' + escHtml(st.name) + '</span>';
   }
 
   function bindMetroNavBtn(st) {
@@ -20691,7 +20799,14 @@
         if (navTo) {
           var navBtn = document.createElement("span");
           navBtn.className = "segwalknav";
-          navBtn.textContent = "导航";
+          var navIco = document.createElement("img");
+          navIco.className = "navico";
+          navIco.src = "nav-icons/nav.png";
+          navIco.alt = "";
+          navBtn.appendChild(navIco);
+          var navTxt = document.createElement("span");
+          navTxt.textContent = "导航";
+          navBtn.appendChild(navTxt);
           navBtn.onclick = function (ev) {
             if (ev && ev.stopPropagation) ev.stopPropagation();
             openWalkNavigation(navTo);

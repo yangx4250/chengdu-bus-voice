@@ -8,7 +8,7 @@ assert.ok(start>=0&&end>start);
 const dom=new JSDOM('<main id="fixture"></main>',{runScripts:'outside-only'});
 try{
  const w=dom.window;let nav=0,detail=0;
- Object.assign(w,{routeStopKey:n=>String(n||'').trim().replace(/[（(][^）)]*[）)]$/,'').replace(/站$/,''),fmtDuration:()=> '1 小时 45 分',fmtWalk:m=>m+' 米',walkNavTarget:()=>({name:'上车站',lat:30.6,lng:104.1}),openWalkNavigation:()=>nav++,openDetail:()=>detail++});
+ Object.assign(w,{routeStopKey:n=>String(n||'').trim().replace(/[（(][^）)]*[）)]$/,'').replace(/站$/,''),fmtDuration:()=> '1 小时 45 分',fmtWalk:m=>m+' 米',walkNavTarget:()=>({name:'上车站',lat:30.6,lng:104.1}),openWalkNavigation:()=>nav++,openDetail:()=>detail++,isPlanSaved:()=>false,togglePlanSaved:()=>{}});
  w.eval(html.slice(start,end));
  const plan={duration:6300,transferCount:4,walkingDistance:1500,segments:[
   {mode:'walk',walkDistance:514},
