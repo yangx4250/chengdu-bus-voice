@@ -162,7 +162,7 @@ for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen',
   '老人模式详情页缺少操作按钮：' + id);
 assert.ok(/id="elderDetailAlight"[^>]*>在哪里下车<\/button>/.test(html),
   '老人详情页缺少“在哪里下车”按钮');
-assert.ok(/id="elderDetailTimetable"[^>]*>发车时刻表<\/button>/.test(html),
+assert.ok(/id="elderDetailTimetable"[^>]*>发车<br>时刻表<\/button>/.test(html),
   '老人详情页缺少“发车时刻表”按钮');
 assert.ok(/elderDetailTimetable.*openTimetableModal\(\)/.test(html) || /\["dtimetable", "elderDetailTimetable"\][\s\S]{0,400}?openTimetableModal\(\);/.test(html),
   '老人详情发车时刻表按钮应复用现有时刻表弹窗');
