@@ -181,7 +181,7 @@ assert.ok(/class="elder-stops-title">附近站点<\/div>/.test(elderHomeBlock) &
 assert.ok(/function renderElderFavorites\(\)[\s\S]*?loadFavs\(\)/.test(html),
   '老人模式收藏列表没有读取现有收藏');
 const elderFavFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?\n  \}/) || [''])[0];
-assert.ok(/document\.createElement\("div"\)/.test(elderFavFn) && /favType\(fav\) === "station"[\s\S]*?item\.onclick = function \(\) \{ openStationView\(fav\); \}/.test(elderFavFn),
+assert.ok(/document\.createElement\("div"\)/.test(elderFavFn) && /favType\(fav\) === "station"[\s\S]*?item\.onclick = function \(\) \{ openStationView\(fav, cardPreview\(\)\); \}/.test(elderFavFn),
   '老人模式收藏站点应可点击打开');
 assert.ok(/item\.classList\.add\("station-clickable"\)/.test(elderFavFn),
   '老人模式收藏站点应有可点击状态样式');
@@ -233,10 +233,19 @@ assert.ok(/function paintElderDepartureStatus\(statusEl, eta, away, arrived, pre
   '老人首页缓存命中时应重画实时车/预发车，不能二次渲染回“暂无到站时间”');
 assert.ok(/statusPart \+ "到" \+ stationLabel\(stationName\) \+ "。"/.test(html),
   '老人模式手动播报应为 线路名 + 开往方向 + 到站状态 + 到站名站');
+assert.ok(/pv\.statusText && !view\.data/.test(html) &&
+  /stationDepartureText\(state\.station && state\.station\.order\) \|\| view\.departure/.test(html),
+  '进入详情页应先兜住预览/预计到站时间，避免闪暂无到站时间');
 assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\)/.test(html) &&
   /optimisticDirectionSwitch\(lineId, routeDirId\);\n    \$\("dbuses"\)/.test(html),
   '切换方向应先回显再等网络');
 assert.ok(!/正在切换方向/.test(html), '老人详情不应再显示「正在切换方向…」占位');
+assert.ok(/_holdElderStatus/.test(html) && /_loadingDirection/.test(html),
+  '换向等待新数据时应保留上一条到站文案，不能闪「暂无到站时间」');
+assert.ok(/preview: \(opts && opts\.preview\) \|\| null/.test(html) &&
+  /openStationView\(fav, cardPreview\(\)\)/.test(html) &&
+  /var cardPreview = function \(\) \{/.test(html),
+  '从首页/收藏进入详情页应把当前到站状态作为首帧预览传递，避免闪暂无');
 assert.ok(/getDetail\(targetLineId\)/.test(html) && /function prefetchDirMatrix\(lineId\)/.test(html) &&
   /cachedDirMatrix\(targetLineId\)/.test(html),
   '换向应复用详情缓存，并优先复用后台预取的方向 matrix');

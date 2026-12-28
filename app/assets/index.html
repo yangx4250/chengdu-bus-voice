@@ -6800,7 +6800,7 @@
     var lineId = opts && opts.lineId;
     if (!lineId) { setStatus("没有选中线路", true); return; }
 
-    var detail = await rpc("detail", { lineId: lineId });
+    var detail = await getDetail(lineId).catch(function () { return rpc("detail", { lineId: lineId }); });
     var stations = (detail.stations || []).slice().sort(function (a, b) {
       return Number(a.order) - Number(b.order);
     });
@@ -6820,6 +6820,7 @@
       stationName: station ? station.name : "",
       fromOrder: station ? station.order : 1,
       scroll: true,
+      preview: (opts && opts.preview) || null,
       announce: Boolean(opts && opts.announce)
     });
   }
@@ -8593,6 +8594,15 @@
           (routeDirId && String(d.routeDirId || "") === String(routeDirId))) { dir = d; break; }
     }
     if (!dir) return false;
+    /* 换向等待新数据期间保留上一条状态文案，避免中途闪一下「暂无到站时间」 */
+    var holdEl = $("elderDetailStatus");
+    if (holdEl && holdEl.textContent) {
+      view._holdElderStatus = {
+        text: holdEl.textContent,
+        cls: String(holdEl.className || "").replace("elder-detail-status", "").trim() || "none"
+      };
+    }
+    view._loadingDirection = true;
     view.preview = null;
     view.lineId = lineId;
     view.routeDirId = routeDirId || "";
@@ -8847,6 +8857,17 @@
     view.buses = [];
     view.departure = "";
     view.preview = opts.preview || null;
+    /* 进详情首帧先把首页/收藏带来的状态兜住，等本站 status 回来前不要闪暂无 */
+    if (opts.preview && opts.preview.statusText) {
+      view._holdElderStatus = {
+        text: opts.preview.statusText,
+        cls: opts.preview.statusCls || "none"
+      };
+      view._loadingDirection = true;
+    } else {
+      view._loadingDirection = false;
+      view._holdElderStatus = null;
+    }
     view.index = 0;
     view.selectedBusId = opts.busId || null;
     view.pickedBusId = opts.busId ? String(opts.busId) : "";
@@ -9057,6 +9078,8 @@
       loadStationOthers();
       refreshStationStatus();
     } catch (err) {
+      view._loadingDirection = false;
+      view._holdElderStatus = null;
       $("dlist").innerHTML = '<div class="empty">' + (err.message || "切换失败") + "</div>";
       if (typeof renderElderDetail === "function") renderElderDetail();
     }
@@ -9083,6 +9106,7 @@
       }
       view.data = data;
       view.preview = null;
+      /* 兜底状态要等 refreshStationStatus 拿到本站预测后再清，防中间闪暂无 */
       /* 合并页：站名芯片、导航、收藏/盯站行、顶栏标题都读 state.station。
          这里把它换成 matrix 返回的同一站对象（带经纬度等完整字段）。
 
@@ -10358,11 +10382,21 @@
   /** 拉当前选中站的完整状态（含 depDesc），结果进缓存。 */
   async function refreshStationStatus() {
     var st = state.station;
-    if (!st || st.order === undefined) return;
-    if (!state.lineView || !state.lineView.lineId) return;
+    var finishHold = function () {
+      view._loadingDirection = false;
+      view._holdElderStatus = null;
+      if (view.name === "detail") renderElderDetail();
+    };
+    if (!st || st.order === undefined || !state.lineView || !state.lineView.lineId) {
+      finishHold();
+      return;
+    }
     var key = stationStatusKey(st.order);
     var hit = stationStatusCache[key];
-    if (hit && Date.now() - hit.at < 60000) return;   /* 60 秒内不重复请求 */
+    if (hit && Date.now() - hit.at < 60000) {
+      finishHold();
+      return;   /* 60 秒内不重复请求 */
+    }
     try {
       var res = await rpc("stationStatus", {
         lineId: view.routeDirId || view.lineId,
@@ -10378,7 +10412,10 @@
         renderLineStations({ busesOnly: true });
         renderLineBuses();
       }
-    } catch (e) { /* 拿不到就算了，退回自己算 */ }
+      finishHold();
+    } catch (e) {
+      finishHold();   /* 拿不到就清掉兜底状态，退回自己算 */
+    }
   }
   window.cdBusStationDepDesc = stationDepDesc;
   window.cdBusRefreshStationStatus = refreshStationStatus;
@@ -10985,7 +11022,7 @@
   /* 站点收藏 → 回到「当初收藏它的那条线」的这一站。
      收藏时记了 lineId/order（见 renderStationFavRow），直接进线路详情并定位到该站；
      只有老数据（没有 lineId）才退回「这一站所有线路」的列表页。 */
-  async function openStationView(fav) {
+  async function openStationView(fav, preview) {
     if (fav && fav.lineId) {
       setStatus("正在加载 " + luName(fav.lineName) + "…");
       try {
@@ -10997,6 +11034,7 @@
           stationName: fav.stationName || "",
           fromOrder: fav.order || 1,
           scroll: true,
+          preview: preview || null,
           title: luName(fav.lineName) + " · " + (fav.stationName || "")
         });
         setStatus("已回到 " + luName(fav.lineName) + " · " + (fav.stationName || ""));
@@ -13760,6 +13798,9 @@
         }
       }
     }
+    if (!status && view._loadingDirection && view._holdElderStatus) {
+      status = { text: view._holdElderStatus.text, cls: view._holdElderStatus.cls };
+    }
     if (!status && pv.statusText && !view.data) status = { text: pv.statusText, cls: pv.statusCls || "none" };
     if (!status) {
       var f0 = first, l0 = last;
@@ -13926,9 +13967,18 @@
           spokenStatus + (stationName ? "到" + stationLabel(stationName) : "") + "。", true);
       };
       item.appendChild(head); item.appendChild(dir); item.appendChild(statusEl); item.appendChild(speakBtn);
+      var cardPreview = function () {
+        return {
+          toward: toward,
+          firstTime: (arrival && arrival.firstTime) || fav.firstTime || "",
+          lastTime: (arrival && arrival.lastTime) || fav.lastTime || "",
+          statusText: statusEl.textContent || status.text,
+          statusCls: String(statusEl.className || "").replace("elder-fav-status", "").trim() || "none"
+        };
+      };
       if (isStation) {
         item.classList.add("station-clickable");
-        item.onclick = function () { openStationView(fav); };
+        item.onclick = function () { openStationView(fav, cardPreview()); };
       } else {
         item.classList.add("station-clickable");
         item.onclick = function () {
@@ -13936,7 +13986,8 @@
             lineId: fav.lineId,
             lineName: fav.lineName,
             stationId: (arrival && arrival.stationId) || fav.stationId || null,
-            stationName: stationName || ""
+            stationName: stationName || "",
+            preview: cardPreview()
           });
         };
       }
@@ -20767,6 +20818,10 @@
     } else if (slice && slice.etaSeconds !== null && Number(slice.etaSeconds) >= 0) {
       var away = Math.max(0, order - Number(bus.order));
       statusPart = "还有 " + away + " 站，" + etaWords(slice.etaSeconds);
+    } else {
+      var pred = stationDepartureText(order) || view.departure ||
+        ((view.data && view.data.line) ? ((departureText(view.data.line) || {}).text || "") : "");
+      statusPart = pred || "暂无到站时间";
     }
     var text;
     if (elderModeEnabled()) {
