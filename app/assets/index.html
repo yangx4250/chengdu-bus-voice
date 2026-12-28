@@ -2493,8 +2493,9 @@
     color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dmap { position: relative; height: clamp(200px, 58vw, 260px); border-radius: 18px;
     overflow: hidden; background: #e9eff6; border: 1px solid var(--line);
-    box-shadow: 0 4px 14px rgba(49,107,167,.12); touch-action: none;
+    box-shadow: 0 4px 14px rgba(49,107,167,.12); touch-action: pan-y;
     user-select: none; -webkit-user-select: none; overscroll-behavior: contain; }
+  body.dmap-big-open #dmap { touch-action: none; }
   html[data-mode="dark"] #dmap { background: #182433; border-color: var(--line2);
     box-shadow: 0 5px 18px rgba(0,0,0,.28); }
   html[data-mode="dark"] #dmap .dmap-tiles { filter: brightness(.88) saturate(.92); }
@@ -12889,7 +12890,9 @@
   var LINE_MAP_BUS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/></svg>';
 
   function lineMapNativeAvailable() {
-    return !lineMapNativeDisabled && !!(bridge &&
+    /* 小地图固定用页面内高德瓦片全貌预览（可点击/可随页面滑动，不拦手势）；
+       只有进大地图页才启用原生 MapView 的拖动和缩放。 */
+    return detailMapBigOpen && !lineMapNativeDisabled && !!(bridge &&
       typeof bridge.detailMapRect === "function" &&
       typeof bridge.detailMapUpdate === "function");
   }
@@ -13183,11 +13186,9 @@
       closeDetailMapPage();
     };
   }
-  function openDetailMapPage() {
+  function openDetailMapPage(focusMode) {
     if (detailMapBigOpen) return;
     if (isStationPageMode() || !state.lineView) return;
-    var card0 = $("dmapCard");
-    if (card0 && card0.classList.contains("hidden")) return;
     var el = $("dmap"), wrap = $("dmapBigWrap"), page = $("dmapPage");
     if (!el || !wrap || !page) return;
     dmapHomeParent = el.parentNode;
@@ -13201,7 +13202,8 @@
     if (lineMapState) lineMapState.tileKey = "";
     renderLineMap();
     scheduleLineMapNativeRect();
-    lineMapFocusNearestStation();
+    if (focusMode === "vehicle") lineMapLocateVehicle();
+    else lineMapFocusNearestStation();
   }
   function lineMapFocusNearestStation() {
     var lv = state.lineView;
@@ -13237,7 +13239,13 @@
     }
     dmapHomeParent = null;
     dmapHomeNext = null;
-    if (lineMapState) lineMapState.tileKey = "";
+    hideLineMapNative();
+    if (lineMapState) {
+      lineMapState.lineKey = "";
+      lineMapState.selectedKey = "";
+      lineMapState.center = null;
+      lineMapState.tileKey = "";
+    }
     if (!silent) {
       renderLineMap();
       scheduleLineMapNativeRect();
@@ -13248,6 +13256,10 @@
     if (!detailMapBigOpen) openDetailMapPage();
   };
   function lineMapLocateVehicle() {
+    if (!detailMapBigOpen) {
+      openDetailMapPage("vehicle");
+      return;
+    }
     if (lineMapNativeAvailable()) {
       try { bridge.detailMapFocusVehicle(); return; } catch (e) {}
     }
@@ -13607,7 +13619,7 @@
       st.center = lineMapFitCenter(st, st.stations, st.zoom);
       st.selectedKey = selKey;
       st.tileKey = "";
-    } else if (selKey && selKey !== st.selectedKey) {
+    } else if (detailMapBigOpen && selKey && selKey !== st.selectedKey) {
       st.selectedKey = selKey;
       if (st.selected) {
         st.center = { lat: st.selected.lat, lng: st.selected.lng };
@@ -22819,13 +22831,13 @@
          主页候选往下滑会滑到下层、误触发刷新）。候选条目是 div，
          不在上面的 INPUT/BUTTON 排除里，所以按祖先容器显式排除。 */
       if (t && t.closest) {
-        if (t.closest("#lineSuggest") || t.closest("#poiBox")) return false;
+        if (t.closest("#lineSuggest") || t.closest("#poiBox") || t.closest("#dmap")) return false;
       } else if (t && t.parentNode) {
         /* 兼容测试桩里没有 closest */
         var node = t;
         while (node && node !== document) {
           var id = node.id || "";
-          if (id === "lineSuggest" || id === "poiBox") return false;
+          if (id === "lineSuggest" || id === "poiBox" || id === "dmap") return false;
           node = node.parentNode;
         }
       }

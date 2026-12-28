@@ -24,6 +24,9 @@ assert.ok(/clickCatcher/.test(java) && /setScrollGesturesEnabled\(interactive\)/
 assert.ok(/notifyDetailMapTapped/.test(java) && /cdBusDetailMapTapped/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8')), '点击小地图要回调前端打开大地图');
 assert.ok(/focusPoint/.test(java) && /detailMapFocusPoint/.test(bridge), '进入大地图要能自动聚焦最近站点');
 assert.ok(/function lineMapFocusNearestStation/.test(html) && /detailMapFocusPoint/.test(html), '前端打开大地图后要调用最近站点聚焦');
+assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,260}detailMapBigOpen/.test(html), '小地图不能启用原生可拖动地图，只在大地图页启用');
+assert.ok(/touch-action:\s*pan-y/.test(html) && /body\.dmap-big-open #dmap \{ touch-action: none; \}/.test(html), '小地图滑动应让页面滚动，大地图才接管手势');
+assert.ok(/addEventListener\("click"[\s\S]{0,200}openDetailMapPage/.test(html), '小地图只能点击进入大地图');
 const htmlBig = html.match(/id="dmapPage"[\s\S]{0,1200}/) || [''];
 assert.ok(/id="dmapPageBack"/.test(htmlBig[0]) && /id="dmapBigWrap"/.test(htmlBig[0]), '要有独立的大地图页和返回按钮');
 assert.ok(/linePath/.test(bridge) && /busLineGeometry/.test(bridge), 'BusBridge 要接车来了几何和高德公交线路几何兜底');
@@ -93,11 +96,17 @@ assert.ok(d.querySelector('#dmapMarks .dmap-me'), '应画我的位置');
 const beforeZoom = w.cdBusLineMapState().zoom;
 d.getElementById('dmapZoomIn').onclick();
 assert.ok(w.cdBusLineMapState().zoom > beforeZoom, '放大按钮应能放大');
+w.cdBusSetLineView({ lineId: '028-366-0', routeDirId: '', name: 'P36', stations: payload.stations });
 d.getElementById('dmapLocate').onclick();
+assert.ok(!d.getElementById('dmapPage').classList.contains('hidden'), '小地图的车辆位置按钮应进入大地图');
+/* 大地图模式下车辆位置按钮聚焦车辆 */
+w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
+d.getElementById('dmapPageLocate').onclick();
 const c = w.cdBusLineMapState().center;
 assert.ok(Math.abs(c.lat - payload.buses[0].lat) < 1e-4 && Math.abs(c.lng - payload.buses[0].lng) < 1e-4, '车辆位置按钮应聚焦车辆');
+d.getElementById('dmapPageBack').onclick();
+assert.ok(d.getElementById('dmapPage').classList.contains('hidden'), '返回应关闭大地图页');
 /* 点击小地图 → 新页大地图；返回按钮回详情页 */
-w.cdBusSetLineView({ lineId: '028-366-0', routeDirId: '', name: 'P36', stations: payload.stations });
 d.getElementById('dmap').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
 assert.ok(!d.getElementById('dmapPage').classList.contains('hidden'), '点击小地图应打开大地图页');
 assert.ok(d.body.classList.contains('dmap-big-open'), '大地图页应隐藏底栏/乘车码浮钮');
@@ -108,5 +117,7 @@ d.getElementById('dmapPageBack').onclick();
 assert.ok(d.getElementById('dmapPage').classList.contains('hidden'), '返回应关闭大地图页');
 assert.equal(d.getElementById('dmap').parentElement.id, 'dmapCard', '关闭后地图应回到详情页小地图卡片');
 assert.ok(!d.body.classList.contains('dmap-big-open'), '关闭大地图页后恢复底栏');
+assert.equal(w.cdBusLineMapState().center, null, '关闭大地图后小地图应重置为全貌适配');
+assert.ok(/lineMapState\.lineKey = "";[\s\S]{0,200}lineMapState\.center = null/.test(html), '关闭大地图要清空视角让下一次按线路全貌重新适配');
 dom.window.close();
 console.log('PASS 普通模式详情页高德地图：原生 MapView + 瓦片兜底、线路/站点/车辆/定位按钮');
