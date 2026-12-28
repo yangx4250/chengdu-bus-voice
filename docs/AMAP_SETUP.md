@@ -17,3 +17,10 @@
 - [ ] 放入 SDK jar 或 Web 服务 key
 - [ ] 实现 Java 桥 poiSearch / transit
 - [ ] 前端优先高德、失败回退车来了
+
+## 详情页地图（2026-12-28 已接入）
+
+- 使用 Android 平台 key + 高德 2D 地图 SDK `map2d-6.0.0.jar`（Maven `com.amap.api:map2d:6.0.0`，纯 Java，无 so）。
+- jar 放到 `sdk/amap/map2d-6.0.0.jar`；构建脚本会把 jar 内 `assets/*` 解到 APK 的 assets 根（`ap2d.data` 等）。
+- `DetailMap.java` 在 WebView 上层盖一个原生 `MapView`，JS 传 `#dmap` 占位矩形（随 `#dscroll` 滚动更新）和线路/站点/车辆数据；页面没有原生桥或地图 7 秒没加载出来时，前端自动退回高德栅格瓦片绘制。
+- 原生地图遇到页面弹层会暂时隐藏，弹层关闭后恢复。

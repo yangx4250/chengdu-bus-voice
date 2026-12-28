@@ -2479,6 +2479,80 @@
      否则整块比容器宽十几像素，页面会被带着左右晃。 */
   #dscroll > #lchips { margin: 0 0 6px; }
   #dscroll > #lnav { margin-bottom: 6px; }
+  /* 普通模式详情页线路地图：高德栅格瓦片（GCJ-02）+ 自绘线路/站点/车辆。
+     用 DOM 瓦片而不是原生 MapView，嵌在 WebView 详情页里滚动/层级更稳。 */
+  #dmapCard { margin: 2px 0 10px; }
+  #dmapCard.hidden { display: none !important; }
+  #detail.station-mode #dmapCard { display: none !important; }
+  .dmap-head { display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin: 0 2px 6px; }
+  .dmap-title { flex: 0 0 auto; font-size: var(--fs); font-weight: 700; color: var(--text); }
+  .dmap-hint { flex: 1 1 auto; min-width: 0; text-align: right; font-size: var(--fs-sm);
+    color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dmap { position: relative; height: clamp(200px, 58vw, 260px); border-radius: 18px;
+    overflow: hidden; background: #e9eff6; border: 1px solid var(--line);
+    box-shadow: 0 4px 14px rgba(49,107,167,.12); touch-action: none;
+    user-select: none; -webkit-user-select: none; overscroll-behavior: contain; }
+  html[data-mode="dark"] #dmap { background: #182433; border-color: var(--line2);
+    box-shadow: 0 5px 18px rgba(0,0,0,.28); }
+  html[data-mode="dark"] #dmap .dmap-tiles { filter: brightness(.88) saturate(.92); }
+  .dmap-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0;
+    will-change: transform; }
+  .dmap-tiles img { position: absolute; width: 256px; height: 256px; display: block;
+    pointer-events: none; user-select: none; -webkit-user-drag: none; }
+  .dmap-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    pointer-events: none; overflow: hidden; }
+  .dmap-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .dmap-ctrl { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column;
+    gap: 4px; z-index: 4; }
+  .dmap-ctrl button { width: 32px; height: 32px; padding: 0; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; font-size: 19px;
+    line-height: 1; color: #1f3b5c; background: rgba(255,255,255,.92);
+    border: 1px solid rgba(255,255,255,.95); box-shadow: 0 2px 8px rgba(20,50,90,.22); }
+  .dmap-ctrl button:active { background: #e8f2ff; }
+  .dmap-locate { flex: 0 0 auto; padding: 6px 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; line-height: 1.2;
+    color: #fff; background: linear-gradient(180deg, #4a9bff, #1f6fdc);
+    border: 1px solid rgba(255,255,255,.65); box-shadow: 0 3px 10px rgba(15,49,100,.25); }
+  .dmap-locate:active { filter: brightness(.94); }
+  .dmap-attr { position: absolute; left: 8px; bottom: 8px; z-index: 3;
+    font-size: 10px; line-height: 1; color: #4d5f73; background: rgba(255,255,255,.72);
+    padding: 4px 6px; border-radius: 6px; pointer-events: none; }
+  .dmap-bus { position: absolute; width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #4a9bff, #1f6fdc); border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(15,49,100,.35); color: #fff; }
+  .dmap-bus svg { width: 16px; height: 16px; display: block; }
+  .dmap-bus.on { box-shadow: 0 0 0 3px rgba(52,130,255,.28), 0 3px 8px rgba(15,49,100,.42); }
+  .dmap-busplate { position: absolute; transform: translateX(-50%); margin-top: 2px;
+    padding: 2px 5px; border-radius: 6px; background: rgba(255,255,255,.94);
+    color: #1f3b5c; font-size: 10px; font-weight: 700; white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(20,50,90,.22); }
+  .dmap-me { position: absolute; width: 14px; height: 14px; border-radius: 50%;
+    background: #2f8cff; border: 2px solid #fff;
+    box-shadow: 0 0 0 4px rgba(47,140,255,.20), 0 1px 4px rgba(20,50,90,.3); }
+  .dmap-end { position: absolute; width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: #fff; border: 1.5px solid #1aa260; color: #147a4a;
+    font-size: 11px; font-weight: 800; box-shadow: 0 1px 4px rgba(20,50,90,.22); }
+  .dmap-end.end { border-color: #e05656; color: #b22c2c; }
+  .dmap-sel { position: absolute; width: 26px; height: 26px; }
+  .dmap-sel-dot { position: relative; width: 26px; height: 26px; border-radius: 50%;
+    background: #2f8cff; border: 2.5px solid #fff;
+    box-shadow: 0 0 0 3px rgba(47,140,255,.22), 0 2px 7px rgba(15,49,100,.4); }
+  .dmap-sel-dot::after { content: ""; position: absolute; left: 50%; top: 50%;
+    width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+    background: #fff; }
+  .dmap-sel-label { position: absolute; left: 50%; top: 31px; transform: translateX(-50%);
+    padding: 3px 7px; border-radius: 8px; background: rgba(255,255,255,.96);
+    color: #17324f; font-size: 11px; font-weight: 700; white-space: nowrap;
+    max-width: 44vw; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 0 2px 7px rgba(20,50,90,.24); }
+  .dmap-near { position: absolute; width: 16px; height: 16px; border-radius: 50%;
+    background: #2f8cff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(15,49,100,.35); }
+  .dmap-near-label { position: absolute; left: 50%; top: 19px; transform: translateX(-50%);
+    padding: 2px 5px; border-radius: 6px; background: rgba(47,140,255,.92); color: #fff;
+    font-size: 9px; font-weight: 700; white-space: nowrap; }
   #dscroll > #dbuses { margin-bottom: 5px; }
   #dscroll > #dothers { margin-bottom: 6px; }
   #dscroll > #dbusinfo { margin: 4px 2px 8px; }
@@ -4219,6 +4293,24 @@
     <!-- 横向滑动的竖排站名条：放在滚动区最上面，往上滑就跟着走 -->
     <div id="lchips" class="chips vertical"></div>
     <div id="lnav" class="navrow hidden"></div>
+    <!-- 线路地图：高德瓦片 + 自绘线路/站点/车辆（普通模式详情页） -->
+    <section id="dmapCard" class="dmap-card hidden" aria-label="线路地图">
+      <div class="dmap-head">
+        <span class="dmap-title">线路地图</span>
+        <span id="dmapHint" class="dmap-hint">拖动查看 · 双指缩放</span>
+        <button id="dmapLocate" type="button" class="dmap-locate">车辆位置</button>
+      </div>
+      <div id="dmap" class="dmap">
+        <div id="dmapTiles" class="dmap-tiles"></div>
+        <svg id="dmapSvg" class="dmap-svg" aria-hidden="true"></svg>
+        <div id="dmapMarks" class="dmap-marks"></div>
+        <div class="dmap-ctrl">
+          <button id="dmapZoomIn" type="button" aria-label="放大地图">＋</button>
+          <button id="dmapZoomOut" type="button" aria-label="缩小地图">－</button>
+        </div>
+        <span class="dmap-attr">高德地图</span>
+      </div>
+    </section>
     <div id="dbusinfo" class="dhead" style="display:none"></div>
     <div id="dbuses" class="chips"></div>
     <div id="depbar" class="locbar depbar-line"><span class="dot"></span><span id="deptext">发车预测</span></div>
@@ -6669,7 +6761,12 @@
     if ($("fabRide")) $("fabRide").classList.toggle("hidden",
       !rideFabEnabled() || (name !== "home" && name !== "detail" && name !== "metro"));
     /* 详情页刚从 display:none 变成可见：之前量不到宽度，这里补量圆点位置 */
-    if (name === "detail") scheduleTrackLayout();
+    if (name === "detail") {
+      scheduleTrackLayout();
+      if (typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
+    } else {
+      hideLineMapNative();
+    }
     // 详情页一份 5 秒刷新（到站数据 + 车辆位置），其它页面停掉
     if (name !== "detail") stopDetailAutoRefresh();
     if (name !== "detail") stopLineBusTimer();
@@ -6908,6 +7005,7 @@
     });
     renderLineNav();
     renderStationFavRow();
+    renderLineMap();
   }
 
   /* ------------------------------------------------------------ 导航 */
@@ -7333,6 +7431,7 @@
     renderLineBuses();
     /* 只挪动站名条上的 🚌：不重建芯片，选中站与滚动位置都不动 */
     renderLineStations({ busesOnly: true });
+    renderLineMap();
   }
 
   /* 🚌 已改用 matrix 的 view.buses（和到站表同源），30 秒刷新统一由
@@ -8874,6 +8973,7 @@
     if (dbusinfo) dbusinfo.className = "dhead";
     var detEl = $("detail");
     if (detEl) detEl.classList.add("station-mode");
+    resetLineMap();
     var dirs = $("ddirs");
     if (dirs) dirs.innerHTML = "";
     var chips = $("lchips");
@@ -9015,6 +9115,7 @@
     var detEl = $("detail");
     if (detEl) detEl.classList.remove("station-mode");
     $("lchips").innerHTML = "";
+    resetLineMap();
     $("lvbuses").className = "lvbuses hidden";
     $("lnav").className = "navrow hidden";
     $("dlist").innerHTML = '<div class="empty">加载中…</div>';
@@ -12732,6 +12833,663 @@
     dLng = (dLng * 180.0) / ((A / sqrtMagic) * Math.cos(radLat) * PI);
     return { lat: lat + dLat, lng: lng + dLng };
   }
+
+
+  /* ------------------------------------------------------------ 详情页线路地图
+     普通模式线路详情内嵌地图：优先用原生高德 MapView（项目已有 Android key），
+     原生地图不可用/加载失败时，用同一份高德栅格瓦片在页面内兜底绘制。
+     站点和车辆坐标是 WGS84，进地图前统一转 GCJ-02。 */
+  var lineMapState = null;
+  var lineMapNativeDisabled = false;
+  var lineMapNativeReady = false;
+  var lineMapNativeVisible = false;
+  var lineMapNativeTimer = null;
+  var lineMapControlsBound = false;
+  var lineMapScrollBound = false;
+  var lineMapRectPending = false;
+  var lineMapOverlayTimer = null;
+  var lineMapPausedByOverlay = false;
+  var LINE_MAP_BUS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/></svg>';
+
+  function lineMapNativeAvailable() {
+    return !lineMapNativeDisabled && !!(bridge &&
+      typeof bridge.detailMapRect === "function" &&
+      typeof bridge.detailMapUpdate === "function");
+  }
+  function lineMapValidCoord(lat, lng) {
+    return isFinite(lat) && isFinite(lng) && !(lat === 0 && lng === 0) &&
+      lat >= -85 && lat <= 85 && lng >= -180 && lng <= 180;
+  }
+  function lineMapGcj(lat, lng) {
+    lat = Number(lat); lng = Number(lng);
+    if (!lineMapValidCoord(lat, lng)) return null;
+    var g = wgs84ToGcj02(lat, lng);
+    if (!g || !lineMapValidCoord(g.lat, g.lng)) return null;
+    return { lat: g.lat, lng: g.lng };
+  }
+  function lineMapProject(lat, lng, z) {
+    var size = 256 * Math.pow(2, z);
+    var siny = Math.sin(lat * Math.PI / 180);
+    siny = Math.max(-0.9999, Math.min(0.9999, siny));
+    return {
+      x: (lng + 180) / 360 * size,
+      y: (0.5 - Math.log((1 + siny) / (1 - siny)) / (4 * Math.PI)) * size
+    };
+  }
+  function lineMapUnproject(x, y, z) {
+    var size = 256 * Math.pow(2, z);
+    var lng = x / size * 360 - 180;
+    var n = Math.PI - 2 * Math.PI * y / size;
+    var lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return { lat: lat, lng: lng };
+  }
+  function lineMapTileUrl(x, y, z, fallback) {
+    var sub = 1 + (Math.abs(Math.round(x + y)) % 4);
+    if (fallback) {
+      return "https://webrd0" + sub + ".is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=" +
+        x + "&y=" + y + "&z=" + z;
+    }
+    return "https://wprd0" + sub + ".is.autonavi.com/appmaptile?x=" +
+      x + "&y=" + y + "&z=" + z + "&lang=zh_cn&size=1&scl=1&style=7";
+  }
+
+  function lineMapBuildPayload() {
+    var lv = state.lineView;
+    if (!lv || !lv.stations || !lv.stations.length) return null;
+    var raw = lv.stations.slice().sort(function (a, b) {
+      return Number(a.order) - Number(b.order);
+    });
+    var stations = [], byOrder = {};
+    raw.forEach(function (st) {
+      var lat = Number(st.lat), lng = Number(st.lng);
+      var g = lineMapGcj(lat, lng);
+      if (!g) return;
+      var p = { lat: g.lat, lng: g.lng, name: st.name || "", order: Number(st.order),
+        suspended: !!st.suspended, wgsLat: lat, wgsLng: lng };
+      stations.push(p);
+      byOrder[p.order] = p;
+    });
+    if (!stations.length) return null;
+    var rawFix = (state.fix && lineMapValidCoord(Number(state.fix.lat), Number(state.fix.lng)))
+      ? { lat: Number(state.fix.lat), lng: Number(state.fix.lng) } : null;
+    var fix = rawFix ? lineMapGcj(rawFix.lat, rawFix.lng) : null;
+    var buses = [];
+    var busList = view.buses || lv.buses || [];
+    var selBusId = view.highlightBusId ||
+      (busList[view.index] ? String(busList[view.index].busId || busList[view.index].plate || "") : "");
+    busList.forEach(function (b) {
+      var g = lineMapGcj(Number(b.lat), Number(b.lng));
+      if (!g) {
+        var stp = byOrder[Number(b.order)];
+        if (stp) g = { lat: stp.lat, lng: stp.lng };
+      }
+      if (!g) return;
+      var id = String(b.busId || b.plate || "");
+      buses.push({ lat: g.lat, lng: g.lng, plate: b.plate || "", busId: id,
+        on: !!(selBusId && id === selBusId) });
+    });
+    var nearest = null, nearestDist = Infinity;
+    if (rawFix) {
+      stations.forEach(function (p) {
+        var d = geoDistanceMeters(rawFix.lat, rawFix.lng, p.wgsLat, p.wgsLng);
+        if (d < nearestDist) { nearestDist = d; nearest = p; }
+      });
+    }
+    var selected = null, selectedKey = "";
+    var selSt = state.station || null;
+    if (selSt) {
+      selectedKey = String(selSt.order) + "|" + String(selSt.name || "");
+      stations.forEach(function (p) {
+        if (p.order === Number(selSt.order) && p.name === String(selSt.name || "")) selected = p;
+      });
+    }
+    if (!selected && nearest) {
+      selected = nearest;
+      selectedKey = String(nearest.order) + "|" + nearest.name;
+    }
+    var lineKey = String(lv.lineId || "") + "|" + String(lv.routeDirId || "") + "|" + stations.length;
+    return { stations: stations, buses: buses, selected: selected, nearest: nearest, fix: fix,
+      lineKey: lineKey, selectedKey: selectedKey };
+  }
+
+  function lineMapNativePayload(payload) {
+    function simple(p) {
+      return p ? { lat: p.lat, lng: p.lng, name: p.name || "", order: p.order || 0 } : null;
+    }
+    return {
+      lineKey: payload.lineKey || "",
+      selectedKey: payload.selectedKey || "",
+      stations: payload.stations.map(function (p) {
+        return { lat: p.lat, lng: p.lng, name: p.name || "", order: p.order, suspended: !!p.suspended };
+      }),
+      buses: payload.buses.map(function (p) {
+        return { lat: p.lat, lng: p.lng, plate: p.plate || "", on: !!p.on };
+      }),
+      selected: simple(payload.selected),
+      nearest: simple(payload.nearest),
+      fix: payload.fix ? { lat: payload.fix.lat, lng: payload.fix.lng } : null
+    };
+  }
+
+  function lineMapNativeUpdate(payload, opts) {
+    if (!lineMapNativeAvailable() || !payload) return;
+    try {
+      bridge.detailMapUpdate(JSON.stringify(lineMapNativePayload(payload)));
+    } catch (e) {}
+    if (!lineMapNativeReady && !lineMapNativeTimer) {
+      lineMapNativeTimer = setTimeout(function () {
+        lineMapNativeTimer = null;
+        if (lineMapNativeReady || lineMapNativeDisabled) return;
+        /* 原生高德地图 7 秒还没加载出来：切回页面内高德瓦片兜底，别留空白 */
+        lineMapNativeDisabled = true;
+        hideLineMapNative();
+        renderLineMap();
+      }, 7000);
+    }
+  }
+
+  function lineMapVisibleRect() {
+    var card = $("dmapCard"), el = $("dmap"), sc = $("dscroll");
+    if (!card || !el || !sc) return null;
+    if (view.name !== "detail" || isStationPageMode() || card.classList.contains("hidden")) return null;
+    var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    var sr = sc.getBoundingClientRect ? sc.getBoundingClientRect() : null;
+    if (!r || !sr || !(r.width > 0) || !(r.height > 0)) return null;
+    var top = Math.max(r.top, sr.top), bottom = Math.min(r.bottom, sr.bottom);
+    if (bottom <= top + 0.5) return null;
+    return { x: r.left, y: top, w: r.width, h: bottom - top, mapTop: r.top, mapH: r.height };
+  }
+  function hideLineMapNative() {
+    if (bridge && typeof bridge.detailMapHide === "function") {
+      try { bridge.detailMapHide(); } catch (e) {}
+    }
+    lineMapNativeVisible = false;
+  }
+  function lineMapOverlayOpen() {
+    if (!document.querySelector) return false;
+    try {
+      return !!document.querySelector(
+        ".guidemodal:not(.hidden), .sheet:not(.hidden), .msheet:not(.hidden), " +
+        "#optSheet:not(.hidden), #cityPicker:not(.hidden), #updModal:not(.hidden)");
+    } catch (e) { return false; }
+  }
+  function lineMapCheckOverlay() {
+    if (!lineMapNativeAvailable()) return;
+    if (lineMapOverlayOpen()) {
+      if (lineMapNativeVisible) {
+        hideLineMapNative();
+        lineMapPausedByOverlay = true;
+      }
+    } else if (lineMapPausedByOverlay) {
+      lineMapPausedByOverlay = false;
+      syncLineMapNativeRect();
+    }
+  }
+  function syncLineMapNativeRect() {
+    if (!lineMapNativeAvailable()) return;
+    if (lineMapOverlayOpen()) {
+      if (lineMapNativeVisible) {
+        hideLineMapNative();
+        lineMapPausedByOverlay = true;
+      }
+      return;
+    }
+    var rect = lineMapVisibleRect();
+    if (!rect) { hideLineMapNative(); return; }
+    try {
+      bridge.detailMapRect(JSON.stringify(rect));
+      lineMapNativeVisible = true;
+      lineMapPausedByOverlay = false;
+    } catch (e) {}
+  }
+  function scheduleLineMapNativeRect() {
+    if (!lineMapNativeAvailable()) return;
+    if (lineMapRectPending) return;
+    lineMapRectPending = true;
+    var fn = function () { lineMapRectPending = false; syncLineMapNativeRect(); };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(fn);
+    else fn();
+  }
+  function bindLineMapScroll() {
+    if (lineMapScrollBound) return;
+    lineMapScrollBound = true;
+    var sc = $("dscroll");
+    if (sc && sc.addEventListener) {
+      sc.addEventListener("scroll", scheduleLineMapNativeRect, { passive: true });
+    }
+    if (window.addEventListener) {
+      window.addEventListener("resize", scheduleLineMapNativeRect);
+      window.addEventListener("orientationchange", function () {
+        setTimeout(scheduleLineMapNativeRect, 120);
+      });
+    }
+    if (!lineMapOverlayTimer) lineMapOverlayTimer = setInterval(lineMapCheckOverlay, 350);
+  }
+  function bindLineMapControls() {
+    if (lineMapControlsBound) return;
+    lineMapControlsBound = true;
+    var loc = $("dmapLocate");
+    if (loc) loc.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      lineMapLocateVehicle();
+    };
+  }
+  function lineMapLocateVehicle() {
+    if (lineMapNativeAvailable()) {
+      try { bridge.detailMapFocusVehicle(); return; } catch (e) {}
+    }
+    if (lineMapState) lineMapFocusVehicle(lineMapState);
+  }
+
+  /* 原生高德 MapView 的回调（MainActivity 调过来） */
+  window.cdBusDetailMapLoaded = function () {
+    if (lineMapNativeDisabled) return;
+    lineMapNativeReady = true;
+    if (lineMapNativeTimer) { clearTimeout(lineMapNativeTimer); lineMapNativeTimer = null; }
+  };
+  window.cdBusDetailMapFailed = function () {
+    lineMapNativeDisabled = true;
+    lineMapNativeReady = false;
+    if (lineMapNativeTimer) { clearTimeout(lineMapNativeTimer); lineMapNativeTimer = null; }
+    hideLineMapNative();
+    renderLineMap();
+  };
+
+  function lineMapEnsure() {
+    var el = $("dmap");
+    if (!el) return null;
+    if (lineMapState && lineMapState.el === el) return lineMapState;
+    lineMapState = {
+      el: el, cardEl: $("dmapCard"), tilesEl: $("dmapTiles"), svgEl: $("dmapSvg"),
+      marksEl: $("dmapMarks"), hintEl: $("dmapHint"),
+      width: 0, height: 0, zoom: 15, center: null,
+      stations: [], buses: [], selected: null, nearest: null, fix: null,
+      lineKey: "", selectedKey: "", tileKey: "", tileLeft: { x: 0, y: 0 },
+      bound: false, drag: null, pinch: null
+    };
+    lineMapBind(lineMapState);
+    bindLineMapControls();
+    return lineMapState;
+  }
+  function lineMapBind(st) {
+    if (!st || st.bound || !st.el || !st.el.addEventListener) return;
+    st.bound = true;
+    var el = st.el;
+    function inButton(t) {
+      var n = t;
+      while (n && n !== el) {
+        if (n.tagName === "BUTTON") return true;
+        n = n.parentNode;
+      }
+      return false;
+    }
+    function pos(t) { return { x: t.clientX, y: t.clientY }; }
+    function startDrag(t) { st.drag = { x: t.clientX, y: t.clientY }; }
+    function startPinch(t0, t1) {
+      var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
+      st.pinch = { d: Math.sqrt(dx * dx + dy * dy) || 1,
+        x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+    }
+    el.addEventListener("touchstart", function (ev) {
+      if (inButton(ev.target)) return;
+      if (ev.stopPropagation) ev.stopPropagation();
+      if (ev.touches && ev.touches.length >= 2) {
+        st.drag = null; startPinch(ev.touches[0], ev.touches[1]);
+      } else if (ev.touches && ev.touches.length === 1) {
+        st.pinch = null; startDrag(ev.touches[0]);
+      }
+    }, { passive: true });
+    el.addEventListener("touchmove", function (ev) {
+      if (inButton(ev.target)) return;
+      if (ev.stopPropagation) ev.stopPropagation();
+      if (ev.cancelable) ev.preventDefault();
+      if (ev.touches && ev.touches.length >= 2) {
+        var t0 = ev.touches[0], t1 = ev.touches[1];
+        var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
+        var d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (!st.pinch) { startPinch(t0, t1); return; }
+        if (d > st.pinch.d * 1.25) { lineMapZoomBy(st, 1, st.pinch.x, st.pinch.y); startPinch(t0, t1); }
+        else if (d < st.pinch.d * 0.8) { lineMapZoomBy(st, -1, st.pinch.x, st.pinch.y); startPinch(t0, t1); }
+        return;
+      }
+      if (ev.touches && ev.touches.length === 1) {
+        var t = ev.touches[0];
+        if (!st.drag) { startDrag(t); return; }
+        var mx = t.clientX - st.drag.x, my = t.clientY - st.drag.y;
+        if (mx || my) { st.drag.x = t.clientX; st.drag.y = t.clientY; lineMapPanBy(st, mx, my); }
+      }
+    }, { passive: false });
+    function endTouch(ev) {
+      st.drag = null;
+      if (!ev.touches || ev.touches.length < 2) st.pinch = null;
+      if (ev.stopPropagation) ev.stopPropagation();
+    }
+    el.addEventListener("touchend", endTouch, { passive: true });
+    el.addEventListener("touchcancel", endTouch, { passive: true });
+    el.addEventListener("mousedown", function (ev) {
+      if (ev.button !== 0 || inButton(ev.target)) return;
+      startDrag(ev);
+      if (ev.preventDefault) ev.preventDefault();
+    });
+    if (window.addEventListener) {
+      window.addEventListener("mousemove", function (ev) {
+        if (!st.drag) return;
+        var mx = ev.clientX - st.drag.x, my = ev.clientY - st.drag.y;
+        st.drag.x = ev.clientX; st.drag.y = ev.clientY;
+        if (mx || my) lineMapPanBy(st, mx, my);
+      });
+      window.addEventListener("mouseup", function () { st.drag = null; });
+    }
+    el.addEventListener("wheel", function (ev) {
+      if (inButton(ev.target)) return;
+      ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation();
+      var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0 };
+      lineMapZoomBy(st, ev.deltaY < 0 ? 1 : -1, ev.clientX - rect.left, ev.clientY - rect.top);
+    }, { passive: false });
+    var zin = $("dmapZoomIn"), zout = $("dmapZoomOut");
+    if (zin) zin.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      lineMapZoomBy(st, 1);
+    };
+    if (zout) zout.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      lineMapZoomBy(st, -1);
+    };
+  }
+  function lineMapFitZoom(st, pts) {
+    if (!pts || !pts.length) return 15;
+    var minLat = pts[0].lat, maxLat = pts[0].lat, minLng = pts[0].lng, maxLng = pts[0].lng;
+    pts.forEach(function (p) {
+      if (p.lat < minLat) minLat = p.lat; if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lng < minLng) minLng = p.lng; if (p.lng > maxLng) maxLng = p.lng;
+    });
+    if (Math.abs(maxLat - minLat) < 1e-7 && Math.abs(maxLng - minLng) < 1e-7) return 16;
+    var w = Math.max(160, st.width || 340), h = Math.max(140, st.height || 220);
+    for (var z = 18; z >= 8; z--) {
+      var nw = lineMapProject(maxLat, minLng, z), se = lineMapProject(minLat, maxLng, z);
+      if (Math.abs(se.x - nw.x) <= w - 48 && Math.abs(se.y - nw.y) <= h - 76) return z;
+    }
+    return 8;
+  }
+  function lineMapFitCenter(st, pts, z) {
+    if (!pts || !pts.length) return null;
+    var minLat = pts[0].lat, maxLat = pts[0].lat, minLng = pts[0].lng, maxLng = pts[0].lng;
+    pts.forEach(function (p) {
+      if (p.lat < minLat) minLat = p.lat; if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lng < minLng) minLng = p.lng; if (p.lng > maxLng) maxLng = p.lng;
+    });
+    var nw = lineMapProject(maxLat, minLng, z), se = lineMapProject(minLat, maxLng, z);
+    return lineMapUnproject((nw.x + se.x) / 2, (nw.y + se.y) / 2, z);
+  }
+  function lineMapPanBy(st, dx, dy) {
+    if (!st.center) return;
+    var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
+    var np = lineMapUnproject(cw.x - dx, cw.y - dy, st.zoom);
+    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
+    st.tileKey = "";
+    lineMapRender(st);
+  }
+  function lineMapZoomBy(st, delta, anchorX, anchorY) {
+    if (!st.center) return;
+    var oldZ = st.zoom;
+    var z = Math.max(8, Math.min(18, oldZ + delta));
+    if (z === oldZ) return;
+    var cw = lineMapProject(st.center.lat, st.center.lng, oldZ);
+    var ax = (typeof anchorX === "number" && isFinite(anchorX)) ? anchorX : st.width / 2;
+    var ay = (typeof anchorY === "number" && isFinite(anchorY)) ? anchorY : st.height / 2;
+    var leftX = cw.x - st.width / 2, topY = cw.y - st.height / 2;
+    var scale = Math.pow(2, z - oldZ);
+    var awx = (leftX + ax) * scale, awy = (topY + ay) * scale;
+    var np = lineMapUnproject(awx - ax + st.width / 2, awy - ay + st.height / 2, z);
+    st.zoom = z;
+    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
+    st.tileKey = "";
+    lineMapRender(st);
+  }
+  function lineMapFocusVehicle(st) {
+    if (!st) return;
+    var target = null;
+    for (var i = 0; i < st.buses.length; i++) {
+      if (st.buses[i].on) { target = st.buses[i]; break; }
+    }
+    if (!target && st.buses.length) target = st.buses[0];
+    if (!target) target = st.selected || st.nearest;
+    if (!target && st.stations.length) target = st.stations[0];
+    if (!target) return;
+    st.center = { lat: target.lat, lng: target.lng };
+    st.zoom = Math.max(st.zoom || 15, 15);
+    st.tileKey = "";
+    lineMapRender(st);
+  }
+  function lineMapRenderTiles(st) {
+    var el = st.tilesEl;
+    if (!el) return;
+    var z = st.zoom, n = Math.pow(2, z);
+    var cw = lineMapProject(st.center.lat, st.center.lng, z);
+    var leftX = cw.x - st.width / 2, topY = cw.y - st.height / 2;
+    var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + st.width) / 256);
+    var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + st.height) / 256);
+    var key = z + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
+    if (key !== st.tileKey) {
+      st.tileKey = key;
+      el.innerHTML = "";
+      for (var y = y0; y <= y1; y++) {
+        if (y < 0 || y >= n) continue;
+        for (var x = x0; x <= x1; x++) {
+          var tx = ((x % n) + n) % n;
+          var img = document.createElement("img");
+          img.className = "dmap-tile";
+          img.alt = "";
+          img.draggable = false;
+          img.setAttribute("referrerpolicy", "no-referrer");
+          img.setAttribute("data-tx", tx);
+          img.setAttribute("data-y", y);
+          img.setAttribute("data-z", z);
+          img.onerror = function () {
+            if (this.getAttribute("data-fb") === "1") return;
+            this.setAttribute("data-fb", "1");
+            this.src = lineMapTileUrl(Number(this.getAttribute("data-tx")),
+              Number(this.getAttribute("data-y")), Number(this.getAttribute("data-z")), true);
+          };
+          img.src = lineMapTileUrl(tx, y, z, false);
+          img.style.left = (x * 256 - leftX) + "px";
+          img.style.top = (y * 256 - topY) + "px";
+          el.appendChild(img);
+        }
+      }
+      st.tileLeft = { x: leftX, y: topY };
+      el.style.transform = "translate(0px,0px)";
+    } else {
+      el.style.transform = "translate(" + (st.tileLeft.x - leftX) + "px," +
+        (st.tileLeft.y - topY) + "px)";
+    }
+  }
+  function lineMapRenderOverlay(st) {
+    if (!st.svgEl) return;
+    var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
+    function screen(p) {
+      var w = lineMapProject(p.lat, p.lng, st.zoom);
+      return { x: w.x - cw.x + st.width / 2, y: w.y - cw.y + st.height / 2 };
+    }
+    var pts = st.stations.map(function (p) {
+      var s = screen(p); return { p: p, x: s.x, y: s.y };
+    });
+    var svg = "";
+    if (pts.length >= 2) {
+      var linePts = pts.map(function (o) {
+        return o.x.toFixed(1) + "," + o.y.toFixed(1);
+      }).join(" ");
+      svg += '<polyline points="' + linePts + '" fill="none" stroke="#ffffff" stroke-opacity=".92" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
+      svg += '<polyline points="' + linePts + '" fill="none" stroke="#18a058" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    pts.forEach(function (o) {
+      if (o.x < -30 || o.x > st.width + 30 || o.y < -30 || o.y > st.height + 30) return;
+      var isSel = st.selected && o.p.order === st.selected.order && o.p.name === st.selected.name;
+      var r = isSel ? 5.5 : 3.2;
+      var col = o.p.suspended ? "#9aa7b5" : "#1aa260";
+      svg += '<circle cx="' + o.x.toFixed(1) + '" cy="' + o.y.toFixed(1) + '" r="' + r +
+        '" fill="#fff" stroke="' + col + '" stroke-width="1.8"/>';
+    });
+    st.svgEl.setAttribute("viewBox", "0 0 " + st.width + " " + st.height);
+    st.svgEl.innerHTML = svg;
+
+    var marks = st.marksEl;
+    if (!marks) return;
+    marks.innerHTML = "";
+    function addEl(cls, x, y, html) {
+      if (x < -50 || x > st.width + 50 || y < -50 || y > st.height + 50) return null;
+      var d = document.createElement("div");
+      d.className = cls;
+      d.style.left = x + "px";
+      d.style.top = y + "px";
+      if (html) d.innerHTML = html;
+      marks.appendChild(d);
+      return d;
+    }
+    if (pts.length >= 2) {
+      var first = pts[0], last = pts[pts.length - 1];
+      if (first.p.order !== last.p.order) {
+        addEl("dmap-end", first.x - 10, first.y - 10, "起");
+        var endEl = addEl("dmap-end end", last.x - 10, last.y - 10, "终");
+        if (endEl) endEl.className = "dmap-end end";
+      }
+    }
+    st.buses.forEach(function (bp) {
+      var s = screen(bp);
+      var d = addEl("dmap-bus" + (bp.on ? " on" : ""), s.x - 14, s.y - 14, LINE_MAP_BUS_ICON);
+      if (d && bp.plate) d.title = bp.plate;
+      if (bp.on && bp.plate) {
+        var pl = addEl("dmap-busplate", s.x, s.y + 16, "");
+        if (pl) { pl.textContent = bp.plate; pl.style.transform = "translateX(-50%)"; }
+      }
+    });
+    if (st.fix) {
+      var fs = screen(st.fix);
+      var me = addEl("dmap-me", fs.x - 7, fs.y - 7, "");
+      if (me) me.title = "我的位置";
+    }
+    if (st.nearest && (!st.selected ||
+        st.nearest.order !== st.selected.order || st.nearest.name !== st.selected.name)) {
+      var ns = screen(st.nearest);
+      var near = addEl("dmap-near", ns.x - 8, ns.y - 8,
+        '<span class="dmap-near-label">离我最近</span>');
+      if (near) near.title = "离我最近";
+    }
+    if (st.selected) {
+      var ss = screen(st.selected);
+      var sel = addEl("dmap-sel", ss.x - 13, ss.y - 13, "");
+      if (sel) {
+        var dot = document.createElement("span");
+        dot.className = "dmap-sel-dot";
+        sel.appendChild(dot);
+        var lab = document.createElement("span");
+        lab.className = "dmap-sel-label";
+        var isNear = st.nearest && st.nearest.order === st.selected.order &&
+          st.nearest.name === st.selected.name;
+        lab.textContent = (st.selected.name || "当前站") + (isNear ? " · 离我最近" : "");
+        sel.appendChild(lab);
+      }
+    }
+    if (st.hintEl) {
+      st.hintEl.textContent = st.buses.length ? "拖动查看 · 双指缩放" : "暂无车辆位置 · 拖动查看";
+    }
+  }
+  function lineMapRender(st) {
+    if (!st || !st.el || !st.center) return;
+    if (st.el.clientWidth) st.width = st.el.clientWidth;
+    if (st.el.clientHeight) st.height = st.el.clientHeight;
+    lineMapRenderTiles(st);
+    lineMapRenderOverlay(st);
+  }
+  function lineMapRenderPayload(st, payload, opts) {
+    st.stations = payload.stations || [];
+    st.buses = payload.buses || [];
+    st.selected = payload.selected || null;
+    st.nearest = payload.nearest || null;
+    st.fix = payload.fix || null;
+    var el = st.el;
+    var w = el.clientWidth || (el.getBoundingClientRect && el.getBoundingClientRect().width) || 340;
+    var h = el.clientHeight || 220;
+    if (w !== st.width || h !== st.height) { st.width = w; st.height = h; st.tileKey = ""; }
+    var lineKey = payload.lineKey || "";
+    var selKey = payload.selectedKey || "";
+    var changed = lineKey !== st.lineKey || !st.center;
+    if (opts && opts.fit) changed = true;
+    st.lineKey = lineKey;
+    if (changed) {
+      st.zoom = lineMapFitZoom(st, st.stations);
+      st.center = lineMapFitCenter(st, st.stations, st.zoom);
+      st.selectedKey = selKey;
+      st.tileKey = "";
+    } else if (selKey && selKey !== st.selectedKey) {
+      st.selectedKey = selKey;
+      if (st.selected) {
+        st.center = { lat: st.selected.lat, lng: st.selected.lng };
+        if (st.zoom < 14) st.zoom = 15;
+        st.tileKey = "";
+      }
+    } else {
+      st.selectedKey = selKey;
+    }
+    lineMapRender(st);
+  }
+  function resetLineMap() {
+    var card = $("dmapCard");
+    if (card) card.classList.add("hidden");
+    hideLineMapNative();
+    if (lineMapState) {
+      lineMapState.lineKey = "";
+      lineMapState.selectedKey = "";
+      lineMapState.center = null;
+      lineMapState.tileKey = "";
+    }
+  }
+  function relayoutLineMap() {
+    if (lineMapNativeAvailable()) { scheduleLineMapNativeRect(); return; }
+    if (lineMapState && lineMapState.el) renderLineMap();
+  }
+  function renderLineMap(opts) {
+    var card = $("dmapCard");
+    if (!card) return;
+    bindLineMapControls();
+    if (view.name !== "detail" || isStationPageMode() ||
+        !state.lineView || !state.lineView.stations || !state.lineView.stations.length) {
+      card.classList.add("hidden");
+      hideLineMapNative();
+      return;
+    }
+    var payload = lineMapBuildPayload();
+    if (!payload) {
+      card.classList.add("hidden");
+      hideLineMapNative();
+      return;
+    }
+    card.classList.remove("hidden");
+    if (lineMapNativeAvailable()) {
+      bindLineMapScroll();
+      card.classList.add("native-map");
+      var tiles = $("dmapTiles"), svg = $("dmapSvg"), marks = $("dmapMarks");
+      if (tiles) tiles.innerHTML = "";
+      if (svg) svg.innerHTML = "";
+      if (marks) marks.innerHTML = "";
+      syncLineMapNativeRect();
+      lineMapNativeUpdate(payload, opts);
+      return;
+    }
+    card.classList.remove("native-map");
+    var st = lineMapEnsure();
+    if (!st) return;
+    lineMapRenderPayload(st, payload, opts);
+  }
+  window.cdBusLineMapRenderTest = function (payload, opts) {
+    var card = $("dmapCard");
+    if (card) card.classList.remove("hidden");
+    var st = lineMapEnsure();
+    if (!st) return null;
+    lineMapRenderPayload(st, payload || {}, opts || { fit: true });
+    return { zoom: st.zoom, center: st.center, stations: st.stations.length, buses: st.buses.length };
+  };
+  window.cdBusLineMapState = function () { return lineMapState; };
 
   /* 我的位置 → 地址（逆地理）。坐标是 WGS84，高德要 GCJ02，先转换。
      结果按坐标缓存；失败或超时返回空串，调用方退回「我的位置」。 */
@@ -22057,7 +22815,10 @@
   })();
 
   /* 转屏 / 窗口尺寸变化：站名条宽度变了，圆点与连线要重新量 */
-  window.addEventListener("resize", function () { scheduleTrackLayout(); });
+  window.addEventListener("resize", function () {
+    scheduleTrackLayout();
+    if (typeof relayoutLineMap === "function") relayoutLineMap();
+  });
   window.addEventListener("orientationchange", function () { setTimeout(scheduleTrackLayout, 150); });
 
   /* 说明内容升版（GUIDE_SEEN_KEY 变了）后，已经同意过协议的老用户

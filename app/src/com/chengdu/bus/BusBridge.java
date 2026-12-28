@@ -539,6 +539,24 @@ public final class BusBridge {
         }
     }
 
+    /* ---- 详情页原生高德地图：页面传占位矩形和数据，Java 盖一层 MapView ---- */
+    @JavascriptInterface
+    public void detailMapRect(String json) {
+        try { activity.setDetailMapRect(json); } catch (Throwable e) { Log.w(TAG, "detailMapRect", e); }
+    }
+    @JavascriptInterface
+    public void detailMapUpdate(String json) {
+        try { activity.setDetailMapData(json); } catch (Throwable e) { Log.w(TAG, "detailMapUpdate", e); }
+    }
+    @JavascriptInterface
+    public void detailMapHide() {
+        try { activity.hideDetailMap(); } catch (Throwable e) { Log.w(TAG, "detailMapHide", e); }
+    }
+    @JavascriptInterface
+    public void detailMapFocusVehicle() {
+        try { activity.focusDetailMapVehicle(); } catch (Throwable e) { Log.w(TAG, "detailMapFocusVehicle", e); }
+    }
+
     /** 按钮震动反馈（全局按钮点击由页面统一调用）。 */
     @JavascriptInterface
     public void vibrate(int ms) {

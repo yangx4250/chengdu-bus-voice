@@ -1,0 +1,503 @@
+package com.chengdu.bus;
+
+import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+
+import com.amap.api.maps2d.AMap;
+import com.amap.api.maps2d.CameraUpdateFactory;
+import com.amap.api.maps2d.MapView;
+import com.amap.api.maps2d.MapsInitializer;
+import com.amap.api.maps2d.UiSettings;
+import com.amap.api.maps2d.model.BitmapDescriptor;
+import com.amap.api.maps2d.model.BitmapDescriptorFactory;
+import com.amap.api.maps2d.model.CameraPosition;
+import com.amap.api.maps2d.model.LatLng;
+import com.amap.api.maps2d.model.LatLngBounds;
+import com.amap.api.maps2d.model.Marker;
+import com.amap.api.maps2d.model.MarkerOptions;
+import com.amap.api.maps2d.model.PolylineOptions;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 普通模式详情页里的高德地图（2D MapView）。
+ *
+ * <p>WebView 负责页面布局，JS 把地图占位区域（考虑 #dscroll 裁剪后的可见矩形）和
+ * 线路/站点/车辆数据传过来；这里用一个盖在 WebView 上的原生 MapView 渲染真正的
+ * 高德地图，并随页面滚动移动/裁剪。key 用 Manifest 里已有的 Android 高德 key。
+ */
+final class DetailMap {
+    private static final String TAG = "CdBusDetailMap";
+
+    private final MainActivity activity;
+    private final FrameLayout root;
+    private FrameLayout host;
+    private MapView mapView;
+    private AMap map;
+    private boolean created = false;
+    private boolean failed = false;
+    private boolean paused = false;
+    private float density = 1f;
+
+    private String lastLineKey = "";
+    private String lastSelectedKey = "";
+    private LatLng selectedPoint;
+    private LatLng focusPoint;
+    private LatLng firstPoint;
+    private LatLngBounds routeBounds;
+    private int routeCount = 0;
+
+    private BitmapDescriptor dotIcon;
+    private BitmapDescriptor nearIcon;
+    private BitmapDescriptor selIcon;
+    private BitmapDescriptor busIcon;
+    private BitmapDescriptor userIcon;
+    private BitmapDescriptor startIcon;
+    private BitmapDescriptor endIcon;
+
+    DetailMap(MainActivity activity, FrameLayout root) {
+        this.activity = activity;
+        this.root = root;
+        try {
+            density = activity.getResources().getDisplayMetrics().density;
+            if (density <= 0) density = 1f;
+        } catch (Throwable ignored) {}
+    }
+
+    void setRect(final String json) {
+        if (json == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { applyRect(json); }
+        });
+    }
+
+    void setData(final String json) {
+        if (json == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { applyData(json); }
+        });
+    }
+
+    void hide() {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (host != null) host.setVisibility(View.GONE);
+            }
+        });
+    }
+
+    void focusVehicle() {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { focusVehicleOnUi(); }
+        });
+    }
+
+    void onResume() {
+        if (mapView != null && paused) {
+            try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
+        }
+    }
+
+    void onPause() {
+        if (mapView != null && !paused) {
+            try { mapView.onPause(); paused = true; } catch (Throwable ignored) {}
+        }
+    }
+
+    void onDestroy() {
+        if (mapView != null) {
+            try { mapView.onDestroy(); } catch (Throwable ignored) {}
+            mapView = null;
+            map = null;
+        }
+        host = null;
+        created = false;
+    }
+
+    private void ensureViews() {
+        if (created || failed) return;
+        created = true;
+        try {
+            try { MapsInitializer.setProtocol(MapsInitializer.HTTPS); } catch (Throwable ignored) {}
+            try { MapsInitializer.initialize(activity); } catch (Throwable ignored) {}
+
+            host = new FrameLayout(activity);
+            host.setClipChildren(true);
+            host.setClipToPadding(true);
+            host.setVisibility(View.GONE);
+            host.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    int w = view.getWidth();
+                    int h = view.getHeight();
+                    if (w > 0 && h > 0) {
+                        float r = dp(18);
+                        outline.setRoundRect(0, 0, w, h, r);
+                    }
+                }
+            });
+            host.setClipToOutline(true);
+
+            mapView = new MapView(activity);
+            mapView.onCreate(new Bundle());
+            map = mapView.getMap();
+            if (map == null) throw new IllegalStateException("高德地图未初始化");
+            UiSettings ui = map.getUiSettings();
+            if (ui != null) {
+                ui.setZoomControlsEnabled(false);
+                ui.setCompassEnabled(false);
+                ui.setScaleControlsEnabled(false);
+                ui.setMyLocationButtonEnabled(false);
+                ui.setScrollGesturesEnabled(true);
+                ui.setZoomGesturesEnabled(true);
+            }
+            map.setMapType(AMap.MAP_TYPE_NORMAL);
+            map.setOnMapLoadedListener(new AMap.OnMapLoadedListener() {
+                @Override public void onMapLoaded() {
+                    activity.notifyDetailMapLoaded();
+                }
+            });
+            host.addView(mapView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            root.addView(host, new FrameLayout.LayoutParams(0, 0));
+            makeIcons();
+        } catch (Throwable e) {
+            Log.w(TAG, "高德地图初始化失败", e);
+            failed = true;
+            created = false;
+            try {
+                if (host != null && root != null) root.removeView(host);
+            } catch (Throwable ignored) {}
+            host = null;
+            mapView = null;
+            map = null;
+            activity.notifyDetailMapFailed();
+        }
+    }
+
+    private void applyRect(String json) {
+        if (failed) return;
+        ensureViews();
+        if (failed || host == null || mapView == null) return;
+        try {
+            JSONObject o = new JSONObject(json);
+            double x = o.optDouble("x", 0);
+            double y = o.optDouble("y", 0);
+            double w = o.optDouble("w", 0);
+            double h = o.optDouble("h", 0);
+            double mapTop = o.optDouble("mapTop", y);
+            double mapH = o.optDouble("mapH", h);
+            int xPx = Math.round((float) (x * density));
+            int yPx = Math.round((float) (y * density));
+            int wPx = Math.round((float) (w * density));
+            int hPx = Math.round((float) (h * density));
+            int mapHPx = Math.round((float) (mapH * density));
+            int childTop = Math.round((float) ((mapTop - y) * density));
+            if (wPx <= 0 || hPx <= 0 || mapHPx <= 0) {
+                host.setVisibility(View.GONE);
+                return;
+            }
+            FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(wPx, hPx);
+            hlp.leftMargin = xPx;
+            hlp.topMargin = yPx;
+            host.setLayoutParams(hlp);
+            FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(wPx, mapHPx);
+            mlp.leftMargin = 0;
+            mlp.topMargin = childTop;
+            mapView.setLayoutParams(mlp);
+            host.setVisibility(View.VISIBLE);
+            host.invalidateOutline();
+            if (paused) {
+                try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "地图区域解析失败", e);
+        }
+    }
+
+    private void applyData(String json) {
+        if (failed) return;
+        ensureViews();
+        if (failed || map == null) return;
+        try {
+            JSONObject o = new JSONObject(json);
+            String lineKey = o.optString("lineKey", "");
+            String selectedKey = o.optString("selectedKey", "");
+            JSONArray stations = o.optJSONArray("stations");
+            JSONArray buses = o.optJSONArray("buses");
+            JSONObject selected = o.optJSONObject("selected");
+            JSONObject nearest = o.optJSONObject("nearest");
+            JSONObject fix = o.optJSONObject("fix");
+
+            map.clear();
+            routeBounds = null;
+            firstPoint = null;
+            focusPoint = null;
+            selectedPoint = null;
+            routeCount = 0;
+
+            List<LatLng> pts = new ArrayList<>();
+            LatLngBounds.Builder bounds = new LatLngBounds.Builder();
+            if (stations != null) {
+                for (int i = 0; i < stations.length(); i++) {
+                    JSONObject st = stations.optJSONObject(i);
+                    if (st == null) continue;
+                    double lat = st.optDouble("lat", 0);
+                    double lng = st.optDouble("lng", 0);
+                    if (!valid(lat, lng)) continue;
+                    LatLng ll = new LatLng(lat, lng);
+                    pts.add(ll);
+                    bounds.include(ll);
+                    routeCount++;
+                    if (firstPoint == null) firstPoint = ll;
+                }
+            }
+            if (pts.size() >= 2) {
+                routeBounds = bounds.build();
+                map.addPolyline(new PolylineOptions().addAll(pts)
+                        .width(dp(8)).color(0xE6FFFFFF).zIndex(2));
+                map.addPolyline(new PolylineOptions().addAll(pts)
+                        .width(dp(5)).color(0xFF18A058).zIndex(3));
+            } else if (pts.size() == 1) {
+                routeBounds = null;
+            }
+
+            /* 站点小圆点 */
+            for (int i = 0; i < pts.size(); i++) {
+                map.addMarker(new MarkerOptions().position(pts.get(i))
+                        .icon(dotIcon).anchor(0.5f, 0.5f).zIndex(4));
+            }
+            if (pts.size() >= 2) {
+                map.addMarker(new MarkerOptions().position(pts.get(0))
+                        .icon(startIcon).anchor(0.5f, 0.5f).title("起点").zIndex(6));
+                map.addMarker(new MarkerOptions().position(pts.get(pts.size() - 1))
+                        .icon(endIcon).anchor(0.5f, 0.5f).title("终点").zIndex(6));
+            }
+
+            /* 车辆：选中/最近的蓝底车标；focusPoint 给「车辆位置」按钮用 */
+            if (buses != null) {
+                for (int i = 0; i < buses.length(); i++) {
+                    JSONObject b = buses.optJSONObject(i);
+                    if (b == null) continue;
+                    double lat = b.optDouble("lat", 0);
+                    double lng = b.optDouble("lng", 0);
+                    if (!valid(lat, lng)) continue;
+                    LatLng ll = new LatLng(lat, lng);
+                    String plate = b.optString("plate", "");
+                    boolean on = b.optBoolean("on", false);
+                    map.addMarker(new MarkerOptions().position(ll).icon(busIcon)
+                            .anchor(0.5f, 0.5f).title(plate).zIndex(on ? 9 : 8));
+                    if (on || focusPoint == null) focusPoint = ll;
+                }
+            }
+
+            if (selected != null) {
+                double lat = selected.optDouble("lat", 0);
+                double lng = selected.optDouble("lng", 0);
+                if (valid(lat, lng)) {
+                    selectedPoint = new LatLng(lat, lng);
+                    String name = selected.optString("name", "当前站");
+                    Marker m = map.addMarker(new MarkerOptions().position(selectedPoint)
+                            .icon(selIcon).anchor(0.5f, 0.5f).title(name).zIndex(12));
+                    if (m != null) {
+                        m.setSnippet("当前站");
+                        m.showInfoWindow();
+                    }
+                }
+            }
+            if (nearest != null) {
+                double lat = nearest.optDouble("lat", 0);
+                double lng = nearest.optDouble("lng", 0);
+                if (valid(lat, lng)) {
+                    LatLng nl = new LatLng(lat, lng);
+                    boolean sameAsSelected = selectedPoint != null &&
+                            Math.abs(nl.latitude - selectedPoint.latitude) < 1e-6 &&
+                            Math.abs(nl.longitude - selectedPoint.longitude) < 1e-6;
+                    if (!sameAsSelected) {
+                        map.addMarker(new MarkerOptions().position(nl).icon(nearIcon)
+                                .anchor(0.5f, 0.5f).title("离我最近").zIndex(10));
+                    }
+                }
+            }
+            if (fix != null) {
+                double lat = fix.optDouble("lat", 0);
+                double lng = fix.optDouble("lng", 0);
+                if (valid(lat, lng)) {
+                    map.addMarker(new MarkerOptions().position(new LatLng(lat, lng))
+                            .icon(userIcon).anchor(0.5f, 0.5f).title("我的位置").zIndex(7));
+                }
+            }
+
+            boolean lineChanged = !lineKey.equals(lastLineKey);
+            boolean selectedChanged = !selectedKey.equals(lastSelectedKey);
+            lastLineKey = lineKey;
+            lastSelectedKey = selectedKey;
+            if (lineChanged) {
+                fitRouteOnUi();
+            } else if (selectedChanged && selectedPoint != null) {
+                focusOn(selectedPoint);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "地图数据解析失败", e);
+        }
+    }
+
+    private void fitRouteOnUi() {
+        if (map == null || mapView == null) return;
+        mapView.post(new Runnable() {
+            @Override public void run() {
+                if (map == null || mapView == null) return;
+                /* 页面刚把占位矩形传过来时 MapView 可能还没完成布局，等两帧再适配全览 */
+                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
+                    mapView.postDelayed(this, 80);
+                    return;
+                }
+                try {
+                    if (routeBounds != null && routeCount > 1) {
+                        map.moveCamera(CameraUpdateFactory.newLatLngBounds(routeBounds, Math.round(dp(34))));
+                    } else if (firstPoint != null) {
+                        map.moveCamera(CameraUpdateFactory.newLatLngZoom(firstPoint, 15f));
+                    }
+                } catch (Throwable e) {
+                    try {
+                        if (firstPoint != null) map.moveCamera(CameraUpdateFactory.newLatLngZoom(firstPoint, 14f));
+                    } catch (Throwable ignored) {}
+                }
+            }
+        });
+    }
+
+    private void focusVehicleOnUi() {
+        if (map == null || mapView == null) return;
+        mapView.post(new Runnable() {
+            @Override public void run() {
+                if (map == null) return;
+                LatLng target = focusPoint != null ? focusPoint : selectedPoint;
+                if (target == null) target = firstPoint;
+                if (target == null) return;
+                try {
+                    float z = 15f;
+                    CameraPosition cp = map.getCameraPosition();
+                    if (cp != null && cp.zoom > z) z = cp.zoom;
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, z));
+                } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private void focusOn(final LatLng target) {
+        if (map == null || mapView == null || target == null) return;
+        mapView.post(new Runnable() {
+            @Override public void run() {
+                if (map == null || mapView == null) return;
+                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
+                    mapView.postDelayed(this, 80);
+                    return;
+                }
+                try {
+                    float z = 15f;
+                    CameraPosition cp = map.getCameraPosition();
+                    if (cp != null && cp.zoom > z) z = cp.zoom;
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, z));
+                } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private void makeIcons() {
+        dotIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(5)), Color.WHITE, 0xFF1AA260, dp(1.5f)));
+        nearIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(7)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
+        selIcon = BitmapDescriptorFactory.fromBitmap(selectedBitmap(Math.round(dp(13))));
+        busIcon = BitmapDescriptorFactory.fromBitmap(busBitmap(Math.round(dp(14))));
+        userIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(6)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
+        startIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "起", 0xFF1AA260));
+        endIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "终", 0xFFE05656));
+    }
+
+    private Bitmap circleBitmap(int radius, int ringColor, int fillColor, float ringWidth) {
+        int size = Math.max(2, radius * 2);
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(ringColor);
+        c.drawCircle(radius, radius, radius, p);
+        p.setColor(fillColor);
+        c.drawCircle(radius, radius, Math.max(1f, radius - ringWidth), p);
+        return bmp;
+    }
+
+    private Bitmap selectedBitmap(int radius) {
+        int size = radius * 2;
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.WHITE);
+        c.drawCircle(radius, radius, radius, p);
+        p.setColor(0xFF2F8CFF);
+        c.drawCircle(radius, radius, radius - dp(2.2f), p);
+        p.setColor(Color.WHITE);
+        c.drawCircle(radius, radius, dp(3.2f), p);
+        return bmp;
+    }
+
+    private Bitmap busBitmap(int radius) {
+        int size = radius * 2;
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.WHITE);
+        c.drawCircle(radius, radius, radius, p);
+        p.setColor(0xFF2F8CFF);
+        c.drawCircle(radius, radius, radius - dp(2f), p);
+        p.setColor(Color.WHITE);
+        float w = dp(7f), h = dp(8f);
+        RectF body = new RectF(radius - w / 2, radius - h / 2, radius + w / 2, radius + h / 2);
+        c.drawRoundRect(body, dp(1.5f), dp(1.5f), p);
+        p.setColor(0xFF2F8CFF);
+        RectF win = new RectF(radius - w / 2 + dp(1f), radius - h / 2 + dp(1f),
+                radius + w / 2 - dp(1f), radius - dp(0.5f));
+        c.drawRect(win, p);
+        return bmp;
+    }
+
+    private Bitmap endBitmap(int radius, String text, int color) {
+        int size = radius * 2;
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.WHITE);
+        c.drawCircle(radius, radius, radius, p);
+        p.setColor(color);
+        c.drawCircle(radius, radius, radius - dp(1.4f), p);
+        p.setColor(Color.WHITE);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(radius * 1.05f);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        float baseline = radius - (fm.ascent + fm.descent) / 2f;
+        c.drawText(text, radius, baseline, p);
+        return bmp;
+    }
+
+    private float dp(float v) { return v * density; }
+
+    private static boolean valid(double lat, double lng) {
+        return !Double.isNaN(lat) && !Double.isNaN(lng) &&
+                !Double.isInfinite(lat) && !Double.isInfinite(lng) &&
+                !(lat == 0 && lng == 0) && lat >= -85 && lat <= 85 &&
+                lng >= -180 && lng <= 180;
+    }
+}

@@ -57,3 +57,6 @@
 -keep class com.amap.api.** { *; }
 -dontwarn com.amap.api.**
 -keep class com.chengdu.bus.AmapBridge { *; }
+
+# ---- 8. 详情页原生高德地图 ----
+-keep class com.chengdu.bus.DetailMap { *; }

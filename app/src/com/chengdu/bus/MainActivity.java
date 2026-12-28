@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
     }
 
     private WebView web;
+    private DetailMap detailMap;
     /** Android 13+ 预测性返回手势回调（API 33 起替代 onBackPressed）。 */
     private OnBackInvokedCallback backCallback;
     private View splashView;   /* 原生启动覆盖层：盖住 WebView 加载空白，页面就绪后淡出 */
@@ -205,6 +206,7 @@ public final class MainActivity extends Activity {
         splashPageReady = false;
         splashAnimDone = !splashAnimated;   /* 没有动画（旧系统）时不用等动画播完 */
         setContentView(root);
+        detailMap = new DetailMap(this, root);
         /* Android 12+：系统启动画面退出时立即移除，避免系统默认缩放和覆盖层叠出重影。 */
         setupSplashHandoff();
         /* 让动画完整播一遍（≈2.3s）：页面加载很快时不至于刚出现动画就淡出。 */
@@ -520,10 +522,35 @@ public final class MainActivity extends Activity {
         });
     }
 
+    /* ------------------------------ 详情页原生高德地图（DetailMap） */
+    void setDetailMapRect(String json) { if (detailMap != null) detailMap.setRect(json); }
+    void setDetailMapData(String json) { if (detailMap != null) detailMap.setData(json); }
+    void hideDetailMap() { if (detailMap != null) detailMap.hide(); }
+    void focusDetailMapVehicle() { if (detailMap != null) detailMap.focusVehicle(); }
+    void notifyDetailMapLoaded() {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web != null) web.evaluateJavascript(
+                        "window.cdBusDetailMapLoaded && window.cdBusDetailMapLoaded()", null);
+            }
+        });
+    }
+    void notifyDetailMapFailed() {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web != null) web.evaluateJavascript(
+                        "window.cdBusDetailMapFailed && window.cdBusDetailMapFailed()", null);
+            }
+        });
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         VISIBLE = true;
+        if (detailMap != null) detailMap.onResume();
         applySystemBar(isLightModeSaved());
         notifySystemTheme();
         // 从后台回到前台：让页面立刻刷新一次当前页面（不管停在哪一页）
@@ -549,11 +576,16 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         VISIBLE = false;
+        if (detailMap != null) detailMap.onPause();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (detailMap != null) {
+            try { detailMap.onDestroy(); } catch (Throwable ignored) {}
+            detailMap = null;
+        }
         if (updater != null) {
             try { updater.shutdown(); } catch (Throwable ignored) {}
         }

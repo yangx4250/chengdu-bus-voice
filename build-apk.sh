@@ -42,10 +42,13 @@ rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex"
 
 echo "== 1/5 编译 Java (javac)"
-# 高德 SDK：纯 Java jar（搜索/规划），不依赖 so。有则一起编译。
+# 高德 SDK：搜索/规划 jar + 2D 地图 SDK（纯 Java，无 so）。
+if [ ! -f "$ROOT/sdk/amap/map2d-6.0.0.jar" ]; then
+  echo "!! 缺少 sdk/amap/map2d-6.0.0.jar（高德 2D 地图 SDK，Maven com.amap.api:map2d:6.0.0）"; exit 1
+fi
 AMAP_CP=""
 # search jar 已内含所需 core 类，不能同时加 core jar（类重复会让 R8 失败）
-for j in "$ROOT/sdk/amap/search-9.7.1.jar"; do
+for j in "$ROOT/sdk/amap/search-9.7.1.jar" "$ROOT/sdk/amap/map2d-6.0.0.jar"; do
   [ -f "$j" ] && AMAP_CP="$AMAP_CP:$j"
 done
 [ -n "$AMAP_CP" ] && echo "   高德SDK: ${AMAP_CP#:}"
@@ -80,7 +83,7 @@ R8JAR=$(find_r8) || {
 if [ -n "$R8JAR" ]; then R8_CMD=(java -cp "$R8JAR" com.android.tools.r8.R8); else R8_CMD=(r8); fi
 # SDK jar 也作为程序输入一起转 dex（R8 会裁剪未用类），并用 -keep 保留高德反射类。
 AMAP_INPUTS=""
-for j in "$ROOT/sdk/amap/search-9.7.1.jar"; do
+for j in "$ROOT/sdk/amap/search-9.7.1.jar" "$ROOT/sdk/amap/map2d-6.0.0.jar"; do
   [ -f "$j" ] && AMAP_INPUTS="$AMAP_INPUTS $j"
 done
 if ! "${R8_CMD[@]}" --release --lib "$SDK" --min-api 24 \
@@ -121,10 +124,29 @@ cleanup_key() {
 }
 trap cleanup_key EXIT
 
+# 高德 2D 地图 SDK 自带 assets（ap2d.data / 缩放按钮图标等）必须放在 assets 根目录。
+# 不污染 app/assets：复制到 build/assets 后再叠加。
+ASSETS_OUT="$OUT/assets"
+rm -rf "$ASSETS_OUT"
+cp -r "$APP/assets" "$ASSETS_OUT"
+if [ -f "$ROOT/sdk/amap/map2d-6.0.0.jar" ]; then
+  python3 - "$ROOT/sdk/amap/map2d-6.0.0.jar" "$ASSETS_OUT" <<'PYMAP'
+import sys, zipfile, os
+jar, dest = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(jar) as z:
+    for name in z.namelist():
+        if name.startswith('assets/') and not name.endswith('/'):
+            target = os.path.join(dest, name[len('assets/'):])
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, 'wb') as f:
+                f.write(z.read(name))
+PYMAP
+fi
+
 aapt package -f \
   -M "$APP/AndroidManifest.xml" \
   -S "$APP/res" \
-  -A "$APP/assets" \
+  -A "$ASSETS_OUT" \
   -I "$SDK" \
   -F "$OUT/base.apk" \
   --min-sdk-version 24 --target-sdk-version 33 2>&1 | grep -v "^$" || true
