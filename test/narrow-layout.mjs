@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
+assert.ok(/#homeBar \.searchrow \{[^}]*flex-wrap:\s*nowrap/.test(html),'搜索行必须禁止换行，避免放大镜掉到第二行');
+assert.ok(/#homeBar \.searchrow input \{[^}]*flex:\s*1 1 0;[^}]*min-width:\s*0/.test(html),'搜索输入框必须可收缩');
+assert.ok(/#homeBar \.searchgo \{[^}]*flex:\s*0 0 46px/.test(html),'放大镜按钮不能被换行/压缩');
+assert.ok(/#tabbar \{[\s\S]{0,500}max-width:\s*calc\(100vw - 16px\)/.test(html),'底栏最大宽度要限制在屏幕内');
+assert.ok(/\.tabbtn \{[\s\S]{0,700}padding:\s*8px clamp\(8px, 3vw, 24px\)/.test(html),'底栏 tab 内边距要随窄屏收缩');
+assert.ok(/\.tabbtn \{[\s\S]{0,800}min-width:\s*0/.test(html),'底栏 tab 要允许收缩');
+console.log('PASS 窄屏/华为适配：搜索行不换行，底栏四 tab 自适应不裁边');
