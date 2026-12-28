@@ -4221,65 +4221,18 @@ if (stage13.length) {
     stage16.push('30 秒自动刷新被删掉了');
   }
 
-  /* 首页上滑：城市切换按钮按滚动进度「向左上角渐变缩小收起」（用户参考视频）。
-     不是整行 max-height 平滑收起，也不是单纯被滚走。 */
+  /* 普通模式：城市切换按钮常显，不随滚动隐藏/缩小/折叠 */
   const cityBtnRule = (html.match(/\.homecitybtn\s*\{([^}]*)\}/) || [])[1] || '';
-  if (!/transform-origin:\s*left top/.test(cityBtnRule)) {
-    stage16.push('城市按钮缩放原点不在左上角');
+  if (/opacity:\s*0\b|display:\s*none|visibility:\s*hidden/.test(cityBtnRule)) {
+    stage16.push('普通模式城市按钮不应在样式上隐藏');
   }
-  if (!/function syncCityBtnCollapse\(\)/.test(html)) stage16.push('缺少城市按钮滚动缩小淡出');
-  if (!/btn\.style\.transform = "translate3d\(" \+ \(-6 \* e\)/.test(html)) {
-    stage16.push('城市按钮没有滚动缩放/向左上角位移');
+  if (!/function syncCityBtnCollapse\(\) \{[\s\S]{0,500}?btn\.style\.opacity = "";/.test(html)) {
+    stage16.push('普通模式城市按钮滚动后应清掉隐藏样式、保持显示');
   }
-  if (!/btn\.style\.opacity = String\(\(1 - e\)/.test(html)) stage16.push('城市按钮没有滚动渐隐');
-  if (!/var measured = top && top\.offsetHeight \? top\.offsetHeight : 0;/.test(html) ||
-      !/if \(measured > 0\) cityBtnHideAt = measured;/.test(html)) {
-    stage16.push('城市按钮收起距离没有按页头高度取');
+  const cityBtnFn = (html.match(/function syncCityBtnCollapse\(\) \{[\s\S]{0,600}?\n  \}/) || [''])[0];
+  if (/cityBtnHidden = true|scheduleCityBtnReveal|setCityBtnRowCollapsed|\.style\.opacity = "0"/.test(cityBtnFn)) {
+    stage16.push('普通模式城市按钮仍存在滚动隐藏逻辑');
   }
-  if (!/window\.addEventListener\("scroll"[\s\S]{0,260}?syncCityBtnCollapse/.test(html)) {
-    stage16.push('城市按钮动画没有绑定滚动');
-  }
-  if (!/if \(typeof syncCityBtnCollapse === "function"\) syncCityBtnCollapse\(\);/.test(html)) {
-    stage16.push('切页时没有同步城市按钮动画状态');
-  }
-  /* 收起后不会自动回来：要下滑维持 1 秒才放大显示；普通下拉刷新（<1 秒就松手）
-     不算，按钮保持收起。 */
-  if (!/var cityBtnHidden = false;/.test(html)) stage16.push('城市按钮没有收起状态');
-  if (!/function scheduleCityBtnReveal\(\)/.test(html)) stage16.push('没有下滑 1 秒才显示城市按钮的计时');
-  if (!/cityBtnRevealTimer = setTimeout\(function \(\) \{[\s\S]{0,900}?\}, 1000\);/.test(html)) {
-    stage16.push('城市按钮显示计时不是 1000ms');
-  }
-  if (!/if \(cityBtnHidden\) \{[\s\S]{0,500}?btn\.style\.opacity = "0";[\s\S]{0,120}?return;/.test(html)) {
-    stage16.push('城市按钮收起后滑回顶部仍会自动显示');
-  }
-  if ((html.match(/if \(typeof scheduleCityBtnReveal === "function"\) scheduleCityBtnReveal\(\);/g) || []).length < 2) {
-    stage16.push('下拉手势（原地起手 / 滚回顶部）没有启动 1 秒计时');
-  }
-  if ((html.match(/if \(typeof cancelCityBtnReveal === "function"\) cancelCityBtnReveal\(\);/g) || []).length < 2) {
-    stage16.push('松手 / 刷新时没有作废 1 秒计时（普通刷新会把按钮带出来）');
-  }
-  /* 收起后整行要折叠不占位，否则按钮隐藏时顶上留一块空白（用户截图） */
-  if (!/#homeTop\.city-btn-off \{[^}]*height: 0/.test(html)) {
-    stage16.push('城市按钮收起后页头行没有折叠（顶部会留空白）');
-  }
-  if (!/function setCityBtnRowCollapsed\(collapsed\)/.test(html)) {
-    stage16.push('缺少城市按钮行折叠函数');
-  }
-  if (!/window\.scrollTo\(0, Math\.max\(0, y - hideAt\)\)/.test(html)) {
-    stage16.push('折叠行高后没有补偿滚动（内容会跳）');
-  }
-  /* 城市按钮 reveal 后页头高度恢复，下拉提示条不能钉在旧位置（用户反馈卡住） */
-  if (!/if \(view\.name === "home"\) \{\s*var hbNow = \$\("homeBar"\);/.test(html) ||
-      !/brNow\.bottom > 0\) baseTop = brNow\.bottom/.test(html)) {
-    stage16.push('下拉提示条没有按当前页头高度重算（城市按钮 reveal 后会卡住）');
-  }
-  if (!/window\.__cdbusPullRepaint = updateBar;/.test(html)) {
-    stage16.push('没有暴露下拉提示条重画钩子');
-  }
-  if (!/window\.__cdbusPullRepaint === "function"\) window\.__cdbusPullRepaint\(\)/.test(html)) {
-    stage16.push('城市按钮 reveal 后没有立即重画下拉提示条');
-  }
-
   /* 首页线路方向跟随详情页选的方向（localStorage 持久化，重启后仍有效） */
   if (!/var LINE_DIR_KEY = "cdbus\.lineDir\.v2";/.test(html)) stage16.push('缺少用户方向偏好存储键');
   if (!/function getLineDirPref\(lineName\)/.test(html)) stage16.push('缺少读取用户方向偏好');
