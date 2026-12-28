@@ -19,6 +19,10 @@ assert.ok(/import com\.amap\.api\.maps2d\.MapView;/.test(java), 'DetailMap 应�
 assert.ok(/new MapView\(activity\)/.test(java) && /MapsInitializer\.setProtocol\(MapsInitializer\.HTTPS\)/.test(java), '原生地图应按 HTTPS 初始化');
 assert.ok(/addPolyline/.test(java) && /addMarker/.test(java) && /newLatLngBounds/.test(java), '原生地图要画线路、站点/车辆标记并适配全览');
 assert.ok(/optJSONArray\("path"\)/.test(java) && /pathPending/.test(java), '原生地图要优先用道路几何，等待几何时不画站点直线');
+assert.ok(/clickCatcher/.test(java) && /setScrollGesturesEnabled\(interactive\)/.test(java), '小地图要禁手势并盖透明点击层');
+assert.ok(/notifyDetailMapTapped/.test(java) && /cdBusDetailMapTapped/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8')), '点击小地图要回调前端打开大地图');
+const htmlBig = html.match(/id="dmapPage"[\s\S]{0,1200}/) || [''];
+assert.ok(/id="dmapPageBack"/.test(htmlBig[0]) && /id="dmapBigWrap"/.test(htmlBig[0]), '要有独立的大地图页和返回按钮');
 assert.ok(/linePath/.test(bridge) && /busLineGeometry/.test(bridge), 'BusBridge 要接车来了几何和高德公交线路几何兜底');
 assert.ok(/focusVehicleOnUi/.test(java) && /detailMapFocusVehicle/.test(bridge), '车辆位置按钮要能调用原生聚焦车辆');
 assert.ok(/@JavascriptInterface\s+public void detailMapRect/.test(bridge) && /detailMapUpdate/.test(bridge) && /detailMapHide/.test(bridge), 'BusBridge 要暴露地图矩形/数据/隐藏桥接');
@@ -89,5 +93,15 @@ assert.ok(w.cdBusLineMapState().zoom > beforeZoom, '放大按钮应能放大');
 d.getElementById('dmapLocate').onclick();
 const c = w.cdBusLineMapState().center;
 assert.ok(Math.abs(c.lat - payload.buses[0].lat) < 1e-4 && Math.abs(c.lng - payload.buses[0].lng) < 1e-4, '车辆位置按钮应聚焦车辆');
+/* 点击小地图 → 新页大地图；返回按钮回详情页 */
+w.cdBusSetLineView({ lineId: '028-366-0', routeDirId: '', name: 'P36', stations: payload.stations });
+d.getElementById('dmap').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+assert.ok(!d.getElementById('dmapPage').classList.contains('hidden'), '点击小地图应打开大地图页');
+assert.ok(d.body.classList.contains('dmap-big-open'), '大地图页应隐藏底栏/乘车码浮钮');
+assert.equal(d.getElementById('dmap').parentElement.id, 'dmapBigWrap', '地图应移进大地图页铺满');
+d.getElementById('dmapPageBack').onclick();
+assert.ok(d.getElementById('dmapPage').classList.contains('hidden'), '返回应关闭大地图页');
+assert.equal(d.getElementById('dmap').parentElement.id, 'dmapCard', '关闭后地图应回到详情页小地图卡片');
+assert.ok(!d.body.classList.contains('dmap-big-open'), '关闭大地图页后恢复底栏');
 dom.window.close();
 console.log('PASS 普通模式详情页高德地图：原生 MapView + 瓦片兜底、线路/站点/车辆/定位按钮');

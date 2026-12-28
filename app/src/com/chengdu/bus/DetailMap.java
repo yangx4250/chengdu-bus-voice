@@ -48,6 +48,7 @@ final class DetailMap {
     private final FrameLayout root;
     private FrameLayout host;
     private MapView mapView;
+    private View clickCatcher;
     private AMap map;
     private boolean created = false;
     private boolean failed = false;
@@ -173,6 +174,18 @@ final class DetailMap {
             });
             host.addView(mapView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            /* 小地图模式盖一层透明点击层：地图自身手势关掉，点一下交给网页打开大地图页 */
+            clickCatcher = new View(activity);
+            clickCatcher.setBackgroundColor(Color.TRANSPARENT);
+            clickCatcher.setClickable(true);
+            clickCatcher.setFocusable(false);
+            clickCatcher.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    activity.notifyDetailMapTapped();
+                }
+            });
+            host.addView(clickCatcher, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.addView(host, new FrameLayout.LayoutParams(0, 0));
             makeIcons();
         } catch (Throwable e) {
@@ -201,6 +214,7 @@ final class DetailMap {
             double h = o.optDouble("h", 0);
             double mapTop = o.optDouble("mapTop", y);
             double mapH = o.optDouble("mapH", h);
+            boolean interactive = o.optBoolean("interactive", false);
             int xPx = Math.round((float) (x * density));
             int yPx = Math.round((float) (y * density));
             int wPx = Math.round((float) (w * density));
@@ -221,6 +235,16 @@ final class DetailMap {
             mapView.setLayoutParams(mlp);
             host.setVisibility(View.VISIBLE);
             host.invalidateOutline();
+            if (map != null) {
+                UiSettings ui = map.getUiSettings();
+                if (ui != null) {
+                    ui.setScrollGesturesEnabled(interactive);
+                    ui.setZoomGesturesEnabled(interactive);
+                }
+            }
+            if (clickCatcher != null) {
+                clickCatcher.setVisibility(interactive ? View.GONE : View.VISIBLE);
+            }
             if (paused) {
                 try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
             }

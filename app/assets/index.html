@@ -2553,6 +2553,24 @@
   .dmap-near-label { position: absolute; left: 50%; top: 19px; transform: translateX(-50%);
     padding: 2px 5px; border-radius: 6px; background: rgba(47,140,255,.92); color: #fff;
     font-size: 9px; font-weight: 700; white-space: nowrap; }
+  /* 点击小地图进入的大地图页：铺满全屏、上方返回栏，地图区域由原生 MapView 覆盖 */
+  .dmap-page { position: fixed; inset: 0; z-index: 58; display: flex; flex-direction: column;
+    background: var(--bg); }
+  .dmap-page.hidden { display: none !important; }
+  .dmap-page-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 8px; }
+  #dmapPageBack { flex: 0 0 auto; padding: 8px 12px; border-radius: 999px;
+    font-size: var(--fs); font-weight: 600; color: var(--text);
+    background: var(--glass-surface); border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow); }
+  .dmap-page-title { flex: 1 1 auto; min-width: 0; text-align: center;
+    font-size: var(--fs); font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dmap-big-wrap { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden;
+    background: #e9eff6; }
+  body.dmap-big-open #tabbar, body.dmap-big-open #fabRide, body.dmap-big-open #fabSpeak { display: none !important; }
+  body.dmap-big-open #dmap { height: 100%; border-radius: 0; border: 0; box-shadow: none; }
+  body:not(.dmap-big-open) .dmap-ctrl { display: none; }
   #dscroll > #dbuses { margin-bottom: 5px; }
   #dscroll > #dothers { margin-bottom: 6px; }
   #dscroll > #dbusinfo { margin: 4px 2px 8px; }
@@ -4297,7 +4315,7 @@
     <section id="dmapCard" class="dmap-card hidden" aria-label="线路地图">
       <div class="dmap-head">
         <span class="dmap-title">线路地图</span>
-        <span id="dmapHint" class="dmap-hint">拖动查看 · 双指缩放</span>
+        <span id="dmapHint" class="dmap-hint">点击查看大地图</span>
         <button id="dmapLocate" type="button" class="dmap-locate">车辆位置</button>
       </div>
       <div id="dmap" class="dmap">
@@ -4317,6 +4335,15 @@
     <div id="dothers" class="chips hidden"></div>
     <div id="dlist"></div>
   </div>
+</div>
+
+<div id="dmapPage" class="dmap-page hidden" aria-label="线路大地图">
+  <div class="dmap-page-head">
+    <button id="dmapPageBack" type="button">← 返回</button>
+    <div id="dmapPageTitle" class="dmap-page-title">线路地图</div>
+    <button id="dmapPageLocate" type="button" class="dmap-locate">车辆位置</button>
+  </div>
+  <div id="dmapBigWrap" class="dmap-big-wrap"></div>
 </div>
 
 <div id="elderDetail">
@@ -6765,6 +6792,7 @@
       scheduleTrackLayout();
       if (typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
     } else {
+      if (detailMapBigOpen) closeDetailMapPage(true);
       hideLineMapNative();
     }
     // 详情页一份 5 秒刷新（到站数据 + 车辆位置），其它页面停掉
@@ -6895,6 +6923,8 @@
     if (gm && !/\bhidden\b/.test(gm.className)) return true;
     /* 发车时刻表弹窗：返回键先关弹窗。 */
     if (timetableModalOpen) { closeTimetableModal(); return true; }
+    /* 大地图页：返回键先收起大地图，回详情页 */
+    if (detailMapBigOpen) { closeDetailMapPage(); return true; }
     /* 详情页里从「同站其它」等入口进了另一条线：返回键先回上一页详情，
        而不是直接回首页。走 closeDetail 让它弹 detailHistory。 */
     if (view.name === "detail" && typeof detailHistory !== "undefined" && detailHistory.length) {
@@ -12851,6 +12881,9 @@
   var lineMapPausedByOverlay = false;
   var lineMapPathCache = {};
   var lineMapPathLoading = {};
+  var detailMapBigOpen = false;
+  var dmapHomeParent = null;
+  var dmapHomeNext = null;
   var LINE_MAP_BUS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/></svg>';
 
   function lineMapNativeAvailable() {
@@ -13049,15 +13082,19 @@
   }
 
   function lineMapVisibleRect() {
-    var card = $("dmapCard"), el = $("dmap"), sc = $("dscroll");
-    if (!card || !el || !sc) return null;
-    if (view.name !== "detail" || isStationPageMode() || card.classList.contains("hidden")) return null;
+    var card = $("dmapCard"), el = $("dmap");
+    if (!el) return null;
+    if ((view.name !== "detail" && !detailMapBigOpen) || isStationPageMode()) return null;
+    if (!detailMapBigOpen && (!card || card.classList.contains("hidden"))) return null;
+    var clip = detailMapBigOpen ? ($("dmapBigWrap") || el) : $("dscroll");
+    if (!clip) return null;
     var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-    var sr = sc.getBoundingClientRect ? sc.getBoundingClientRect() : null;
+    var sr = clip.getBoundingClientRect ? clip.getBoundingClientRect() : null;
     if (!r || !sr || !(r.width > 0) || !(r.height > 0)) return null;
     var top = Math.max(r.top, sr.top), bottom = Math.min(r.bottom, sr.bottom);
     if (bottom <= top + 0.5) return null;
-    return { x: r.left, y: top, w: r.width, h: bottom - top, mapTop: r.top, mapH: r.height };
+    return { x: r.left, y: top, w: r.width, h: bottom - top, mapTop: r.top, mapH: r.height,
+      interactive: detailMapBigOpen };
   }
   function hideLineMapNative() {
     if (bridge && typeof bridge.detailMapHide === "function") {
@@ -13133,7 +13170,59 @@
       if (ev && ev.stopPropagation) ev.stopPropagation();
       lineMapLocateVehicle();
     };
+    var loc2 = $("dmapPageLocate");
+    if (loc2) loc2.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      lineMapLocateVehicle();
+    };
+    var back = $("dmapPageBack");
+    if (back) back.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      closeDetailMapPage();
+    };
   }
+  function openDetailMapPage() {
+    if (detailMapBigOpen) return;
+    if (isStationPageMode() || !state.lineView) return;
+    var card0 = $("dmapCard");
+    if (card0 && card0.classList.contains("hidden")) return;
+    var el = $("dmap"), wrap = $("dmapBigWrap"), page = $("dmapPage");
+    if (!el || !wrap || !page) return;
+    dmapHomeParent = el.parentNode;
+    dmapHomeNext = el.nextSibling;
+    wrap.appendChild(el);
+    detailMapBigOpen = true;
+    if (document.body && document.body.classList) document.body.classList.add("dmap-big-open");
+    page.classList.remove("hidden");
+    var title = $("dmapPageTitle");
+    if (title) title.textContent = (state.lineView.name || "线路") + " · 线路地图";
+    if (lineMapState) lineMapState.tileKey = "";
+    renderLineMap();
+    scheduleLineMapNativeRect();
+  }
+  function closeDetailMapPage(silent) {
+    if (!detailMapBigOpen) return false;
+    detailMapBigOpen = false;
+    if (document.body && document.body.classList) document.body.classList.remove("dmap-big-open");
+    var page = $("dmapPage");
+    if (page) page.classList.add("hidden");
+    var el = $("dmap");
+    if (el && dmapHomeParent) {
+      try { dmapHomeParent.insertBefore(el, dmapHomeNext); }
+      catch (e) { try { dmapHomeParent.appendChild(el); } catch (e2) {} }
+    }
+    dmapHomeParent = null;
+    dmapHomeNext = null;
+    if (lineMapState) lineMapState.tileKey = "";
+    if (!silent) {
+      renderLineMap();
+      scheduleLineMapNativeRect();
+    }
+    return true;
+  }
+  window.cdBusDetailMapTapped = function () {
+    if (!detailMapBigOpen) openDetailMapPage();
+  };
   function lineMapLocateVehicle() {
     if (lineMapNativeAvailable()) {
       try { bridge.detailMapFocusVehicle(); return; } catch (e) {}
@@ -13191,7 +13280,7 @@
         x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
     }
     el.addEventListener("touchstart", function (ev) {
-      if (inButton(ev.target)) return;
+      if (!detailMapBigOpen || inButton(ev.target)) return;
       if (ev.stopPropagation) ev.stopPropagation();
       if (ev.touches && ev.touches.length >= 2) {
         st.drag = null; startPinch(ev.touches[0], ev.touches[1]);
@@ -13200,7 +13289,7 @@
       }
     }, { passive: true });
     el.addEventListener("touchmove", function (ev) {
-      if (inButton(ev.target)) return;
+      if (!detailMapBigOpen || inButton(ev.target)) return;
       if (ev.stopPropagation) ev.stopPropagation();
       if (ev.cancelable) ev.preventDefault();
       if (ev.touches && ev.touches.length >= 2) {
@@ -13220,6 +13309,7 @@
       }
     }, { passive: false });
     function endTouch(ev) {
+      if (!detailMapBigOpen) return;
       st.drag = null;
       if (!ev.touches || ev.touches.length < 2) st.pinch = null;
       if (ev.stopPropagation) ev.stopPropagation();
@@ -13227,7 +13317,7 @@
     el.addEventListener("touchend", endTouch, { passive: true });
     el.addEventListener("touchcancel", endTouch, { passive: true });
     el.addEventListener("mousedown", function (ev) {
-      if (ev.button !== 0 || inButton(ev.target)) return;
+      if (!detailMapBigOpen || ev.button !== 0 || inButton(ev.target)) return;
       startDrag(ev);
       if (ev.preventDefault) ev.preventDefault();
     });
@@ -13241,11 +13331,15 @@
       window.addEventListener("mouseup", function () { st.drag = null; });
     }
     el.addEventListener("wheel", function (ev) {
-      if (inButton(ev.target)) return;
+      if (!detailMapBigOpen || inButton(ev.target)) return;
       ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation();
       var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0 };
       lineMapZoomBy(st, ev.deltaY < 0 ? 1 : -1, ev.clientX - rect.left, ev.clientY - rect.top);
     }, { passive: false });
+    el.addEventListener("click", function (ev) {
+      if (detailMapBigOpen || inButton(ev.target)) return;
+      openDetailMapPage();
+    });
     var zin = $("dmapZoomIn"), zout = $("dmapZoomOut");
     if (zin) zin.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -13458,9 +13552,7 @@
         sel.appendChild(lab);
       }
     }
-    if (st.hintEl) {
-      st.hintEl.textContent = st.buses.length ? "拖动查看 · 双指缩放" : "暂无车辆位置 · 拖动查看";
-    }
+    if (st.hintEl) st.hintEl.textContent = "点击查看大地图";
   }
   function lineMapRender(st) {
     if (!st || !st.el || !st.center) return;
@@ -13504,6 +13596,7 @@
     lineMapRender(st);
   }
   function resetLineMap() {
+    if (detailMapBigOpen) closeDetailMapPage(true);
     var card = $("dmapCard");
     if (card) card.classList.add("hidden");
     hideLineMapNative();
@@ -13522,7 +13615,7 @@
     var card = $("dmapCard");
     if (!card) return;
     bindLineMapControls();
-    if (view.name !== "detail" || isStationPageMode() ||
+    if ((view.name !== "detail" && !detailMapBigOpen) || isStationPageMode() ||
         !state.lineView || !state.lineView.stations || !state.lineView.stations.length) {
       card.classList.add("hidden");
       hideLineMapNative();
@@ -22687,6 +22780,7 @@
     }
     function beginPull(ev) {
       if (!active()) return false;
+      if (typeof detailMapBigOpen !== "undefined" && detailMapBigOpen) return false;
       /* 城市切换面板是全屏覆盖层，内部省份/城市列表自己滚动：
          手势不启动、touchmove 不 preventDefault，否则列表下滑会被卡住。 */
       if (cityPickerOpen) return false;

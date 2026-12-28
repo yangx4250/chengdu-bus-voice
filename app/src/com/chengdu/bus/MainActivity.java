@@ -536,6 +536,15 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    void notifyDetailMapTapped() {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web != null) web.evaluateJavascript(
+                        "window.cdBusDetailMapTapped && window.cdBusDetailMapTapped()", null);
+            }
+        });
+    }
     void notifyDetailMapFailed() {
         if (web == null) return;
         web.post(new Runnable() {
