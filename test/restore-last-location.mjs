@@ -82,8 +82,7 @@ assert.ok(!/var ROOT_VIEWS = \{ home: 1, metroPick: 1, metro: 1 \};/.test(html),
 assert.ok(/var ROOT_VIEWS = \{ home: 1, metroPick: 1, route: 1 \};/.test(html), 'ROOT_VIEWS 应只含三个平级：首页/轨道线路选择/去哪儿');
 assert.ok(/设置页不算根页面/.test(html), '缺少设置页非根页面的说明');
 /* 首页取消吸顶：头部随内容滚走，不再有 sticky 与上滑收起动画 */
-assert.ok(/#homeTop \{ position: relative;/.test(html), '首页 #homeTop 应改为非吸顶');
-assert.ok(!/position:\s*sticky; top: 0; z-index: 18;/.test(html) || !/\#homeTop \{ position: sticky/.test(html), '首页仍有吸顶');
+assert.ok(/#homeTop \{ position: sticky; top: 0/.test(html), '首页城市按钮与搜索应吸顶');
 assert.ok(!/bindCityHideOnScroll|city-collapsed/.test(html), '上滑收起动画应已移除');
 assert.ok(/\.homehead \.topline \{[^}]*width: 100%; margin-left: 0; margin-right: 0;/.test(html), '顶栏应与卡片同宽左对齐');
 

@@ -6983,6 +6983,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const topRule = (h.match(/#homeTop \{[^}]*\}/) || [''])[0];
   if (!/position:\s*sticky/.test(topRule)) fail.push('#homeTop 应改为 position: sticky（城市按钮吸顶）');
   if (!/top:\s*0/.test(topRule)) fail.push('#homeTop 吸顶缺少 top: 0');
+  if (!/#searchCard \{[^}]*background:\s*transparent/.test(h)) fail.push('搜索不应再有卡片背景');
+  if (!/#homeTop \{[^}]*background:\s*transparent/.test(h)) fail.push('吸顶栏不应铺满实色背景（内容从下层经过）');
   if (!/id="homeBar"/.test(h)) fail.push('缺少搜索栏容器 #homeBar');
   const barRule = (h.match(/#homeBar \{[^}]*\}/) || [''])[0];
   if (!/flex:\s*1 1 auto/.test(barRule)) fail.push('#homeBar 应作为城市按钮右侧的弹性列');
@@ -7018,8 +7020,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   }
 
   /* ② 压紧：吸顶区内部纵向间距要小于全局默认 */
-  if (!/#homeBar \.card \{[^}]*padding:\s*4px 6px/.test(h)) {
-    fail.push('搜索卡没有压紧内边距');
+  if (!/#homeBar \.card \{[^}]*padding:\s*0;/.test(h)) {
+    fail.push('搜索卡应去掉外层内边距/卡片背景');
   }
   if (!/#homeBar \.selbar \{[^}]*padding:\s*7px 12px/.test(h)) {
     fail.push('入口条没有压紧内边距');

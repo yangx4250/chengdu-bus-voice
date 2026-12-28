@@ -1446,7 +1446,7 @@
   /* z-index 19→20：滚动收起时按钮要固定在左上角缩小淡出（压在吸顶的
      搜索栏 #homeBar 上面），收完变透明后就看不见了。 */
   #homeTop { position: sticky; top: 0; z-index: 21;
-    background: var(--bg);
+    background: transparent;
     margin: 0 calc(-1 * var(--pad));
     padding: 0 var(--pad) 3px;
     border-bottom: 0; }
@@ -1484,7 +1484,7 @@
   /* 压紧吸顶区内部间距：原来这一块约 286px，压掉约 80px 给下面的站点卡。
      只动纵向间距，不改字号和点击区域高度，避免误触。 */
   #homeTop header { margin-bottom: 6px; }
-  #homeBar .card { padding: 4px 6px; margin-bottom: 0; height: 52px;
+  #homeBar .card { padding: 0; margin-bottom: 0; height: 52px;
     display: flex; align-items: center; box-sizing: border-box; }
   #homeBar .searchrow { width: 100%; }
   #homeBar input { padding: 9px 12px; }
@@ -2599,19 +2599,15 @@
      站名卡片中间档是 rgba(190,220,250,.48)，这里三档依次更淡，明度更高，
      作为承载搜索框的背景层，让浮在上面的站名卡片更突出。
      深色模式沿用原来的深卡，不动。 */
+  /* 普通模式搜索卡片不要外框背景：只保留输入框和放大镜按钮本身。 */
   #searchCard {
-    background: linear-gradient(160deg, rgba(255,255,255,.80), rgba(248,252,255,.66) 55%, rgba(255,255,255,.78));
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
-    backdrop-filter: blur(18px) saturate(145%);
-    border-color: rgba(255, 255, 255, .90);
-    box-shadow: 0 4px 15px rgba(49, 107, 167, .10),
-      inset 0 1px 0 rgba(255, 255, 255, .82), inset 0 -1px 1px rgba(150, 185, 220, .08);
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: transparent;
+    box-shadow: none;
   }
-  #searchCard::after {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .18;
-    pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23808a98' opacity='.20' filter='url(%23n)' d='M0 0h100v100H0z'/%3E%3C/svg%3E");
-  }
+  #searchCard::after { display: none; }
   /* 首页搜索框 / 放大镜按钮 / 去哪儿横条：同款浅蓝磨砂，保持与底栏一致的材质。
      输入框是替换元素，::after 噪点层对它不生效，所以只给背景、描边与模糊，
      并单独写 focus 态，避免被 input:focus 的实色背景盖掉磨砂。 */
