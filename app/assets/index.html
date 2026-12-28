@@ -13201,6 +13201,28 @@
     if (lineMapState) lineMapState.tileKey = "";
     renderLineMap();
     scheduleLineMapNativeRect();
+    lineMapFocusNearestStation();
+  }
+  function lineMapFocusNearestStation() {
+    var lv = state.lineView;
+    if (!lv || !lv.stations || !lv.stations.length) return;
+    var near = nearestStation(lv.stations) || state.station || lv.stations[0];
+    if (!near) return;
+    var g = lineMapGcj(near.lat, near.lng);
+    if (!g) return;
+    var zoom = 17;
+    if (lineMapNativeAvailable() && bridge && typeof bridge.detailMapFocusPoint === "function") {
+      try {
+        bridge.detailMapFocusPoint(JSON.stringify({ lat: g.lat, lng: g.lng, zoom: zoom }));
+        return;
+      } catch (e) {}
+    }
+    if (lineMapState) {
+      lineMapState.center = { lat: g.lat, lng: g.lng };
+      lineMapState.zoom = zoom;
+      lineMapState.tileKey = "";
+      lineMapRender(lineMapState);
+    }
   }
   function closeDetailMapPage(silent) {
     if (!detailMapBigOpen) return false;

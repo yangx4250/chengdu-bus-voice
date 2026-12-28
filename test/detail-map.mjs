@@ -22,6 +22,8 @@ assert.ok(/addPolyline/.test(java) && /addMarker/.test(java) && /newLatLngBounds
 assert.ok(/optJSONArray\("path"\)/.test(java) && /pathPending/.test(java), '原生地图要优先用道路几何，等待几何时不画站点直线');
 assert.ok(/clickCatcher/.test(java) && /setScrollGesturesEnabled\(interactive\)/.test(java), '小地图要禁手势并盖透明点击层');
 assert.ok(/notifyDetailMapTapped/.test(java) && /cdBusDetailMapTapped/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8')), '点击小地图要回调前端打开大地图');
+assert.ok(/focusPoint/.test(java) && /detailMapFocusPoint/.test(bridge), '进入大地图要能自动聚焦最近站点');
+assert.ok(/function lineMapFocusNearestStation/.test(html) && /detailMapFocusPoint/.test(html), '前端打开大地图后要调用最近站点聚焦');
 const htmlBig = html.match(/id="dmapPage"[\s\S]{0,1200}/) || [''];
 assert.ok(/id="dmapPageBack"/.test(htmlBig[0]) && /id="dmapBigWrap"/.test(htmlBig[0]), '要有独立的大地图页和返回按钮');
 assert.ok(/linePath/.test(bridge) && /busLineGeometry/.test(bridge), 'BusBridge 要接车来了几何和高德公交线路几何兜底');
@@ -100,6 +102,8 @@ d.getElementById('dmap').dispatchEvent(new w.MouseEvent('click', { bubbles: true
 assert.ok(!d.getElementById('dmapPage').classList.contains('hidden'), '点击小地图应打开大地图页');
 assert.ok(d.body.classList.contains('dmap-big-open'), '大地图页应隐藏底栏/乘车码浮钮');
 assert.equal(d.getElementById('dmap').parentElement.id, 'dmapBigWrap', '地图应移进大地图页铺满');
+assert.equal(w.cdBusLineMapState().zoom, 17, '进入大地图应自动放大到最近站点');
+assert.ok(w.cdBusLineMapState().center, '进入大地图应把视角移到最近站点');
 d.getElementById('dmapPageBack').onclick();
 assert.ok(d.getElementById('dmapPage').classList.contains('hidden'), '返回应关闭大地图页');
 assert.equal(d.getElementById('dmap').parentElement.id, 'dmapCard', '关闭后地图应回到详情页小地图卡片');

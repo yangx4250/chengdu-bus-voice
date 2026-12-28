@@ -59,6 +59,8 @@ final class DetailMap {
     private String lastSelectedKey = "";
     private LatLng selectedPoint;
     private LatLng focusPoint;
+    private LatLng pendingFocus;
+    private float pendingFocusZoom = 16f;
     private LatLng firstPoint;
     private LatLngBounds routeBounds;
     private int routeCount = 0;
@@ -105,6 +107,46 @@ final class DetailMap {
     void focusVehicle() {
         activity.runOnUiThread(new Runnable() {
             @Override public void run() { focusVehicleOnUi(); }
+        });
+    }
+
+    /** 进入大地图页时自动放大到指定站点（JS 传 GCJ 坐标和缩放级别）。 */
+    void focusPoint(final String json) {
+        if (json == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    JSONObject o = new JSONObject(json);
+                    double lat = o.optDouble("lat", 0);
+                    double lng = o.optDouble("lng", 0);
+                    if (!valid(lat, lng)) return;
+                    pendingFocus = new LatLng(lat, lng);
+                    pendingFocusZoom = (float) o.optDouble("zoom", 16);
+                    if (pendingFocusZoom < 10f) pendingFocusZoom = 16f;
+                    applyPendingFocusOnUi();
+                } catch (Throwable e) {
+                    Log.w(TAG, "地图聚焦参数失败", e);
+                }
+            }
+        });
+    }
+
+    private void applyPendingFocusOnUi() {
+        if (pendingFocus == null || map == null || mapView == null) return;
+        mapView.post(new Runnable() {
+            @Override public void run() {
+                if (pendingFocus == null || map == null || mapView == null) return;
+                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
+                    mapView.postDelayed(this, 80);
+                    return;
+                }
+                LatLng target = pendingFocus;
+                float z = pendingFocusZoom;
+                pendingFocus = null;
+                try {
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, z));
+                } catch (Throwable ignored) {}
+            }
         });
     }
 
@@ -170,6 +212,7 @@ final class DetailMap {
             map.setOnMapLoadedListener(new AMap.OnMapLoadedListener() {
                 @Override public void onMapLoaded() {
                     activity.notifyDetailMapLoaded();
+                    applyPendingFocusOnUi();
                 }
             });
             host.addView(mapView, new FrameLayout.LayoutParams(
@@ -403,6 +446,7 @@ final class DetailMap {
         mapView.post(new Runnable() {
             @Override public void run() {
                 if (map == null || mapView == null) return;
+                if (pendingFocus != null) { applyPendingFocusOnUi(); return; }
                 /* 页面刚把占位矩形传过来时 MapView 可能还没完成布局，等两帧再适配全览 */
                 if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
                     mapView.postDelayed(this, 80);

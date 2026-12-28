@@ -527,6 +527,7 @@ public final class MainActivity extends Activity {
     void setDetailMapData(String json) { if (detailMap != null) detailMap.setData(json); }
     void hideDetailMap() { if (detailMap != null) detailMap.hide(); }
     void focusDetailMapVehicle() { if (detailMap != null) detailMap.focusVehicle(); }
+    void focusDetailMapPoint(String json) { if (detailMap != null) detailMap.focusPoint(json); }
     void notifyDetailMapLoaded() {
         if (web == null) return;
         web.post(new Runnable() {
