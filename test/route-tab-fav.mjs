@@ -250,7 +250,7 @@ assert.ok(/pv\.statusText && !view\.data/.test(html) &&
   /stationDepartureText\(state\.station && state\.station\.order\) \|\| view\.departure/.test(html),
   '进入详情页应先兜住预览/预计到站时间，避免闪暂无到站时间');
 assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\)/.test(html) &&
-  /optimisticDirectionSwitch\(lineId, routeDirId\);\n    \$\("dbuses"\)/.test(html),
+  /optimisticDirectionSwitch\(lineId, routeDirId\);\n    var switchEpoch = detailMatrixEpoch;\n    \$\("dbuses"\)/.test(html),
   '切换方向应先回显再等网络');
 assert.ok(!/正在切换方向/.test(html), '老人详情不应再显示「正在切换方向…」占位');
 assert.ok(/_holdElderStatus/.test(html) && /_loadingDirection/.test(html),

@@ -8628,7 +8628,10 @@
 
   /* 切换方向立即回显（不等 detail/matrix 网络往返）：先用方向列表里已知的终点/首末班更新界面，
      数据回来后再由 loadMatrix 修正。用户反馈「切换方向有零点几秒延迟」。 */
+  var detailMatrixEpoch = 0;
   function optimisticDirectionSwitch(lineId, routeDirId) {
+    detailMatrixEpoch++;
+    view._loadingDirection = true;
     var dirs = view.directions || (state.lineView && state.lineView.directions) || [];
     var dir = null;
     for (var i = 0; i < dirs.length; i++) {
@@ -8669,11 +8672,13 @@
   /* 线路页切方向：同一条线的另一头，尽量保住当前选中的站 */
   async function switchLineDirection(lineId, routeDirId) {
     optimisticDirectionSwitch(lineId, routeDirId);
+    var switchEpoch = detailMatrixEpoch;
     var keep = state.station ? state.station.stationId : null;
     /* 详情页的方向芯片有两条渲染路径（线路页 / 详情页），两边都会进到这里。
        西昌这类数据源的方向 ID 是数字 routeDirId，必须原样带下去，
        否则下一次 matrix 又按旧的合成 lineId 查，界面会「弹回」原方向。 */
     var detail = await rpc("detail", { lineId: routeDirId || lineId });
+    if (switchEpoch !== detailMatrixEpoch) return;
     saveLineDirPref(detail.name || "", detail.lineId || lineId, routeDirId || "", detail.endSn || "");
     var lv = state.lineView || {};
     lv.lineId = detail.lineId || lineId;
@@ -8687,6 +8692,7 @@
       return Number(a.order) - Number(b.order);
     });
     try { lv.directions = await loadDirections(detail.name || lv.name); } catch (e) {}
+    if (switchEpoch !== detailMatrixEpoch) return;
     var station = keep ? findStation(detail, keep, null) : null;
     if (!station) station = nearestStation(lv.stations);
     state.lineView = lv;
@@ -8710,7 +8716,8 @@
     /* 换向后立刻按自动刷新的同款管线把所有数据刷一遍：
        先静默重定位（最近站才算得准），再拉 matrix，拉完补 🚌 和到站。 */
     try { await relocate(4000); } catch (e) {}
-    await loadMatrix({ scrollStations: true });
+    await loadMatrix({ scrollStations: true, _epoch: switchEpoch });
+    if (switchEpoch !== detailMatrixEpoch) return;
     if (state.lineView && view.name === "detail") refreshLineBuses();
     /* 和 switchDetailDirection 对齐：换向后立刻拉本站的
        「上一班 N 分钟前过站 / 预计 …到站」（车来了按站给的 preArrivalTime），
@@ -9062,6 +9069,7 @@
   /* 详情页切方向：同一物理站两个方向共用 sId，靠它把「当前站」带过去 */
   async function switchDetailDirection(lineId, routeDirId) {
     optimisticDirectionSwitch(lineId, routeDirId);
+    var switchEpoch = detailMatrixEpoch;
     $("dbuses").innerHTML = "";
     $("dlist").innerHTML = '<div class="empty">切换方向…</div>';
     var targetLineId = routeDirId || lineId;
@@ -9073,6 +9081,7 @@
     var matrixPromise = cachedMatrix ? Promise.resolve(cachedMatrix) : prefetchDirMatrix(targetLineId);
     try {
       var detail = await detailPromise;
+      if (switchEpoch !== detailMatrixEpoch) return;
       /* 用户选了方向：记下来，首页和下次进详情都按它 */
       saveLineDirPref(detail.name || view.lineName, detail.lineId || lineId, routeDirId || "", detail.endSn || "");
       /* 换向 = 换了一整批车：旧方向的车辆/贴站状态全部作废，
@@ -9112,19 +9121,22 @@
       $("dtitle").textContent = luName(detail.name) + " · " + (view.stationName || "");
       renderDetailDirections();
       var prefetched = await matrixPromise;
+      if (switchEpoch !== detailMatrixEpoch) return;
       if (prefetched && st && prefetched.queriedTo != null &&
           Number(st.order) > Number(prefetched.queriedTo)) prefetched = null;
-      await loadMatrix(prefetched ? { data: prefetched } : undefined);
+      await loadMatrix(prefetched ? { data: prefetched, _epoch: switchEpoch } : { _epoch: switchEpoch });
       /* loadMatrix 只更新 chips 上的 🚌（busesOnly 路径依赖已有车标），
          换向后的第一批车辆数据要在这里主动挂一次，否则要等 5 秒下一轮刷新。 */
       refreshLineBuses();
       loadStationOthers();
       refreshStationStatus();
     } catch (err) {
-      view._loadingDirection = false;
-      view._holdElderStatus = null;
-      $("dlist").innerHTML = '<div class="empty">' + (err.message || "切换失败") + "</div>";
-      if (typeof renderElderDetail === "function") renderElderDetail();
+      if (switchEpoch === detailMatrixEpoch) {
+        view._loadingDirection = false;
+        view._holdElderStatus = null;
+        $("dlist").innerHTML = '<div class="empty">' + (err.message || "切换失败") + "</div>";
+        if (typeof renderElderDetail === "function") renderElderDetail();
+      }
     }
   }
 
@@ -9132,6 +9144,9 @@
     /* 站点页模式不能走线路矩阵：会拿旧线路的 lineId 把旧线路页画回来 */
     if (isStationPageMode()) return;
     var auto = Boolean(options && options.auto);
+    /* 换向请求优先：换向/首屏加载期间的自动刷新直接跳过，避免旧方向数据盖回来 */
+    if (auto && view._loadingDirection) return;
+    var reqEpoch = (options && options._epoch !== undefined) ? options._epoch : detailMatrixEpoch;
     /* keepView：保持当前视野（顶栏站名 + 站名条滚动位置 + 选中站），
        只更新数据和 🚌 位置。手动刷新和 30 秒自动刷新都走这个模式；
        首次进页 / 切方向不传，仍然按规则对齐到「离我最近」那一站。 */
@@ -9147,6 +9162,7 @@
           window: 80
         });
       }
+      if (reqEpoch !== detailMatrixEpoch) return;
       view.data = data;
       view.preview = null;
       /* 兜底状态要等 refreshStationStatus 拿到本站预测后再清，防中间闪暂无 */
@@ -11611,6 +11627,7 @@
       if (document.hidden) return;          // 后台不刷
       if (view.name !== "detail") return;   // 已离开详情
       if (state.busy) return;               // 正在查询
+      if (view._loadingDirection) return;   // 正在换向/首屏加载，别抢
       /* 站点页没有线路上下文：只刷这一站的到站，不碰 loadMatrix */
       if (isStationPageMode()) {
         refreshStationPage().catch(function () {});

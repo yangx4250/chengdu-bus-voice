@@ -25,4 +25,15 @@ function pick(dir,sel){
 }
 assert.equal(pick(dir1,dir0[0]).name,'泰华医院','（南）那个站在反方向不存在，按 order 只能撞到泰华医院');
 assert.equal(pick(dir1,{order:29,name:'妇幼保健院'}).name,'妇幼保健院','正方向同名站要命中自己');
-console.log('PASS 换向站点同步：state.station 跟方向走、order 撞车有校验、矩阵覆盖全线路');
+/* 换向与自动刷新竞态：旧方向的自动刷新请求返回后不能覆盖新方向 */
+assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\) \{\s*\n    detailMatrixEpoch\+\+;/.test(html),
+  '换向必须递增请求纪元，作废在途的旧刷新');
+assert.ok(/if \(auto && view\._loadingDirection\) return;/.test(html),
+  '换向/加载期间自动刷新应直接跳过');
+assert.ok(/if \(reqEpoch !== detailMatrixEpoch\) return;/.test(html),
+  'loadMatrix 返回后必须校验请求纪元，丢弃过期矩阵');
+assert.ok(/loadMatrix\(prefetched \? \{ data: prefetched, _epoch: switchEpoch \} : \{ _epoch: switchEpoch \}\)/.test(sw),
+  '换向触发的 loadMatrix 必须带 switchEpoch');
+assert.ok(/if \(view\._loadingDirection\) return;/.test(html),
+  '详情页自动刷新定时器在换向期间应跳过');
+console.log('PASS 换向站点同步：state.station 跟方向走、order 撞车有校验、矩阵覆盖全线路、换向不被自动刷新覆盖');
