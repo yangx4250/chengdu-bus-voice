@@ -515,31 +515,6 @@
   .page-in-tab { animation: metroListFade .22s ease-out; }
   @media (prefers-reduced-motion: reduce) { .page-in-tab { animation: none; } }
 
-  /* 预测性页面返回动画：系统返回手势/返回键触发页面返回时，
-     当前页往右滑出并淡出、下一页从左侧微移跟进并淡入（iOS 式跟手预览）。
-     只加在视图根元素和覆盖层上，不影响页面内部滚动。 */
-  @keyframes backOutRight {
-    from { opacity: 1; transform: translateX(0); }
-    to   { opacity: .35; transform: translateX(72%); }
-  }
-  @keyframes backInLeft {
-    from { opacity: .55; transform: translateX(-22%); }
-    to   { opacity: 1; transform: translateX(0); }
-  }
-  @keyframes sheetOutDown {
-    from { opacity: 1; transform: translateY(0); }
-    to   { opacity: 0; transform: translateY(28%); }
-  }
-  .back-out-right { animation: backOutRight .30s cubic-bezier(.32,.72,.35,1) both;
-    will-change: transform, opacity; }
-  .back-in-left   { animation: backInLeft   .30s cubic-bezier(.22,.61,.36,1) both;
-    will-change: transform, opacity; }
-  .back-sheet-out { animation: sheetOutDown .26s cubic-bezier(.32,.72,.35,1) both;
-    will-change: transform, opacity; }
-  @media (prefers-reduced-motion: reduce) {
-    .back-out-right, .back-in-left, .back-sheet-out { animation: none; }
-  }
-
   #tabbar {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
     display: flex; gap: 2px; padding: 5px 6px; z-index: 60;
@@ -6645,41 +6620,6 @@
   var VIEWS = ["home", "detail", "metro", "metroPick", "diag", "pick", "route"];
   var viewStack = ["home"];
 
-  /* 页面返回时的「预测性预览」动画：
-     把当前页/当前覆盖层往右滑出，把即将显示的页面从左侧滑入。
-     用 clone 做滑出层，避免动画期间改动真实 DOM（showView 会立刻切 hidden），
-     也不会和页面里已有的 .page-in-* 过渡打架。 */
-  var BACK_ANIM_MS = 300;
-  function playBackPreview(fromEl, toEl, sheet) {
-    if (typeof document === "undefined" || !document.body || !document.body.appendChild) return;
-    if (document.documentElement &&
-        document.documentElement.getAttribute &&
-        document.documentElement.getAttribute("data-mode") === "reduce-motion") return;
-    var ghost = null;
-    if (fromEl && fromEl.cloneNode && typeof fromEl.getBoundingClientRect === "function") {
-      var r = fromEl.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        ghost = fromEl.cloneNode(true);
-        ghost.classList.remove("hidden");
-        ghost.removeAttribute("id");
-        ghost.setAttribute("aria-hidden", "true");
-        ghost.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;" +
-          "margin:0;padding:" + (fromEl === $("detail") ? "var(--pad) var(--pad) 0" : "0") + ";" +
-          "box-sizing:border-box;z-index:95;pointer-events:none;overflow:hidden;" +
-          "background:var(--bg);";
-        ghost.className += " " + (sheet ? "back-sheet-out" : "back-out-right");
-        document.body.appendChild(ghost);
-        setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, BACK_ANIM_MS + 40);
-      }
-    }
-    if (toEl && !sheet) {
-      toEl.classList.remove("back-in-left");
-      void toEl.offsetWidth;
-      toEl.classList.add("back-in-left");
-      setTimeout(function () { toEl.classList.remove("back-in-left"); }, BACK_ANIM_MS + 40);
-    }
-  }
-
   function showView(name, opts) {
     if (VIEWS.indexOf(name) < 0) name = "home";
     /* 离开「去哪儿」去平级主页面（公交 / 轨道）时才清空这一页的输入/候选/
@@ -6819,34 +6759,31 @@
        不再固定回线路选择页）。 */
     if (viewStack.length > 1) {
       var next = viewStack[viewStack.length - 2] || "home";
-      playBackPreview($(view.name), $(next));
       viewStack.pop();
       showView(next, { push: true });
       return true;
     }
     /* 已经在某个根页面上：不再回公交首页，交给调用方退到桌面 */
-    if (!ROOT_VIEWS[view.name]) { playBackPreview($(view.name), $("home")); showView("home"); return true; }
+    if (!ROOT_VIEWS[view.name]) { showView("home"); return true; }
     return false;
   }
 
   function backHandler() {
     /* 所有返回场景统一播预览动画：覆盖层往下滑出淡出、页面往右滑出 + 下一页跟进 */
-    if (elderStationPickerOpen) { playBackPreview($("elderStationPicker"), null, true); closeElderStationPicker(); return true; }
-    if (optSheetOpen) { playBackPreview($("optSheet"), null, true); closeOptSheet(); return true; }
+    if (elderStationPickerOpen) { closeElderStationPicker(); return true; }
+    if (optSheetOpen) { closeOptSheet(); return true; }
     /* 显式布尔量判断：DOM 桩 getElementById 对任意 id 都造 className 为空的元素，
        不能靠「没有 hidden 就是开着」判断 */
-    if (rideSheetOpen) { playBackPreview($("rideSheet"), null, true); closeRideSheet(); return true; }
+    if (rideSheetOpen) { closeRideSheet(); return true; }
     /* 地铁底部抽屉开着时，返回键先关抽屉（再按才退地铁页）。
        用显式状态判断，不去读 DOM 的 className —— 测试桩里
        getElementById 会给任意 id 造一个 className 为空的元素，
        「没有 hidden 就是开着」这种写法在那里恒为真，会把返回键全部吃掉。 */
     if (metroSheetOpen) {
-      playBackPreview($("msheet"), null, true);
       closeMetroSheet();
       return true;
     }
     if (metroCityMenuOpen) {
-      playBackPreview($("mpCityMenu"), null, true);
       closeMetroCityMenu();
       return true;
     }
@@ -6857,22 +6794,20 @@
     var gm = $("guideModal");
     if (gm && !/\bhidden\b/.test(gm.className)) return true;
     /* 发车时刻表弹窗：返回键先关弹窗。 */
-    if (timetableModalOpen) { playBackPreview($("ttModal"), null, true); closeTimetableModal(); return true; }
+    if (timetableModalOpen) { closeTimetableModal(); return true; }
     /* 详情页里从「同站其它」等入口进了另一条线：返回键先回上一页详情，
        而不是直接回首页。走 closeDetail 让它弹 detailHistory。 */
     if (view.name === "detail" && typeof detailHistory !== "undefined" && detailHistory.length) {
-      playBackPreview($("detail"), $("detail"));
       closeDetail();
       return true;
     }
     /* 地图选择弹层开着时先关掉它 */
-    if (navPickOpen) { playBackPreview($("dnavpick"), null, true); closeNavPick(); return true; }
+    if (navPickOpen) { closeNavPick(); return true; }
     /* 城市选择页是独立覆盖层，不在 viewStack 里：它开着时返回应该是关掉它、
        回到打开它的那一页，而不是退出 App。 */
-    if (cityPickerOpen) { playBackPreview($("cityPicker"), null, true); closeCityPicker(); return true; }
+    if (cityPickerOpen) { closeCityPicker(); return true; }
     /* 设置页有内部层级：先退回设置主页，再退回上一级视图 */
     if (view.name === "diag" && backFromDiag()) {
-      playBackPreview($("diag"), $("diag"));
       return true;
     }
     if (goBack()) return true;

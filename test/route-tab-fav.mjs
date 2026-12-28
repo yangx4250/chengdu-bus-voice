@@ -231,7 +231,7 @@ assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
   '盯站开启状态没有同步到按钮白底样式');
 assert.ok(/if \(fav\) fav\.textContent = isFav\(name\) \? "已收藏" : "收藏";/.test(html),
   '老人详情页收藏按钮不应显示星标图标');
-assert.ok(/if \(elderStationPickerOpen\) \{ playBackPreview\(\$\("elderStationPicker"\), null, true\); closeElderStationPicker\(\); return true; \}/.test(html),
+assert.ok(/if \(elderStationPickerOpen\) \{ closeElderStationPicker\(\); return true; \}/.test(html),
   '换站面板打开时返回键应先关闭面板');
 assert.ok(/var homeScrollMemory = 0;/.test(html) &&
   /if \(prevView === "home" && name === "detail"\) \{[\s\S]*?homeScrollMemory = Math\.max/.test(html) &&
