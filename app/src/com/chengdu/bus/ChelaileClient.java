@@ -962,6 +962,12 @@ public final class ChelaileClient {
         extra.put("secret", "");
 
         JSONObject data = call("line!encryptedBusDetail.action", extra);
+        return parseArrivals(lineId, station, data);
+    }
+
+    /** 把 encryptedBusDetail 的 buses 解析成前端用的到站列表（arrivals / stationStatus 共用）。 */
+    private JSONArray parseArrivals(String lineId, JSONObject station, JSONObject data) throws Exception {
+        int displayOrder = station.optInt("order", 0);
         JSONArray buses = data.optJSONArray("buses");
         JSONArray out = new JSONArray();
         if (buses == null) return out;
@@ -1086,7 +1092,7 @@ public final class ChelaileClient {
         JSONObject lineObj = data.optJSONObject("line");
         out.put("firstTime", lineObj == null ? "" : lineObj.optString("firstTime", ""));
         out.put("lastTime", lineObj == null ? "" : lineObj.optString("lastTime", ""));
-        out.put("buses", arrivals(lineId, station));
+        out.put("buses", parseArrivals(lineId, station, data));
         return out;
     }
 
@@ -1203,6 +1209,8 @@ public final class ChelaileClient {
             JSONArray stations = data.optJSONArray("stations");
             HashMap<Integer, String> map = new HashMap<>();
             HashMap<Integer, double[]> coords = new HashMap<>();
+            HashMap<Integer, Integer> rawToReal = new HashMap<>();
+            HashMap<Integer, Integer> realToRaw = new HashMap<>();
             if (stations != null) {
                 for (int i = 0; i < stations.length(); i++) {
                     JSONObject st = stations.optJSONObject(i);
@@ -1211,6 +1219,10 @@ public final class ChelaileClient {
                     int raw = st.optInt("order", 0);
                     int real = st.has("specialOrder") && !st.isNull("specialOrder")
                             ? st.optInt("specialOrder", raw) : raw;
+                    if (raw > 0 && raw < 999) {
+                        rawToReal.put(raw, real);
+                        realToRaw.put(real, raw);
+                    }
                     if (!sid.isEmpty()) {
                         map.put(real, sid);
                         if (raw != real) map.put(raw, sid);
@@ -1225,6 +1237,12 @@ public final class ChelaileClient {
                 }
             }
             if (map.isEmpty()) return null;
+            /* 顺手把 raw/special 站序映射补齐：首页 stationStatus 的 rawTargetOrder
+               就不用再为每条线单独拉一次线路详情，冷启动补到站时间会快很多。 */
+            if (!realToRaw.isEmpty()) {
+                rawToRealOrders.putIfAbsent(lineId, rawToReal);
+                realToRawOrders.putIfAbsent(lineId, realToRaw);
+            }
             LINE_STATION_CACHE.put(lineId, new LineStationIndex(System.currentTimeMillis(), map, coords));
             return map;
         } catch (Exception e) {

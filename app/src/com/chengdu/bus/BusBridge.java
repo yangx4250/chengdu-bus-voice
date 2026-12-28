@@ -448,7 +448,7 @@ public final class BusBridge {
     }
 
     private final Navigator navigator;
-    private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    private final ExecutorService pool = Executors.newFixedThreadPool(8);
     private final ConcurrentHashMap<String, Task> tasks = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
     private volatile String currentView = "home";
