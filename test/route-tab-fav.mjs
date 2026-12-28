@@ -160,11 +160,17 @@ assert.ok(/class="elder-detail-card"/.test(html) && /class="elder-detail-actions
 for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen','elderDetailAlert',
   'elderDetailDirection','elderDetailFav']) assert.ok(new RegExp('id="' + id + '"').test(html),
   '老人模式详情页缺少操作按钮：' + id);
+assert.ok(/id="elderDetailAlight"[^>]*>在哪里下车<\/button>/.test(html),
+  '老人详情页缺少“在哪里下车”按钮');
+assert.ok(/elderStationPickerMode === "alight"[\s\S]*?startAlight\(st\.order\)/.test(html),
+  '选择下车按钮应启动下车提醒');
+assert.ok(/\(alightDestNow\.name \|\| "终点"\) \+ "到了叫你"/.test(html),
+  '选择下车按钮后文案应显示“xxx到了叫你”');
 assert.ok(/#elderDetail \{[^}]*overflow: hidden/s.test(html), '老人详情页应固定一屏显示');
 assert.ok(/height: calc\(100% - 64px\); overflow-y: auto/.test(html), '换站列表应单独纵向滚动');
-assert.ok(/function openElderStationPicker\(\)[\s\S]*?stations\.slice\(\)\.sort/.test(html),
+assert.ok(/function openElderStationPicker\([^)]*\)[\s\S]*?stations\.slice\(\)\.sort/.test(html),
   '换站面板没有按站序列出全部站名');
-assert.ok(/var currentBtn = null;/.test(html) && /function openElderStationPicker\(\)[\s\S]*?scrollCurrent/.test(html) &&
+assert.ok(/var currentBtn = null;/.test(html) && /function openElderStationPicker\([^)]*\)[\s\S]*?scrollCurrent/.test(html) &&
   /list\.scrollTop = Math\.max\(0, top/.test(html),
   '打开选择上车站面板后应自动滚到当前站');
 assert.ok(/btn\.textContent = Number\(st\.order\) \+ "\. " \+ \(st\.name/.test(html),

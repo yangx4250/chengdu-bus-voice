@@ -3430,6 +3430,13 @@
   html[data-mode="dark"] .elder-detail-alert.active { background: var(--glass-dark);
     border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); color: #d8eeff; }
   .elder-detail-actions { display: flex; gap: 10px; margin-top: 10px; }
+  .elder-detail-alight { width: 100%; min-height: 58px; margin-top: 10px;
+    border: 1px solid var(--glass-border); border-radius: 40px;
+    background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: var(--fs-lg); font-weight: 700; cursor: pointer; }
+  .elder-detail-alight.active { border-color: #ca565b; color: #a12832; background: var(--err-bg); }
+  html[data-mode="dark"] .elder-detail-alight.active {
+    border-color: #d07b82; color: #ffb2b4; background: var(--glass-dark); }
   .elder-detail-action { flex: 1; min-height: 58px; border: 1px solid var(--glass-border); border-radius: 40px;
     background: var(--glass-surface); box-shadow: var(--glass-shadow);
     color: var(--text); font-size: var(--fs-lg); font-weight: 700; cursor: pointer; }
@@ -4206,11 +4213,12 @@
     <button id="elderDetailDirection" class="elder-detail-action" type="button">切换方向</button>
     <button id="elderDetailFav" class="elder-detail-action" type="button">收藏线路</button>
   </div>
+  <button id="elderDetailAlight" class="elder-detail-alight" type="button">在哪里下车</button>
 </div>
 <div id="elderStationPicker">
   <div class="elder-station-panel">
     <div class="elder-station-head">
-      <div class="elder-station-title">选择上车站</div>
+      <div class="elder-station-title" id="elderStationTitle">选择上车站</div>
       <button id="elderStationClose" class="elder-station-close" type="button">关闭</button>
     </div>
     <div id="elderStationList"></div>
@@ -12865,6 +12873,7 @@
     updateAlightBar();
     updateMetroAlightBar();
     renderAlightCard();
+    if (elderModeEnabled() && view.name === "detail") renderElderDetail();
   }
 
   function alightResume() {
@@ -13777,6 +13786,16 @@
     return infos.length ? infos[0].info.text : "";
   }
 
+  /* 当前详情页是否已有本线路的下车提醒；用于按钮显示「xxx到了叫你」。 */
+  function elderAlightDestForCurrentLine() {
+    if (!alightRunning || !alightDest || !alightLine) return null;
+    if (alightLine.kind && alightLine.kind !== "bus") return null;
+    if (String(alightLine.lineId || "") !== String(view.lineId || "")) return null;
+    if (alightLine.routeDirId && view.routeDirId &&
+        String(alightLine.routeDirId) !== String(view.routeDirId)) return null;
+    return alightDest;
+  }
+
   function renderElderDetail() {
     if (!elderModeEnabled() || view.name !== "detail") return;
     var lineEl = $("elderDetailLine"), towardEl = $("elderDetailToward");
@@ -13843,9 +13862,18 @@
     }
     var fav = $("elderDetailFav");
     if (fav) fav.textContent = isFav(name) ? "已收藏" : "收藏";
+    var alightBtn = $("elderDetailAlight");
+    if (alightBtn) {
+      var alightDestNow = elderAlightDestForCurrentLine();
+      alightBtn.textContent = alightDestNow
+        ? ((alightDestNow.name || "终点") + "到了叫你")
+        : "在哪里下车";
+      alightBtn.classList.toggle("active", Boolean(alightDestNow));
+    }
   }
 
   var elderStationPickerOpen = false;
+  var elderStationPickerMode = "board";
 
   function closeElderStationPicker() {
     elderStationPickerOpen = false;
@@ -13880,23 +13908,38 @@
     return Boolean(map[want]);
   }
 
-  function openElderStationPicker() {
+  function openElderStationPicker(mode) {
     var list = $("elderStationList");
     var stations = (view.data && view.data.stations) || [];
     if (!list) return;
+    elderStationPickerMode = mode === "alight" ? "alight" : "board";
+    var title = $("elderStationTitle");
+    if (title) title.textContent = elderStationPickerMode === "alight" ? "在哪里下车" : "选择上车站";
+    var activeAlight = elderStationPickerMode === "alight" ? elderAlightDestForCurrentLine() : null;
+    var currentOrder = null;
+    if (elderStationPickerMode === "alight") {
+      currentOrder = activeAlight ? Number(activeAlight.order)
+        : (state.station ? Number(state.station.order) : null);
+    } else if (state.station) {
+      currentOrder = Number(state.station.order);
+    }
     list.innerHTML = "";
     var currentBtn = null;
     var approaching = approachingOrders();
     stations.slice().sort(function (a, b) { return Number(a.order) - Number(b.order); }).forEach(function (st) {
       var btn = document.createElement("button");
       btn.type = "button"; btn.className = "elder-station-item";
-      if (state.station && Number(state.station.order) === Number(st.order)) {
+      if (currentOrder !== null && currentOrder === Number(st.order)) {
         btn.classList.add("current");
         currentBtn = btn;
       }
       if (stationHasApproachingBus(st, approaching)) btn.classList.add("approaching");
       btn.textContent = Number(st.order) + ". " + (st.name || "未命名站");
-      btn.onclick = function () { pickStation(st.order); closeElderStationPicker(); };
+      btn.onclick = function () {
+        if (elderStationPickerMode === "alight") startAlight(st.order);
+        else pickStation(st.order);
+        closeElderStationPicker();
+      };
       list.appendChild(btn);
     });
     elderStationPickerOpen = true;
@@ -20374,6 +20417,13 @@
       });
     }
     renderElderDetail();
+  };
+  $("elderDetailAlight").onclick = function () {
+    if (elderAlightDestForCurrentLine()) {
+      stopAlight();
+      return;
+    }
+    openElderStationPicker("alight");
   };
   $("elderDetailFav").onclick = function () {
     var button = $("dfav");
