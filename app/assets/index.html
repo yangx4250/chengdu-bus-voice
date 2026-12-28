@@ -3452,6 +3452,8 @@
     background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text);
     text-align: left; font-size: var(--fs-lg); cursor: pointer; }
   .elder-station-item.current { border-color: var(--accent); color: var(--accent); font-weight: 800; }
+  .elder-station-item.approaching { color: #0a8f4c; }
+  html[data-mode="dark"] .elder-station-item.approaching { color: #5fd08a; }
 
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
@@ -13833,6 +13835,32 @@
     if (document.body && document.body.classList) document.body.classList.remove("elder-station-picker");
   }
 
+  /* 车辆快到的那一站：与普通到站表「热站」同一口径（未过站且 ETA ≤ 150 秒，或已到站/下一站）。 */
+  function stationHasApproachingBus(st) {
+    var want = Number(st && st.order);
+    if (!isFinite(want)) return false;
+    var list = view.buses || (state.lineView && state.lineView.buses) || [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (!b) continue;
+      var bOrder = Number(b.order);
+      if (!isFinite(bOrder)) continue;
+      /* 车已经开过这一站的不算 */
+      if (bOrder > want) continue;
+      var sl = busSliceAt(b, want);
+      if (sl) {
+        if (sl.passed === true) continue;
+        if (sl.arrived === true) return true;
+        if (sl.etaSeconds !== null && sl.etaSeconds !== undefined && Number(sl.etaSeconds) >= 0 &&
+            Number(sl.etaSeconds) <= 150) return true;
+        if (Number(bOrder) === want) return true;
+        continue;
+      }
+      if (bOrder === want) return true;
+    }
+    return false;
+  }
+
   function openElderStationPicker() {
     var list = $("elderStationList");
     var stations = (view.data && view.data.stations) || [];
@@ -13846,6 +13874,7 @@
         btn.classList.add("current");
         currentBtn = btn;
       }
+      if (stationHasApproachingBus(st)) btn.classList.add("approaching");
       btn.textContent = Number(st.order) + ". " + (st.name || "未命名站");
       btn.onclick = function () { pickStation(st.order); closeElderStationPicker(); };
       list.appendChild(btn);
