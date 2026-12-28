@@ -8,7 +8,7 @@
 <meta property="og:title" content="公交来了 · 实时公交到站追踪">
 <meta property="og:description" content="全国 767 城实时公交到站，盯站叫你、下车提醒、去哪儿换乘，一个 App 搞定。">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cOUFvvBXEi22FQ1rHSq3fkkd6rDZt9bbiRHvA/7lx/w='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://gitee.com https://api.github.com https://abacus.jasoncameron.dev; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rorbpH/xPzIr6mBl3vmhO8n4vcdVES7xl7SFupKC8Uo='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://gitee.com https://api.github.com https://abacus.jasoncameron.dev; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
 <title>公交来了 — 实时公交到站追踪</title>
 <style>
 :root {
@@ -193,7 +193,7 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
       <a href="#faq">常见问题</a>
       <a href="#download">下载</a>
     </nav>
-    <a class="topcool" href="https://www.coolapk.com/u/1220670" title="我的酷安主页" aria-label="我的酷安">酷安</a>
+    <a class="topcool" href="coolmarket://www.coolapk.com/u/1220670" data-web="https://www.coolapk.com/u/1220670" title="我的酷安主页" aria-label="我的酷安">酷安</a>
   </div>
 </header>
 
@@ -341,7 +341,7 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
 
   <footer>
     <div class="links">
-      <a href="https://www.coolapk.com/u/1220670">酷安</a>
+      <a href="coolmarket://www.coolapk.com/u/1220670" data-web="https://www.coolapk.com/u/1220670">酷安</a>
       <a href="https://github.com/yangx4250/chengdu-bus-voice" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://gitee.com/yangxiao436426/chengdu-bus-voice" target="_blank" rel="noopener noreferrer">Gitee</a>
     </div>
@@ -549,6 +549,27 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
   var demoBack = document.getElementById("demo-back");
   if (phone && demoHome) demoHome.addEventListener("click", function () { phone.classList.add("show-ld"); });
   if (phone && demoBack) demoBack.addEventListener("click", function () { phone.classList.remove("show-ld"); });
+
+  /* 酷安链接：直接用 coolmarket:// 唤醒 App；未安装时回退到网页版 */
+  document.querySelectorAll('a[href^="coolmarket://"]').forEach(function (a) {
+    a.addEventListener("click", function () {
+      var web = a.getAttribute("data-web") || "https://www.coolapk.com/u/1220670";
+      var left = false;
+      var timer = setTimeout(function () {
+        if (!left && !document.hidden) window.location.href = web;
+      }, 1200);
+      var cancel = function () {
+        if (document.hidden || document.visibilityState === "hidden") {
+          left = true;
+          clearTimeout(timer);
+          document.removeEventListener("visibilitychange", cancel);
+          window.removeEventListener("blur", cancel);
+        }
+      };
+      document.addEventListener("visibilitychange", cancel);
+      window.addEventListener("blur", cancel);
+    });
+  });
 
   /* 滚动渐入 */
   var io = null;
