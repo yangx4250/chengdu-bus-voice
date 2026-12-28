@@ -57,6 +57,12 @@ nav.topnav a {
   transition: background .18s ease, color .18s ease;
 }
 nav.topnav a:hover { background: rgba(255,255,255,.85); color: var(--accent); }
+.topcool { margin-left: 8px; padding: 7px 13px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap;
+  background: var(--glass); border: 1px solid var(--line); box-shadow: var(--glass-shadow);
+  transition: background .18s ease, transform .16s ease; }
+.topcool:hover { background: #fff; }
+.topcool:active { transform: scale(.96); }
 @media (max-width: 640px) { nav.topnav { display: none; } }
 .hero { padding: 54px 0 30px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
 @media (max-width: 820px) { .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 34px; } }
@@ -187,6 +193,7 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
       <a href="#faq">常见问题</a>
       <a href="#download">下载</a>
     </nav>
+    <a class="topcool" href="https://www.coolapk.com/u/1220670" target="_blank" rel="noopener noreferrer" title="我的酷安主页" aria-label="我的酷安">酷安</a>
   </div>
 </header>
 
@@ -334,6 +341,7 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
 
   <footer>
     <div class="links">
+      <a href="https://www.coolapk.com/u/1220670" target="_blank" rel="noopener noreferrer">酷安</a>
       <a href="https://github.com/yangx4250/chengdu-bus-voice" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://gitee.com/yangxiao436426/chengdu-bus-voice" target="_blank" rel="noopener noreferrer">Gitee</a>
     </div>
