@@ -99,6 +99,7 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - 搜索去卡片背景 + 城市/搜索透明吸顶（2026-12-28）：`#searchCard` 外层背景/边框/阴影/backdrop-filter/噪点层全部去掉，只留输入框与搜索按钮；`#homeTop` 背景改透明且 sticky，城市按钮和搜索卡片同处一行吸顶，滚动信息从它们下层经过；`#homeBar .card` padding 改 0。同步更新 ui-smoke / restore-last-location 断言。
 - 方向前缀箭头改「往」（2026-12-28）：普通首页站点卡 `.sarrow` 文本 `→` 改 `往`；老人首页线路行、收藏卡方向和详情页方向标题同步改为「往 + 方向」。区间文案（起点 → 终点）和换乘段保持原样。同步更新 ui-smoke 首页方向断言。
 - 老人详情去掉「实时到站状态」标题行（2026-12-28）：删除 `#elderDetail` 里的 `.elder-detail-status-label` 及其 CSS，状态数字直接接在上车站卡片下方。
+- 老人换站面板自动滚到当前站（2026-12-28）：`openElderStationPicker` 记录 `.elder-station-item.current`，面板打开后按 `offsetTop - (clientHeight - offsetHeight)/2` 设置 `scrollTop` 让当前上车站居中（含 rAF 兜底）。
 - 设置老人模式副标题精简（2026-12-28）：`#setElderSub` 去掉「+ 乘车码快捷入口」，静态与 `applyElderMode` 动态统一为「大字站点卡片」。
 - 进入详情页/换向闪「暂无到站时间」修复（2026-12-28）：原因有两处——① 换向时 `optimisticDirectionSwitch` 清空 `view.buses` 后立即重绘，新 matrix 还没回来，状态回退成「暂无到站时间」；② 老人首页进详情时预览只用于首帧，部分入口（收藏卡 `openLineView`/`openStationView`）没带 preview，先画默认文案。修复：换向时记录当前 `#elderDetailStatus` 文案到 `view._holdElderStatus`，`_loadingDirection` 期间 `renderElderDetail` 沿用旧文案，matrix 到达后清掉；`openLineView`/`openStationView` 支持 `preview` 参数，老人收藏卡点击时用 `cardPreview()` 把当前状态/首末班传给详情页首帧；`openLineView` 改用 `getDetail` 缓存。
 - 无车播报预计到站（2026-12-28）：`speakCurrentStation` 没车分支改为取 `stationDepartureText` / `view.departure` / `departureText(line)`，有预测时播报「预计 HH:MM」；因老人模式模板后面会接「到<站名>站」，去掉预测文本尾部的「到站」（避免「到站到 XX 站」）。收藏卡「读给我听」同样去掉尾部「到站」。

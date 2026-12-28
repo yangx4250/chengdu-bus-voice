@@ -3446,7 +3446,7 @@
   .elder-station-close { min-height: 44px; padding: 0 16px; border: 1px solid var(--glass-border);
     border-radius: 999px; background: var(--glass-surface); box-shadow: var(--glass-shadow);
     color: var(--text); font-size: var(--fs); cursor: pointer; }
-  #elderStationList { height: calc(100% - 64px); overflow-y: auto; padding: 8px 14px 20px; }
+  #elderStationList { position: relative; height: calc(100% - 64px); overflow-y: auto; padding: 8px 14px 20px; }
   .elder-station-item { display: block; width: 100%; min-height: 56px; margin: 7px 0; padding: 12px 16px;
     box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 16px;
     background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text);
@@ -13838,16 +13838,31 @@
     var stations = (view.data && view.data.stations) || [];
     if (!list) return;
     list.innerHTML = "";
+    var currentBtn = null;
     stations.slice().sort(function (a, b) { return Number(a.order) - Number(b.order); }).forEach(function (st) {
       var btn = document.createElement("button");
       btn.type = "button"; btn.className = "elder-station-item";
-      if (state.station && Number(state.station.order) === Number(st.order)) btn.classList.add("current");
+      if (state.station && Number(state.station.order) === Number(st.order)) {
+        btn.classList.add("current");
+        currentBtn = btn;
+      }
       btn.textContent = Number(st.order) + ". " + (st.name || "未命名站");
       btn.onclick = function () { pickStation(st.order); closeElderStationPicker(); };
       list.appendChild(btn);
     });
     elderStationPickerOpen = true;
     if (document.body && document.body.classList) document.body.classList.add("elder-station-picker");
+    /* 打开换站面板自动滚到当前上车站 */
+    var scrollCurrent = function () {
+      if (!currentBtn) return;
+      var top = currentBtn.offsetTop || 0;
+      var h = currentBtn.offsetHeight || 0;
+      var lh = list.clientHeight || 0;
+      list.scrollTop = Math.max(0, top - Math.max(0, (lh - h) / 2));
+    };
+    scrollCurrent();
+    if (window.requestAnimationFrame) window.requestAnimationFrame(scrollCurrent);
+    else setTimeout(scrollCurrent, 0);
   }
 
   function renderElderHome() {
