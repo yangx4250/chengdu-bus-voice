@@ -381,7 +381,8 @@
   /* --beat-gap 必须和 gap 相等，否则节拍连线接不上 */
   /* --track-room：圆点上方给 🚌 留的高度，容器加 padding 防止被裁 */
   .chips.vertical { align-items: stretch;
-    --beat-gap: 14px; --track-room: 2px;
+    /* 站间距加宽，圆点之间的连线（--beat-len 按 gap 实算）也同步变长 */
+    --beat-gap: 24px; --track-room: 2px;
     gap: var(--beat-gap); padding-top: var(--track-room); }
   /* 站名条只留文字 + 节拍点：去掉椭圆气泡的底色和描边。
      选中/最近/盯站这些状态仍然要看得见，所以用文字颜色和圆点区分，

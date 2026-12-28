@@ -7381,7 +7381,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('节拍连线长度没算上站间距');
   }
   const vRule = (h.match(/\.chips\.vertical \{[^}]*\}/) || [''])[0].replace(/\s+/g, ' ');
-  if (!/--beat-gap:\s*14px/.test(vRule) || !/gap:\s*var\(--beat-gap\)/.test(vRule)) {
+  if (!/--beat-gap:\s*24px/.test(vRule) || !/gap:\s*var\(--beat-gap\)/.test(vRule)) {
     fail.push('--beat-gap 与 gap 不一致（连线会断开）');
   }
   /* ② 🚌 必须在圆点上方，且都在芯片内部（不能用负偏移 ——
