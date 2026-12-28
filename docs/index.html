@@ -8,7 +8,7 @@
 <meta property="og:title" content="公交来了 · 实时公交到站追踪">
 <meta property="og:description" content="全国 767 城实时公交到站，盯站叫你、下车提醒、去哪儿换乘，一个 App 搞定。">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rorbpH/xPzIr6mBl3vmhO8n4vcdVES7xl7SFupKC8Uo='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://gitee.com https://api.github.com https://abacus.jasoncameron.dev; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ao5x3XBqwYYuZhGt7ULxejuVk0qsw8A0ANBsO/wmnuU='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://gitee.com https://api.github.com https://abacus.jasoncameron.dev; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
 <title>公交来了 — 实时公交到站追踪</title>
 <style>
 :root {
@@ -473,8 +473,35 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
     }
   }
 
-  var DOWNLOAD_COUNTER = "https://abacus.jasoncameron.dev/hit/cdbus-file-d6a83b68ea-download/gitee-start-total";
+  var DL_NS = "cdbus-file-d6a83b68ea-download";
+  var DL_BASE = "https://abacus.jasoncameron.dev/";
+  var DOWNLOAD_COUNTER = DL_BASE + "hit/" + DL_NS + "/gitee-start-unique-total";
+  var DL_ID_KEY = "cdbus.dl.browserId";
+  var DL_MARK_KEY = "cdbus.dl.confirmed.";
   var lastDownloadAt = 0;
+  function dlDay() {
+    var d = new Date(Date.now() + 8 * 3600000);
+    var m = d.getUTCMonth() + 1, day = d.getUTCDate();
+    return "" + d.getUTCFullYear() + (m < 10 ? "0" : "") + m + (day < 10 ? "0" : "") + day;
+  }
+  function dlBrowserId() {
+    try {
+      var v = localStorage.getItem(DL_ID_KEY);
+      if (/^[a-f0-9]{32}$/i.test(v || "")) return v;
+      var bytes = new Uint8Array(16);
+      if (!window.crypto || !window.crypto.getRandomValues) return "";
+      window.crypto.getRandomValues(bytes);
+      v = Array.prototype.map.call(bytes, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+      localStorage.setItem(DL_ID_KEY, v);
+      return v;
+    } catch (e) { return ""; }
+  }
+  function hitDownloadTotal(now) {
+    try { fetch(DOWNLOAD_COUNTER + "?_=" + now, {
+      method: "GET", cache: "no-store", mode: "cors", credentials: "omit",
+      referrerPolicy: "no-referrer", keepalive: true
+    }).catch(function () {}); } catch (e) {}
+  }
   function countGiteeDownload(url) {
     if (!trustedApk(url)) return;
     var target;
@@ -483,10 +510,28 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
     var now = Date.now();
     if (lastDownloadAt && now - lastDownloadAt < 2000) return;
     lastDownloadAt = now;
-    try { fetch(DOWNLOAD_COUNTER + "?_=" + now, {
-      method: "GET", cache: "no-store", mode: "cors", credentials: "omit",
-      referrerPolicy: "no-referrer", keepalive: true
-    }).catch(function () {}); } catch (e) {}
+    var id = dlBrowserId();
+    if (!id) { hitDownloadTotal(now); return; }
+    var mark = "u-" + id + "-d" + dlDay();
+    try { if (localStorage.getItem(DL_MARK_KEY + mark) === "1") return; } catch (e) {}
+    var opts = { method: "GET", cache: "no-store", mode: "cors", credentials: "omit",
+      referrerPolicy: "no-referrer", keepalive: true };
+    try {
+      fetch(DL_BASE + "get/" + DL_NS + "/" + mark + "?_=" + now, opts).then(function (r) {
+        if (r.status === 404) {
+          /* 标记键原子自增：只有第一个请求拿到 value===1 才加总数 */
+          return fetch(DL_BASE + "hit/" + DL_NS + "/" + mark + "?_=" + now, opts).then(function (r2) {
+            if (!r2.ok) return null;
+            return r2.json().then(function (d) {
+              if (!d || typeof d.value !== "number" || d.value < 1) return;
+              try { localStorage.setItem(DL_MARK_KEY + mark, "1"); } catch (e) {}
+              if (d.value === 1) hitDownloadTotal(now);
+            });
+          });
+        }
+        if (r.ok) { try { localStorage.setItem(DL_MARK_KEY + mark, "1"); } catch (e) {} }
+      }).catch(function () {});
+    } catch (e) {}
   }
   function go(url, trusted) {
     if (!trusted(url)) throw new Error("下载地址校验失败");

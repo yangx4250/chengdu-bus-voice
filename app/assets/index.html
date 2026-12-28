@@ -22069,9 +22069,9 @@
 </script>
 
 
-<!-- 使用统计：首次激活设备估算；查询失败不视为新设备。
-     uniq/dev/live按稳定设备指纹打标；首次激活不是系统安装事件。
-     免费计数服务不支持原子唯一登记，因此仅为估算，不是精确设备台账。 -->
+<!-- 使用统计：设备指纹去重估算；标记键原子自增去重（只有第一次 value===1 才加总数）。
+     在线 = 当前 10 分钟桶内打过点（前台每 2 分钟心跳刷新）；
+     打开 = 30 分钟会话去重（30 分钟内重复切回不重复计）；日期固定按北京时间（UTC+8）。 -->
 <script>
 (function () {
   "use strict";
@@ -22086,13 +22086,21 @@
   var BASE = "https://abacus.jasoncameron.dev/";
   var pending = {}, completed = {};
   var STORE = "cdbus.stats.confirmed." + NS + ".";
+  var OPEN_AT = "cdbus.stats.lastActiveAt";
+  var SESSION_GAP = 30 * 60 * 1000;
+  var lastActive = 0;
+  try { lastActive = Number(localStorage.getItem(OPEN_AT) || 0) || 0; } catch (e) {}
   function read(key) { try { return localStorage.getItem(STORE + key) === "1"; } catch (e) { return false; } }
   function save(key) { try { localStorage.setItem(STORE + key, "1"); } catch (e) {} }
+  function touch() {
+    lastActive = Date.now();
+    try { localStorage.setItem(OPEN_AT, String(lastActive)); } catch (e) {}
+  }
   /* 超时/网络错误状态为 unknown。取消等待不等于服务端没处理，绝不重放写请求。 */
   function request(action, key) {
     return new Promise(function (resolve) {
       var settled = false;
-      var timer = setTimeout(function () { finish("unknown"); }, 5000);
+      var timer = setTimeout(function () { finish({ state: "unknown", value: null }); }, 5000);
       function finish(value) {
         if (settled) return;
         settled = true; clearTimeout(timer); resolve(value);
@@ -22101,44 +22109,70 @@
         fetch(BASE + action + "/" + NS + "/" + key + "?_=" + Date.now(), {
           cache: "no-store", mode: "cors", credentials: "omit", referrerPolicy: "no-referrer"
         }).then(function (r) {
-          if (action === "get" && r.status === 404) { finish("missing"); return; }
-          if (!r.ok) { finish("unknown"); return; }
+          if (action === "get" && r.status === 404) { finish({ state: "missing", value: null }); return; }
+          if (!r.ok) { finish({ state: "unknown", value: null }); return; }
           return r.json().then(function (data) {
-            finish(data && typeof data.value === "number" && isFinite(data.value) && data.value >= 0 ? "exists" : "unknown");
+            var ok = data && typeof data.value === "number" && isFinite(data.value) && data.value >= 0;
+            finish(ok ? { state: "exists", value: data.value } : { state: "unknown", value: null });
           });
-        }).catch(function () { finish("unknown"); });
-      } catch (e) { finish("unknown"); }
+        }).catch(function () { finish({ state: "unknown", value: null }); });
+      } catch (e) { finish({ state: "unknown", value: null }); }
     });
   }
   function countOnce(markKey, countKey) {
     if (pending[markKey] || completed[markKey] || read(markKey)) return;
     pending[markKey] = true;
-    request("get", markKey).then(function (state) {
-      if (state === "exists") { completed[markKey] = true; save(markKey); return; }
-      if (state !== "missing") return;
-      /* 只有明确404才登记。先确认设备标记，后加总数，避免总数成功而标记失败造成反复累加。
-         两步不是事务，异常时可能少计；已发出的写请求不自动重试。 */
+    request("get", markKey).then(function (res) {
+      if (res.state === "exists") { completed[markKey] = true; save(markKey); return; }
+      if (res.state !== "missing") return;
+      /* 只有明确404才登记。标记键由服务端原子 +1，只有第一个请求拿到 value===1
+         才增加总数：并发页面/弱一致重查都不会把同一设备、同一天或同一桶重复计入。
+         标记成功但总数响应丢失时只会少计，不自动重放。 */
       completed[markKey] = true;
       return request("hit", markKey).then(function (marked) {
-        if (marked !== "exists") return;
+        if (marked.state !== "exists" || marked.value !== 1) return;
         save(markKey);
         return request("hit", countKey);
       });
     }).then(function () { delete pending[markKey]; }, function () { delete pending[markKey]; });
   }
   function dayStr() {
-    var d = new Date();
-    return "" + d.getFullYear() + (d.getMonth()+1 < 10 ? "0" : "") + (d.getMonth()+1) + (d.getDate() < 10 ? "0" : "") + d.getDate();
+    /* 固定按北京时间（UTC+8）切日，不跟设备时区或手动改时区漂移 */
+    var d = new Date(Date.now() + 8 * 3600000);
+    var m = d.getUTCMonth() + 1, day = d.getUTCDate();
+    return "" + d.getUTCFullYear() + (m < 10 ? "0" : "") + m + (day < 10 ? "0" : "") + day;
   }
-  function tick() {
-    var day = dayStr(), bk = Math.floor(Date.now() / 600000);
+  function liveTick() {
+    var bk = Math.floor(Date.now() / 600000);
+    countOnce("u-" + fp + "-l" + bk, "live-" + bk);
+  }
+  function sessionTick() {
+    var now = Date.now();
+    if (!lastActive || now - lastActive >= SESSION_GAP || now < lastActive) {
+      /* 新口径独立键：旧的 open/day 是切前台次数，不能和会话数混在一起 */
+      request("hit", "open-session");
+      request("hit", "day-session-" + dayStr());
+    }
+    touch();
+  }
+  function tick(countOpen) {
+    var day = dayStr();
+    liveTick();
     countOnce("u-" + fp, "uniq");
     countOnce("u-" + fp + "-d" + day, "dev-" + day);
-    countOnce("u-" + fp + "-l" + bk, "live-" + bk);
-    request("hit", "open"); request("hit", "day-" + day);
+    if (countOpen) sessionTick();
+    else touch();
   }
-  tick();
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+  tick(true);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    tick(true);
+  });
+  /* 前台每 2 分钟心跳：刷新在线 10 分钟桶、跨天时登记当天活跃；不重复计打开 */
+  if (typeof setInterval === "function") setInterval(function () {
+    if (document.hidden) return;
+    tick(false);
+  }, 120000);
 })();
 </script>
 
