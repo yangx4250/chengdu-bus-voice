@@ -13615,13 +13615,15 @@
     var statusEl = $("elderDetailStatus"), bus = (view.buses || [])[view.index], status = null;
     if (bus) {
       var slice = busSliceAt(bus, view.fromOrder);
-      if (Number(bus.order) > Number(view.fromOrder) || (slice && slice.passed)) {
-        status = { text: "已过本站", cls: "none" };
-      } else if (Number(bus.order) === Number(view.fromOrder) || (slice && slice.arrived)) {
-        status = { text: "车辆已到站", cls: "live" };
-      } else if (slice && slice.etaSeconds !== null && slice.etaSeconds !== undefined && Number(slice.etaSeconds) >= 0) {
-        var away = Math.max(0, Number(view.fromOrder) - Number(bus.order));
-        status = { text: away + "站 · " + etaWords(slice.etaSeconds), cls: Number(slice.etaSeconds) <= 30 ? "soon" : "live" };
+      /* 已过本站的车不算「这一站的车」：不要显示「已过本站」，
+         走下面的下一班发车时间兜底（和首页一样）。 */
+      if (!(Number(bus.order) > Number(view.fromOrder) || (slice && slice.passed))) {
+        if (Number(bus.order) === Number(view.fromOrder) || (slice && slice.arrived)) {
+          status = { text: "车辆已到站", cls: "live" };
+        } else if (slice && slice.etaSeconds !== null && slice.etaSeconds !== undefined && Number(slice.etaSeconds) >= 0) {
+          var away = Math.max(0, Number(view.fromOrder) - Number(bus.order));
+          status = { text: away + "站 · " + etaWords(slice.etaSeconds), cls: Number(slice.etaSeconds) <= 30 ? "soon" : "live" };
+        }
       }
     }
     if (!status && view._dirSwitching) status = { text: "正在切换方向…", cls: "none" };
@@ -13745,48 +13747,80 @@
       return;
     }
     favs.forEach(function (fav) {
+      var isStation = favType(fav) === "station";
+      var match = elderFavoriteMatch(fav);
+      var arrival = (match && match.arrival) || null;
       var item = document.createElement("div");
-      item.className = "elder-fav-item";
-      if (favType(fav) === "station") {
-        item.classList.add("station-card");
-        var head = document.createElement("div"); head.className = "elder-fav-head";
-        var badge = document.createElement("span"); badge.className = "elder-fav-badge";
-        badge.textContent = luName(fav.lineName || "公交线路");
-        var where = document.createElement("span"); where.className = "elder-fav-where";
-        where.textContent = (fav.stationName || "当前站") + " 上车";
-        head.appendChild(badge); head.appendChild(where);
-        var dir = document.createElement("div"); dir.className = "elder-fav-toward";
-        dir.textContent = fav.toward ? "→ " + fav.toward : "方向信息暂无";
-        var arrival = elderFavoriteArrival(fav);
-        var status = arrival ? elderEtaText(arrival) : { text: "暂无在途车辆", cls: "none" };
-        var statusEl = document.createElement("div");
-        statusEl.className = "elder-fav-status " + status.cls;
-        statusEl.textContent = status.text;
-        var speakBtn = document.createElement("button");
-        speakBtn.type = "button"; speakBtn.className = "elder-fav-speak";
-        speakBtn.textContent = "读给我听";
-        speakBtn.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          speak(luName(fav.lineName || "") +
-            (fav.toward ? "，开往" + fav.toward : "") + "，" +
-            stationLabel(fav.stationName || "") + "，" + status.text + "。", true);
-        };
-        item.appendChild(head); item.appendChild(dir); item.appendChild(statusEl); item.appendChild(speakBtn);
+      item.className = "elder-fav-item station-card";
+      var lineName = luName(fav.lineName || (arrival && arrival.lineName) || "公交线路");
+      var stationName = isStation ? (fav.stationName || (match && match.group && match.group.name) || "当前站")
+        : ((match && match.group && match.group.name) || fav.stationName || "");
+      var head = document.createElement("div"); head.className = "elder-fav-head";
+      var badge = document.createElement("span"); badge.className = "elder-fav-badge";
+      badge.textContent = lineName;
+      var where = document.createElement("span"); where.className = "elder-fav-where";
+      where.textContent = stationName ? stationName + " 上车" : "查看线路";
+      head.appendChild(badge); head.appendChild(where);
+      var toward = (arrival && arrival.toward) || fav.toward || fav.endSn || fav.startSn || "";
+      var dir = document.createElement("div"); dir.className = "elder-fav-toward";
+      dir.textContent = toward ? "→ " + toward : "方向信息暂无";
+      var status = arrival ? elderEtaText(arrival) : { text: "暂无在途车辆", cls: "none" };
+      var statusEl = document.createElement("div");
+      statusEl.className = "elder-fav-status " + status.cls;
+      statusEl.textContent = status.text;
+      var speakBtn = document.createElement("button");
+      speakBtn.type = "button"; speakBtn.className = "elder-fav-speak";
+      speakBtn.textContent = "读给我听";
+      speakBtn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        speak(lineName + (toward ? "，开往" + toward : "") + "，" +
+          (stationName ? stationName + "，" : "") + status.text + "。", true);
+      };
+      item.appendChild(head); item.appendChild(dir); item.appendChild(statusEl); item.appendChild(speakBtn);
+      if (isStation) {
         item.classList.add("station-clickable");
         item.onclick = function () { openStationView(fav); };
-        item.setAttribute("role", "button");
-        item.setAttribute("tabindex", "0");
       } else {
-        var main = document.createElement("span"); main.className = "elder-fav-main";
-        var title = document.createElement("span"); title.className = "elder-fav-line";
-        var sub = document.createElement("span"); sub.className = "elder-fav-sub";
-        title.textContent = luName(fav.lineName || "公交线路");
-        sub.textContent = fav.stationName || ((fav.endSn || fav.startSn) ? "→ " + (fav.endSn || fav.startSn) : "线路详情");
-        main.appendChild(title); main.appendChild(sub);
-        item.appendChild(main);
+        item.classList.add("station-clickable");
+        item.onclick = function () {
+          openLineView({
+            lineId: fav.lineId,
+            lineName: fav.lineName,
+            stationId: (arrival && arrival.stationId) || fav.stationId || null,
+            stationName: stationName || ""
+          });
+        };
       }
-       box.appendChild(item);
+      item.setAttribute("role", "button");
+      item.setAttribute("tabindex", "0");
+      box.appendChild(item);
     });
+  }
+
+  /* 收藏项实时匹配：线路收藏按 lineId / 线路名找附近站点，站点收藏按 lineId / 线路名找，
+     找不到时按站点所属线路名再兜底一次。 */
+  function elderFavoriteMatch(fav) {
+    if (!fav) return null;
+    var groups = state.groups || [];
+    var wantId = String(fav.lineId || "");
+    var wantKey = lineNameKey(fav.lineName || "");
+    var byName = null;
+    for (var i = 0; i < groups.length; i++) {
+      var arrivals = groups[i].arrivals || [];
+      for (var j = 0; j < arrivals.length; j++) {
+        var a = arrivals[j];
+        if (wantId && String(a.lineId) === wantId) return { arrival: a, group: groups[i] };
+        if (wantKey && lineNameKey(a.lineName) === wantKey && !byName) byName = { arrival: a, group: groups[i] };
+      }
+    }
+    if (byName) return byName;
+    for (var k = 0; k < groups.length; k++) {
+      var set = groups[k].lineNameSet || [];
+      for (var m = 0; m < set.length; m++) {
+        if (wantKey && lineNameKey(set[m]) === wantKey) return { arrival: null, group: groups[k] };
+      }
+    }
+    return null;
   }
 
   function elderFavoriteArrival(fav) {

@@ -176,6 +176,12 @@ assert.ok(/elder-fav-badge/.test(elderFavFn) && /elder-fav-where/.test(elderFavF
   '老人模式收藏站点卡片应包含线路号、上车站、方向、状态和“读给我听”');
 assert.ok(/function elderFavoriteArrival\(fav\)/.test(html),
   '老人模式收藏站点缺少实时到站匹配');
+assert.ok(/function elderFavoriteMatch\(fav\)/.test(html) &&
+  /elder-fav-item station-card/.test(html),
+  '老人收藏线路卡片应统一成参考图卡片样式');
+assert.ok(/已过本站的车不算「这一站的车」/.test(html) &&
+  !/status = \{ text: "已过本站"/.test(html.slice(html.indexOf('function renderElderDetail()'), html.indexOf('function closeElderStationPicker()'))),
+  '老人详情页已过本站时应显示下一班发车时间');
 const elderHomeFn = (html.match(/function renderElderHome\(\) \{[\s\S]*?\n  \}/) || [''])[0];
 assert.ok(!/elder-card-arrow|head\.onclick|openStationView\(\{ stationId: group\.stationId/.test(elderHomeFn),
   '老人模式附近站卡片标题不应有箭头或点击行为');
