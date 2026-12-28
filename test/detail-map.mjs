@@ -10,7 +10,8 @@ const build = fs.readFileSync(new URL('../build-apk.sh', import.meta.url), 'utf8
 /* 结构：地图在普通详情页滚动区、导航行之后；站点页/老人页不显示 */
 const dscroll = html.slice(html.indexOf('id="dscroll"'), html.indexOf('id="dscroll"') + 2600);
 assert.ok(/id="dscroll"[\s\S]*id="lnav"[\s\S]*id="dmapCard"[\s\S]*id="dbusinfo"/.test(dscroll), '地图卡片应插在详情页 #lnav 之后、车辆信息之前');
-assert.ok(/id="dmapLocate"[^>]*>车辆位置</.test(html), '地图要有车辆位置按钮');
+assert.ok(!/id="dmapHint"/.test(html) && !/id="dmapLocate"/.test(html), '小地图卡片头部红框里的提示和车辆位置按钮应取消');
+assert.ok(/id="dmapPageLocate"[^>]*>车辆位置</.test(html), '大地图页仍保留车辆位置按钮');
 assert.ok(/#drefresh, #dfav \{[^}]*width:\s*38px[^}]*height:\s*38px[^}]*border-radius:\s*12px/.test(html), '详情页刷新和收藏按钮尺寸/圆角/图标要一致');
 assert.ok(/#detail\.station-mode #dmapCard \{ display: none !important; \}/.test(html), '站点页应隐藏线路地图');
 assert.ok(/#dmap \{[\s\S]{0,300}touch-action: none/.test(html), '地图区域要接住自己的手势，不带动页面滚动');
@@ -97,15 +98,6 @@ const beforeZoom = w.cdBusLineMapState().zoom;
 d.getElementById('dmapZoomIn').onclick();
 assert.ok(w.cdBusLineMapState().zoom > beforeZoom, '放大按钮应能放大');
 w.cdBusSetLineView({ lineId: '028-366-0', routeDirId: '', name: 'P36', stations: payload.stations });
-d.getElementById('dmapLocate').onclick();
-assert.ok(!d.getElementById('dmapPage').classList.contains('hidden'), '小地图的车辆位置按钮应进入大地图');
-/* 大地图模式下车辆位置按钮聚焦车辆 */
-w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
-d.getElementById('dmapPageLocate').onclick();
-const c = w.cdBusLineMapState().center;
-assert.ok(Math.abs(c.lat - payload.buses[0].lat) < 1e-4 && Math.abs(c.lng - payload.buses[0].lng) < 1e-4, '车辆位置按钮应聚焦车辆');
-d.getElementById('dmapPageBack').onclick();
-assert.ok(d.getElementById('dmapPage').classList.contains('hidden'), '返回应关闭大地图页');
 /* 点击小地图 → 新页大地图；返回按钮回详情页 */
 d.getElementById('dmap').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
 assert.ok(!d.getElementById('dmapPage').classList.contains('hidden'), '点击小地图应打开大地图页');
@@ -113,11 +105,16 @@ assert.ok(d.body.classList.contains('dmap-big-open'), '大地图页应隐藏底�
 assert.equal(d.getElementById('dmap').parentElement.id, 'dmapBigWrap', '地图应移进大地图页铺满');
 assert.equal(w.cdBusLineMapState().zoom, 17, '进入大地图应自动放大到最近站点');
 assert.ok(w.cdBusLineMapState().center, '进入大地图应把视角移到最近站点');
+/* 大地图模式下车辆位置按钮聚焦车辆 */
+w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
+d.getElementById('dmapPageLocate').onclick();
+const c = w.cdBusLineMapState().center;
+assert.ok(Math.abs(c.lat - payload.buses[0].lat) < 1e-4 && Math.abs(c.lng - payload.buses[0].lng) < 1e-4, '车辆位置按钮应聚焦车辆');
 d.getElementById('dmapPageBack').onclick();
 assert.ok(d.getElementById('dmapPage').classList.contains('hidden'), '返回应关闭大地图页');
 assert.equal(d.getElementById('dmap').parentElement.id, 'dmapCard', '关闭后地图应回到详情页小地图卡片');
 assert.ok(!d.body.classList.contains('dmap-big-open'), '关闭大地图页后恢复底栏');
 assert.equal(w.cdBusLineMapState().center, null, '关闭大地图后小地图应重置为全貌适配');
-assert.ok(/lineMapState\.lineKey = "";[\s\S]{0,200}lineMapState\.center = null/.test(html), '关闭大地图要清空视角让下一次按线路全貌重新适配');
+assert.ok(/lineMapState\.lineKey = "";[\s\S]{0,200}lineMapState\.center = null/.test(html), '关闭大地图要清空视角让下一次重新全貌适配');
 dom.window.close();
 console.log('PASS 普通模式详情页高德地图：原生 MapView + 瓦片兜底、线路/站点/车辆/定位按钮');

@@ -4329,8 +4329,6 @@
     <section id="dmapCard" class="dmap-card hidden" aria-label="线路地图">
       <div class="dmap-head">
         <span class="dmap-title">线路地图</span>
-        <span id="dmapHint" class="dmap-hint">点击查看大地图</span>
-        <button id="dmapLocate" type="button" class="dmap-locate">车辆位置</button>
       </div>
       <div id="dmap" class="dmap">
         <div id="dmapTiles" class="dmap-tiles"></div>
@@ -13200,11 +13198,6 @@
   function bindLineMapControls() {
     if (lineMapControlsBound) return;
     lineMapControlsBound = true;
-    var loc = $("dmapLocate");
-    if (loc) loc.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      lineMapLocateVehicle();
-    };
     var loc2 = $("dmapPageLocate");
     if (loc2) loc2.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -13316,7 +13309,7 @@
     if (lineMapState && lineMapState.el === el) return lineMapState;
     lineMapState = {
       el: el, cardEl: $("dmapCard"), tilesEl: $("dmapTiles"), svgEl: $("dmapSvg"),
-      marksEl: $("dmapMarks"), hintEl: $("dmapHint"),
+      marksEl: $("dmapMarks"),
       width: 0, height: 0, zoom: 15, center: null,
       stations: [], buses: [], selected: null, nearest: null, fix: null,
       lineKey: "", selectedKey: "", tileKey: "", tileLeft: { x: 0, y: 0 },
@@ -13618,7 +13611,6 @@
         sel.appendChild(lab);
       }
     }
-    if (st.hintEl) st.hintEl.textContent = "点击查看大地图";
   }
   function lineMapRender(st) {
     if (!st || !st.el || !st.center) return;
