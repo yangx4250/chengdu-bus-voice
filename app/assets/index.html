@@ -1331,8 +1331,39 @@
   .plan { position: relative; padding-right: 0; }
   #rtop { position: sticky; top: 0; z-index: 15; background: var(--bg);
     margin: 0 -14px; padding: 2px 14px 9px; border-bottom: 0; }
-  #strategyRow { flex-wrap: wrap; }
-  #strategyRow .chip { font-size: 12px; padding: 5px 10px; }
+  #strategyRow { flex-wrap: wrap; gap: 8px; }
+  /* 策略按钮（推荐/少换乘/少步行/公交优先/地铁优先）：
+     和悬浮底栏同款白玻璃胶囊 —— 底色/描边/阴影照搬 #tabPill，
+     选中态文字用底栏同款蓝（#1c62a8）并加白玻璃高亮底。 */
+  #strategyRow .chip { font-size: 13px; padding: 9px 18px; border-radius: 999px;
+    background: linear-gradient(165deg, rgba(255,255,255,.96), rgba(244,250,255,.94) 55%, rgba(253,255,255,.97));
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, .95);
+    box-shadow: 0 4px 14px rgba(72,130,190,.13),
+                0 0 0 1px rgba(120,175,225,.14),
+                inset 0 1px 1px rgba(255,255,255,.98),
+                inset 0 -1px 1px rgba(150,190,225,.10);
+    color: var(--fg); opacity: .72; font-weight: 600;
+    transition: transform .16s ease, color .18s ease, box-shadow .18s ease; }
+  #strategyRow .chip:active { transform: scale(.96); }
+  html:not([data-mode="dark"]) body #strategyRow .chip.on {
+    background: linear-gradient(165deg, rgba(255,255,255,.98), rgba(240,248,255,.96) 55%, rgba(255,255,255,.98)) !important;
+    border-color: rgba(255, 255, 255, .95) !important;
+    box-shadow: 0 6px 18px rgba(72,130,190,.18),
+                0 0 0 1px rgba(120,175,225,.20),
+                inset 0 1px 1px rgba(255,255,255,.98) !important;
+    color: #1c62a8 !important;
+    opacity: 1; }
+  html[data-mode="dark"] #strategyRow .chip {
+    background: var(--glass-dark-head);
+    border-color: rgba(146,199,241,.42);
+    box-shadow: var(--glass-dark-shadow); color: #b4c6d8; opacity: .72; }
+  html[data-mode="dark"] #strategyRow .chip.on {
+    background: var(--glass-dark-head);
+    border-color: rgba(146,199,241,.42);
+    box-shadow: var(--glass-dark-shadow);
+    color: #d8eeff; opacity: 1; }
   .poiitem, .plan, .seg {
     display: flex; align-items: center; gap: 10px; padding: 12px;
     border: 1px solid var(--line); border-radius: 12px; margin: 8px 2px;

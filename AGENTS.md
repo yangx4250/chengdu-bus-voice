@@ -107,6 +107,7 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - 招呼站刷新不漂移（2026-12-28）：`loadMatrix` 记录 `matchedCurrentStation`（按站序+站名命中当前 `state.station`），命中后不再走「同名招呼站按定位坐标重挑」，用户手动选的招呼站刷新后保持在原站。
 - 老人详情可纵向滚动（2026-12-28）：`#elderDetail` 由 `overflow:hidden` 改为 `overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch`，内容超出时按钮不再被乘车码挡住。
 - 未到站不再误报已到站（2026-12-28）：`elderBusArrivalInfo` / `renderElderDetail` 不再用 `bus.order === fromOrder` 判到达，改用 `isReallyArrived(slice, fromOrder)`；未到站但 order 已到本站时按 `eta` 显示「N站 · 大约 X 分钟」或距离米数。
+- 去哪儿策略按钮改底栏同款玻璃（2026-12-28）：`#strategyRow .chip`（推荐/少换乘/少步行/公交优先/地铁优先）改为 `#tabPill` 同款白玻璃胶囊——亮白渐变 + blur(16px) + 白描边 + 同款阴影；未选中 `opacity:.72`，选中文字用底栏蓝 `#1c62a8`（深色模式 `#d8eeff`），覆盖此前浅蓝实底 `!important` 选中样式。
 - 首页收藏卡到站补拉（2026-12-28）：`renderElderFavorites` 的 `status.cls === "none"` 且匹配到 arrival 时也调用 `fillElderDeparture`（用 arrival 的 group/stationOrder），并让 `paintElderDepartureStatus` 保留元素原有 class 前缀（`elder-fav-status`/`elder-line-status`）；「读给我听」实时读 `statusEl.textContent`。`fillElderDeparture` 回写 `a.etaSeconds/stationsAway/arrived` 或 `a._fillPre`，`elderEtaText` 识别 `_fillPre`，从首页点进详情首帧预览直接用真实时间，不再闪「暂无到站时间」。
 - 换向矩阵缓存（2026-12-28）：新增 `dirMatrixCache`/`prefetchDirMatrix`（15 秒 TTL，按 cityId+lineId 存 `matrix fromOrder=1 window=80`），`loadDetailDirections` 结束后 900ms 后台预取另一方向 matrix；`switchDetailDirection` 优先用 `cachedDirMatrix`，换向不再每次重新查整条线到站。
 - 老人详情卡片底部下一辆车（2026-12-28）：`#elderDetailCardService` 不再显示运营时间（顶部已有 `elderDetailService`），改为计算当前显示车之后的下一条可用车辆（`elderBusArrivalInfo`/`elderNextBusText`），显示「下一辆 · N 站 · 大约 X 分钟」；没有下一辆时 `display:none`（静态 HTML 默认隐藏）。
