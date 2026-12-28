@@ -119,6 +119,12 @@ assert.ok(/var ELDER_KEY = "cdbus\.elderMode"/.test(html), '缺老人模式本�
 assert.ok(/function renderElderHome\(\)/.test(html), '缺老人模式一站一屏渲染');
 assert.ok(/id="elderStops"/.test(html) && /class="elder-head"/.test(html),
   '老人模式缺城市头部与附近站点列表');
+assert.ok(/\.elder-head \{[^}]*border-bottom: 0;/.test(html), '老人首页头部不应有硬横线');
+assert.ok(/\.elder-city \{[^}]*border-radius: 999px[^}]*background: var\(--glass-surface\)/.test(html),
+  '城市按钮应和设置按钮一样浮空玻璃胶囊');
+assert.ok(/#elderRideFab \{[^}]*backdrop-filter: blur\(30px\)/.test(html) &&
+  /#elderRideFab \{[^}]*rgba\(239,248,255,\.97\)/.test(html),
+  '老人首页乘车码按钮需要厚磨砂背景');
 assert.ok(/\.elder-card-head/.test(html) && /\.elder-line-status/.test(html),
   '老人模式缺站点卡片和线路状态');
 assert.ok(/id="elderRideFab"/.test(html) && /openTianfuRideCode\(\)/.test(html),
@@ -227,8 +233,9 @@ assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\)/.test(html) 
   /optimisticDirectionSwitch\(lineId, routeDirId\);\n    \$\("dbuses"\)/.test(html),
   '切换方向应先回显再等网络');
 assert.ok(!/正在切换方向/.test(html), '老人详情不应再显示「正在切换方向…」占位');
-assert.ok(/getDetail\(targetLineId\)/.test(html) && /rpc\("matrix", \{ lineId: targetLineId, fromOrder: 1, window: 80 \}\)/.test(html),
-  '换向应复用详情缓存并并行预取 matrix');
+assert.ok(/getDetail\(targetLineId\)/.test(html) && /function prefetchDirMatrix\(lineId\)/.test(html) &&
+  /cachedDirMatrix\(targetLineId\)/.test(html),
+  '换向应复用详情缓存，并优先复用后台预取的方向 matrix');
 assert.ok(/view\.buses = \[\];\n    view\.departure = "";\n    view\.preview = opts\.preview \|\| null;/.test(html),
   '进入详情页应清空旧线路车辆并接受首帧预览');
 assert.ok(/pv\.toward \|\| "方向信息加载中"/.test(html) && /pv\.statusText && !view\.data/.test(html),

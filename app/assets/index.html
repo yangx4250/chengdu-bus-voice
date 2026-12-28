@@ -3296,10 +3296,13 @@
   body.elder-detail.ride-fab-on #elderRideFab { display: flex; }
   #elderHome.hidden { display: none; }
   #elderHome { margin: 0 -1px 18px; }
-  .elder-head { height: 64px; display: flex; align-items: center; justify-content: space-between;
-    border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-  .elder-city { border: 0; background: transparent; color: var(--text); padding: 0;
-    font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; cursor: pointer; }
+  .elder-head { min-height: 56px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 0; margin-bottom: 12px; }
+  .elder-city { display: inline-flex; align-items: center; height: 52px; padding: 0 18px;
+    border: 1px solid var(--glass-border); border-radius: 999px;
+    background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: calc(var(--fs-xl) * 1.05); font-weight: 800;
+    line-height: 1; cursor: pointer; }
   .elder-city::after { content: "▾"; font-size: .68em; margin-left: 5px; vertical-align: .14em; }
   .elder-settings { width: auto; min-width: 82px; height: 52px; padding: 0 16px; border: 1px solid var(--glass-border);
     border-radius: 999px; background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text);
@@ -3326,6 +3329,7 @@
     font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
   .elder-fav-status.live { color: #0a8f4c; }
   .elder-fav-status.soon { color: #d27d00; }
+  .elder-fav-status.noservice { color: #8b4c08; }
   .elder-fav-speak { display: block; width: 100%; min-height: 52px; margin-top: 14px;
     border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass-surface);
     box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs-lg); font-weight: 700;
@@ -3368,9 +3372,17 @@
   .elder-pager, .elder-actions, #elderFavs, .elder-links { display: none !important; }
   #elderRideFab { display: none; position: fixed; left: 12px; right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 60; height: 62px;
-    align-items: center; justify-content: center; gap: 14px; border: 1px solid var(--glass-border); border-radius: 40px;
-    background: var(--glass-surface); color: var(--text); box-shadow: var(--glass-shadow);
+    align-items: center; justify-content: center; gap: 14px; border: 1px solid rgba(255,255,255,.88); border-radius: 40px;
+    background: linear-gradient(155deg, rgba(239,248,255,.97), rgba(209,231,251,.93) 55%, rgba(228,243,255,.96));
+    -webkit-backdrop-filter: blur(30px) saturate(175%);
+    backdrop-filter: blur(30px) saturate(175%);
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(49,107,167,.20), inset 0 1px 0 rgba(255,255,255,.96), inset 0 -1px 4px rgba(50,65,85,.10);
     font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; cursor: pointer; }
+  html[data-mode="dark"] #elderRideFab {
+    background: linear-gradient(155deg, rgba(47,70,96,.96), rgba(22,36,53,.94) 55%, rgba(35,55,78,.96));
+    border-color: rgba(144,187,221,.34);
+  }
   #elderRideFab:active { background: var(--glass-border); }
 
   /* 老人模式线路详情：大字、少信息、按钮全部落在屏幕下半区。 */
@@ -4193,7 +4205,7 @@
     </div>
     <div class="elder-detail-status-label">实时到站状态</div>
     <div id="elderDetailStatus" class="elder-detail-status none">暂无在途车辆</div>
-    <div id="elderDetailCardService" class="elder-detail-card-service">服务时间 —</div>
+    <div id="elderDetailCardService" class="elder-detail-card-service" style="display:none"></div>
   </div>
   <button id="elderDetailListen" class="elder-detail-listen" type="button">播报当前站</button>
   <button id="elderDetailAlert" class="elder-detail-alert" type="button">车快到了叫我</button>
@@ -8912,10 +8924,16 @@
     } else {
       renderDetailDirections();
     }
-    /* 后台预热另一方向详情（有缓存后换向不用再等这轮网络） */
+    /* 后台预热另一方向详情 + matrix（有缓存后换向不用再等网络重查） */
     view.directions.forEach(function (d) {
       if (d && d.lineId && String(d.lineId) !== String(view.lineId)) getDetail(d.lineId).catch(function () {});
     });
+    setTimeout(function () {
+      if (view.name !== "detail") return;
+      view.directions.forEach(function (d) {
+        if (d && d.lineId && String(d.lineId) !== String(view.lineId)) prefetchDirMatrix(d.lineId);
+      });
+    }, 900);
   }
 
   function renderDetailDirections() {
@@ -8950,6 +8968,32 @@
     });
   }
 
+  /* 换向用的方向矩阵缓存：进详情后台预取另一方向，切过去直接复用，
+     避免每次换向都重新把整条线的到站查一遍。 */
+  var dirMatrixCache = {};
+  var DIR_MATRIX_TTL = 15000;
+  function dirMatrixKey(lineId) { return cityId() + "|" + String(lineId || ""); }
+  function cachedDirMatrix(lineId) {
+    var h = dirMatrixCache[dirMatrixKey(lineId)];
+    if (h && h.data && Date.now() - h.at < DIR_MATRIX_TTL) return h.data;
+    return null;
+  }
+  function prefetchDirMatrix(lineId) {
+    if (!lineId) return Promise.resolve(null);
+    var k = dirMatrixKey(lineId), h = dirMatrixCache[k];
+    if (h && h.data && Date.now() - h.at < DIR_MATRIX_TTL) return Promise.resolve(h.data);
+    if (h && h.promise) return h.promise;
+    var p = rpc("matrix", { lineId: lineId, fromOrder: 1, window: 80 }).then(function (data) {
+      dirMatrixCache[k] = { at: Date.now(), data: data, promise: null };
+      return data;
+    }).catch(function () {
+      if (dirMatrixCache[k] && dirMatrixCache[k].promise === p) delete dirMatrixCache[k];
+      return null;
+    });
+    dirMatrixCache[k] = { at: 0, data: null, promise: p };
+    return p;
+  }
+
   /* 详情页切方向：同一物理站两个方向共用 sId，靠它把「当前站」带过去 */
   async function switchDetailDirection(lineId, routeDirId) {
     optimisticDirectionSwitch(lineId, routeDirId);
@@ -8960,8 +9004,8 @@
     var detailPromise = getDetail(targetLineId).catch(function () {
       return rpc("detail", { lineId: targetLineId });
     });
-    var matrixPromise = rpc("matrix", { lineId: targetLineId, fromOrder: 1, window: 80 })
-      .catch(function () { return null; });
+    var cachedMatrix = cachedDirMatrix(targetLineId);
+    var matrixPromise = cachedMatrix ? Promise.resolve(cachedMatrix) : prefetchDirMatrix(targetLineId);
     try {
       var detail = await detailPromise;
       /* 用户选了方向：记下来，首页和下次进详情都按它 */
@@ -13555,6 +13599,7 @@
         return { text: noServiceText(a.firstTime, a.lastTime), cls: "noservice" };
       }
     }
+    if (a._fillPre) return { text: a._fillPre, cls: "noservice" };
     var preTxt = preStartText(a.preStartTime || a.preArrivalTime || "");
     if (preTxt) return { text: preTxt, cls: "noservice" };
     return { text: "暂无到站时间", cls: "none" };
@@ -13564,13 +13609,14 @@
   var elderFillWaiters = {};
   function paintElderDepartureStatus(statusEl, eta, away, arrived, pre) {
     if (!statusEl) return;
+    var base = String(statusEl.className || "").trim().split(/\s+/)[0] || "elder-line-status";
     if (eta !== null && eta !== undefined && eta > 0 || arrived) {
       statusEl.textContent = arrived ? "已到站" : (eta <= 30 ? "即将到站" : "大约 " + Math.max(1, Math.round(eta / 60)) + " 分钟") +
         (away !== null && away !== undefined ? "，还有 " + away + " 站" : "");
-      statusEl.className = "elder-line-status " + (eta > 30 ? "live" : "soon");
+      statusEl.className = base + " " + (eta > 30 ? "live" : "soon");
     } else if (pre) {
       statusEl.textContent = pre;
-      statusEl.className = "elder-line-status noservice";
+      statusEl.className = base + " noservice";
     }
   }
   function fillElderDeparture(statusEl, group, a) {
@@ -13608,6 +13654,16 @@
         else if (res) pre = (departureText(res) || {}).text || "";
       }
       etaFillCache[ck] = { t: now, pending: false, eta: eta, away: away, arrived: arrived, pre: pre };
+      /* 把补拉结果回写到首页的到站对象：进详情页时首帧预览直接带真实时间，
+         不再先闪「暂无到站时间」再重查。 */
+      if (eta !== null && eta !== undefined && eta > 0 || arrived) {
+        a.etaSeconds = eta > 0 ? eta : 0;
+        a.stationsAway = away;
+        a.arrived = arrived;
+        delete a._fillPre;
+      } else if (pre) {
+        a._fillPre = pre;
+      }
       var waiters = elderFillWaiters[ck] || [];
       delete elderFillWaiters[ck];
       if (waiters.indexOf(statusEl) < 0) waiters.push(statusEl);
@@ -13641,6 +13697,38 @@
     });
   }
 
+  /* 当前显示车之后的下一条可用到站信息；没有就返回空串（界面隐藏该行）。 */
+  function elderBusArrivalInfo(bus) {
+    if (!bus) return null;
+    var slice = busSliceAt(bus, view.fromOrder);
+    if (Number(bus.order) > Number(view.fromOrder) || (slice && slice.passed)) return null;
+    if (Number(bus.order) === Number(view.fromOrder) || (slice && slice.arrived)) {
+      return { text: "车辆已到站", eta: 0 };
+    }
+    if (slice && slice.etaSeconds !== null && slice.etaSeconds !== undefined && Number(slice.etaSeconds) >= 0) {
+      var away = Math.max(0, Number(view.fromOrder) - Number(bus.order));
+      return { text: away + "站 · " + etaWords(slice.etaSeconds), eta: Number(slice.etaSeconds) };
+    }
+    return null;
+  }
+  function elderNextBusText() {
+    var list = view.buses || [], curIdx = Number(view.index) || 0;
+    var infos = [];
+    list.forEach(function (b, i) {
+      var info = elderBusArrivalInfo(b);
+      if (info) infos.push({ i: i, info: info });
+    });
+    infos.sort(function (a, b) { return a.info.eta - b.info.eta; });
+    var hasCur = infos.some(function (x) { return x.i === curIdx; });
+    if (hasCur) {
+      for (var i = 0; i < infos.length; i++) {
+        if (infos[i].i !== curIdx) return infos[i].info.text;
+      }
+      return "";
+    }
+    return infos.length ? infos[0].info.text : "";
+  }
+
   function renderElderDetail() {
     if (!elderModeEnabled() || view.name !== "detail") return;
     var lineEl = $("elderDetailLine"), towardEl = $("elderDetailToward");
@@ -13655,7 +13743,6 @@
     var service = first && last ? "运营 " + first + "–" + last : (first || last ? "运营 " + (first || last) : "运营时间暂无");
     var serviceEl = $("elderDetailService"), cardService = $("elderDetailCardService");
     if (serviceEl) serviceEl.textContent = service;
-    if (cardService) cardService.textContent = service;
     var board = $("elderDetailBoard");
     if (board) board.textContent = "在「" + (state.station && state.station.name || view.stationName || "当前站") + "」上车";
     var statusEl = $("elderDetailStatus"), bus = (view.buses || [])[view.index], status = null;
@@ -13685,6 +13772,16 @@
       status = { text: depTxt || "暂无到站时间", cls: "none" };
     }
     if (statusEl) { statusEl.textContent = status.text; statusEl.className = "elder-detail-status " + status.cls; }
+    if (cardService) {
+      var nextBus = elderNextBusText();
+      if (nextBus) {
+        cardService.style.display = "";
+        cardService.textContent = "下一辆 · " + nextBus;
+      } else {
+        cardService.style.display = "none";
+        cardService.textContent = "";
+      }
+    }
     var alert = $("elderDetailAlert");
     var watchingHere = Boolean(watch.on && watch.target &&
       String(watch.target.lineId) === String(view.lineId) &&
@@ -13813,13 +13910,16 @@
       var statusEl = document.createElement("div");
       statusEl.className = "elder-fav-status " + status.cls;
       statusEl.textContent = status.text;
+      if (match && arrival && status.cls === "none") {
+        fillElderDeparture(statusEl, match.group || {}, arrival);
+      }
       var speakBtn = document.createElement("button");
       speakBtn.type = "button"; speakBtn.className = "elder-fav-speak";
       speakBtn.textContent = "读给我听";
       speakBtn.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         speak(lineName + (toward ? "，开往" + toward : "") + "，" +
-          (stationName ? stationName + "，" : "") + status.text + "。", true);
+          (stationName ? stationName + "，" : "") + (statusEl.textContent || status.text) + "。", true);
       };
       item.appendChild(head); item.appendChild(dir); item.appendChild(statusEl); item.appendChild(speakBtn);
       if (isStation) {
