@@ -344,13 +344,11 @@
   #history .chip { font-size: var(--fs-sm); padding: 6px 10px; }
   #history .hclear { color: var(--muted); border-style: dashed; }
 
-  #dnavpickList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-    margin: 4px 0 14px; }
-  #dnavpickList .navbtn { justify-content: center; padding: 10px 6px;
-    display: flex; align-items: center; gap: 6px; }
-  #dnavpickList .navbtn .navico { width: 20px; height: 20px; flex: 0 0 20px;
-    object-fit: contain; display: block; }
-  html[data-mode="dark"] #dnavpickList .navbtn .navico { filter: invert(1); }
+  #dnavpickList { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 8px; margin: 4px 0 14px; }
+  #dnavpickList .navbtn { justify-content: center; padding: 10px 8px;
+    display: flex; align-items: center; gap: 0; min-width: 0;
+    white-space: nowrap; word-break: keep-all; overflow: visible; text-overflow: clip; }
 
   /* 「同站其它」标签行：左边站名可能很长（如「郫都区中医医院（新院区）」），
      字号调到特大/超大后如果整行 nowrap，就会把右边的「展开 ▾」顶出屏幕。
@@ -2171,6 +2169,8 @@
     object-fit: contain; display: block; }
   .navrow .navbtn .navlabel { display: block; max-width: 100%;
     overflow: hidden; text-overflow: ellipsis; }
+  /* 下车提醒图标视觉上偏小，单独放大一档 */
+  .navrow .navbtn.alightbtn .navico { width: 30px; height: 30px; flex: 0 0 30px; }
   .navrow .navbtn:active { background: var(--press); }
   /* 已收藏的站点按钮：高亮 */
   .navrow .navbtn.stationfav.on { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
@@ -7475,11 +7475,6 @@
       var btn = document.createElement("span");
       btn.className = "navbtn";
       btn.setAttribute("data-nav", id);
-      var ico = document.createElement("img");
-      ico.className = "navico";
-      ico.src = "nav-icons/nav.png";
-      ico.alt = "";
-      btn.appendChild(ico);
       var txt = document.createElement("span");
       txt.textContent = text;
       btn.appendChild(txt);

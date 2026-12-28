@@ -4,7 +4,9 @@ const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'
 assert.ok(!/🧭/.test(html),'页面里不应再残留旧导航 emoji 图标');
 assert.ok(/id="tabRoute"[\s\S]{0,180}src="nav-icons\/nav\.png"/.test(html),'底栏去哪儿要用统一导航图标');
 assert.ok(/class="gmicon navimg" src="nav-icons\/nav\.png"/.test(html),'导航弹层标题要用统一导航图标');
-assert.ok(/ico\.src = "nav-icons\/nav\.png"/.test(html),'地图选择列表按钮要用统一导航图标');
+assert.ok(!/ico\.src = "nav-icons\/nav\.png"/.test(html),'地图选择列表按钮不要前面的图标');
+assert.ok(/#dnavpickList \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(100px, 1fr\)\)/.test(html),'地图选择按钮要按可用宽度自适应');
+assert.ok(/#dnavpickList \.navbtn \{[^}]*white-space: nowrap;[^}]*word-break: keep-all;/.test(html),'地图选择按钮文字不能换行');
 assert.ok(/id="mnavBtn"><img class="navico" src="nav-icons\/nav\.png"/.test(html),'地铁站面板导航按钮要用统一导航图标');
 assert.ok(/navIco\.src = "nav-icons\/nav\.png"/.test(html),'规划步行段导航按钮要用统一导航图标');
 assert.ok(/\.tabbtn \.tbicon\.navimg \{ width: 20px; height: 20px; object-fit: contain;/.test(html),'底栏导航图标尺寸统一');
