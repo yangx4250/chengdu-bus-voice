@@ -1930,8 +1930,8 @@ if (!/\d+ 分钟/.test(cardsHtml)) {
 if (!/还有 \d+ 站/.test(cardsHtml)) {
   stage3.push('站点卡行没有「还有 N 站」');
 }
-if (!/→/.test(cardsHtml)) {
-  stage3.push('站点卡行没有方向箭头');
+if (!/往/.test(cardsHtml)) {
+  stage3.push('站点卡行没有方向前缀「往」');
 }
 /* 没有实时线路可显示暂无到站、预计下一班或下一班发车预测；
    已收班线路显示「不在运营时段」。 */

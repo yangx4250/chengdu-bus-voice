@@ -5816,7 +5816,7 @@
     if (opts.toward) {
       var ar = document.createElement("span");
       ar.className = "sarrow";
-      ar.textContent = "→";
+      ar.textContent = "往";
       top.appendChild(ar);
       var tw = document.createElement("span");
       tw.className = "stoward";
@@ -5829,7 +5829,7 @@
       var fillDir = function (t) {
         var ar0 = document.createElement("span");
         ar0.className = "sarrow";
-        ar0.textContent = "→";
+        ar0.textContent = "往";
         top.appendChild(ar0);
         var tw0 = document.createElement("span");
         tw0.className = "stoward";
@@ -13769,7 +13769,7 @@
     if (lineEl) lineEl.textContent = name;
     var toward = (state.lineView && state.lineView.endSn) ||
       (view.data && view.data.line && view.data.line.endSn) || pv.toward || "方向信息加载中";
-    if (towardEl) towardEl.textContent = "→ " + toward;
+    if (towardEl) towardEl.textContent = "往 " + toward;
     var first = (state.lineView && state.lineView.firstTime) || view.firstTime || pv.firstTime || "";
     var last = (state.lineView && state.lineView.lastTime) || view.lastTime || pv.lastTime || "";
     var service = first && last ? "运营 " + first + "–" + last : (first || last ? "运营 " + (first || last) : "运营时间暂无");
@@ -13891,7 +13891,7 @@
         var ln = document.createElement("div"); ln.className = "elder-line-name"; ln.textContent = luName(a.lineName);
         var detail = document.createElement("div"); detail.className = "elder-line-detail";
         var toward = document.createElement("div"); toward.className = "elder-line-toward";
-        toward.textContent = a.toward ? "→ " + a.toward : "方向信息暂无";
+        toward.textContent = a.toward ? "往 " + a.toward : "方向信息暂无";
         var status = elderEtaText(a); var statusEl = document.createElement("div");
         statusEl.className = "elder-line-status " + status.cls; statusEl.textContent = status.text;
         if (status.cls === "none") {
@@ -13940,7 +13940,7 @@
       head.appendChild(badge); head.appendChild(where);
       var toward = (arrival && arrival.toward) || fav.toward || fav.endSn || fav.startSn || "";
       var dir = document.createElement("div"); dir.className = "elder-fav-toward";
-      dir.textContent = toward ? "→ " + toward : "方向信息暂无";
+      dir.textContent = toward ? "往 " + toward : "方向信息暂无";
       var status = arrival ? elderEtaText(arrival) : { text: "暂无在途车辆", cls: "none" };
       var statusEl = document.createElement("div");
       statusEl.className = "elder-fav-status " + status.cls;
