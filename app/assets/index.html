@@ -3634,6 +3634,18 @@
   html[data-mode="dark"] .elder-station-item.approaching { color: #5fd08a; }
 
 
+  /* 详情页标题区字体放大：线路名用更大字号，副标题同步放大一档 */
+  #detail .detail-head .titles div:first-child {
+    font-size: calc(var(--fs-xl) * 1.02);
+    line-height: 1.28;
+    font-weight: 700;
+  }
+  #detail .detail-head .titles div:last-child {
+    font-size: calc(var(--fs) * 1.02);
+    line-height: 1.4;
+    margin-top: 2px;
+  }
+
   /* ================= 详情页按钮统一液态玻璃 =================
      与底栏/导航行同一套材质：多层高光渐变 + 高饱和背景模糊 + 白色亮边 + 内缘反光。 */
   :root {
