@@ -3954,8 +3954,9 @@ const stage12 = [];
     stage12.push('方向反查还在把 stationId 当 preferLineId 传');
   }
   /* 上滑收起动画已删除（城市大字改随内容滚走），不再需要 #homeTop 的裁剪 */
-  if (!/id="homeBar"/.test(html) || !/#homeBar \{[^}]*position:\s*sticky/.test(html)) {
-    stage12.push('缺少搜索/去哪儿栏的吸顶容器 #homeBar');
+  if (!/id="homeBar"/.test(html) ||
+      !/id="homeBar"[\s\S]*?id="line"/.test(html.slice(html.indexOf('class="topline"'), html.indexOf('/#homeTop')))) {
+    stage12.push('搜索卡片应放进顶栏城市按钮右侧（#homeBar）');
   }
   /* 设置页的「当前城市」入口已取消（面板从首页左上角进）；
      DOM 桩 getElementById 会对任意 id 建元素，这里查源码 */
@@ -6982,24 +6983,24 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const topRule = (h.match(/#homeTop \{[^}]*\}/) || [''])[0];
   if (!/position:\s*sticky/.test(topRule)) fail.push('#homeTop 应改为 position: sticky（城市按钮吸顶）');
   if (!/top:\s*0/.test(topRule)) fail.push('#homeTop 吸顶缺少 top: 0');
-  if (!/id="homeBar"/.test(h)) fail.push('缺少吸顶栏容器 #homeBar');
+  if (!/id="homeBar"/.test(h)) fail.push('缺少搜索栏容器 #homeBar');
   const barRule = (h.match(/#homeBar \{[^}]*\}/) || [''])[0];
-  if (!/position:\s*sticky/.test(barRule)) fail.push('#homeBar 没有 position: sticky');
-  if (!/top:\s*0/.test(barRule)) fail.push('#homeBar 没有 top: 0');
-  if (!/background:\s*var\(--bg\)/.test(barRule)) fail.push('#homeBar 没有背景（滚动会透出下面内容）');
-  /* 搜索卡必须真的在 #homeBar 内、不在 #homeTop 内；
-     去哪儿入口已移到底栏 tabbar（与公交/轨道交通/设置平级）。 */
+  if (!/flex:\s*1 1 auto/.test(barRule)) fail.push('#homeBar 应作为城市按钮右侧的弹性列');
+  if (!/min-width:\s*0/.test(barRule)) fail.push('#homeBar 缺少 min-width: 0（窄屏会被撑破）');
+  /* 搜索卡必须在顶栏城市按钮右侧（同一个 topline 行里） */
   const iTop = h.indexOf('id="homeTop"');
   const iHeader = h.indexOf('class="homehead"', iTop);
   const iTopClose = h.indexOf('/#homeTop', iTop);
-  if (!(iTop < iHeader && iHeader < iTopClose)) fail.push('城市大字没在 #homeTop 里');
+  if (!(iTop < iHeader && iHeader < iTopClose)) fail.push('城市按钮没在 #homeTop 里');
   const iBar = h.indexOf('id="homeBar"');
   const iSearch = h.indexOf('id="line"', iBar);
   const iBarClose = h.indexOf('/#homeBar', iBar);
   if (!(iBar > 0 && iBar < iSearch && iSearch < iBarClose)) {
     fail.push('搜索框没被 #homeBar 完整包住');
   }
-  if (iSearch < iTopClose) fail.push('搜索框不该还在 #homeTop 里（它要吸顶浮空）');
+  if (!(iTop < iBar && iSearch < iTopClose)) {
+    fail.push('搜索卡片应在顶栏城市按钮同一行、位于其右侧');
+  }
 
   /* ①.5 吸顶不能被根滚动属性破坏：
      给 html/body 设 overscroll-behavior 会把 body 提升成滚动容器，
@@ -7012,15 +7013,12 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
       fail.push('html/body 上写了 overscroll-behavior（会让 sticky 失效、吸顶区被滚走）');
     }
     if (!/#homeTop \{[^}]*position:\s*sticky/.test(noComment)) {
-      fail.push('#homeTop 应保持 sticky（城市按钮吸顶）');
-    }
-    if (!/#homeBar \{[^}]*position:\s*sticky/.test(noComment)) {
-      fail.push('#homeBar 不是 sticky（搜索/去哪儿栏不会浮空吸顶）');
+      fail.push('#homeTop 应保持 sticky（城市按钮与搜索卡片吸顶）');
     }
   }
 
   /* ② 压紧：吸顶区内部纵向间距要小于全局默认 */
-  if (!/#homeBar \.card \{[^}]*padding:\s*10px 12px/.test(h)) {
+  if (!/#homeBar \.card \{[^}]*padding:\s*4px 6px/.test(h)) {
     fail.push('搜索卡没有压紧内边距');
   }
   if (!/#homeBar \.selbar \{[^}]*padding:\s*7px 12px/.test(h)) {

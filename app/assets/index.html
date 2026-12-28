@@ -1456,17 +1456,10 @@
      顶上会留一块空白（用户截图）。1 秒下滑维持后按钮回来时再恢复高度。 */
   #homeTop.city-btn-off { height: 0; min-height: 0; padding-top: 0; padding-bottom: 0;
     margin-top: 0; margin-bottom: 0; overflow: hidden; }
-  #homeBar { position: sticky; top: 0; z-index: 20;
-    background: var(--bg);
-    margin: 0 calc(-1 * var(--pad));
-    padding: 0 var(--pad) 4px;
-    border-bottom: 0; }
-  #homeBar::after {
-    content: ""; position: absolute; top: 100%; left: 0; right: 0;
-    height: 12px; background: var(--bg);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 30%, rgba(0,0,0,.25) 68%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 30%, rgba(0,0,0,.25) 68%, transparent 100%);
-    pointer-events: none; }
+  /* 搜索卡片与城市按钮同一行（放在城市按钮右侧），随 #homeTop 一起吸顶 */
+  #homeBar { position: relative; flex: 1 1 auto; min-width: 0;
+    background: transparent; margin: 0 0 0 8px; padding: 0; border-bottom: 0; }
+  #homeBar::after { display: none; }
 
   /* 吸顶区下沿用页面底色向透明淡出，滚动内容柔和进入吸顶区。
      移除描边后将原 1px 并入 padding 保持高度；渐变不占布局、不拦手势。
@@ -1491,11 +1484,13 @@
   /* 压紧吸顶区内部间距：原来这一块约 286px，压掉约 80px 给下面的站点卡。
      只动纵向间距，不改字号和点击区域高度，避免误触。 */
   #homeTop header { margin-bottom: 6px; }
-  #homeBar .card { padding: 10px 12px; margin-bottom: 6px; }
-  #homeBar input { padding: 9px 16px; }
+  #homeBar .card { padding: 4px 6px; margin-bottom: 0; height: 52px;
+    display: flex; align-items: center; box-sizing: border-box; }
+  #homeBar .searchrow { width: 100%; }
+  #homeBar input { padding: 9px 12px; }
   #homeBar .selbar { padding: 7px 12px; margin-bottom: 6px; }
   #homeBar .selbar button { padding: 6px 12px; }
-  #homeTop .homehead { gap: 4px; }
+  #homeTop .homehead { gap: 0; }
 
   /* 顶栏：flex，只有三个参与布局的元素（设置 / 标题 / 刷新）。
      踩过的坑，别再改回去：
@@ -1525,10 +1520,10 @@
     margin: 0; }
   /* 用户要求：不用定制显示字体，标题和界面字体都跟随手机系统字体；
      同时取消气泡描边/渐变/浮雕效果，标题回到普通文字样式。 */
-  .homehead .topline h1 { flex: 1 1 auto; min-width: 0;
-    margin: 0; font-family: inherit; font-weight: 700;
+  .homehead .topline h1 { flex: 0 0 auto; min-width: 0; margin: 0;
+    font-family: inherit; font-weight: 700;
     font-size: 26px; line-height: 1.35; letter-spacing: 2px;
-    text-align: center; white-space: nowrap; color: var(--text);
+    text-align: left; white-space: nowrap; color: var(--text);
   }
   .homehead .topright { flex: 0 0 44px; width: 44px;
     display: flex; justify-content: flex-end; align-items: center; margin: 0; }
@@ -3652,6 +3647,21 @@
           </svg>
         </button>
       </h1>
+    <div id="homeBar">
+      <section id="searchCard" class="card" style="position:relative">
+        <div class="row searchrow">
+          <input id="line" placeholder="搜索成都公交线路或车站" autocomplete="off">
+          <button id="go" class="searchgo" title="查询" aria-label="查询">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99a1 1 0 0 0 1.41-1.41l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/>
+            </svg>
+          </button>
+        </div>
+        <div id="lineSuggest" class="suggest hidden"></div>
+        <div id="history" class="chips hidden"></div>
+      </section>
+
+    </div><!-- /#homeBar -->
     </div>
   </header>
 
@@ -3659,21 +3669,6 @@
   </div><!-- /#homeTop -->
 
   <!-- 搜索 + 去哪儿栏：首页上滑时这两块浮空吸顶（城市大字在 #homeTop 里随内容滚走） -->
-  <div id="homeBar">
-    <section id="searchCard" class="card" style="position:relative">
-      <div class="row searchrow">
-        <input id="line" placeholder="搜索成都公交线路或车站" autocomplete="off">
-        <button id="go" class="searchgo" title="查询" aria-label="查询">
-          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99a1 1 0 0 0 1.41-1.41l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/>
-          </svg>
-        </button>
-      </div>
-      <div id="lineSuggest" class="suggest hidden"></div>
-      <div id="history" class="chips hidden"></div>
-    </section>
-
-  </div><!-- /#homeBar -->
 
   <!-- 首页内容块：下拉刷新手势让这一块整体位移，
        在吸顶栏和它之间露出「下拉刷新 / 松开刷新」提示。 -->
