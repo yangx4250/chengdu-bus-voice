@@ -141,8 +141,10 @@ assert.ok(/老人模式已锁定超大字号/.test(html), '老人模式下字号
 assert.ok(/elderModeEnabled\(\)\) v = 1\.6/.test(html), 'applyFontScale 在老人模式下应强制 1.6');
 assert.ok(/id="elderDetail"/.test(html) && /function renderElderDetail\(\)/.test(html),
   '老人模式缺专用详情页');
-assert.ok(/class="elder-detail-kicker">公交实时 · 当前方向<\/div>/.test(html),
-  '老人模式详情页缺少本 App 独有的实时提示');
+assert.ok(/id="elderDetailBack"[^>]*>← 返回<\/button>/.test(html),
+  '老人详情页返回按钮应显示“← 返回”');
+assert.ok(!/elder-detail-kicker/.test((html.match(/<div id="elderDetail">[\s\S]*?<div id="elderStationPicker">/) || [''])[0]),
+  '老人详情页不应再有“公交实时 · 当前方向”提示行');
 assert.ok(/class="elder-detail-card"/.test(html) && /class="elder-detail-actions"/.test(html),
   '老人模式详情页应使用卡片 + 操作按钮布局');
 for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen','elderDetailAlert',
@@ -188,6 +190,8 @@ assert.ok(elderDetailBlock && !/🔊|🔔|⇄|☆|★/.test(elderDetailBlock),
   '老人详情页按钮不应带图标');
 assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
   '盯站开启状态没有同步到按钮白底样式');
+assert.ok(/if \(fav\) fav\.textContent = isFav\(name\) \? "已收藏" : "收藏";/.test(html),
+  '老人详情页收藏按钮不应显示星标图标');
 assert.ok(/if \(elderStationPickerOpen\) \{ playBackPreview\(\$\("elderStationPicker"\), null, true\); closeElderStationPicker\(\); return true; \}/.test(html),
   '换站面板打开时返回键应先关闭面板');
 assert.ok(/var homeScrollMemory = 0;/.test(html) &&

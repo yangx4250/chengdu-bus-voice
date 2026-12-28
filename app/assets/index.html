@@ -4172,8 +4172,7 @@
 </div>
 
 <div id="elderDetail">
-  <button id="elderDetailBack" class="elder-detail-back" type="button">← 回到线路</button>
-  <div class="elder-detail-kicker">公交实时 · 当前方向</div>
+  <button id="elderDetailBack" class="elder-detail-back" type="button">← 返回</button>
   <div class="elder-detail-route">
     <span id="elderDetailLine" class="elder-detail-line">—</span>
     <span id="elderDetailToward" class="elder-detail-toward">—</span>
@@ -13595,7 +13594,7 @@
       alert.classList.toggle("active", watchingHere);
     }
     var fav = $("elderDetailFav");
-    if (fav) fav.textContent = isFav(name) ? "★ 已收藏" : "☆ 收藏";
+    if (fav) fav.textContent = isFav(name) ? "已收藏" : "收藏";
   }
 
   var elderStationPickerOpen = false;
