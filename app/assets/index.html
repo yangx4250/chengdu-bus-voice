@@ -2140,13 +2140,17 @@
   /* 四个按钮**一行排开**（导航 / 收藏站点 / 盯站 / 下车提醒）：
      以前每个都是 7px 13px 的胖胶囊，四个挤不进一行，最后那个孤零零
      掉到第二行。现在等分宽度、内边距和字号各收一档。 */
-  .navrow .navbtns { display: flex; gap: 6px; flex-wrap: wrap;
+  .navrow .navbtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch;
     flex: 1 1 auto; min-width: 0; padding-bottom: 2px; }
-  .navrow .navbtn { flex: 1 1 0; justify-content: center; min-width: 0;
-    display: inline-flex; align-items: center; gap: 3px;
+  /* 导航 / 站点收藏 / 上车提醒 / 下车提醒：四等分，按钮内上下两排（图标在上、文字在下） */
+  .navrow .navbtn { flex: 1 1 0; min-width: 0; min-height: 66px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     background: var(--accent-bg); border: 1px solid var(--accent); color: var(--text2);
-    border-radius: 999px; padding: 5px 7px; font-size: calc(var(--fs-sm) * .92);
-    line-height: 1.15; white-space: nowrap; max-width: 100%;
+    border-radius: 16px; padding: 8px 4px; font-size: calc(var(--fs-sm) * .92);
+    line-height: 1.15; white-space: nowrap; max-width: 100%; overflow: hidden; }
+  .navrow .navbtn .navico { width: 26px; height: 26px; flex: 0 0 26px;
+    object-fit: contain; display: block; }
+  .navrow .navbtn .navlabel { display: block; max-width: 100%;
     overflow: hidden; text-overflow: ellipsis; }
   .navrow .navbtn:active { background: var(--press); }
   /* 已收藏的站点按钮：高亮 */
@@ -2216,7 +2220,6 @@
   .stripdemo .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text2);
     position: relative; z-index: 1; margin-bottom: 4px; }
   .stripdemo .nm { font-size: 12px; line-height: 1.25; text-align: center; }
-  .navrow .navbtn .navico { font-size: 12px; }
 
   /* 设置页：分类入口 + 二级面板（仿系统设置） */
   #diag { position: fixed; inset: 0; background: var(--bg); z-index: 50;
@@ -2939,6 +2942,9 @@
   html[data-mode="dark"] .searchgo .btn-icon,
   html[data-mode="dark"] #fabRide svg {
     filter: drop-shadow(0 1px 1px rgba(0,0,0,.5));
+  }
+  html[data-mode="dark"] .navrow .navbtn .navico {
+    filter: invert(1) drop-shadow(0 1px 1px rgba(0,0,0,.5));
   }
   html[data-mode="dark"] .chip.dirchip::after,
   html[data-mode="dark"] .chip.vchip::after,
@@ -7149,6 +7155,21 @@
     renderLineNav();
   }
 
+  function makeNavBtn(icon, label, extraClass) {
+    var btn = document.createElement("span");
+    btn.className = "navbtn" + (extraClass ? " " + extraClass : "");
+    var img = document.createElement("img");
+    img.className = "navico";
+    img.src = "nav-icons/" + icon + ".png";
+    img.alt = "";
+    btn.appendChild(img);
+    var txt = document.createElement("span");
+    txt.className = "navlabel";
+    txt.textContent = label;
+    btn.appendChild(txt);
+    return btn;
+  }
+
   function makeStationFavBtn(target) {
     var lv = state.lineView;
     if (!lv || !target) return document.createElement("span");
@@ -7161,9 +7182,7 @@
         && String(f.lineId || "") === favLineId;
     });
 
-    var btn = document.createElement("span");
-    btn.className = "navbtn stationfav" + (isFav ? " on" : "");
-    btn.textContent = isFav ? "★已收藏" : "☆收藏";
+    var btn = makeNavBtn("fav", isFav ? "已收藏" : "站点收藏", "stationfav" + (isFav ? " on" : ""));
     btn.title = isFav ? "取消收藏这个站点" : "收藏这个站点";
     btn.onclick = function () {
       /* 记住「我是从哪条线的哪个方向收藏的」，收藏卡点进来才能回到这条线 */
@@ -7195,12 +7214,10 @@
    * 只在详情页出现 —— 首页没有"当前线路+当前站"的语境。
    */
   function renderAlightBtn(target) {
-    var btn = document.createElement("span");
     var on = Boolean(alightRunning && alightDest &&
       Number(alightDest.order) === Number(target.order) &&
       String(alightDest.name) === String(target.name));
-    btn.className = "navbtn alightbtn" + (on ? " on" : "");
-    btn.textContent = on ? "🔔已开" : "🔔提醒";
+    var btn = makeNavBtn("alight", on ? "已开启" : "下车提醒", "alightbtn" + (on ? " on" : ""));
     btn.title = on ? "点击关闭下车提醒" : "到「" + target.name + "」提醒我下车";
     btn.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -7211,13 +7228,11 @@
   }
 
   function renderLineWatchBtn(target) {
-    var btn = document.createElement("span");
     var on = Boolean(watch.on && watch.target &&
       String(watch.target.lineId) === String(state.lineView.lineId) &&
       String(watch.target.stationId) === String(target.stationId) &&
       Number(watch.target.order) === Number(target.order));
-    btn.className = "navbtn stationwatch" + (on ? " on" : "");
-    btn.textContent = on ? "📌已盯" : "📌盯站";
+    var btn = makeNavBtn("board", on ? "已开启" : "上车提醒", "stationwatch" + (on ? " on" : ""));
     btn.onclick = function () {
       if (on) {
         stopWatch();
@@ -7265,16 +7280,8 @@
     box.appendChild(btns);
 
     /* ① 导航：地图 App 收进弹层，由用户自己选 */
-    var btn = document.createElement("span");
-    btn.className = "navbtn";
+    var btn = makeNavBtn("nav", "导航", "");
     btn.setAttribute("data-nav", "open");
-    var ico = document.createElement("span");
-    ico.className = "navico";
-    ico.textContent = "🧭";
-    btn.appendChild(ico);
-    var txt = document.createElement("span");
-    txt.textContent = "导航";
-    btn.appendChild(txt);
     btn.title = "选择地图导航到 " + target.name;
     btn.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
