@@ -233,8 +233,9 @@
   .chips.vertical .chip::after {
     content: "";
     /* 连线起点也跟圆点走；--beat-len = 本站圆点到下一站圆点的实际距离 */
-    position: absolute; top: calc(var(--beat-top) + 3px); left: var(--beat-x, 50%);
-    width: var(--beat-len, calc(100% + var(--beat-gap))); height: 1px;
+    position: absolute; top: calc(var(--beat-top) + 1px); left: var(--beat-x, 50%);
+    width: var(--beat-len, calc(100% + var(--beat-gap))); height: 4px;
+    border-radius: 2px;
     background: var(--line2); z-index: 1; pointer-events: none;
   }
   .chips.vertical .chip:last-child::after { display: none; }

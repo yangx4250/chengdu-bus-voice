@@ -7460,7 +7460,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/\.chips\.vertical \.chip::before[\s\S]{0,600}border-radius:\s*50%/.test(h)) {
     fail.push('站名条没有节拍点（chip::before 圆点）');
   }
-  if (!/\.chips\.vertical \.chip::after[\s\S]{0,600}height:\s*1px/.test(h)) {
+  if (!/\.chips\.vertical \.chip::after[\s\S]{0,600}height:\s*4px/.test(h)) {
     fail.push('站名条没有站与站之间的连线（chip::after）');
   }
   if (!/chip:last-child::after\s*\{\s*display:\s*none/.test(h)) {
