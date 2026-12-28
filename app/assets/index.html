@@ -524,6 +524,7 @@
   #tabbar {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
     display: flex; gap: 2px; padding: 5px 6px; z-index: 60;
+    width: min(360px, calc(100vw - 16px));
     max-width: calc(100vw - 16px); box-sizing: border-box;
     border-radius: 30px;
     /* 三层叠加做「液态玻璃」：顶部亮 → 中部薄 → 底部回亮，模拟玻璃厚度 */
@@ -648,8 +649,8 @@
     position: relative; z-index: 1;
     display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 3px;
-    /* 四个 tab：内边距随屏幕宽度收缩，华为窄屏/大字体下底栏也不被两侧裁掉 */
-    padding: 8px clamp(8px, 3vw, 24px); border: none; border-radius: 26px;
+    /* 四个 tab 等宽均分底栏：文字长短不同（设置/轨道交通）气泡宽度也保持一致 */
+    flex: 1 1 0; width: 0; padding: 8px 2px; border: none; border-radius: 26px;
     min-width: 0;
     white-space: nowrap;
     background: transparent; color: var(--fg);
