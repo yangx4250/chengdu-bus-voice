@@ -597,17 +597,6 @@
                 inset 2px 0 2px rgba(255,255,255,.6),
                 inset -2px 0 2px rgba(255,255,255,.6);
   }
-  /* 点击涟漪：指尖落点扩散一圈高光，像液面被点了一下 */
-  .tabripple {
-    position: absolute; border-radius: 50%; pointer-events: none; z-index: 0;
-    background: radial-gradient(circle, rgba(255,255,255,.85), rgba(190,222,255,.25) 55%, transparent 72%);
-    animation: tabRipple .62s cubic-bezier(.2,.7,.3,1) forwards;
-  }
-  @keyframes tabRipple {
-    0% { transform: scale(.25); opacity: .85; }
-    65% { opacity: .35; }
-    100% { transform: scale(1); opacity: 0; }
-  }
   @keyframes tabPillSettle {
     0% { transform: scale(1.10, .82); }
     38% { transform: scale(.94, 1.10); }
@@ -624,7 +613,6 @@
     #tabbar.pill-pressed #tabPill, #tabbar.pill-dragging #tabPill { transform: none; }
     /* 减弱动画时拖动也不鼓起（否则 top/height 跳变也算动画） */
     #tabbar.pill-dragging #tabPill { top: 5px; height: calc(100% - 10px); box-shadow: none; }
-    .tabripple { animation: none; opacity: 0; }
     .tabbtn, .tabbtn .tbicon { transition: none; }
   }
   #tabbar::before {

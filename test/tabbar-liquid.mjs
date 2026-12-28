@@ -19,11 +19,8 @@ assert.ok(/@media \(prefers-reduced-motion: reduce\)[\s\S]{0,600}pill-dragging #
 assert.ok(/#tabPill::before/.test(html),'气泡要有湿润高光');
 assert.ok(/will-change:\s*transform, left, width/.test(html),'气泡要声明 will-change');
 assert.ok(/cubic-bezier\(\.34, 1\.4, \.5, 1\)/.test(html),'滑动要用弹性曲线');
-assert.ok(/\.tabripple/.test(html) && /@keyframes tabRipple/.test(html),'点击要有涟漪');
 assert.ok(/scale\(1\.04, \.88\)/.test(html),'按下要压扁成液滴');
 assert.ok(/#tabbar\.pill-settle #tabPill \{ animation: tabPillSettle \.52s/.test(html),'落位要有回弹动画');
-assert.ok(/@media \(prefers-reduced-motion: reduce\)[\s\S]{0,400}\.tabripple \{ animation: none/.test(html),
-  'reduced-motion 要关掉涟漪');
 
 /* ② 分工契约：motion 脚本只做形变，不能拦事件、不能写 translateX */
 /* 排除注释后检测：注释里写了「绝不能 stopImmediatePropagation」，不能误伤 */
@@ -75,13 +72,12 @@ touch(bus,'touchend');
 assert.equal(pill.style.transform,'','松手要清掉形变');
 assert.ok(bar.classList.contains('pill-settle'),'松手要有回弹动画');
 
-/* ④ 点击涟漪 */
+/* ④ 点击不生成白色雾气涟漪 */
 const pev=new w.Event('pointerdown',{bubbles:true,cancelable:true});
 Object.assign(pev,{pointerType:'mouse',clientX:70,clientY:30});
 metro.dispatchEvent(pev);
-const rp=doc.querySelector('.tabripple');
-assert.ok(rp,'点击落点要生成涟漪节点');
-assert.ok(Number(parseFloat(rp.style.width))>0,'涟漪要有尺寸');
+assert.equal(doc.querySelector('.tabripple'),null,'点击不应再生成涟漪节点');
+assert.ok(!/\.tabripple|@keyframes tabRipple|function ripple/.test(html+motion),'涟漪样式/代码应已移除');
 doc.dispatchEvent(new w.Event('pointerup',{bubbles:true,cancelable:true}));
 
 /* ⑤ 纵向手势让给页面滚动 */
@@ -90,4 +86,4 @@ touch(bus,'touchstart',40,30);
 touch(bus,'touchmove',40,80);
 assert.ok(!bar.classList.contains('pill-dragging'),'纵向手势不进拖动态');
 
-console.log('PASS 底栏液滴：形变反馈/剪切/涟漪/回弹/纵向让位，且不拦切页不写位移');
+console.log('PASS 底栏液滴：形变反馈/剪切/无涟漪/回弹/纵向让位，且不拦切页不写位移');

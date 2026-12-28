@@ -10,7 +10,7 @@ const e=html.indexOf('})();',s)+5;
 assert.ok(s>0&&e>s,'要找到 bindTabbar');
 let bind=html.slice(s,e);
 /* 桩掉外部依赖，让绑定块能独立执行 */
-const dom=new JSDOM('<div id="tabbar"><div id="tabPill"></div><button id="tabBus" class="tabbtn on"></button><button id="tabMetro" class="tabbtn"></button></div>',{runScripts:'outside-only',pretendToBeVisual:true});
+const dom=new JSDOM('<div id="tabbar"><div id="tabPill"></div><button id="tabBus" class="tabbtn on"></button><button id="tabMetro" class="tabbtn"></button><button id="tabRoute" class="tabbtn"></button><button id="settingsBtn" class="tabbtn"></button></div>',{runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window,doc=w.document,$=id=>doc.getElementById(id);
 const bar=$('tabbar'),pill=$('tabPill'),bus=$('tabBus'),metro=$('tabMetro');
 w.$=$;  /* 生产代码里的 $ 是全局函数 */
@@ -35,6 +35,8 @@ w.showView=n=>{navigations.push(n);};
 w.currentTabBtn=()=>w.view.name==='home'?bus:metro;
 w.updateTabbar=()=>{};
 w.bindTabbarScrollHide=()=>{};
+w.syncTabbarReserve=()=>{};
+w.detectKeyboard=()=>{};
 w.TAB_DROP_W=66;
 w.moveTabPill=(btn)=>{const g=btn===bus?geo.tabBus:geo.tabMetro;pill.style.width=g.width+'px';pill.style.left=g.left+'px';};
 w.requestAnimationFrame=cb=>cb();

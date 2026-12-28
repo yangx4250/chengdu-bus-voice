@@ -5,7 +5,7 @@
  *     它自带 Math.max/min 限位，气泡不会出界，也处理了纵向手势与 click 抑制。
  *   - 热更新补丁 hotpatch-tabbar-swipe.js 在新包不会安装
  *     （bindTabbar() 里设了 __cdBusTabbarSwipePatch=true，补丁开头就 return）。
- *   - 本脚本**只叠加视觉**：按压压扁、拖动按速度拉伸+剪切、落点涟漪、松手回弹。
+ *   - 本脚本**只叠加视觉**：按压压扁、拖动按速度拉伸+剪切、松手回弹。
  *     绝不能 stopImmediatePropagation（会把 bindTabbar 的切页拦掉，只剩点击），
  *     也绝不能写 transform 的 translateX（会和 bindTabbar 的 left 叠加导致出界）。
  */
@@ -16,7 +16,7 @@
   bar.setAttribute("data-motion-bound", "1");
   var pill = document.getElementById("tabPill");
 
-  var start = null, settleTimer = null, rippleTimer = null, lastGestureAt = 0;
+  var start = null, settleTimer = null, lastGestureAt = 0;
   var drag = null;
 
   function inside(target) { return target && (target === bar || bar.contains(target)); }
@@ -35,25 +35,6 @@
     bar.classList.add("pill-settle");
     clearTimeout(settleTimer);
     settleTimer = setTimeout(function () { bar.classList.remove("pill-settle"); }, 560);
-  }
-
-  function ripple(target, clientX) {
-    if (!pill) return;
-    var pr = pill.getBoundingClientRect();
-    if (!pr.width) return;
-    var size = Math.max(pr.height * 2.2, 56);
-    var x = (typeof clientX === "number" ? clientX : pr.left + pr.width / 2) - pr.left;
-    var el = document.createElement("span");
-    el.className = "tabripple";
-    el.style.width = size + "px";
-    el.style.height = size + "px";
-    el.style.left = (x - size / 2) + "px";
-    el.style.top = (pr.height / 2 - size / 2) + "px";
-    pill.appendChild(el);
-    clearTimeout(rippleTimer);
-    rippleTimer = setTimeout(function () {
-      if (el.parentNode) el.parentNode.removeChild(el);
-    }, 640);
   }
 
   function begin(target, x, y) {
@@ -129,7 +110,6 @@
   document.addEventListener("pointerdown", function (e) {
     if (!button(e.target)) return;
     begin(e.target, e.clientX, e.clientY);
-    ripple(e.target, e.clientX);
   }, true);
   document.addEventListener("pointermove", function (e) {
     if (!start) return;
@@ -138,15 +118,9 @@
   document.addEventListener("pointerup", function () { end(false); }, true);
   document.addEventListener("pointercancel", function () { end(true); }, true);
 
-  /* 触摸没有 pointerdown 涟漪（老 WebView），touchstart 补一次 */
-  document.addEventListener("touchstart", function (e) {
-    if (e.touches && e.touches.length === 1 && button(e.target)) ripple(e.target, e.touches[0].clientX);
-  }, { capture: true, passive: true });
-
   document.addEventListener("click", function (e) {
     /* 键盘/辅助功能触发的 click 给反馈；触摸合成 click 由 lastGestureAt 排除 */
     if (button(e.target) && Date.now() - lastGestureAt > 500) {
-      ripple(e.target);
       settle();
     }
   }, true);
@@ -155,6 +129,5 @@
     cancelGesture();
     bar.classList.remove("pill-settle");
     clearTimeout(settleTimer);
-    clearTimeout(rippleTimer);
   });
 })();
