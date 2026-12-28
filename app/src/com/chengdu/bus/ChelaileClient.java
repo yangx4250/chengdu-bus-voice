@@ -1171,9 +1171,11 @@ public final class ChelaileClient {
     private static final class LineStationIndex {
         final long at;
         final HashMap<Integer, String> sidByOrder;
-        LineStationIndex(long at, HashMap<Integer, String> sidByOrder) {
+        final HashMap<Integer, double[]> coordByOrder;
+        LineStationIndex(long at, HashMap<Integer, String> sidByOrder, HashMap<Integer, double[]> coordByOrder) {
             this.at = at;
             this.sidByOrder = sidByOrder;
+            this.coordByOrder = coordByOrder;
         }
     }
 
@@ -1200,21 +1202,30 @@ public final class ChelaileClient {
             JSONObject data = call("line!encryptedLineDetail.action", extra);
             JSONArray stations = data.optJSONArray("stations");
             HashMap<Integer, String> map = new HashMap<>();
+            HashMap<Integer, double[]> coords = new HashMap<>();
             if (stations != null) {
                 for (int i = 0; i < stations.length(); i++) {
                     JSONObject st = stations.optJSONObject(i);
                     if (st == null) continue;
                     String sid = st.optString("sId", "");
-                    if (sid.isEmpty()) continue;
                     int raw = st.optInt("order", 0);
                     int real = st.has("specialOrder") && !st.isNull("specialOrder")
                             ? st.optInt("specialOrder", raw) : raw;
-                    map.put(real, sid);
-                    if (raw != real) map.put(raw, sid);
+                    if (!sid.isEmpty()) {
+                        map.put(real, sid);
+                        if (raw != real) map.put(raw, sid);
+                    }
+                    double wlat = st.optDouble("wgsLat", 0);
+                    double wlng = st.optDouble("wgsLng", 0);
+                    if ((wlat != 0 || wlng != 0) && !Double.isNaN(wlat) && !Double.isNaN(wlng)) {
+                        double[] c = new double[]{wlat, wlng};
+                        coords.put(real, c);
+                        if (raw != real) coords.put(raw, c);
+                    }
                 }
             }
             if (map.isEmpty()) return null;
-            LINE_STATION_CACHE.put(lineId, new LineStationIndex(System.currentTimeMillis(), map));
+            LINE_STATION_CACHE.put(lineId, new LineStationIndex(System.currentTimeMillis(), map, coords));
             return map;
         } catch (Exception e) {
             return null;
@@ -1296,6 +1307,147 @@ public final class ChelaileClient {
             stop.put("lineNameList", names);
             stop.put("lineNames", join.toString());
         }
+    }
+
+    private static boolean isGenericStopName(String name) {
+        String n = name == null ? "" : name.trim();
+        return "招呼站".equals(n) || "临时上下客处".equals(n) || "临时站".equals(n) || "招呼".equals(n);
+    }
+
+    private static double haversineMeters(double lat1, double lng1, double lat2, double lng2) {
+        double R = 6371000;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+    }
+
+    /**
+     * 「招呼站」这类通用站名在接口里按站名 + 共享 sId 归成一张卡（namesakeStSize=27），
+     * 但同一条线多个招呼站坐标不同。按每条线 targetStation.order 在自家站表里的坐标
+     * 拆成独立卡片：同一坐标的线路放同一张卡，距离按用户坐标重算，不再按站名归类。
+     */
+    private void splitGenericStopsByCoord(JSONArray stops, double userLat, double userLng) throws Exception {
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < stops.length(); i++) {
+            JSONObject stop = stops.optJSONObject(i);
+            if (stop == null) continue;
+            String name = stop.optString("name", "");
+            JSONArray arr = stop.optJSONArray("arrivals");
+            if (!isGenericStopName(name) || arr == null || arr.length() < 2) {
+                out.put(stop);
+                continue;
+            }
+            LinkedHashMap<String, JSONArray> groups = new LinkedHashMap<>();
+            LinkedHashMap<String, double[]> groupCoords = new LinkedHashMap<>();
+            JSONArray unknown = new JSONArray();
+            for (int k = 0; k < arr.length(); k++) {
+                JSONObject item = arr.optJSONObject(k);
+                if (item == null) continue;
+                String lineId = item.optString("lineId", "");
+                LineStationIndex idx = LINE_STATION_CACHE.get(lineId);
+                if (idx == null) {
+                    lineStationSids(lineId);
+                    idx = LINE_STATION_CACHE.get(lineId);
+                }
+                double[] c = idx == null ? null : idx.coordByOrder.get(item.optInt("stationOrder", 0));
+                if (c == null || (c[0] == 0 && c[1] == 0)) {
+                    unknown.put(item);
+                    continue;
+                }
+                String key = Math.round(c[0] * 100000) + "," + Math.round(c[1] * 100000);
+                JSONArray g = groups.get(key);
+                if (g == null) {
+                    g = new JSONArray();
+                    groups.put(key, g);
+                    groupCoords.put(key, c);
+                }
+                g.put(item);
+            }
+            if (groups.isEmpty()) {
+                out.put(stop);
+                continue;
+            }
+            int originalDist = stop.optInt("distanceMeters", -1);
+            double limit = Math.max(1000, (originalDist > 0 ? originalDist : 0) + 300);
+            List<JSONObject> split = new ArrayList<>();
+            for (Map.Entry<String, JSONArray> e : groups.entrySet()) {
+                double[] c = groupCoords.get(e.getKey());
+                double dist = haversineMeters(userLat, userLng, c[0], c[1]);
+                JSONObject ns = new JSONObject();
+                ns.put("stationId", stop.optString("stationId", ""));
+                ns.put("name", name);
+                ns.put("distanceMeters", (int) Math.round(dist));
+                ns.put("namesakeStSize", 1);
+                ns.put("dispLineSize", e.getValue().length());
+                ns.put("sortPolicy", stop.optString("sortPolicy", ""));
+                ns.put("hasBusInfo", stop.optBoolean("hasBusInfo", false));
+                ns.put("lat", c[0]);
+                ns.put("lng", c[1]);
+                JSONArray names = new JSONArray();
+                LinkedHashSet<String> seenName = new LinkedHashSet<>();
+                StringBuilder join = new StringBuilder();
+                JSONArray gArr = e.getValue();
+                for (int z = 0; z < gArr.length(); z++) {
+                    JSONObject it = gArr.optJSONObject(z);
+                    if (it == null) continue;
+                    String nm = it.optString("lineName", "");
+                    if (!nm.isEmpty() && seenName.add(nm)) {
+                        names.put(nm);
+                        if (join.length() > 0) join.append("、");
+                        join.append(nm);
+                    }
+                }
+                ns.put("lineNameList", names);
+                ns.put("lineNames", join.toString());
+                ns.put("arrivals", gArr);
+                if (dist <= limit) split.add(ns);
+            }
+            if (split.isEmpty()) {
+                out.put(stop);
+                continue;
+            }
+            Collections.sort(split, new Comparator<JSONObject>() {
+                @Override public int compare(JSONObject a, JSONObject b) {
+                    return a.optInt("distanceMeters", 0) - b.optInt("distanceMeters", 0);
+                }
+            });
+            for (JSONObject ns : split) out.put(ns);
+            /* 查不到坐标的线路仍保留在一张兜底卡里，宁可多显示也不吞线路 */
+            if (unknown.length() > 0) {
+                JSONObject us = new JSONObject();
+                us.put("stationId", stop.optString("stationId", ""));
+                us.put("name", name);
+                us.put("distanceMeters", stop.optInt("distanceMeters", -1));
+                us.put("namesakeStSize", 1);
+                us.put("dispLineSize", stop.optInt("dispLineSize", 0));
+                us.put("sortPolicy", stop.optString("sortPolicy", ""));
+                us.put("hasBusInfo", stop.optBoolean("hasBusInfo", false));
+                us.put("lat", stop.optDouble("lat", 0));
+                us.put("lng", stop.optDouble("lng", 0));
+                JSONArray names = new JSONArray();
+                LinkedHashSet<String> seenName = new LinkedHashSet<>();
+                StringBuilder join = new StringBuilder();
+                for (int z = 0; z < unknown.length(); z++) {
+                    JSONObject it = unknown.optJSONObject(z);
+                    if (it == null) continue;
+                    String nm = it.optString("lineName", "");
+                    if (!nm.isEmpty() && seenName.add(nm)) {
+                        names.put(nm);
+                        if (join.length() > 0) join.append("、");
+                        join.append(nm);
+                    }
+                }
+                us.put("lineNameList", names);
+                us.put("lineNames", join.toString());
+                us.put("arrivals", unknown);
+                out.put(us);
+            }
+        }
+        while (stops.length() > 0) stops.remove(0);
+        for (int i = 0; i < out.length(); i++) stops.put(out.opt(i));
     }
 
     /** 新首页接口：每个站点带 full lines（含 endSn 方向）和 stnStates（实时）。 */
@@ -1399,6 +1551,10 @@ public final class ChelaileClient {
         }
         /* 串线校验：把挂错站的线路剔掉（都江堰201A 不再出现在龙溪村委会） */
         filterMisattributedLines(stops);
+        /* 招呼站等通用站名会共用一个 sId（一条线多个招呼站都是 028-4519），
+           接口把它们按站名归成一张卡。这里按每条线 targetStation.order 的坐标拆成
+           多个物理站台卡，不再按站名归类。 */
+        splitGenericStopsByCoord(stops, lat, lng);
         JSONArray allArrivals = new JSONArray();
         for (int i = 0; i < stops.length(); i++) {
             JSONObject stop = stops.optJSONObject(i);
@@ -1493,6 +1649,7 @@ public final class ChelaileClient {
                 stops.put(stop);
             }
         }
+        splitGenericStopsByCoord(stops, lat, lng);
         JSONObject out = new JSONObject();
         out.put("stops", stops);
         out.put("allArrivals", arrivals);
