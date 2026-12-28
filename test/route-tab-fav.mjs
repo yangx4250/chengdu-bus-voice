@@ -164,6 +164,9 @@ assert.ok(/#elderDetail \{[^}]*overflow: hidden/s.test(html), '老人详情页�
 assert.ok(/height: calc\(100% - 64px\); overflow-y: auto/.test(html), '换站列表应单独纵向滚动');
 assert.ok(/function openElderStationPicker\(\)[\s\S]*?stations\.slice\(\)\.sort/.test(html),
   '换站面板没有按站序列出全部站名');
+assert.ok(/var currentBtn = null;/.test(html) && /function openElderStationPicker\(\)[\s\S]*?scrollCurrent/.test(html) &&
+  /list\.scrollTop = Math\.max\(0, top/.test(html),
+  '打开选择上车站面板后应自动滚到当前站');
 assert.ok(/btn\.textContent = Number\(st\.order\) \+ "\. " \+ \(st\.name/.test(html),
   '换站列表缺站序和站名');
 assert.ok(/id="elderFavList"/.test(html) && /function renderElderFavorites\(\)/.test(html),
