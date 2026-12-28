@@ -3382,7 +3382,8 @@
   /* 老人模式线路详情：大字、少信息、按钮全部落在屏幕下半区。 */
   body.elder-detail #detail > *:not(#elderDetail) { display: none !important; }
   body.elder-detail #elderDetail { display: block; }
-  #elderDetail { display: none; position: fixed; inset: 0; z-index: 55; overflow: hidden;
+  #elderDetail { display: none; position: fixed; inset: 0; z-index: 55;
+    overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     box-sizing: border-box; padding: 12px 12px calc(82px + env(safe-area-inset-bottom, 0px));
     background: var(--bg); color: var(--text); }
   .elder-detail-top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -9115,6 +9116,7 @@
          每次 30 秒自动刷新都会把 state.station 拉回进页时的站 ——
          表现就是顶栏「线路 · 站名」的站名来回跳，定不住。 */
       var curStation = null;
+      var matchedCurrentStation = false;
       var allStations = data.stations || [];
       /* ① 用户当前选中的站（按站序在最新数据里找同站，换掉旧对象） */
       if (state.station) {
@@ -9124,6 +9126,7 @@
           if (Number(allStations[cs0].order) === Number(state.station.order) &&
               String(allStations[cs0].name || "") === String(state.station.name || "")) {
             curStation = allStations[cs0];
+            matchedCurrentStation = true;
             break;
           }
         }
@@ -9147,7 +9150,9 @@
       }
       /* 通用站名（招呼站）复核：按站序拿到的那个可能不是用户点的那个，
          用坐标在所有同名站里重挑一次。 */
-      if (curStation && view.nearLat !== null && view.nearLng !== null &&
+      /* 只有首次进页按坐标挑站时才需要复核；用户已经手动选定的站
+         （matchedCurrentStation）必须保持原站，否则每次刷新都会被拉回离定位最近的同名站。 */
+      if (!matchedCurrentStation && curStation && view.nearLat !== null && view.nearLng !== null &&
           /^(招呼站|临时上下客处|临时站|招呼)$/.test(String(curStation.name || "").trim())) {
         var better = findStation(data, curStation.stationId, curStation.name, view.nearLat, view.nearLng);
         if (better) curStation = better;
@@ -13757,14 +13762,27 @@
   /* 当前显示车之后的下一条可用到站信息；没有就返回空串（界面隐藏该行）。 */
   function elderBusArrivalInfo(bus) {
     if (!bus) return null;
-    var slice = busSliceAt(bus, view.fromOrder);
-    if (Number(bus.order) > Number(view.fromOrder) || (slice && slice.passed)) return null;
-    if (Number(bus.order) === Number(view.fromOrder) || (slice && slice.arrived)) {
-      return { text: "车辆已到站", eta: 0 };
+    var fromOrder = Number(view.fromOrder);
+    var slice = busSliceAt(bus, fromOrder);
+    if (Number(bus.order) > fromOrder || (slice && slice.passed)) return null;
+    /* 车在「开往本站」时 order 已经等于本站，但还在路上（如 900 米外）。
+       不能用 order === fromOrder 判已到站，否则离站还有几公里也会显示「车辆已到站」。 */
+    if (slice && isReallyArrived(slice, fromOrder)) {
+      return { text: "车辆已到站", eta: 0, cls: "live" };
     }
-    if (slice && slice.etaSeconds !== null && slice.etaSeconds !== undefined && Number(slice.etaSeconds) >= 0) {
-      var away = Math.max(0, Number(view.fromOrder) - Number(bus.order));
-      return { text: away + "站 · " + etaWords(slice.etaSeconds), eta: Number(slice.etaSeconds) };
+    if (slice && slice.etaSeconds !== null && slice.etaSeconds !== undefined && Number(slice.etaSeconds) > 0) {
+      var away = Math.max(0, fromOrder - Number(bus.order));
+      var eta = Number(slice.etaSeconds);
+      return {
+        text: (away > 0 ? away + "站 · " : "") + etaWords(eta),
+        eta: eta,
+        cls: eta <= 30 ? "soon" : "live"
+      };
+    }
+    /* 有距离但暂时没有 ETA：至少显示米数，不要把未到站误报成已到站。 */
+    if (slice && slice.distanceMeters !== null && slice.distanceMeters !== undefined &&
+        Number(slice.distanceMeters) > 0) {
+      return { text: Math.round(Number(slice.distanceMeters)) + " 米", eta: Infinity, cls: "live" };
     }
     return null;
   }
@@ -13814,17 +13832,11 @@
     if (board) board.textContent = "在「" + (state.station && state.station.name || view.stationName || "当前站") + "」上车";
     var statusEl = $("elderDetailStatus"), bus = (view.buses || [])[view.index], status = null;
     if (bus) {
-      var slice = busSliceAt(bus, view.fromOrder);
       /* 已过本站的车不算「这一站的车」：不要显示「已过本站」，
          走下面的下一班发车时间兜底（和首页一样）。 */
-      if (!(Number(bus.order) > Number(view.fromOrder) || (slice && slice.passed))) {
-        if (Number(bus.order) === Number(view.fromOrder) || (slice && slice.arrived)) {
-          status = { text: "车辆已到站", cls: "live" };
-        } else if (slice && slice.etaSeconds !== null && slice.etaSeconds !== undefined && Number(slice.etaSeconds) >= 0) {
-          var away = Math.max(0, Number(view.fromOrder) - Number(bus.order));
-          status = { text: away + "站 · " + etaWords(slice.etaSeconds), cls: Number(slice.etaSeconds) <= 30 ? "soon" : "live" };
-        }
-      }
+      /* 用统一判定：order === 本站只代表「正在开往本站」，是否已到站要看距离/ETA。 */
+      var arriveInfo = elderBusArrivalInfo(bus);
+      if (arriveInfo) status = { text: arriveInfo.text, cls: arriveInfo.cls || (arriveInfo.eta <= 30 ? "soon" : "live") };
     }
     if (!status && view._loadingDirection && view._holdElderStatus) {
       status = { text: view._holdElderStatus.text, cls: view._holdElderStatus.cls };

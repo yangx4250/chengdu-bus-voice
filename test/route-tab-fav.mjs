@@ -166,7 +166,7 @@ assert.ok(/elderStationPickerMode === "alight"[\s\S]*?startAlight\(st\.order\)/.
   '选择下车按钮应启动下车提醒');
 assert.ok(/\(alightDestNow\.name \|\| "终点"\) \+ "到了叫你"/.test(html),
   '选择下车按钮后文案应显示“xxx到了叫你”');
-assert.ok(/#elderDetail \{[^}]*overflow: hidden/s.test(html), '老人详情页应固定一屏显示');
+assert.ok(/#elderDetail \{[^}]*overflow-y: auto/s.test(html), '老人详情页内容超出时应可纵向滚动');
 assert.ok(/height: calc\(100% - 64px\); overflow-y: auto/.test(html), '换站列表应单独纵向滚动');
 assert.ok(/function openElderStationPicker\([^)]*\)[\s\S]*?stations\.slice\(\)\.sort/.test(html),
   '换站面板没有按站序列出全部站名');
