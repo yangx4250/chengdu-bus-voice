@@ -335,7 +335,12 @@
     box-shadow: 0 0 0 2px var(--accent-bg); }
   .vchip.on .v1 { color: var(--accent-soft); font-weight: 800; }
   .vchip.on .v2 { color: var(--accent-soft); font-weight: 600; }
-  #history { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  /* 搜索历史：独立在首页内容顶部一行横向滑动，不再塞进单行搜索卡片里被挤竖 */
+  #history { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 0 10px;
+    padding: 0 0 2px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; }
+  #history::-webkit-scrollbar { display: none; }
+  #history.hidden { display: none; }
   #history .chip { font-size: var(--fs-sm); padding: 6px 10px; }
   #history .hclear { color: var(--muted); border-style: dashed; }
 
@@ -3297,6 +3302,7 @@
   body.elder-home #watchcard,
   body.elder-home #alightcard,
   body.elder-home #selbar,
+  body.elder-home #history,
   body.elder-home #dirs,
   body.elder-home #chips,
   body.elder-home #cityHint,
@@ -3686,7 +3692,6 @@
           </button>
         </div>
         <div id="lineSuggest" class="suggest hidden"></div>
-        <div id="history" class="chips hidden"></div>
       </section>
 
     </div><!-- /#homeBar -->
@@ -3701,6 +3706,8 @@
   <!-- 首页内容块：下拉刷新手势让这一块整体位移，
        在吸顶栏和它之间露出「下拉刷新 / 松开刷新」提示。 -->
   <div id="homeBody">
+  <!-- 搜索历史：从搜索卡片移到首页内容顶部，避免被单行顶栏挤成右侧一条（用户截图） -->
+  <div id="history" class="chips hidden"></div>
   <!-- 老人模式首页：一站一屏大卡片（设置 → 老人模式开关） -->
   <div id="elderHome" class="hidden">
     <div class="elder-head">
