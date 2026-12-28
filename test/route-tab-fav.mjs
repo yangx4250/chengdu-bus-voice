@@ -160,6 +160,9 @@ assert.ok(/id="elderFavList"/.test(html) && /function renderElderFavorites\(\)/.
   '老人模式缺收藏列表');
 assert.ok(/class="elder-fav-title">我常坐的车<\/div>/.test(html),
   '老人模式收藏区标题应为“我常坐的车”');
+assert.ok(html.indexOf('elder-fav-section') > 0 &&
+  html.indexOf('elder-fav-section') < html.indexOf('id="elderStops"'),
+  '老人首页“我常坐的车”收藏区应显示在附近站点上方');
 assert.ok(/function renderElderFavorites\(\)[\s\S]*?loadFavs\(\)/.test(html),
   '老人模式收藏列表没有读取现有收藏');
 const elderFavFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?\n  \}/) || [''])[0];
