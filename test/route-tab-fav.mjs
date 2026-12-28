@@ -201,6 +201,16 @@ assert.ok(/var homeScrollMemory = 0;/.test(html) &&
 assert.ok(/function fillElderDeparture\(statusEl, group, a\)/.test(html) &&
   /preStartText\(a\.preStartTime \|\| a\.preArrivalTime/.test(html),
   '老人模式没车时应显示下一班发车时间');
+assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\)/.test(html) &&
+  /optimisticDirectionSwitch\(lineId, routeDirId\);\n    \$\("dbuses"\)/.test(html),
+  '切换方向应先回显再等网络');
+assert.ok(/view\.buses = \[\];\n    view\.departure = "";\n    view\.preview = opts\.preview \|\| null;/.test(html),
+  '进入详情页应清空旧线路车辆并接受首帧预览');
+assert.ok(/pv\.toward \|\| "方向信息加载中"/.test(html) && /pv\.statusText && !view\.data/.test(html),
+  '老人详情页首帧应先用预览方向与到站状态');
+assert.ok(/var hapticLastAt = 0;/.test(html) && /document\.addEventListener\("pointerdown", function \(ev\)/.test(html) &&
+  /hapticTick\(\);/.test(html),
+  '缺少全局按钮震动反馈');
 assert.ok(/\.elder-line-name \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
   '老人首页长线路名应自动换行而不是省略号');
 assert.ok(/\.elder-meta \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),

@@ -539,6 +539,21 @@ public final class BusBridge {
         }
     }
 
+    /** 按钮震动反馈（全局按钮点击由页面统一调用）。 */
+    @JavascriptInterface
+    public void vibrate(int ms) {
+        try {
+            if (ms <= 0 || ms > 60) ms = 12;
+            android.os.Vibrator v = (android.os.Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                v.vibrate(android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                v.vibrate(ms);
+            }
+        } catch (Throwable e) { }
+    }
+
     @JavascriptInterface
     public void speak(String text) {
         speech.speak(text, new Speech.Callback() {

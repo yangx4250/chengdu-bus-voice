@@ -8561,8 +8561,41 @@
       " 站，点上面任意站名查看实时到站</div>";
   }
 
+  /* 切换方向立即回显（不等 detail/matrix 网络往返）：先用方向列表里已知的终点/首末班更新界面，
+     数据回来后再由 loadMatrix 修正。用户反馈「切换方向有零点几秒延迟」。 */
+  function optimisticDirectionSwitch(lineId, routeDirId) {
+    var dirs = view.directions || (state.lineView && state.lineView.directions) || [];
+    var dir = null;
+    for (var i = 0; i < dirs.length; i++) {
+      var d = dirs[i];
+      if (String(d.lineId) === String(lineId) ||
+          (routeDirId && String(d.routeDirId || "") === String(routeDirId))) { dir = d; break; }
+    }
+    if (!dir) return false;
+    view._dirSwitching = true;
+    view.preview = null;
+    view.lineId = lineId;
+    view.routeDirId = routeDirId || "";
+    view.buses = [];
+    var lv = state.lineView;
+    if (lv) {
+      lv.lineId = lineId;
+      lv.routeDirId = routeDirId || "";
+      if (dir.endSn) lv.endSn = dir.endSn;
+      if (dir.firstTime) lv.firstTime = dir.firstTime;
+      if (dir.lastTime) lv.lastTime = dir.lastTime;
+      lv.buses = [];
+      lv.busesAt = 0;
+    }
+    if (typeof renderLineDirections === "function") renderLineDirections();
+    if (typeof renderDetailDirections === "function") renderDetailDirections();
+    if (typeof renderElderDetail === "function") renderElderDetail();
+    return true;
+  }
+
   /* 线路页切方向：同一条线的另一头，尽量保住当前选中的站 */
   async function switchLineDirection(lineId, routeDirId) {
+    optimisticDirectionSwitch(lineId, routeDirId);
     var keep = state.station ? state.station.stationId : null;
     /* 详情页的方向芯片有两条渲染路径（线路页 / 详情页），两边都会进到这里。
        西昌这类数据源的方向 ID 是数字 routeDirId，必须原样带下去，
@@ -8789,6 +8822,11 @@
     view.nearLng = typeof opts.nearLng === "number" ? opts.nearLng : null;
     view.fromFavorite = Boolean(opts.fromFavorite);
     view.data = null;
+    /* 进入新线路先清掉上一条线残留的车辆/发车预测：否则老人详情页首帧会拿旧线路的车显示，
+       等 matrix 回来才跳到这条线的最近车（用户反馈「进详情页不显示最近那辆车」）。 */
+    view.buses = [];
+    view.departure = "";
+    view.preview = opts.preview || null;
     view.index = 0;
     view.selectedBusId = opts.busId || null;
     view.pickedBusId = opts.busId ? String(opts.busId) : "";
@@ -8903,6 +8941,7 @@
 
   /* 详情页切方向：同一物理站两个方向共用 sId，靠它把「当前站」带过去 */
   async function switchDetailDirection(lineId, routeDirId) {
+    optimisticDirectionSwitch(lineId, routeDirId);
     $("dbuses").innerHTML = "";
     $("dlist").innerHTML = '<div class="empty">切换方向…</div>';
     try {
@@ -8952,7 +8991,9 @@
       loadStationOthers();
       refreshStationStatus();
     } catch (err) {
+      view._dirSwitching = false;
       $("dlist").innerHTML = '<div class="empty">' + (err.message || "切换失败") + "</div>";
+      if (typeof renderElderDetail === "function") renderElderDetail();
     }
   }
 
@@ -8973,6 +9014,8 @@
         window: 80
       });
       view.data = data;
+      view.preview = null;
+      view._dirSwitching = false;
       /* 合并页：站名芯片、导航、收藏/盯站行、顶栏标题都读 state.station。
          这里把它换成 matrix 返回的同一站对象（带经纬度等完整字段）。
 
@@ -13536,25 +13579,33 @@
     if (!group || !a || !a.lineId) return;
     var src = group.lineSources && group.lineSources[lineNameKey(a.lineName)];
     var fx = state.fix || {};
+    var pvStatus = elderEtaText(a);
     openDetail({
       lineId: a.lineId, routeDirId: a.routeDirId || "", lineName: a.lineName,
       stationId: (src && src.stationId) || a.stationId || group.stationId,
       stationName: (src && src.stationName) || group.name,
       fromOrder: a.stationOrder || 0, nearLat: fx.lat, nearLng: fx.lng,
-      title: luName(a.lineName) + " · " + ((src && src.stationName) || group.name)
+      title: luName(a.lineName) + " · " + ((src && src.stationName) || group.name),
+      preview: {
+        toward: a.toward || "",
+        firstTime: a.firstTime || "",
+        lastTime: a.lastTime || "",
+        statusText: pvStatus.text, statusCls: pvStatus.cls
+      }
     });
   }
 
   function renderElderDetail() {
     if (!elderModeEnabled() || view.name !== "detail") return;
     var lineEl = $("elderDetailLine"), towardEl = $("elderDetailToward");
+    var pv = view.preview || {};
     var name = luName(view.lineName || (view.data && view.data.line && view.data.line.name) || "公交线路");
     if (lineEl) lineEl.textContent = name;
     var toward = (state.lineView && state.lineView.endSn) ||
-      (view.data && view.data.line && view.data.line.endSn) || "方向信息加载中";
+      (view.data && view.data.line && view.data.line.endSn) || pv.toward || "方向信息加载中";
     if (towardEl) towardEl.textContent = "→ " + toward;
-    var first = (state.lineView && state.lineView.firstTime) || view.firstTime || "";
-    var last = (state.lineView && state.lineView.lastTime) || view.lastTime || "";
+    var first = (state.lineView && state.lineView.firstTime) || view.firstTime || pv.firstTime || "";
+    var last = (state.lineView && state.lineView.lastTime) || view.lastTime || pv.lastTime || "";
     var service = first && last ? "运营 " + first + "–" + last : (first || last ? "运营 " + (first || last) : "运营时间暂无");
     var serviceEl = $("elderDetailService"), cardService = $("elderDetailCardService");
     if (serviceEl) serviceEl.textContent = service;
@@ -13573,6 +13624,8 @@
         status = { text: away + "站 · " + etaWords(slice.etaSeconds), cls: Number(slice.etaSeconds) <= 30 ? "soon" : "live" };
       }
     }
+    if (!status && view._dirSwitching) status = { text: "正在切换方向…", cls: "none" };
+    if (!status && pv.statusText && !view.data) status = { text: pv.statusText, cls: pv.statusCls || "none" };
     if (!status) {
       var f0 = first, l0 = last;
       var depTxt = "";
@@ -21453,6 +21506,40 @@
     }
     stale.forEach(function (k) { localStorage.removeItem(k); });
   } catch (e) {}
+
+  /* 全局按钮震动反馈（document 委托，之后新加的按钮也自动生效）：
+     按下瞬间震一下，父/子元素只触发一次。 */
+  var hapticLastAt = 0;
+  function hapticTick() {
+    var now = Date.now();
+    if (now - hapticLastAt < 40) return;
+    hapticLastAt = now;
+    try {
+      if (bridge && typeof bridge.vibrate === "function") { bridge.vibrate(10); return; }
+    } catch (e) {}
+    try { if (navigator && navigator.vibrate) navigator.vibrate(10); } catch (e2) {}
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    if (ev.isPrimary === false) return;
+    if (ev.button !== undefined && ev.button !== 0) return;
+    var node = ev.target;
+    while (node && node !== document && node !== document.body) {
+      if (node.nodeType === 1) {
+        var tag = String(node.tagName || "").toUpperCase();
+        var cls = String(node.className || "");
+        var role = node.getAttribute ? node.getAttribute("role") : "";
+        var interactive = tag === "BUTTON" || tag === "A" || role === "button" ||
+          typeof node.onclick === "function" ||
+          /(^|\s)(tabbtn|chip|gcell|elder-line|elder-station-item|elder-fav-item|elder-detail-action|elder-detail-listen|elder-detail-alert|elder-detail-back|elder-detail-switch|fontopt|savedplan|plan|cps-city|cps-hot|prov-item)(\s|$)/.test(cls);
+        if (interactive) {
+          if (node.disabled === true) return;
+          hapticTick();
+          return;
+        }
+      }
+      node = node.parentNode;
+    }
+  }, true);
 
   setStatus(bridge ? "语音：" + bridge.backend() : "仅支持 App 内使用");
   renderFavs();
