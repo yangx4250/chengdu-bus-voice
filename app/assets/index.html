@@ -12095,7 +12095,8 @@
     }, 15000);
     /* 先刷 UI 再调原生服务：startWatchService 是跨 JNI 的同步调用，
        放在前面会让图标「点了过一会儿才变灰」。 */
-    setStatus("盯站中 · " + watchLabel(target) + " · 每 15 秒");
+    setStatus("盯站中 · " + (target.toward ? "往 " + target.toward + " · " : "") +
+      (target.stationName || "当前站点"));
     repaintWatchState();      // 站名高亮、「📌 已盯站」按钮立即更新，不等轮询
     startBackgroundWatch();   // 交给前台服务，后台也能播
     showBackgroundTip();      // 首次开启时提示放开后台限制（按机型）

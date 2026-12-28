@@ -195,6 +195,8 @@ assert.ok(!/elder-card-arrow|head\.onclick|openStationView\(\{ stationId: group\
 assert.ok(!/elder-fav-open|textContent = "›"/.test(elderFavFn), '老人模式收藏项不应显示“›”');
 assert.ok(/watchingHere \? "不用叫我了" : "车快到了叫我"/.test(html),
   '盯站开启后按钮没有切换成“不用叫我了”');
+assert.ok(/setStatus\("盯站中 · " \+ \(target\.toward \? "往 " \+ target\.toward \+ " · " : ""\) \+[\s\S]{0,80}?target\.stationName/.test(html),
+  '盯站 toast 应为 盯站中 + 方向 + 当前站点');
 assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
   '老人模式盯站按钮再次点击没有停止盯站');
 assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
