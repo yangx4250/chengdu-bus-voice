@@ -4541,14 +4541,16 @@
   }
 
   /** 首页附近站点：偶发超时/网络错误自动重试一次，避免停十几秒后报错。 */
-  async function rpcNearbyWithRetry(lat, lng) {
+  async function rpcNearbyWithRetry(lat, lng, timeoutMs, attempts) {
     var lastErr = null;
-    for (var attempt = 0; attempt < 2; attempt++) {
+    var limit = attempts > 0 ? attempts : 2;
+    var ms = timeoutMs > 0 ? timeoutMs : 9000;
+    for (var attempt = 0; attempt < limit; attempt++) {
       try {
-        return await rpcWithTimeout("nearby", { lat: lat, lng: lng, limit: 8 }, 9000);
+        return await rpcWithTimeout("nearby", { lat: lat, lng: lng, limit: 8 }, ms);
       } catch (err) {
         lastErr = err;
-        if (attempt === 0) await new Promise(function (resolve) { setTimeout(resolve, 400); });
+        if (attempt + 1 < limit) await new Promise(function (resolve) { setTimeout(resolve, 400); });
       }
     }
     throw lastErr;
@@ -11564,7 +11566,9 @@
   }
 
   async function locate(timeout) {
-    return await rpc("location", { timeout: timeout || 12000 });
+    var ms = timeout || 12000;
+    /* 原生定位偶尔卡在队列里：JS 侧也兜一层超时，不能把首页刷新无限挂住 */
+    return await rpcWithTimeout("location", { timeout: ms }, ms + 1500);
   }
 
   /* 重新定位并更新 state.fix。
@@ -11600,6 +11604,9 @@
      期间首页 5 秒自动刷新不覆盖状态栏（结束提示要看得到）。 */
   var statusHoldUntil = 0;
   function holdStatus(ms) { statusHoldUntil = Date.now() + (ms || 8000); }
+  /* 首页刷新正在跑（含自动/手动），自动刷新不要再叠一层造成定位任务排队 */
+  var homeRefreshBusy = false;
+  var homePullRefreshing = false;
 
   /* 首页数据刷新。
      options.locate = true 时先重新定位再拉附近站点（定时刷新、回前台都走这条路），
@@ -11609,6 +11616,8 @@
     var budget = options && options.budget !== undefined ? options.budget : 10;
 
     searching = false;
+    homeRefreshBusy = true;
+    try {
 
     if (options && options.locate) {
       try { await relocate(options.locateTimeout || 8000); } catch (e) {}
@@ -11626,7 +11635,8 @@
     /* 卡片源仍用 homePageInfo（它带每条线的线路名和到站），
        物理站点接口只用来校验「同名站是不是真的在这儿」——
        它没有线路信息，直接拿来出卡片会有一堆空卡片。 */
-    var data = await rpcNearbyWithRetry(lat, lng);
+    var data = await rpcNearbyWithRetry(lat, lng,
+      options && options.nearbyTimeout, options && options.nearbyAttempts);
     /* 后台顺手记一份物理站点，供同名站校验用（失败不影响首页） */
     rpc("nearbyPhysical", { lat: lat, lng: lng }).then(function (phys) {
       state.physStops = (phys && phys.stops) || [];
@@ -11657,6 +11667,9 @@
         groups.length + " 个站点");
     }
     if (announce && voiceOn() && !elderModeEnabled()) speak(nearbyText(groups));
+    } finally {
+      homeRefreshBusy = false;
+    }
   }
 
   /**
@@ -11758,6 +11771,7 @@
 
   function shouldAutoRefreshHome() {
     if (document.hidden) return false;              // 退到后台
+    if (homeRefreshBusy || homePullRefreshing) return false; // 上一轮/手动下拉还没结束
     if (state.busy || view.open) return false;      // 正在查询 / 停在二级页面
     if (searching) return false;                    // 正在看搜索结果（候选线路或某线路）
     if (state.detail || state.station) return false;
@@ -11814,7 +11828,7 @@
 
     var info = null;
     try {
-      info = await rpc("city", { lat: lat, lng: lng });
+      info = await rpcWithTimeout("city", { lat: lat, lng: lng }, 6000);
     } catch (err) {
       /* 城市识别失败不该挡住主流程：保留当前城市 */
       info = null;
@@ -21812,9 +21826,23 @@
         loadMatrix({ keepView: true }).then(done).catch(done);
       } else {
         startRefreshAnim();
-        refreshHome({ announce: false, budget: 18, locate: true }).then(done).catch(done);
+        /* 先用现有坐标快速刷到站；定位放后台，避免 GPS 慢时下拉转圈被卡很久 */
+        refreshHome({ announce: false, budget: 18, locate: false,
+          nearbyTimeout: 7000, nearbyAttempts: 1 }).then(done).catch(done);
+        if (typeof relocate === "function") {
+          relocate(3500).then(function (moved) {
+            if (!moved || view.name !== "home") return;
+            var fx = state.fix;
+            if (!fx || !isFinite(fx.lat) || !isFinite(fx.lng)) return;
+            resolveCityForPosition(fx.lat, fx.lng, fx).catch(function () {}).then(function () {
+              if (view.name === "home") {
+                refreshHome({ announce: false, budget: 12, locate: false }).catch(function () {});
+              }
+            });
+          }).catch(function () {});
+        }
       }
-      setStatus(clockTime() + " 已刷新");
+      if (onHome) setStatus(clockTime() + " 正在刷新…");
     }
     /* 必须用 touch 事件（passive:false）：用 pointer 时浏览器一判定成页面滚动
        就会发 pointercancel，手势根本收不全 —— 这就是「下拉不生效」的原因。
@@ -21945,6 +21973,7 @@
        刷完（或 8 秒兜底超时）收起。 */
     function startRefreshAnim() {
       refreshing = true;
+      homePullRefreshing = true;
       pullText.textContent = "正在刷新…";
       pullBar.style.setProperty("--pull-rot", "0deg");
       pullBar.classList.add("refreshing");
@@ -21955,14 +21984,21 @@
     }
     function stopRefreshAnim() {
       if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
-      if (!refreshing) return;
+      var wasRefreshing = refreshing;
       refreshing = false;
+      homePullRefreshing = false;
       pullBar.classList.remove("refreshing");
       pullBar.style.opacity = "0";
       if (homeBody && homeBody.classList) {
-        homeBody.classList.remove("holding");
-        homeBody.classList.add("releasing");
-        setTimeout(function () { homeBody.classList.remove("releasing"); }, 220);
+        /* 无论是否已经走过一次收尾，都把卡住的 holding/pulling 清干净 */
+        homeBody.classList.remove("holding", "pulling");
+        if (wasRefreshing) {
+          homeBody.classList.add("releasing");
+          setTimeout(function () { homeBody.classList.remove("releasing"); }, 220);
+        }
+        if (homeBody.style && homeBody.style.setProperty) {
+          homeBody.style.setProperty("--pull-y", "0px");
+        }
       }
     }
     function endPull() {
@@ -22004,6 +22040,19 @@
     document.addEventListener("pointerup", function (ev) {
       if (ev.pointerType === "touch") return;
       endPull();
+    });
+    document.addEventListener("pointercancel", function (ev) {
+      if (ev.pointerType === "touch") return;
+      endPull();
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) return;
+      /* 退后台时把未完成的跟手状态清掉，避免回前台卡在半拉状态 */
+      startY = null; startX = null; inSticky = false; pulling = false; armed = false; dist = 0;
+      if (!refreshing && homeBody && homeBody.classList) {
+        homeBody.classList.remove("pulling", "releasing");
+        if (homeBody.style && homeBody.style.setProperty) homeBody.style.setProperty("--pull-y", "0px");
+      }
     });
   })();
 
