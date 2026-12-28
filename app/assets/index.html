@@ -3435,6 +3435,13 @@
   .elder-detail-toward { flex: 1 1 150px; min-width: 0; font-size: var(--fs-xl); line-height: 1.15;
     font-weight: 700; overflow-wrap: anywhere; }
   .elder-detail-service { margin: 0 4px 12px; color: var(--text); font-size: var(--fs-lg); }
+  .elder-detail-headrow { display: flex; align-items: flex-start; gap: 10px; }
+  .elder-detail-headmain { flex: 1 1 auto; min-width: 0; }
+  .elder-detail-timetable { flex: 0 0 auto; margin-top: 14px; min-height: 46px; padding: 0 14px;
+    border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass-surface);
+    box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs); font-weight: 700;
+    cursor: pointer; white-space: nowrap; }
+  .elder-detail-timetable:active { transform: scale(.98); }
   .elder-detail-card { padding: 18px 20px 16px; border-radius: 22px; background: var(--glass-panel);
     border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); box-sizing: border-box; }
   .elder-detail-board { display: flex; align-items: center; justify-content: space-between; gap: 10px 12px;
@@ -4227,10 +4234,15 @@
     <button id="elderDetailBack" class="elder-detail-back" type="button">← 返回</button>
     <span id="elderDetailLine" class="elder-detail-line">—</span>
   </div>
-  <div class="elder-detail-route">
-    <span id="elderDetailToward" class="elder-detail-toward">—</span>
+  <div class="elder-detail-headrow">
+    <div class="elder-detail-headmain">
+      <div class="elder-detail-route">
+        <span id="elderDetailToward" class="elder-detail-toward">—</span>
+      </div>
+      <div id="elderDetailService" class="elder-detail-service">运营 —</div>
+    </div>
+    <button id="elderDetailTimetable" class="elder-detail-timetable" type="button">发车时刻表</button>
   </div>
-  <div id="elderDetailService" class="elder-detail-service">运营 —</div>
   <div class="elder-detail-card">
     <div class="elder-detail-board">
       <span id="elderDetailBoard">当前上车站</span>
@@ -6872,11 +6884,13 @@
 
   /** 发车时刻表只对车来了和掌上公交有数据；西昌只有换乘规划。 */
   function updateTimetableButton() {
-    var btn = $("dtimetable");
-    if (!btn) return;
     var lv = state.lineView;
     var supported = String(cityId()).indexOf("xc-") !== 0;
-    btn.style.display = (supported && lv && lv.lineId) ? "" : "none";
+    var show = (supported && lv && lv.lineId) ? "" : "none";
+    ["dtimetable", "elderDetailTimetable"].forEach(function (id) {
+      var btn = $(id);
+      if (btn) btn.style.display = show;
+    });
   }
 
   function renderLineView(opts) {
@@ -13859,6 +13873,11 @@
     var service = first && last ? "运营 " + first + "–" + last : (first || last ? "运营 " + (first || last) : "运营时间暂无");
     var serviceEl = $("elderDetailService"), cardService = $("elderDetailCardService");
     if (serviceEl) serviceEl.textContent = service;
+    var ttBtn = $("elderDetailTimetable");
+    if (ttBtn) {
+      var ttLine = (state.lineView && state.lineView.lineId) || view.lineId;
+      ttBtn.style.display = (String(cityId()).indexOf("xc-") !== 0 && ttLine) ? "" : "none";
+    }
     var board = $("elderDetailBoard");
     if (board) board.textContent = "在「" + (state.station && state.station.name || view.stationName || "当前站") + "」上车";
     var statusEl = $("elderDetailStatus"), bus = (view.buses || [])[view.index], status = null;
@@ -21315,6 +21334,16 @@
   }
   function openTimetableModal() {
     var lv = state.lineView || {};
+    if (!lv.lineId && view.lineId) {
+      lv = {
+        lineId: view.routeDirId || view.lineId,
+        name: view.lineName || "",
+        startSn: (view.data && view.data.line && view.data.line.startSn) || "",
+        endSn: (view.data && view.data.line && view.data.line.endSn) || "",
+        firstTime: view.firstTime || "",
+        lastTime: view.lastTime || ""
+      };
+    }
     if (!lv.lineId) { setStatus("还没有打开线路", true); return; }
     var modal = $("ttModal");
     if (!modal) return;
@@ -21388,10 +21417,13 @@
     }
     body.innerHTML = html;
   }
-  if ($("dtimetable")) $("dtimetable").onclick = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    openTimetableModal();
-  };
+  ["dtimetable", "elderDetailTimetable"].forEach(function (id) {
+    var b = $(id);
+    if (b) b.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      openTimetableModal();
+    };
+  });
   if ($("ttClose")) $("ttClose").onclick = closeTimetableModal;
   if ($("ttModal")) $("ttModal").onclick = function (ev) {
     if (ev && ev.target === this) closeTimetableModal();

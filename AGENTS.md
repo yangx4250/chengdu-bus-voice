@@ -107,6 +107,7 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - 招呼站刷新不漂移（2026-12-28）：`loadMatrix` 记录 `matchedCurrentStation`（按站序+站名命中当前 `state.station`），命中后不再走「同名招呼站按定位坐标重挑」，用户手动选的招呼站刷新后保持在原站。
 - 老人详情可纵向滚动（2026-12-28）：`#elderDetail` 由 `overflow:hidden` 改为 `overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch`，内容超出时按钮不再被乘车码挡住。
 - 未到站不再误报已到站（2026-12-28）：`elderBusArrivalInfo` / `renderElderDetail` 不再用 `bus.order === fromOrder` 判到达，改用 `isReallyArrived(slice, fromOrder)`；未到站但 order 已到本站时按 `eta` 显示「N站 · 大约 X 分钟」或距离米数。
+- 老人详情发车时刻表按钮（2026-12-28）：在方向/运营时间区域右侧（红框位置）加 `#elderDetailTimetable`，与线路详情 `#dtimetable` 复用 `openTimetableModal()`（首帧未加载完时用 `view.lineId/routeDirId` 兜底）；`updateTimetableButton` 同步控制两个按钮，西昌（xc-）不显示；`renderElderDetail` 按当前线路实时同步显隐。测试断言已补。
 - 去哪儿策略按钮改底栏同款玻璃（2026-12-28）：`#strategyRow .chip`（推荐/少换乘/少步行/公交优先/地铁优先）改为 `#tabPill` 同款白玻璃胶囊——亮白渐变 + blur(16px) + 白描边 + 同款阴影；未选中 `opacity:.72`，选中文字用底栏蓝 `#1c62a8`（深色模式 `#d8eeff`），覆盖此前浅蓝实底 `!important` 选中样式。
 - 官网首页改版（2026-12-28）：参考 ReTrackr 官网结构重写 `docs/index.html`——顶部液态胶囊导航、首屏介绍 + 手机交互演示（追踪卡进入线路详情，`←` 返回；`#back` 锚点）、8 项功能卡、3 个使用场景、**实机界面预览横滑图**（`docs/shots/*.jpg`，取自相册截图并裁掉状态栏 120px，含老人详情页用户指定图）、FAQ、下载区（保留双端自动取最新版本、Gitee 计数、白名单校验、CSP 哈希）；`img-src` 加 `self` 以允许本地截图；修复手动下载链接计数监听。测试：`test/download-page-*.mjs` 通过。
 - 官网首屏演示用普通模式真机图（2026-12-28）：`#back` 手机演示改用 `docs/shots/home.jpg`（普通首页）与 `docs/shots/detail.jpg`（普通线路详情）两张截图，点首页进详情、点左上角热区返回；版本状态行加系统标签（Android / iOS 徽标），避免两个版本号分不清是哪个端。
