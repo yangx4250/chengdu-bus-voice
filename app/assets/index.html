@@ -13960,7 +13960,8 @@
       speakBtn.textContent = "读给我听";
       speakBtn.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        var spokenStatus = String(statusEl.textContent || status.text || "").replace(/[。.]+$/, "");
+        var spokenStatus = String(statusEl.textContent || status.text || "")
+          .replace(/[。.]+$/, "").replace(/\s*到站$/, "");
         if (/^已到站$/.test(spokenStatus)) spokenStatus = "已到";
         else if (/^已经?过了?$/.test(spokenStatus)) spokenStatus = "已经过";
         speak(lineName + (toward ? "，开往" + toward : "") + "，" +
@@ -20821,7 +20822,8 @@
     } else {
       var pred = stationDepartureText(order) || view.departure ||
         ((view.data && view.data.line) ? ((departureText(view.data.line) || {}).text || "") : "");
-      statusPart = pred || "暂无到站时间";
+      /* 模板后面还会接「到<站名>站」，去掉预测尾部的「到站」避免读成到站到站。 */
+      statusPart = pred ? String(pred).replace(/\s*到站$/, "") : "暂无到站时间";
     }
     var text;
     if (elderModeEnabled()) {
