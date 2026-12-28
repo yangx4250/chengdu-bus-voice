@@ -4188,7 +4188,7 @@
     <div id="elderDetailCardService" class="elder-detail-card-service">服务时间 —</div>
   </div>
   <button id="elderDetailListen" class="elder-detail-listen" type="button">播报当前站</button>
-  <button id="elderDetailAlert" class="elder-detail-alert" type="button">车快到时叫我</button>
+  <button id="elderDetailAlert" class="elder-detail-alert" type="button">车快到了叫我</button>
   <div class="elder-detail-actions">
     <button id="elderDetailDirection" class="elder-detail-action" type="button">切换方向</button>
     <button id="elderDetailFav" class="elder-detail-action" type="button">收藏线路</button>
@@ -13590,7 +13590,7 @@
       String(watch.target.lineId) === String(view.lineId) &&
       Number(watch.target.order) === Number(view.fromOrder));
     if (alert) {
-      alert.textContent = watchingHere ? "不用叫我了" : "车快到时叫我";
+      alert.textContent = watchingHere ? "不用叫我了" : "车快到了叫我";
       alert.classList.toggle("active", watchingHere);
     }
     var fav = $("elderDetailFav");

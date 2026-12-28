@@ -177,7 +177,7 @@ const elderHomeFn = (html.match(/function renderElderHome\(\) \{[\s\S]*?\n  \}/)
 assert.ok(!/elder-card-arrow|head\.onclick|openStationView\(\{ stationId: group\.stationId/.test(elderHomeFn),
   '老人模式附近站卡片标题不应有箭头或点击行为');
 assert.ok(!/elder-fav-open|textContent = "›"/.test(elderFavFn), '老人模式收藏项不应显示“›”');
-assert.ok(/watchingHere \? "不用叫我了" : "车快到时叫我"/.test(html),
+assert.ok(/watchingHere \? "不用叫我了" : "车快到了叫我"/.test(html),
   '盯站开启后按钮没有切换成“不用叫我了”');
 assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
   '老人模式盯站按钮再次点击没有停止盯站');
