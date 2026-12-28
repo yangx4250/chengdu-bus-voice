@@ -5,7 +5,8 @@ const titleRow=(html.match(/<div class="titles-row">[\s\S]*?<\/div>\s*<\/div>/)|
 assert.ok(/id="dswitchDir"[^>]*>⇄ 换向<\/button>/.test(html),'标题行右侧应有换向按钮');
 assert.ok(/id="dtitle"[\s\S]{0,500}id="dswitchDir"/.test(html),'换向按钮应在标题行右侧（原发车时刻表位置）');
 assert.ok(/id="dswitchDir"[\s\S]{0,120}<\/div>\s*<div id="alightbar"/.test(html),'换向按钮位置应在标题行内');
-assert.ok(/id="ddirs"[\s\S]{0,200}<div id="dtimebar"[\s\S]{0,200}<button id="dtimetable"/.test(html),'发车时刻表应移到方向芯片下方的新行');
+assert.ok(/id="ddirs"[\s\S]{0,200}id="lvbuses"[\s\S]{0,200}<div id="dtimebar"[\s\S]{0,200}<button id="dtimetable"/.test(html),'发车时刻表应在运营状态行下方（继续下移）');
+assert.ok(/#dswitchDir \{[^}]*padding:\s*9px 16px[^}]*min-height:\s*42px[^}]*font-size:\s*var\(--fs\)/.test(html),'换向按钮应放大到正常操作按钮尺寸');
 assert.ok(!/id="dtitle"[\s\S]{0,300}id="dtimetable"/.test(html),'发车时刻表不应再留在标题行');
 assert.ok(/#detail #ddirs \{ display: none !important; \}/.test(html),'两个方向芯片应取消显示');
 assert.ok(/#dtimebar \{ display: flex; justify-content: flex-end/.test(html),'发车时刻表新行应靠右显示');

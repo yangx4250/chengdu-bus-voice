@@ -2037,8 +2037,11 @@
   /* 方向芯片取消：换向按钮放标题行右侧，发车时刻表移到下方一行 */
   #detail #ddirs { display: none !important; }
   #detail.station-mode #dtimebar, #detail.station-mode #dswitchDir { display: none !important; }
-  #dtimebar { display: flex; justify-content: flex-end; margin: 0 0 4px; }
+  #dtimebar { display: flex; justify-content: flex-end; margin: 2px 0 2px; }
   #dtimebar #dtimetable { margin-top: 0; }
+  /* 换向按钮做大，和返回按钮同级操作尺寸 */
+  #dswitchDir { padding: 9px 16px; min-height: 42px; min-width: 96px; border-radius: 14px;
+    font-size: var(--fs); font-weight: 700; margin-top: 0; }
   #dtimetable, #dswitchDir { flex: 0 0 auto; margin-top: 2px; padding: 5px 10px; border-radius: 12px;
     font-size: var(--fs-xs, 12px); line-height: 1.2; font-weight: 600;
     color: var(--accent-soft); white-space: nowrap; position: relative;
@@ -4311,10 +4314,10 @@
       <span id="alightStop" class="dwatchstop">取消</span>
     </div>
     <div id="ddirs" class="chips"></div>
+    <div id="lvbuses" class="lvbuses hidden"></div>
     <div id="dtimebar" class="dtimebar" style="display:none">
       <button id="dtimetable" style="display:none">发车时刻表</button>
     </div>
-    <div id="lvbuses" class="lvbuses hidden"></div>
   </div>
   <!-- 吸顶区到这里结束：标题 + 方向 + 车辆数（用户画的「红线上部分」）。
        下面全部跟着页面滚：站名条 → 导航按钮 → 车牌 → 车辆卡 → 同站其它。 -->
