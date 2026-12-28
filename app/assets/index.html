@@ -3434,10 +3434,9 @@
      不再被挤成竖着一列一个字。 */
   .elder-detail-toward { flex: 1 1 150px; min-width: 0; font-size: var(--fs-xl); line-height: 1.15;
     font-weight: 700; overflow-wrap: anywhere; }
-  .elder-detail-service { margin: 0 4px 12px; color: var(--text); font-size: var(--fs-lg); }
-  .elder-detail-headrow { display: flex; align-items: flex-start; gap: 10px; }
-  .elder-detail-headmain { flex: 1 1 auto; min-width: 0; }
-  .elder-detail-timetable { flex: 0 0 auto; margin-top: 14px; min-height: 46px; padding: 7px 12px;
+  .elder-detail-service-row { display: flex; align-items: center; gap: 10px; margin: 0 4px 12px; }
+  .elder-detail-service { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: var(--fs-lg); }
+  .elder-detail-timetable { flex: 0 0 auto; min-height: 46px; padding: 6px 12px;
     border: 1px solid var(--glass-border); border-radius: 18px; background: var(--glass-surface);
     box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs-sm); font-weight: 700;
     cursor: pointer; white-space: normal; text-align: center; line-height: 1.3; }
@@ -4234,13 +4233,11 @@
     <button id="elderDetailBack" class="elder-detail-back" type="button">← 返回</button>
     <span id="elderDetailLine" class="elder-detail-line">—</span>
   </div>
-  <div class="elder-detail-headrow">
-    <div class="elder-detail-headmain">
-      <div class="elder-detail-route">
-        <span id="elderDetailToward" class="elder-detail-toward">—</span>
-      </div>
-      <div id="elderDetailService" class="elder-detail-service">运营 —</div>
-    </div>
+  <div class="elder-detail-route">
+    <span id="elderDetailToward" class="elder-detail-toward">—</span>
+  </div>
+  <div class="elder-detail-service-row">
+    <div id="elderDetailService" class="elder-detail-service">运营 —</div>
     <button id="elderDetailTimetable" class="elder-detail-timetable" type="button">发车<br>时刻表</button>
   </div>
   <div class="elder-detail-card">
