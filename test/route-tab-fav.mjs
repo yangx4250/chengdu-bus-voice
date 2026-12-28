@@ -226,6 +226,9 @@ assert.ok(/function paintElderDepartureStatus\(statusEl, eta, away, arrived, pre
 assert.ok(/function optimisticDirectionSwitch\(lineId, routeDirId\)/.test(html) &&
   /optimisticDirectionSwitch\(lineId, routeDirId\);\n    \$\("dbuses"\)/.test(html),
   '切换方向应先回显再等网络');
+assert.ok(!/正在切换方向/.test(html), '老人详情不应再显示「正在切换方向…」占位');
+assert.ok(/getDetail\(targetLineId\)/.test(html) && /rpc\("matrix", \{ lineId: targetLineId, fromOrder: 1, window: 80 \}\)/.test(html),
+  '换向应复用详情缓存并并行预取 matrix');
 assert.ok(/view\.buses = \[\];\n    view\.departure = "";\n    view\.preview = opts\.preview \|\| null;/.test(html),
   '进入详情页应清空旧线路车辆并接受首帧预览');
 assert.ok(/pv\.toward \|\| "方向信息加载中"/.test(html) && /pv\.statusText && !view\.data/.test(html),

@@ -5941,7 +5941,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/routeDirByLineId\.put/.test(xc)) fail.push('nearby 没有登记 lineId → routeDirId 映射');
   /* 前端：详情页要优先用接口给的 routeDirId */
   if (!/routeDirId: ""/.test(html)) fail.push('前端 view 状态缺少 routeDirId');
-  if (!/var data = await rpc\("matrix", \{\s*lineId: view\.routeDirId \|\| view\.lineId/.test(html)) {
+  if (!/rpc\("matrix", \{\s*lineId: view\.routeDirId \|\| view\.lineId/.test(html)) {
     fail.push('matrix 请求没有优先用 routeDirId（西昌会拿合成串去查 → 没响应）');
   }
   if (!/view\.routeDirId = opts\.routeDirId/.test(html)) fail.push('openDetail 没有记录 opts.routeDirId');

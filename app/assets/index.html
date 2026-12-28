@@ -8580,7 +8580,6 @@
           (routeDirId && String(d.routeDirId || "") === String(routeDirId))) { dir = d; break; }
     }
     if (!dir) return false;
-    view._dirSwitching = true;
     view.preview = null;
     view.lineId = lineId;
     view.routeDirId = routeDirId || "";
@@ -8913,6 +8912,10 @@
     } else {
       renderDetailDirections();
     }
+    /* 后台预热另一方向详情（有缓存后换向不用再等这轮网络） */
+    view.directions.forEach(function (d) {
+      if (d && d.lineId && String(d.lineId) !== String(view.lineId)) getDetail(d.lineId).catch(function () {});
+    });
   }
 
   function renderDetailDirections() {
@@ -8952,8 +8955,15 @@
     optimisticDirectionSwitch(lineId, routeDirId);
     $("dbuses").innerHTML = "";
     $("dlist").innerHTML = '<div class="empty">切换方向…</div>';
+    var targetLineId = routeDirId || lineId;
+    /* 提前并行：方向详情（有缓存则瞬时）+ 新方向的 matrix，少等一轮网络。 */
+    var detailPromise = getDetail(targetLineId).catch(function () {
+      return rpc("detail", { lineId: targetLineId });
+    });
+    var matrixPromise = rpc("matrix", { lineId: targetLineId, fromOrder: 1, window: 80 })
+      .catch(function () { return null; });
     try {
-      var detail = await rpc("detail", { lineId: routeDirId || lineId });
+      var detail = await detailPromise;
       /* 用户选了方向：记下来，首页和下次进详情都按它 */
       saveLineDirPref(detail.name || view.lineName, detail.lineId || lineId, routeDirId || "", detail.endSn || "");
       /* 换向 = 换了一整批车：旧方向的车辆/贴站状态全部作废，
@@ -8992,14 +9002,16 @@
       view.pickedBusId = "";
       $("dtitle").textContent = luName(detail.name) + " · " + (view.stationName || "");
       renderDetailDirections();
-      await loadMatrix();
+      var prefetched = await matrixPromise;
+      if (prefetched && st && prefetched.queriedTo != null &&
+          Number(st.order) > Number(prefetched.queriedTo)) prefetched = null;
+      await loadMatrix(prefetched ? { data: prefetched } : undefined);
       /* loadMatrix 只更新 chips 上的 🚌（busesOnly 路径依赖已有车标），
          换向后的第一批车辆数据要在这里主动挂一次，否则要等 5 秒下一轮刷新。 */
       refreshLineBuses();
       loadStationOthers();
       refreshStationStatus();
     } catch (err) {
-      view._dirSwitching = false;
       $("dlist").innerHTML = '<div class="empty">' + (err.message || "切换失败") + "</div>";
       if (typeof renderElderDetail === "function") renderElderDetail();
     }
@@ -9016,14 +9028,16 @@
     /* scrollStations：强制/禁止站名条滚到最近站，覆盖默认规则 */
     var forceScrollStations = options && options.scrollStations;
     try {
-      var data = await rpc("matrix", {
-        lineId: view.routeDirId || view.lineId,
-        fromOrder: view.fromOrder,
-        window: 80
-      });
+      var data = options && options.data;
+      if (!data) {
+        data = await rpc("matrix", {
+          lineId: view.routeDirId || view.lineId,
+          fromOrder: view.fromOrder,
+          window: 80
+        });
+      }
       view.data = data;
       view.preview = null;
-      view._dirSwitching = false;
       /* 合并页：站名芯片、导航、收藏/盯站行、顶栏标题都读 state.station。
          这里把它换成 matrix 返回的同一站对象（带经纬度等完整字段）。
 
@@ -13658,7 +13672,6 @@
         }
       }
     }
-    if (!status && view._dirSwitching) status = { text: "正在切换方向…", cls: "none" };
     if (!status && pv.statusText && !view.data) status = { text: pv.statusText, cls: pv.statusCls || "none" };
     if (!status) {
       var f0 = first, l0 = last;
