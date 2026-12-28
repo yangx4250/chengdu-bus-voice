@@ -136,12 +136,15 @@ assert.ok(/if \(announce && voiceOn\(\) && !elderModeEnabled\(\)\)/.test(html),
   '老人模式刷新时仍会自动播报');
 assert.ok(/applyFontScale\(1\.6\)/.test(html) && /ELDER_FONT_KEY/.test(html),
   '开启老人模式没有锁定超大字号或保存原字号');
+assert.ok(/elderModeEnabled\(\)\) return 1\.6/.test(html), '老人模式字号应锁死 160%');
+assert.ok(/老人模式已锁定超大字号/.test(html), '老人模式下字号设置应提示锁定');
+assert.ok(/elderModeEnabled\(\)\) v = 1\.6/.test(html), 'applyFontScale 在老人模式下应强制 1.6');
 assert.ok(/id="elderDetail"/.test(html) && /function renderElderDetail\(\)/.test(html),
   '老人模式缺专用详情页');
-assert.ok(/class="elder-detail-kicker">实时到站<\/span>/.test(html),
+assert.ok(/class="elder-detail-kicker">公交实时 · 当前方向<\/div>/.test(html),
   '老人模式详情页缺少本 App 独有的实时提示');
-assert.ok(/class="elder-detail-hero"/.test(html) && /class="elder-detail-grid"/.test(html),
-  '老人模式详情页应使用线路 hero 卡 + 2x2 操作网格布局');
+assert.ok(/class="elder-detail-card"/.test(html) && /class="elder-detail-actions"/.test(html),
+  '老人模式详情页应使用卡片 + 操作按钮布局');
 for (const id of ['elderDetailBack','elderDetailSwitchStop','elderDetailListen','elderDetailAlert',
   'elderDetailDirection','elderDetailFav']) assert.ok(new RegExp('id="' + id + '"').test(html),
   '老人模式详情页缺少操作按钮：' + id);
@@ -176,12 +179,10 @@ assert.ok(/watchingHere \? "不用叫我了" : "车快到时叫我"/.test(html),
   '盯站开启后按钮没有切换成“不用叫我了”');
 assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
   '老人模式盯站按钮再次点击没有停止盯站');
-assert.ok(/\.elder-detail-tile\.elder-detail-alert \{ background: linear-gradient/.test(html),
+assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
   '老人模式盯站按钮背景未加深');
-assert.ok(/\.elder-detail-tile\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
+assert.ok(/\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
   '盯站开启时按钮背景应为浅色玻璃');
-assert.ok(/elder-detail-route/.test(html) && /elder-detail-hero/.test(html),
-  '老人详情页线路 hero 应为独立上下两行结构');
 const elderDetailBlock = (html.match(/<div id="elderDetail">[\s\S]*?<div id="elderStationPicker">/) || [''])[0];
 assert.ok(elderDetailBlock && !/🔊|🔔|⇄|☆|★/.test(elderDetailBlock),
   '老人详情页按钮不应带图标');
@@ -189,6 +190,13 @@ assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
   '盯站开启状态没有同步到按钮白底样式');
 assert.ok(/if \(elderStationPickerOpen\) \{ playBackPreview\(\$\("elderStationPicker"\), null, true\); closeElderStationPicker\(\); return true; \}/.test(html),
   '换站面板打开时返回键应先关闭面板');
+assert.ok(/var homeScrollMemory = 0;/.test(html) &&
+  /if \(prevView === "home" && name === "detail"\) \{[\s\S]*?homeScrollMemory = Math\.max/.test(html) &&
+  /if \(name === "home" && prevView === "detail" && homeScrollMemoryValid\)/.test(html),
+  '从详情页返回首页应恢复进详情页前的滚动位置');
+assert.ok(/function fillElderDeparture\(statusEl, group, a\)/.test(html) &&
+  /preStartText\(a\.preStartTime \|\| a\.preArrivalTime/.test(html),
+  '老人模式没车时应显示下一班发车时间');
 assert.ok(/\.elder-line-name \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
   '老人首页长线路名应自动换行而不是省略号');
 assert.ok(/\.elder-meta \{[^}]*white-space: normal[^}]*overflow-wrap: anywhere/.test(html),
