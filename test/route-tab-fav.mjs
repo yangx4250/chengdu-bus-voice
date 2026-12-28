@@ -120,6 +120,8 @@ assert.ok(/function renderElderHome\(\)/.test(html), '缺老人模式一站一�
 assert.ok(/id="elderStops"/.test(html) && /class="elder-head"/.test(html),
   '老人模式缺城市头部与附近站点列表');
 assert.ok(/\.elder-head \{[^}]*border-bottom: 0;/.test(html), '老人首页头部不应有硬横线');
+assert.ok(/\.elder-head \{[^}]*position: sticky; top: 0; z-index: 30;/.test(html),
+  '老人首页城市与设置按钮应吸顶，内容从下层滚动通过');
 assert.ok(/\.elder-city \{[^}]*border-radius: 999px[^}]*background: var\(--glass-surface\)/.test(html),
   '城市按钮应和设置按钮一样浮空玻璃胶囊');
 assert.ok(/#elderRideFab \{[^}]*backdrop-filter: blur\(30px\)/.test(html) &&
