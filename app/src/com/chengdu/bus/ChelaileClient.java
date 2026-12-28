@@ -654,6 +654,44 @@ public final class ChelaileClient {
         return String.format(java.util.Locale.US, "%.6f", v);
     }
 
+    /** 路况分段：roads[i] 是第 i 站到第 i+1 站之间的路况细分数组。
+     *  TVL 0 无数据 / 1 畅通 / 2 缓行 / 3 拥堵 / 4 非常拥堵；TPC 是该段占比。 */
+    private static JSONObject normalizeRoadPiece(JSONObject p) throws Exception {
+        JSONObject o = new JSONObject();
+        double tpc = p.optDouble("TPC", 1);
+        if (Double.isNaN(tpc) || Double.isInfinite(tpc) || tpc <= 0) tpc = 1;
+        int tvl = p.optInt("TVL", 0);
+        if (tvl < 0) tvl = 0;
+        if (tvl > 4) tvl = 4;
+        o.put("TPC", tpc);
+        o.put("TVL", tvl);
+        double mile = p.optDouble("mile", 0);
+        if (Double.isNaN(mile) || Double.isInfinite(mile) || mile < 0) mile = 0;
+        o.put("mile", mile);
+        o.put("specialType", p.optInt("specialType", 0));
+        return o;
+    }
+
+    private static JSONArray normalizeRoads(JSONArray raw) throws Exception {
+        JSONArray out = new JSONArray();
+        if (raw == null) return out;
+        for (int i = 0; i < raw.length(); i++) {
+            JSONArray pieces = new JSONArray();
+            JSONArray arr = raw.optJSONArray(i);
+            if (arr != null) {
+                for (int j = 0; j < arr.length(); j++) {
+                    JSONObject p = arr.optJSONObject(j);
+                    if (p != null) pieces.put(normalizeRoadPiece(p));
+                }
+            } else {
+                JSONObject p = raw.optJSONObject(i);
+                if (p != null) pieces.put(normalizeRoadPiece(p));
+            }
+            out.put(pieces);
+        }
+        return out;
+    }
+
     /** 线路详情 + 站点表。 */
     public JSONObject lineDetail(String lineId) throws Exception {
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
@@ -752,6 +790,8 @@ public final class ChelaileClient {
            武汉蔡甸等线路据此回退到掌上公交（保留原 lineId）。 */
         out.put("state", line.optInt("state", 0));
         out.put("sfNotOpen", line.optBoolean("sfNotOpen", false));
+        out.put("roads", normalizeRoads(data.optJSONArray("roads")));
+        out.put("traffic", data.optInt("traffic", 0));
         out.put("stations", outStations);
         return out;
     }
@@ -1875,6 +1915,10 @@ public final class ChelaileClient {
         out.put("buses", busesOut);
         out.put("queriedFrom", queriedFrom);
         out.put("queriedTo", queriedTo);
+        /* 车来了路况分段跟着矩阵一起回前端（stationMatrix 每次都重新拉 lineDetail） */
+        JSONArray roadsOut = detail.optJSONArray("roads");
+        out.put("roads", roadsOut == null ? new JSONArray() : roadsOut);
+        out.put("traffic", detail.optInt("traffic", 0));
         return out;
     }
 

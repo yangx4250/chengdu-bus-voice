@@ -238,6 +238,23 @@
     background: var(--line2); z-index: 1; pointer-events: none;
   }
   .chips.vertical .chip:last-child::after { display: none; }
+  /* 路况条：按 roads[i] 的 TVL 给两站之间的连线分段上色（1绿 2橙 3红 4深红）。 */
+  .chips.vertical .chip .ltraffic {
+    position: absolute; top: calc(var(--beat-top) + 1px); left: var(--beat-x, 50%);
+    width: var(--beat-len, calc(100% + var(--beat-gap)));
+    height: 4px; display: flex; overflow: hidden; border-radius: 2px;
+    z-index: 1; pointer-events: none;
+  }
+  .chips.vertical .chip.traffic-on::after { display: none; }
+  .chips.vertical .chip .ltraffic-seg { display: block; height: 100%; min-width: 1px; background: var(--line2); }
+  .chips.vertical .chip .ltraffic-seg.tvl-1 { background: #2ea46e; }
+  .chips.vertical .chip .ltraffic-seg.tvl-2 { background: #f0a020; }
+  .chips.vertical .chip .ltraffic-seg.tvl-3 { background: #e04b3a; }
+  .chips.vertical .chip .ltraffic-seg.tvl-4 { background: #9b1c2c; }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-1 { background: #48c98a; }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-2 { background: #f2b04a; }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-3 { background: #f36b5a; }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-4 { background: #d23c50; }
   /* 已过的站：圆点变淡，表示车已经过 */
   .chips.vertical .chip.passed::before { background: var(--muted2); }
 
@@ -8081,6 +8098,62 @@
     return true;
   }
 
+  /* 路况分段：roads[i] 是第 i 站到第 i+1 站之间的细分数组（TPC 占比、TVL 等级）。 */
+  function roadTrafficPieces(lv, idx) {
+    var roads = lv && lv.roads;
+    if (!roads || !roads.length) return null;
+    var seg = roads[idx];
+    if (!seg) return null;
+    var arr = Array.isArray(seg) ? seg : [seg];
+    var pieces = [], hasColor = false;
+    for (var i = 0; i < arr.length; i++) {
+      var p = arr[i];
+      if (!p) continue;
+      var tpc = Number(p.TPC);
+      if (!isFinite(tpc) || tpc <= 0) tpc = 1;
+      var tvl = Number(p.TVL);
+      if (!isFinite(tvl)) tvl = 0;
+      tvl = Math.max(0, Math.min(4, Math.round(tvl)));
+      if (tvl > 0) hasColor = true;
+      pieces.push({ tpc: tpc, tvl: tvl });
+    }
+    return pieces.length && hasColor ? pieces : null;
+  }
+
+  /** 给站名条每一段连线画路况颜色；自动刷新只动了车标时也要调用。 */
+  function paintLineTraffic(box) {
+    if (!box || !box.children) return;
+    var lv = state.lineView;
+    var chips = [];
+    for (var i = 0; i < box.children.length; i++) {
+      var el = box.children[i];
+      if (el && String(el.className || "").indexOf("chip") >= 0) chips.push(el);
+    }
+    for (var k = 0; k < chips.length; k++) {
+      var chip = chips[k];
+      if (chip._ltraffic) {
+        try { if (chip._ltraffic.parentNode === chip) chip.removeChild(chip._ltraffic); } catch (e) {}
+        chip._ltraffic = null;
+      }
+      if (chip.classList) chip.classList.remove("traffic-on");
+      if (k + 1 >= chips.length) continue;
+      var idx = Number(chip.getAttribute("data-road-index"));
+      var pieces = isFinite(idx) ? roadTrafficPieces(lv, idx) : null;
+      if (!pieces) continue;
+      var bar = document.createElement("span");
+      bar.className = "ltraffic";
+      for (var p = 0; p < pieces.length; p++) {
+        var seg = document.createElement("i");
+        seg.className = "ltraffic-seg tvl-" + pieces[p].tvl;
+        try { seg.style.flex = pieces[p].tpc + " 1 0"; } catch (e) {}
+        bar.appendChild(seg);
+      }
+      chip.appendChild(bar);
+      chip._ltraffic = bar;
+      if (chip.classList) chip.classList.add("traffic-on");
+    }
+  }
+
   /**
    * 站名条上某站的到站文案 —— 和下方到站表用同一套判定，只是搬到这里显示。
    * 优先级：已过 > 已到站 > 米数（≤500m）> 分钟 > 「—」
@@ -8439,7 +8512,7 @@
     /* 只更新 🚌 的模式：不重建芯片，滚动位置与选中站都原样保留。
        自动刷新（30 秒）走这条路，用户正看着的站不会再被拉回去。 */
     if (opts && opts.busesOnly) {
-      if (updateBusMarksOnly(box)) { scheduleTrackLayout(); return; }
+      if (updateBusMarksOnly(box)) { paintLineTraffic(box); scheduleTrackLayout(); return; }
       /* 结构对不上（首次渲染前）就退回完整重建，别让车标丢失 */
     }
     /* 30 秒自动刷新会重画这一排。必须先把横向滚动位置记下来、画完还原，
@@ -8499,7 +8572,7 @@
       }
     }
 
-    lv.stations.slice(0, cap).forEach(function (station) {
+    lv.stations.slice(0, cap).forEach(function (station, si) {
       var chip = document.createElement("div");
       /* 招呼站会共用 stationId，最近站/选中都按 order 比，避免一串一起亮 */
       var isNearest = nearestOrder !== null && Number(station.order) === nearestOrder;
@@ -8535,6 +8608,8 @@
       chip.className = classes;
       /* 记下站序：自动刷新只更新 🚌 时，靠它找到对应芯片 */
       chip.setAttribute("data-order", String(station.order));
+      /* 路况分段按站表索引对齐 */
+      chip.setAttribute("data-road-index", String(si));
       /* 站序：放在站名上方（一行小字），方便和到站表对照 */
       var idxEl = document.createElement("em");
       idxEl.className = "cidx";
@@ -8617,7 +8692,8 @@
       };
       box.appendChild(chip);
     });
-    /* 芯片都进 DOM 了，量一遍圆点/连线位置；页面还没显示时 schedule 会补几帧 */
+    /* 芯片都进 DOM 了，先把路况线条画上，再量圆点/连线位置 */
+    paintLineTraffic(box);
     scheduleTrackLayout();
     /* 刷新后对准「离我最近」那一站。
        规则分两种，避免打架：
@@ -8745,6 +8821,7 @@
     lv.endSn = detail.endSn || "";
     lv.firstTime = detail.firstTime || "";
     lv.lastTime = detail.lastTime || "";
+    lv.roads = [];
     lv.stations = (detail.stations || []).slice().sort(function (a, b) {
       return Number(a.order) - Number(b.order);
     });
@@ -9149,6 +9226,7 @@
       state.lineView = state.lineView || {};
       state.lineView.buses = [];
       state.lineView.busesAt = 0;
+      state.lineView.roads = [];
       busBetween = {};
       busStopState = {};
       busOrderSeen = {};
@@ -9436,6 +9514,7 @@
       lv.firstTime = data.line.firstTime || "";
       lv.lastTime = data.line.lastTime || "";
       lv.stations = lineStations;
+      lv.roads = Array.isArray(data.roads) ? data.roads : [];
       /* 数据源自己给的换向方向（西昌等没有 lines 接口的城市）优先 */
       if (data.directions && data.directions.length) {
         view.directions = data.directions;
