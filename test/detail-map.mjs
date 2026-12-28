@@ -11,6 +11,7 @@ const build = fs.readFileSync(new URL('../build-apk.sh', import.meta.url), 'utf8
 const dscroll = html.slice(html.indexOf('id="dscroll"'), html.indexOf('id="dscroll"') + 2600);
 assert.ok(/id="dscroll"[\s\S]*id="lnav"[\s\S]*id="dmapCard"[\s\S]*id="dbusinfo"/.test(dscroll), '地图卡片应插在详情页 #lnav 之后、车辆信息之前');
 assert.ok(/id="dmapLocate"[^>]*>车辆位置</.test(html), '地图要有车辆位置按钮');
+assert.ok(/#drefresh, #dfav \{[^}]*width:\s*38px[^}]*height:\s*38px[^}]*border-radius:\s*12px/.test(html), '详情页刷新和收藏按钮尺寸/圆角/图标要一致');
 assert.ok(/#detail\.station-mode #dmapCard \{ display: none !important; \}/.test(html), '站点页应隐藏线路地图');
 assert.ok(/#dmap \{[\s\S]{0,300}touch-action: none/.test(html), '地图区域要接住自己的手势，不带动页面滚动');
 
