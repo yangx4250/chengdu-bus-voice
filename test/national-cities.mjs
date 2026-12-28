@@ -66,8 +66,8 @@ assert.ok(/您似乎在/.test(html) && /id="cityHint"/.test(html), '首页缺「
 assert.ok(!/id="setCity"/.test(html), '设置里不应再有「当前城市」入口');
 /* 城市按钮字号适中（图一参考稿过大，用户要求缩小） */
 const hcRule = (html.match(/\.homecitybtn\s*\{([^}]*)\}/) || [])[1] || '';
-const hcSize = Number((hcRule.match(/font-size:\s*(\d+)px/) || [])[1] || 0);
-assert.ok(hcSize > 0 && hcSize <= 26, '城市按钮字号应 ≤26px，实际 ' + hcSize);
+assert.ok(/font-size:\s*calc\(var\(--fs-xl\) \* 1\.05\)/.test(hcRule),
+  '城市按钮字号应和老人模式一致');
 
 /* 直辖市分组 + 液态玻璃按钮（2026-12-25） */
 assert.ok(/return "直辖市";/.test(html), '北京/上海/天津/重庆 未归入直辖市分组');

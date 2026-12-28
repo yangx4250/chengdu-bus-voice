@@ -1564,15 +1564,16 @@
      仍然是按钮，点了能切换城市。 */
   /* 左上角大字城市名（可点开切换面板）。图一参考稿太大，缩到 22px。 */
   .homecity { margin: 0; flex: 1; min-width: 0; display: flex; align-items: center; }
-  .homecitybtn { display: inline-flex; align-items: center; gap: 8px;
-    /* 玻璃底药丸：与切换面板/底栏同一套玻璃质感（头部是不透明底，不叠 blur） */
+  .homecitybtn { display: inline-flex; align-items: center; height: 52px;
+    padding: 0 18px;
+    /* 与老人模式城市按钮保持同一套浮空玻璃胶囊样式 */
     background: var(--glass-surface);
     border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
     border-radius: 999px;
-    padding: 10px 20px 10px 22px;
     margin-left: 2px;
-    color: var(--text); font-size: 26px; font-weight: 800; letter-spacing: .5px;
+    color: var(--text); font-size: calc(var(--fs-xl) * 1.05); font-weight: 800;
+    line-height: 1; letter-spacing: .5px;
     /* 首页上滑收起：滚动进度驱动的「向左上角渐变缩小」——缩放原点放左上角，
        不再加额外过渡（逐帧跟手，视频参考里就是边滚边缩边淡）。 */
     transition: background .18s ease, box-shadow .18s ease;
@@ -1580,7 +1581,8 @@
     will-change: transform, opacity; }
   .homecitybtn:active { background: var(--glass-border); }
   .homecitybtn span { max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .citysw { width: 17px; height: 17px; color: var(--accent); flex: 0 0 auto; }
+  .homecitybtn::after { content: "▾"; font-size: .68em; margin-left: 5px; vertical-align: .14em; }
+  .citysw { display: none; }
 
   /* 定位不一致提示（图一：「您似乎在成都，点击此处切换城市」） */
   #cityHint { display: flex; align-items: center; gap: 8px; padding: 12px 14px;

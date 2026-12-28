@@ -3935,8 +3935,9 @@ const stage12 = [];
   if (!/homecitybtn/.test(cityTag)) stage12.push('城市按钮没有用 homecitybtn 样式：' + cityTag);
   if (!/id="cityBtnName"/.test(html)) stage12.push('城市名元素 cityBtnName 丢了');
   const homeCityRule = (html.match(/\.homecitybtn\s*\{([^}]*)\}/) || [])[1] || '';
-  const fsz = (homeCityRule.match(/font-size:\s*(\d+)px/) || [])[1];
-  if (!fsz || Number(fsz) > 28) stage12.push('城市按钮字号过大：' + homeCityRule.trim().slice(0, 60));
+  if (!/font-size:\s*calc\(var\(--fs-xl\) \* 1\.05\)/.test(homeCityRule)) {
+    stage12.push('城市按钮没有用老人模式同款字号：' + homeCityRule.trim().slice(0, 60));
+  }
   /* 2026-12-25：首页取消吸顶，头部随内容正常滚走，不再有上滑收起动画 */
   if (!/#homeTop \{ position: relative;/.test(html)) stage12.push('#homeTop 应改为非吸顶（position: relative）');
   if (/bindCityHideOnScroll|city-collapsed/.test(html)) stage12.push('首页吸顶收起动画应已移除');
