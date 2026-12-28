@@ -3939,7 +3939,7 @@ const stage12 = [];
     stage12.push('城市按钮没有用老人模式同款字号：' + homeCityRule.trim().slice(0, 60));
   }
   /* 2026-12-25：首页取消吸顶，头部随内容正常滚走，不再有上滑收起动画 */
-  if (!/#homeTop \{ position: relative;/.test(html)) stage12.push('#homeTop 应改为非吸顶（position: relative）');
+  if (!/#homeTop \{ position: sticky; top: 0/.test(html)) stage12.push('#homeTop 应保持 sticky 吸顶');
   if (/bindCityHideOnScroll|city-collapsed/.test(html)) stage12.push('首页吸顶收起动画应已移除');
   /* lines 接口方向字段是 endSn，别只读 toward/to */
   if (!/hit\.dir\.endSn/.test(html)) {
@@ -6980,12 +6980,12 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
      搜索框 + 去哪儿栏（#homeBar）浮空吸顶（参考视频）。 */
   if (!/id="homeTop"/.test(h)) fail.push('没有 #homeTop 头部容器');
   const topRule = (h.match(/#homeTop \{[^}]*\}/) || [''])[0];
-  if (/position:\s*sticky/.test(topRule)) fail.push('#homeTop 不应再是 sticky（城市大字随内容滚走）');
-  if (!/position:\s*relative/.test(topRule)) fail.push('#homeTop 应改为 position: relative');
+  if (!/position:\s*sticky/.test(topRule)) fail.push('#homeTop 应改为 position: sticky（城市按钮吸顶）');
+  if (!/top:\s*0/.test(topRule)) fail.push('#homeTop 吸顶缺少 top: 0');
   if (!/id="homeBar"/.test(h)) fail.push('缺少吸顶栏容器 #homeBar');
   const barRule = (h.match(/#homeBar \{[^}]*\}/) || [''])[0];
   if (!/position:\s*sticky/.test(barRule)) fail.push('#homeBar 没有 position: sticky');
-  if (!/top:\s*0/.test(barRule)) fail.push('#homeBar 没有 top: 0');
+  if (!/top:\s*var\(--homeTopH, 61px\)/.test(barRule)) fail.push('#homeBar 应贴在吸顶城市按钮下方');
   if (!/background:\s*var\(--bg\)/.test(barRule)) fail.push('#homeBar 没有背景（滚动会透出下面内容）');
   /* 搜索卡必须真的在 #homeBar 内、不在 #homeTop 内；
      去哪儿入口已移到底栏 tabbar（与公交/轨道交通/设置平级）。 */
@@ -7011,8 +7011,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     if (/overscroll-behavior\s*:/.test(docRule)) {
       fail.push('html/body 上写了 overscroll-behavior（会让 sticky 失效、吸顶区被滚走）');
     }
-    if (/#homeTop \{[^}]*position:\s*sticky/.test(noComment)) {
-      fail.push('#homeTop 又变回 sticky 了（城市大字应随内容滚走）');
+    if (!/#homeTop \{[^}]*position:\s*sticky/.test(noComment)) {
+      fail.push('#homeTop 应保持 sticky（城市按钮吸顶）');
     }
     if (!/#homeBar \{[^}]*position:\s*sticky/.test(noComment)) {
       fail.push('#homeBar 不是 sticky（搜索/去哪儿栏不会浮空吸顶）');

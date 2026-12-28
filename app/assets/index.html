@@ -1445,7 +1445,7 @@
      只有搜索框 + 去哪儿栏吸顶浮空（#homeBar，见下）。 */
   /* z-index 19→20：滚动收起时按钮要固定在左上角缩小淡出（压在吸顶的
      搜索栏 #homeBar 上面），收完变透明后就看不见了。 */
-  #homeTop { position: relative; z-index: 20;
+  #homeTop { position: sticky; top: 0; z-index: 21;
     background: var(--bg);
     margin: 0 calc(-1 * var(--pad));
     padding: 0 var(--pad) 3px;
@@ -1456,7 +1456,7 @@
      顶上会留一块空白（用户截图）。1 秒下滑维持后按钮回来时再恢复高度。 */
   #homeTop.city-btn-off { height: 0; min-height: 0; padding-top: 0; padding-bottom: 0;
     margin-top: 0; margin-bottom: 0; overflow: hidden; }
-  #homeBar { position: sticky; top: 0; z-index: 19;
+  #homeBar { position: sticky; top: var(--homeTopH, 61px); z-index: 20;
     background: var(--bg);
     margin: 0 calc(-1 * var(--pad));
     padding: 0 var(--pad) 4px;
@@ -19755,14 +19755,23 @@
   function syncCityBtnCollapse() {
     cityBtnAnimTicking = false;
     var btn = $("cityBtn");
-    if (!btn) return;
-    if (btn.style) {
+    if (btn && btn.style) {
       btn.style.transform = "";
       btn.style.opacity = "";
       btn.style.pointerEvents = "";
       btn.style.transition = "";
     }
+    syncHomeStickyTop();
   }
+  /* 城市按钮吸顶时，搜索栏要贴在它下面（top 用实际页头高度）。 */
+  function syncHomeStickyTop() {
+    var top = $("homeTop");
+    if (!top) return;
+    var measured = typeof top.offsetHeight === "number" ? top.offsetHeight : 0;
+    if (measured > 0) document.documentElement.style.setProperty("--homeTopH", measured + "px");
+  }
+  window.addEventListener("resize", syncHomeStickyTop, { passive: true });
+  syncHomeStickyTop();
   syncCityBtnCollapse();
 
 
