@@ -1440,7 +1440,11 @@
   .saway { color: var(--fg-soft); font-size: var(--fs-sm); }
   .noeta { color: var(--fg-soft); font-size: var(--fs-sm); }
   .stopmeta { color: var(--fg-soft); font-size: 12.5px; margin-top: 2px; }
-  .gcell.ended { opacity: .5; }
+  /* 已收班只提示「不在运营时段」，不再把整条线路灰掉（用户反馈线路变灰看不清） */
+  .gcell.ended { opacity: 1; }
+  .gcell.ended .noeta, .noeta.noservice { color: #8b4c08; }
+  html[data-mode="dark"] .gcell.ended .noeta,
+  html[data-mode="dark"] .noeta.noservice { color: #e6b26b; }
   .stop-title { font-size: 16px; font-weight: 600; margin: 4px 2px 8px; }
   .stop-title small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
 
@@ -5260,7 +5264,7 @@
       return { text: "预计 " + fmtClock(left) + "~" + fmtClock(left + span * 60000) + " 发车" };
     }
     var pre = String(line.preArrivalTime || "").trim();
-    if (pre) {
+    if (pre && predictionStillPending(pre)) {
       var interval2 = Number(line.depIntervalM) > 0 ? "，发车间隔约 " + line.depIntervalM + " 分钟" : "";
       return { text: "预计 " + pre + " 发车" + interval2 };
     }
@@ -5814,6 +5818,19 @@
     if (!t) return "";
     return "预计 " + t + " 发车";
   }
+  /* 预测的发车/到站时间是否还没过去（支持 HH:MM 或 HH:MM~HH:MM）。
+     过去很久的残留预测（如晚上 20 点还显示「预计 12:17 发车」）必须丢弃，
+     否则会挡住「不在运营时段」判定。用模 1440 的差值判断跨夜。 */
+  function predictionStillPending(pre) {
+    var m = String(pre || "").match(/(\d{1,2}):(\d{2})(?:\s*[~\-–—至]\s*(\d{1,2}):(\d{2}))?/);
+    if (!m) return false;
+    var end = (m[3] ? Number(m[3]) : Number(m[1])) * 60 +
+              (m[4] ? Number(m[4]) : Number(m[2]));
+    var now = new Date();
+    var cur = now.getHours() * 60 + now.getMinutes();
+    var diff = (end - cur + 1440) % 1440;
+    return diff <= 720;
+  }
   /* 是否在首班车发车前半小时（含跨夜线路：首班 00:30 时，前一日 23:59~00:00 也算）。
      这个窗口里车来了还没给预测，也不该显示「不在运营时段」，而是显示首班发车时间。 */
   function beforeFirstWindow(firstTime) {
@@ -5917,7 +5934,7 @@
     } else {
       var ne = document.createElement("span");
       var firstTxt = beforeFirstWindow(opts.firstTime) ? firstDepartureText(opts.firstTime) : "";
-      var preTxt = preStartText(opts.preStart);
+      var preTxt = predictionStillPending(opts.preStart) ? preStartText(opts.preStart) : "";
       if (firstTxt) {
         ne.className = "noeta prestart";
         ne.textContent = firstTxt;
@@ -5942,7 +5959,10 @@
           if (hit2.eta !== null && hit2.eta !== undefined && hit2.eta > 0 || hit2.arrived) paintEtaRow(etaRow, hit2.eta, hit2.away, hit2.arrived);
           else if (firstTxt) paintPreStartRow(etaRow, firstTxt);
           else if (opts.ended) paintPreStartRow(etaRow, noServiceText(opts.firstTime, opts.lastTime));
-          else if (hit2.pre) paintPreStartRow(etaRow, hit2.pre);
+          else if (hit2.pre) {
+            paintPreStartRow(etaRow, hit2.pre);
+            if (/不在运营时段/.test(hit2.pre) && cell && cell.classList) cell.classList.add("ended");
+          }
         } else {
           etaFillCache[ck2] = { t: now, eta: null, away: null, pre: "" };
           /* 用 stationStatus 而不是 arrivals：它同一次请求同时带回车辆和
@@ -5961,17 +5981,30 @@
             var away = b ? b.stationsAway : null;
             var arrived = b ? (b.arrived === true || b.stationsAway === 0) : false;
             var pre = "";
+            var preRaw = res && (res.preStartTime || res.preArrivalTime) || "";
+            var preRawPending = predictionStillPending(preRaw);
             if (!(eta !== null && eta !== undefined && eta > 0) && !arrived) {
-              var preRaw = res && (res.preStartTime || res.preArrivalTime) || "";
-              if (preRaw) pre = preStartText(preRaw);
+              if (preRawPending) pre = preStartText(preRaw);
               else if (res) pre = (departureText(res) || {}).text || "";
             }
             /* 末班已驶过本站且确实没有在途车 → 显示「不在运营时段」，
                不再显示「暂无到站时间」；首班前半小时则显示首班发车时间。 */
             var ft = res && res.firstTime ? res.firstTime : opts.firstTime;
             var lt = res && res.lastTime ? res.lastTime : opts.lastTime;
-            if (firstTxt) pre = firstTxt;
-            else if (opts.ended && !(eta > 0) && !arrived) pre = noServiceText(ft, lt);
+            /* 补拉回来同样判断收班：nearby 没带首末班时 opts.ended 可能是 false，
+               但 stationStatus 带了首末班且确认无车 → 仍应显示「不在运营时段」。
+               有下一班待发车预测（preStart/preArrival/departLeft）则不算收班。 */
+            var hasPending = Boolean(res && (
+              preRawPending ||
+              (Number(res.departLeft) > Date.now() &&
+               Number(res.departLeft) < Date.now() + 12 * 3600 * 1000)));
+            if (!(eta !== null && eta !== undefined && eta > 0) && !arrived) {
+              if (ft && beforeFirstWindow(ft)) pre = firstDepartureText(ft);
+              else if (!hasPending && pastLastTime(ft, lt)) {
+                pre = noServiceText(ft, lt);
+                if (cell && cell.classList) cell.classList.add("ended");
+              }
+            }
             etaFillCache[ck2] = { t: now, eta: eta, away: away, arrived: arrived, pre: pre };
             if (eta !== null && eta !== undefined && eta > 0 || arrived) paintEtaRow(etaRow, eta, away, arrived);
             else if (pre) paintPreStartRow(etaRow, pre);
@@ -6017,9 +6050,11 @@
     /* 「末班车驶过本站」判定：过了末班时间且当前站没有在途车（含已驶过），
        才显示「不在运营时段」；首班前半小时不算收班，另行显示首班发车时间。
        注意：有车（eta/stationsAway/preStart）时绝不判收班。 */
+    var preRawA = a.preStartTime || a.preArrivalTime || "";
+    var prePendingA = predictionStillPending(preRawA);
     var noBus = (a.stationsAway === null || a.stationsAway === undefined) &&
       (a.etaSeconds === null || a.etaSeconds === undefined) && !a.arrived &&
-      !(a.preStartTime || a.preArrivalTime);
+      !prePendingA;
     var ended = noBus && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime);
     var pref = getLineDirPref(a.lineName);
     if (pref && pref.lineId && String(pref.lineId) !== String(a.lineId)) {
@@ -6028,7 +6063,7 @@
       return appendPreferredArrival(box, group, a, pref);
     }
     var hasBus = a.stationsAway !== null && a.stationsAway >= 0 && a.etaSeconds !== null;
-    var preStart = a.preStartTime || a.preArrivalTime || "";
+    var preStart = prePendingA ? preRawA : "";
     return appendGridCell(box, group, {
       lineId: a.lineId,
       routeDirId: a.routeDirId || "",
@@ -6064,17 +6099,22 @@
         stationId: hit.stationId,
         stationOrder: hit.order,
         toward: (detail && detail.endSn) || pref.toward || a.toward,
-        ended: !(detail && detail.preArrivalTime) && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime),
+        ended: !predictionStillPending(detail && detail.preArrivalTime) && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime),
         arrived: false,
         away: null,
         eta: null,
-        preStart: (detail && detail.preArrivalTime) || "",
+        preStart: predictionStillPending(detail && detail.preArrivalTime) ? (detail.preArrivalTime || "") : "",
         firstTime: (detail && detail.firstTime) || a.firstTime,
         lastTime: (detail && detail.lastTime) || a.lastTime
       });
     }
     /* 该方向这站没有同名站（极少见）→ 退回 nearby 的数据，别丢这一行 */
     var hasBus = a.stationsAway !== null && a.stationsAway >= 0 && a.etaSeconds !== null;
+    var preRawFallback = a.preStartTime || a.preArrivalTime || "";
+    var prePendingFallback = predictionStillPending(preRawFallback);
+    var endedFallback = (a.stationsAway === null || a.stationsAway === undefined) &&
+      (a.etaSeconds === null || a.etaSeconds === undefined) && !a.arrived &&
+      !prePendingFallback && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime);
     return appendGridCell(box, group, {
       lineId: a.lineId,
       routeDirId: a.routeDirId || "",
@@ -6082,11 +6122,11 @@
       stationId: a.stationId,
       stationOrder: a.stationOrder,
       toward: a.toward,
-      ended: false,
+      ended: endedFallback,
       arrived: a.arrived === true || a.stationsAway === 0,
       away: hasBus ? a.stationsAway : null,
       eta: a.etaSeconds,
-      preStart: a.preStartTime || a.preArrivalTime || "",
+      preStart: prePendingFallback ? preRawFallback : "",
       firstTime: a.firstTime,
       lastTime: a.lastTime
     });
@@ -6122,9 +6162,8 @@
         ? pref.toward : (dir.toward || dir.to || dir.endSn || ""),
       stationId: station.stationId,
       stationOrder: station.order,
-      /* 首页一律不变灰（双向共用站，收班判不准） */
-      ended: !(detail && detail.preArrivalTime) && pastLastTime(firstTime, lastTime) && !beforeFirstWindow(firstTime),
-      preStart: (detail && detail.preArrivalTime) || "",
+      ended: !predictionStillPending(detail && detail.preArrivalTime) && pastLastTime(firstTime, lastTime) && !beforeFirstWindow(firstTime),
+      preStart: predictionStillPending(detail && detail.preArrivalTime) ? (detail.preArrivalTime || "") : "",
       firstTime: firstTime,
       lastTime: lastTime
     });
@@ -7373,15 +7412,28 @@
     var firstMin = minutesOf(lv.firstTime || '');
     var overMidnight = firstMin !== null && lastMin < firstMin;
 
+    /* 还有一班尚未发车（车来了给了下一班发车预测/待发车区间）时，
+       现在在途的车不可能是末班，不能标「末班在途」。 */
+    var lineNow = lineViewOverride || (view && view.data && view.data.line) || lv || {};
+    var nowMs = Date.now();
+    var depLeft = Number(lineNow.departLeft) || 0;
+    if (depLeft > nowMs && depLeft < nowMs + 12 * 3600 * 1000) return false;
+    if (predictionStillPending(lineNow.preArrivalTime)) return false;
+    if (predictionStillPending(lineNow.preStartTime)) return false;
+    if (!lineViewOverride && view && typeof view.departure === "string" &&
+        predictionStillPending(view.departure)) return false;
+    /* 刚过末班时刻的宽限期：末班车可能还在起点站没发出来（数据尚未上报），
+       这时在途的其实可能是倒数第二班，先不急着标「末班在途」。 */
+    var graceMin = 10;
     if (overMidnight) {
       /* 跨夜线路（如 21:00—04:30）：末班发车在**凌晨**。
          只有「已经过了末班发车时刻、又还没到当晚首班」这一段，
          路上还在跑的那趟才是末班车（04:30~21:00 之间）。
          以前写成 `cur >= firstMin || cur <= lastMin`，等于整个运营时段
          都判成末班在途 —— 00:33 坐 夜间1路 也会显示「末班在途」（用户截图）。 */
-      return cur >= lastMin && cur < firstMin;
+      return cur >= lastMin + graceMin && cur < firstMin;
     }
-    return cur >= lastMin;
+    return cur >= lastMin + graceMin;
   }
 
   /* 正在刷新（手动刷新按钮 / 下拉刷新）：顶部这条「N 辆在途 · HH:MM 更新」
@@ -9565,14 +9617,19 @@
   function watchBusFromView() {
     var list = view.buses || [];
     var want = String(view.highlightBusId || view.selectedBusId || "");
+    var hit = null;
     if (want) {
       for (var i = 0; i < list.length; i++) {
-        if (String(list[i].busId || list[i].plate || "") === want) return list[i];
+        if (String(list[i].busId || list[i].plate || "") === want) { hit = list[i]; break; }
       }
     }
-    var idx = Number(view.index);
-    if (isFinite(idx) && list[idx]) return list[idx];
-    return null;
+    if (!hit) {
+      var idx = Number(view.index);
+      if (isFinite(idx) && list[idx]) hit = list[idx];
+    }
+    /* 已过本站的车不能作为「盯站的车」，按普通盯站等下一辆 */
+    if (hit && typeof busAwayFromSelected === "function" && busAwayFromSelected(hit).passed) return null;
+    return hit;
   }
 
   function busIsWatched(bus) {
@@ -9583,6 +9640,9 @@
     var st = state.station || {};
     if (st && (String(watch.target.stationId) !== String(st.stationId) ||
         Number(watch.target.order) !== Number(st.order))) return false;
+    /* 已经开过本站的车不算「盯站中的车」，不再挂「盯」徽标 */
+    var away = typeof busAwayFromSelected === "function" ? busAwayFromSelected(bus) : null;
+    if (away && away.passed) return false;
     return String(watch.target.busId) === String(bus.busId || bus.plate || "");
   }
 
@@ -10395,7 +10455,7 @@
     var c = stationStatusCache[stationStatusKey(order)];
     if (!c || Date.now() - c.at > 180000) return "";
     var pre = String(c.preArrivalTime || "").trim();
-    if (!pre) return "";
+    if (!pre || !predictionStillPending(pre)) return "";
     /* preArrivalTime 是**这一站的车什么时候来**：
        始发站才是「发车」，其它站都是「到站」（用户要求）。 */
     return "预计 " + pre + (isOriginStation(order) ? " 发车" : " 到站");
@@ -12281,6 +12341,7 @@
     var st = state.station || {};
     if (st && (String(watch.target.stationId) !== String(st.stationId) ||
         Number(watch.target.order) !== Number(st.order))) return false;
+    if (typeof busAwayFromSelected === "function" && busAwayFromSelected(bus).passed) return false;
     var id = String(bus.busId || bus.plate || "");
     if (!id || String(watch.target.busId || "") === id) return false;
     watch.target.busId = id;
@@ -12460,11 +12521,28 @@
       first = buses && buses.length ? buses[0] : null;
     }
     if (t.busId && !first) {
-      /* 盯的是用户选的车：它不在列表里就保持盯这辆，不自动换成最近的另一辆 */
-      watch.liveText = "盯的车暂无位置";
-      updateWatchUI();
-      if (!view.open) setStatus(clockTime() + " 盯站 · " + watch.liveText);
-      return;
+      /* 指定的车已过本站：放弃指定车，回到普通盯站（有下一辆就盯下一辆，没车就继续等） */
+      var passedBus = false;
+      var vlist = (view && view.buses) ? view.buses : [];
+      for (var vi = 0; vi < vlist.length; vi++) {
+        if (String(vlist[vi].busId || vlist[vi].plate || "") === String(t.busId)) {
+          if (Number(vlist[vi].order) > Number(t.order)) passedBus = true;
+          break;
+        }
+      }
+      if (passedBus) {
+        t.busId = "";
+        t.busPlate = "";
+        watchMarks = { busId: "", ten: false, five: false, two: false, one: false, arrived: false, depart: false };
+        if (typeof startBackgroundWatch === "function") startBackgroundWatch();
+        first = buses && buses.length ? buses[0] : null;
+      } else {
+        /* 车只是暂时查不到：保持盯这辆，不自动换成别的车 */
+        watch.liveText = "盯的车暂无位置";
+        updateWatchUI();
+        if (!view.open) setStatus(clockTime() + " 盯站 · " + watch.liveText);
+        return;
+      }
     }
 
     /* 【回退到可靠版本】页面自己播报。
@@ -12515,17 +12593,14 @@
         arrivedF = true;
       }
 
-      /* 起始站发车播报（v1.0.13）：盯的站离起点只有 1~3 站时，
-         终点站一有车发出就立刻提醒一次 —— 让用户知道「车刚发车了，可以准备」。
-         判定：查本线**起点站**（order 1）的到站，最新一辆的 stationsAway
-         从「超过 3 站」变成「≤ 3 站」即视为发车。 */
+      /* 起始站 3 站内：这一站一有车就立刻播报一次（不等 10 分钟 / 5 分钟 / 2 站阈值），
+         每辆车只播一次。以前查起点站 arrivals 拿发车状态，但车一旦驶离起点
+         就会被数据源过滤掉，实际上常常播不出来；直接看本站到站列表第一辆即可。 */
       if (t.order > 0 && t.order <= 3 && !arrivedF) {
         if (!watchMarks.depart) {
-          var dep = await checkDeparture(t);
-          if (dep && dep.departed) {
-            watchMarks.depart = true;
-            watchSpeak(headF + "起点站已发车，" + (dep.away > 0 ? "还有" + awayWords(dep.away) + "站到你这站。" : "马上到你这站。"));
-          }
+          watchMarks.depart = true;
+          watchSpeak(headF + "起点站已发车，" +
+            (awayF > 0 ? "还有" + awayWords(awayF) + "站到你这站。" : "马上到你这站。"));
         }
       }
 
@@ -13785,16 +13860,22 @@
       var away = a.stationsAway !== null && a.stationsAway !== undefined ? "，还有 " + a.stationsAway + " 站" : "";
       return { text: mins + away, cls: a.etaSeconds <= 30 ? "soon" : "live" };
     }
+    /* 还有站数（没有 ETA）说明有车正在过来：不能因为过了末班时间就判收班。
+       返回 cls "none" 让 renderElderHome 走 fillElderDeparture 补拉精确时间。 */
+    if (a.stationsAway !== null && a.stationsAway !== undefined && Number(a.stationsAway) > 0) {
+      return { text: "还有 " + Number(a.stationsAway) + " 站", cls: "none" };
+    }
     var firstTxt = beforeFirstWindow(a.firstTime) ? firstDepartureText(a.firstTime) : "";
     if (firstTxt) return { text: firstTxt, cls: "noservice" };
+    var preRaw0 = a.preStartTime || a.preArrivalTime || "";
+    var preTxt0 = predictionStillPending(preRaw0) ? preStartText(preRaw0) : "";
+    if (preTxt0) return { text: preTxt0, cls: "noservice" };
+    if (a._fillPre) return { text: a._fillPre, cls: "noservice" };
     if (a.firstTime || a.lastTime) {
       if (pastLastTime(a.firstTime, a.lastTime)) {
         return { text: noServiceText(a.firstTime, a.lastTime), cls: "noservice" };
       }
     }
-    if (a._fillPre) return { text: a._fillPre, cls: "noservice" };
-    var preTxt = preStartText(a.preStartTime || a.preArrivalTime || "");
-    if (preTxt) return { text: preTxt, cls: "noservice" };
     return { text: "暂无到站时间", cls: "none" };
   }
 
@@ -13843,8 +13924,17 @@
       var pre = "";
       if (!(eta !== null && eta !== undefined && eta > 0) && !arrived) {
         var preRaw = res && (res.preStartTime || res.preArrivalTime) || "";
-        if (preRaw) pre = preStartText(preRaw);
+        var preRawPending = predictionStillPending(preRaw);
+        if (preRawPending) pre = preStartText(preRaw);
         else if (res) pre = (departureText(res) || {}).text || "";
+        var ftE = res && res.firstTime ? res.firstTime : (a.firstTime || "");
+        var ltE = res && res.lastTime ? res.lastTime : (a.lastTime || "");
+        var hasPendingE = Boolean(res && (
+          preRawPending ||
+          (Number(res.departLeft) > Date.now() &&
+           Number(res.departLeft) < Date.now() + 12 * 3600 * 1000)));
+        if (ftE && beforeFirstWindow(ftE)) pre = firstDepartureText(ftE);
+        else if (!hasPendingE && pastLastTime(ftE, ltE)) pre = noServiceText(ftE, ltE);
       }
       etaFillCache[ck] = { t: now, pending: false, eta: eta, away: away, arrived: arrived, pre: pre };
       /* 把补拉结果回写到首页的到站对象：进详情页时首帧预览直接带真实时间，
@@ -20158,6 +20248,7 @@
       return;
     }
     if (state === "error") {
+      updStopPoll();
       updSetBar(null);
       updSetState(data.message || "更新失败");
       var me = $("updModalState");
@@ -20168,7 +20259,10 @@
       return;
     }
     if (state === "idle") {
-      /* 静默检查没新版：什么都不显示 */
+      /* 静默检查没新版：结束轮询，别把「正在检查…」永远留在状态栏里 */
+      updStopPoll();
+      updShowActions(false);
+      updSetState("已是最新版本");
       return;
     }
     if (state === "busy") {

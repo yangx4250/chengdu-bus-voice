@@ -14,6 +14,8 @@ git commit -m "<类型>：<一句话说清改了什么>"
 
 有多个逻辑改动就分多次提交，别攒成一个巨型 commit。
 
+用户说「压缩成一条推送」时，合并后的提交说明里**不要写**「按用户要求，把 vX 之后的 N 条提交合并成这一条」这类说明，只写正常的改动摘要。
+
 提交信息用中文，前缀照现有历史：`feat：` / `fix：` / `docs：` / `refactor：`。
 第一行写结论，正文写清**为什么改**（尤其是反直觉的发现，比如某个 Activity
 是 exported=false、某个接口必须带特定字段），方便以后回看。
@@ -112,6 +114,14 @@ git commit -m "<类型>：<一句话说清改了什么>"
 - 老人时刻表按钮移到运营时间后（2026-12-28）：去掉 `.elder-detail-headrow`，方向站名恢复整行宽度（长方向不再被按钮挤换行）；新增 `.elder-detail-service-row` 把「运营时间」和两行发车时刻表按钮放同一行，按钮仍在运营时间后面。
 - 换向遇自动刷新切不过去修复（2026-12-28）：详情页 5 秒自动刷新 `relocate().then(loadMatrix({auto:true}))` 与换向并发时，换向前发出的旧方向 matrix 晚到后把 view.data / station / lineView 全盖回旧方向（无请求版本校验）。新增 `detailMatrixEpoch`：`optimisticDirectionSwitch` 递增并置 `_loadingDirection=true`；`loadMatrix` 支持 `_epoch`，请求返回后 `reqEpoch !== detailMatrixEpoch` 直接丢弃，自动刷新且加载中跳过；换向二次点击/旧请求返回也不会再清掉新换向的 loading；`startDetailAutoRefresh` 在 `_loadingDirection` 期间跳过。测试 `test/switch-direction-station.mjs` 补断言。
 - 盯站可换车盯（2026-12-28）：盯站不再固定最近一辆。详情页点「盯站」时把当前选中的车（`watchBusFromView()`，优先 `highlightBusId`）写入 `watch.target.busId/busPlate`；盯站中点击其他车辆芯片会调用 `switchWatchBus(hitBus)` 换盯该车并重启后台服务；车辆芯片加绿色「盯」徽标；`watchTick` 按 busId 选车，指定车不在列表时显示「盯的车暂无位置」不偷换最近车；`watchPayload`/`BusBridge.startWatchService` 透传 `busId`，`WatchService` 读取并持久化 `busId`，启动时 `currentBusId = targetBusId` 按指定车追踪。新增 `test/watch-bus-select.mjs`，并补 `watch-one-stop` 测试桩 `watchSpeak`。
+- 已过本站不显示盯徽标（2026-12-28）：`busIsWatched` 增加 `busAwayFromSelected(bus).passed` 判断，已过本站的车辆芯片不再显示绿色「盯」徽标（截图里 P8265 已过本站却带盯标记）。
+- 没车盯站继续等待（2026-12-28）：指定车辆已过本站后自动解除 busId（`watchTick` 检查 `view.buses` 中该车 order > 本站 order，`startBackgroundWatch` 重启为普通盯站），有下一辆就盯下一辆、没车就保持盯站显示「暂无车辆」等下一辆出现；`watchBusFromView`/`switchWatchBus` 忽略已过站车辆；`WatchService` 对从未出现过的指定车连续 2 轮后清空 targetBusId/持久化 busId 退回普通盯站。
+- 老人首页有车不显示时间（2026-12-28）：`elderEtaText` 原先把「已过末班时间」放在有车无 ETA 判断之前，导致附近数据只有 stationsAway>0 而 etaSeconds=null 时（车来了 stnStates 只给 value 不给 travelTime）直接显示「不在运营时段」且 `fillElderDeparture` 不触发。现在 `stationsAway>0` 先返回「还有 N 站」cls none 触发补拉 stationStatus；preStart/preArrival/_fillPre 也排在收班判断前。
+- 末班在途误报（2026-12-28）：`isLastBusInTransit` 原仅看 `now>=lastTime && buses.length`，末班车刚发车/尚未发车时会误标（19:31 lastTime 19:30 仍显示末班在途）。 ahora 增加 10 分钟宽限期（跨夜同理），并且 `view.data.line` 有未来 `departLeft`、`preArrivalTime`、`preStartTime` 或 `view.departure` 含「发车」时返回 false（还有一班未发车）。测试 `test/elder-home-eta.mjs`。
+- 起始站3站内一有车立刻播报（2026-12-28）：前台 `watchTick` 和后台 `WatchService` 的起点提醒不再查起点站 arrivals（车驶离起点后会被过滤掉导致常常不播），改为盯的站 order 1~3 时，本站到站列表一出现车（away>=0）就立刻播一次「起点站已发车，还有X站到你这站/马上到你这站」，每辆车只播一次（busId 变化重置）。
+- 更新检查状态卡正在检查（2026-12-28）：启动静默检查无新版时原生推 `idle`，前端 `updHandle("idle")` 原先直接 return 不停止轮询也不改文案，关于页状态一直停在「正在检查…」。现在 idle 停止轮询、隐藏操作按钮并显示「已是最新版本」；error 也停止轮询。新增 `test/update-idle-status.mjs`。
+- 已收班线路不再整行变灰（2026-12-28）：用户反馈首页多条线路变灰——`.gcell.ended { opacity: .5 }` 把整行（线路号/方向）都淡化。现在保持 `ended` 类和「不在运营时段（首班·末班）」文案，但 `opacity:1` 正常显示，仅把该状态文字改为棕色（深色 #e6b26b）提示。
+- 收班后仍显示过期预测时间 + 部分站线路暂无到站时间（2026-12-28）：新增 `predictionStillPending(pre)` 校验 HH:MM / HH:MM~HH:MM 预测是否还没过去（模 1440 跨夜，未来 12h 内算有效）；`appendArrivalCell`/`appendPreferredArrival`/`appendLineCell`/`appendGridCell`/`stationStatus` 补拉/老人 `fillElderDeparture`/`elderEtaText`/`departureText`/`stationDepartureText`/`isLastBusInTransit` 全部改用该判定，过期 preStart/preArrival（如 20:17 显示预计 12:17 发车）不再盖住「不在运营时段」。`stationStatus` 回调动态重算收班：ft/lt 有值、无车、无未来 departLeft/待发车预测且过了末班 → 显示不在运营时段并给 cell 加 ended 类（修复 nearby 未带首末班时 716 在招呼站/大林西显示「暂无到站时间」）；缓存命中 pre 含不在运营时段也补加 ended 类。测试 `test/elder-home-eta.mjs` 补过期/未来预测用例，更新 `test/route-tab-fav.mjs`、`test/home-next-departure.mjs` 源码断言。
 - 去哪儿策略按钮改底栏同款玻璃（2026-12-28）：`#strategyRow .chip`（推荐/少换乘/少步行/公交优先/地铁优先）改为 `#tabPill` 同款白玻璃胶囊——亮白渐变 + blur(16px) + 白描边 + 同款阴影；未选中 `opacity:.72`，选中文字用底栏蓝 `#1c62a8`（深色模式 `#d8eeff`），覆盖此前浅蓝实底 `!important` 选中样式。
 - 官网首页改版（2026-12-28）：参考 ReTrackr 官网结构重写 `docs/index.html`——顶部液态胶囊导航、首屏介绍 + 手机交互演示（追踪卡进入线路详情，`←` 返回；`#back` 锚点）、8 项功能卡、3 个使用场景、**实机界面预览横滑图**（`docs/shots/*.jpg`，取自相册截图并裁掉状态栏 120px，含老人详情页用户指定图）、FAQ、下载区（保留双端自动取最新版本、Gitee 计数、白名单校验、CSP 哈希）；`img-src` 加 `self` 以允许本地截图；修复手动下载链接计数监听。测试：`test/download-page-*.mjs` 通过。
 - 官网首屏演示用普通模式真机图（2026-12-28）：`#back` 手机演示改用 `docs/shots/home.jpg`（普通首页）与 `docs/shots/detail.jpg`（普通线路详情）两张截图，点首页进详情、点左上角热区返回；版本状态行加系统标签（Android / iOS 徽标），避免两个版本号分不清是哪个端。

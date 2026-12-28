@@ -26,7 +26,7 @@ assert.ok(/return "预计 " \+ t \+ " 发车";/.test(helper), 'preStartText 文�
 const cell = (html.match(/function appendGridCell\(box, group, opts\) \{[\s\S]{0,6000}/) || [''])[0];
 assert.ok(/preStartText\(opts\.preStart\)/.test(cell), 'appendGridCell 没用 opts.preStart');
 assert.ok(/ne\.textContent = "暂无到站时间"/.test(cell), '没有预测时仍应退回「暂无到站时间」');
-assert.ok(/preStart: a\.preStartTime \|\| a\.preArrivalTime \|\| ""/.test(html), 'appendArrivalCell 没把预测字段传下去');
+assert.ok(/var preRawA = a\.preStartTime \|\| a\.preArrivalTime \|\| ""/.test(html) && /var preStart = prePendingA \? preRawA : ""/.test(html) && /preStart: preStart,/.test(html), 'appendArrivalCell 没把有效预测字段传下去');
 
 /* 有些线路 nearby 只给 state=0、不带 preStartTime：补拉改用 stationStatus，
    同时拿车辆和车来了的下一班发车预测（preArrivalTime / departLeft / 间隔） */

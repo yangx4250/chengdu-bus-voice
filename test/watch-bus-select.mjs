@@ -22,8 +22,19 @@ assert.equal(calls.length,0,'B 还有 5 站，不应拿 A 的一站触发播报'
 /* B 不在列表里：保持盯 B，不偷换成 A */
 c.rpc=async()=>[{busId:'A',stationsAway:1,etaSeconds:60,distanceMeters:200}];
 await c.watchTick();
-assert.equal(c.watch.liveText,'盯的车暂无位置','指定车辆消失时不能自动换盯最近车');
+assert.equal(c.watch.liveText,'盯的车暂无位置','未确认已过站时不能自动换盯最近车');
 assert.equal(calls.length,0,'指定车辆消失时不应播报别的车');
+
+/* 指定车已过本站且暂无在途车辆：退回普通盯站继续等下一辆（不是失效） */
+c.watch.target.busId='B'; c.watch.target.busPlate='川A·B'; c.view.buses=[{busId:'B',order:10}]; c.rpc=async()=>[];
+await c.watchTick();
+assert.equal(c.watch.on,true,'没车时盯站应继续保持');
+assert.equal(c.watch.target.busId,'','已过站的车应解除指定车辆');
+assert.equal(c.watch.liveText,'暂无车辆','没车时应提示暂无车辆并等待');
+/* 下一辆出现后照常提醒 */
+c.rpc=async()=>[{busId:'C',stationsAway:1,etaSeconds:60,distanceMeters:200}];
+await c.watchTick();
+assert.ok(calls.length>=1,'下一辆出现后盯站应恢复生效');
 
 /* 源码断言：入口带 busId、点车换盯、payload 传 busId */
 assert.ok(/var wb = watchBusFromView\(\);[\s\S]{0,500}?busId: wb \? String\(wb\.busId \|\| wb\.plate \|\| ""\) : ""/.test(html),
@@ -34,6 +45,8 @@ assert.ok(/function switchWatchBus\(bus\)[\s\S]{0,900}?startBackgroundWatch\(\)/
   '换盯车辆后应重启后台服务绑定新车');
 assert.ok(/busId: target\.busId \|\| ""/.test(html),'watchPayload 缺少 busId');
 assert.ok(/watch\.target\.busId/.test(html) && /vbadge watchbadge/.test(html),'车辆芯片缺少盯车徽标');
+assert.ok(/function busIsWatched\(bus\)[\s\S]{0,700}?if \(away && away\.passed\) return false;/.test(html),
+  '已过本站的车辆芯片不应显示盯徽标');
 
 /* Java 侧：Intent/SharedPreferences/服务启动都要带上 busId */
 assert.ok(/intent\.getStringExtra\("busId"\)/.test(java),'WatchService 未读取 busId');
@@ -41,4 +54,6 @@ assert.ok(/currentBusId = targetBusId/.test(java),'WatchService 启动时未按�
 assert.ok(/putString\("busId", targetBusId/.test(java) && /getString\("busId", ""\)/.test(java),
   'WatchService 重启后未持久化指定车辆');
 assert.ok(/intent\.putExtra\("busId", args\.optString\("busId", ""\)\)/.test(bridge),'BusBridge 未透传 busId');
+assert.ok(/targetBusId = "";[\s\S]{0,900}?updateNotification\("当前没有在途车辆"\)/.test(java),
+  'WatchService 指定车从未出现时应退回普通盯站等下一辆');
 console.log('PASS 盯站换车：默认选当前车辆、点车换盯、后台按 busId 追踪');

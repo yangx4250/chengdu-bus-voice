@@ -530,6 +530,23 @@ public final class WatchService extends Service {
             boolean emptyList = buses.length() == 0;
             if (vanished || emptyList) {
                 missTicks++;
+                /* 指定的车一直没出现（比如选到了已过站的车 / 数据源不再返回）：
+                   两轮后放弃指定车，退回普通盯站，下一辆出现时照常提醒 */
+                if (vanished && lastAway < 0 && missTicks >= 2) {
+                    currentBusId = "";
+                    targetBusId = "";
+                    try {
+                        getSharedPreferences("cdbus_watch", MODE_PRIVATE).edit()
+                                .putString("busId", "").apply();
+                    } catch (Throwable ignored) {}
+                    missTicks = 0;
+                    if (buses.length() > 0) {
+                        bus = buses.getJSONObject(0);
+                    } else {
+                        updateNotification("当前没有在途车辆");
+                        return;
+                    }
+                } else {
                 /* 判定「车已经开过站」的把握程度：
                      - 上一轮已经很近（≤2 站）→ 一轮消失就认，反应快
                      - 上一轮 3~4 站            → 要连续两轮都找不到才认，
@@ -554,6 +571,7 @@ public final class WatchService extends Service {
                 }
                 updateNotification(emptyList ? "当前没有在途车辆" : "正在确认车辆位置…");
                 return;
+                }
             }
             missTicks = 0;
 
@@ -624,11 +642,12 @@ public final class WatchService extends Service {
                起点一有车发出就立刻播一次，让用户知道「车刚发车」。
                每辆车只播一次（busId 变了才重置）。 */
             if (!arrivedNow && order > 0 && order <= 3 && !spokeDepart) {
-                Depart dep = checkDeparture();
-                if (dep != null && dep.departed) {
+                /* 盯的站在起点 3 站内：这一站一有车就立刻播报一次（每辆车一次）。
+                   直接看本站当前车辆，不再查起点站 arrivals（车驶离起点后会被过滤掉）。 */
+                if (away >= 0) {
                     spokeDepart = true;
-                    announce("起点站已发车，" + (dep.away > 0
-                            ? "还有" + awayWords(dep.away) + "站到你这站" : "马上到你这站"));
+                    announce("起点站已发车，" + (away > 0
+                            ? "还有" + awayWords(away) + "站到你这站" : "马上到你这站"));
                 }
             }
 

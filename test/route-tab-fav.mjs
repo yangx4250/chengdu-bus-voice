@@ -238,7 +238,7 @@ assert.ok(/var homeScrollMemory = 0;/.test(html) &&
   /if \(name === "home" && prevView === "detail" && homeScrollMemoryValid\)/.test(html),
   '从详情页返回首页应恢复进详情页前的滚动位置');
 assert.ok(/function fillElderDeparture\(statusEl, group, a\)/.test(html) &&
-  /preStartText\(a\.preStartTime \|\| a\.preArrivalTime/.test(html),
+  /predictionStillPending\(preRaw0\) \? preStartText\(preRaw0\)/.test(html) && /var preRaw0 = a\.preStartTime \|\| a\.preArrivalTime \|\| ""/.test(html),
   '老人模式没车时应显示下一班发车时间');
 assert.ok(/function paintElderDepartureStatus\(statusEl, eta, away, arrived, pre\)/.test(html) &&
   /if \(status\.cls === "none"\) \{\s*\n\s*fillElderDeparture\(statusEl, group, a\);/.test(html) &&
