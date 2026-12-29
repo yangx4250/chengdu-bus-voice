@@ -2053,11 +2053,16 @@
   /* 发车时刻表和运营状态同一行：状态占左侧，时刻表贴右 */
   .dstatusrow { display: flex; align-items: center; justify-content: space-between;
     gap: 8px; min-width: 0; }
-  .dstatusrow #lvbuses { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden;
-    padding: 2px 4px 4px; }
+  .dstatusrow #lvbuses { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap;
+    overflow-x: auto; overflow-y: hidden; padding: 2px 4px 4px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y; }
+  .dstatusrow #lvbuses::-webkit-scrollbar { display: none; }
   .dstatusrow #lvbuses > * { flex: 0 0 auto; white-space: nowrap; }
   .dstatusrow #lvbuses .lvb-upd { margin-left: auto; }
-  .dstatusrow #lvbuses .lvb-empty { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dstatusrow #lvbuses .lvb-empty { min-width: 0; overflow: visible; text-overflow: clip; }
+  /* 预计发车时间等长状态：超出可用宽度时自动来回滚动，避免被右侧「发车时刻表」挡住 */
+  .dstatusrow #lvbuses.lvb-scrollable { cursor: default; }
   #dtimebar { flex: 0 0 auto; display: flex; justify-content: flex-end; margin: 0 0 0 auto; }
   #dtimebar #dtimetable { margin-top: 0; }
   #detail.station-mode .dstatusrow { display: none !important; }
@@ -7729,7 +7734,49 @@
   /* 正在刷新（手动刷新按钮 / 下拉刷新）：顶部这条「N 辆在途 · HH:MM 更新」
      换成「正在刷新…」，用户一眼能看到刷新正在进行。
      放在这个函数里，是因为每次刷新完成都会重画这条，状态能自己恢复。 */
-  function renderLineBuses() {
+  var lvbMarqueeRaf = 0;
+  function stopLvbMarquee() {
+    if (lvbMarqueeRaf && window.cancelAnimationFrame) {
+      try { window.cancelAnimationFrame(lvbMarqueeRaf); } catch (e) {}
+    }
+    lvbMarqueeRaf = 0;
+  }
+  /* 运营状态行（在途数量/上一辆开走/预计发车时间）超出可用宽度时自动横向滚动，
+     防止右侧「发车时刻表」按钮把预计发车时间挡住。内容放得下时完全不滚。 */
+  function startLvbMarquee() {
+    stopLvbMarquee();
+    var box = $("lvbuses");
+    if (!box || !window.requestAnimationFrame) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var pos = 0, dir = 1, pause = 700, last = 0;
+    box.scrollLeft = 0;
+    function tick(ts) {
+      if (!box.isConnected || (box.classList && box.classList.contains("hidden"))) {
+        lvbMarqueeRaf = 0; return;
+      }
+      var max = (box.scrollWidth || 0) - (box.clientWidth || 0);
+      if (max <= 1) {
+        box.scrollLeft = 0;
+        lvbMarqueeRaf = window.requestAnimationFrame(tick);
+        return;
+      }
+      if (box.classList) box.classList.add("lvb-scrollable");
+      var dt = last ? Math.min(50, ts - last) : 16;
+      last = ts;
+      if (pause > 0) {
+        pause -= dt;
+      } else {
+        pos += dir * 0.04 * dt;   /* 约 40px/s，慢慢滚，方便看清预计发车时间 */
+        if (pos >= max) { pos = max; dir = -1; pause = 700; }
+        else if (pos <= 0) { pos = 0; dir = 1; pause = 700; }
+        box.scrollLeft = pos;
+      }
+      lvbMarqueeRaf = window.requestAnimationFrame(tick);
+    }
+    lvbMarqueeRaf = window.requestAnimationFrame(tick);
+  }
+
+  function renderLineBusesCore() {
     var box = $("lvbuses");
     var lv = state.lineView;
     if (!box) return;
@@ -7873,6 +7920,11 @@
     }
     /* 更新时间放到了副标题（用户要求），这里只同步一次副标题 */
     syncDsub(lv);
+  }
+
+  function renderLineBuses() {
+    renderLineBusesCore();
+    startLvbMarquee();
   }
 
   /**
