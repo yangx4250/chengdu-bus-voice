@@ -14287,13 +14287,25 @@
     var nw = lineMapProject(maxLat, minLng, z), se = lineMapProject(minLat, maxLng, z);
     return lineMapUnproject((nw.x + se.x) / 2, (nw.y + se.y) / 2, z);
   }
+  function lineMapRequestRender(st) {
+    if (!st) return;
+    if (st._rafPending) return;
+    st._rafPending = true;
+    var run = function () {
+      st._rafPending = false;
+      lineMapRender(st);
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+    else run();
+  }
   function lineMapPanBy(st, dx, dy) {
     if (!st.center) return;
     var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
     var np = lineMapUnproject(cw.x - dx, cw.y - dy, st.zoom);
     st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
     st.tileKey = "";
-    lineMapRender(st);
+    /* 拖动时按帧合并重绘，避免一次手指滑动触发多次整屏布局/重绘 */
+    lineMapRequestRender(st);
   }
   function lineMapZoomBy(st, delta, anchorX, anchorY) {
     if (!st.center) return;
@@ -14336,6 +14348,15 @@
     var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + st.width) / 256);
     var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + st.height) / 256);
     if (!st.tileEls) st.tileEls = {};
+    /* 拖动时尽量只移动整层瓦片容器（transform，走合成层），
+       只有缩放或拖出很远才重新定基准；新进入视野的瓦片按当前基准补进来。 */
+    var rebase = !st.tileLeft || st._tileZoom !== z ||
+      Math.abs(leftX - st.tileLeft.x) > 1024 || Math.abs(topY - st.tileLeft.y) > 1024;
+    if (rebase) {
+      st.tileLeft = { x: leftX, y: topY };
+      st._tileZoom = z;
+    }
+    var base = st.tileLeft;
     var keep = {};
     for (var y = y0; y <= y1; y++) {
       if (y < 0 || y >= n) continue;
@@ -14344,6 +14365,7 @@
         keep[key] = true;
         var tx = ((x % n) + n) % n;
         var img = st.tileEls[key];
+        var isNew = false;
         if (!img || img.parentNode !== el) {
           img = document.createElement("img");
           img.className = "dmap-tile";
@@ -14362,12 +14384,14 @@
           img.src = lineMapTileUrl(tx, y, z, false);
           st.tileEls[key] = img;
           el.appendChild(img);
+          isNew = true;
         }
-        img.style.left = (x * 256 - leftX) + "px";
-        img.style.top = (y * 256 - topY) + "px";
+        if (isNew || rebase) {
+          img.style.left = (x * 256 - base.x) + "px";
+          img.style.top = (y * 256 - base.y) + "px";
+        }
       }
     }
-    /* 拖动时只补新进入视野的瓦片、移除离开的瓦片，不能清空整层重建，否则滑动会整屏闪 */
     for (var oldKey in st.tileEls) {
       if (!Object.prototype.hasOwnProperty.call(st.tileEls, oldKey)) continue;
       if (keep[oldKey]) continue;
@@ -14376,8 +14400,7 @@
       delete st.tileEls[oldKey];
     }
     st.tileKey = z + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
-    st.tileLeft = { x: leftX, y: topY };
-    el.style.transform = "translate(0px,0px)";
+    el.style.transform = "translate(" + (base.x - leftX) + "px," + (base.y - topY) + "px)";
   }
   function lineMapRenderStationNames(st, pts, selOrder) {
     var box = st.namesEl;

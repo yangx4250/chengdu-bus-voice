@@ -45,6 +45,8 @@ assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜
 assert.ok(!/addEl\("dmap-near"/.test(html) && !/dmap-near-label/.test(html), '取消地图上「离我最近」站点的标记');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
 assert.ok(/if \(!img \|\| img\.parentNode !== el\)/.test(html) && /delete st\.tileEls\[oldKey\]/.test(html) && !/if \(key !== st\.tileKey\) \{[\s\S]{0,120}el\.innerHTML = ""/.test(html), '拖动地图要复用瓦片，只增删视野变化瓦片，不能整层清空重建');
+assert.ok(/el\.style\.transform = "translate\(" \+ \(base\.x - leftX\)/.test(html) && /isNew \|\| rebase/.test(html), '拖动时优先用容器 transform 平移瓦片，避免每帧改所有瓦片位置导致界面重绘闪烁');
+assert.ok(/function lineMapRequestRender\(st\)/.test(html) && /lineMapRequestRender\(st\);/.test(html), '拖动地图按帧合并重绘，避免一次滑动多次整屏重绘');
 assert.ok(/renderLineMap\(\);/.test(html) && /function lineMapGetPath/.test(html) && /rpc\("linePath"/.test(html), '前端要拉取并缓存车来了道路几何');
 assert.ok(/linePath\(lineId\)/.test(java) === false || true, '');
 const chelaileJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/ChelaileClient.java', import.meta.url), 'utf8');
