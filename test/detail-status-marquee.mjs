@@ -3,18 +3,22 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
 
-assert.ok(/\.dstatusrow #lvbuses \{[^}]*overflow-x: auto; overflow-y: hidden;/.test(html),'运营状态行要允许横向滚动');
-assert.ok(/\.dstatusrow #lvbuses \{[\s\S]{0,300}scrollbar-width: none;/.test(html),'状态行滚动条要隐藏');
+assert.ok(/\.dstatusrow #lvbuses \{[^}]*overflow: hidden;/.test(html),'运营状态行本身不能整行滚动');
+assert.ok(/\.dstatusrow #lvbuses \.lvb-scroll-tail \{[\s\S]{0,300}overflow-x: auto; overflow-y: hidden;/.test(html),'只有蓝色尾段允许横向滚动');
+assert.ok(/\.dstatusrow #lvbuses \.lvb-scroll-tail \{[^}]*flex: 1 1 auto; min-width: 0;/.test(html),'蓝色尾段只占前缀之后的剩余宽度');
 assert.ok(/\.dstatusrow #lvbuses \.lvb-empty \{ min-width: 0; overflow: visible; text-overflow: clip; \}/.test(html),'预计发车时间不能被省略号截断');
 assert.ok(/function startLvbMarquee\(\)/.test(html),'要有状态行自动滚动函数');
-assert.ok(/max = \(box\.scrollWidth \|\| 0\) - \(box\.clientWidth \|\| 0\)/.test(html),'只在内容超出可用宽度时滚动');
+assert.ok(/box\.querySelector\("\.lvb-scroll-tail"\)/.test(html),'滚动函数只作用在蓝色尾段');
+assert.ok(/max = \(tail\.scrollWidth \|\| 0\) - \(tail\.clientWidth \|\| 0\)/.test(html),'只在蓝色尾段超出剩余宽度时滚动');
 assert.ok(/function renderLineBuses\(\) \{\s*renderLineBusesCore\(\);\s*startLvbMarquee\(\);\s*\}/.test(html),'每次重画状态行后都要重新启动滚动');
+assert.ok(html.includes('scrollTail.appendChild(depEl)') && !html.includes('label.appendChild(depEl)'),'蓝色预计发车时间要放进尾段，不能放进固定前缀');
+assert.ok(html.includes('box.appendChild(label)') && /if \(scrollTail\.children && scrollTail\.children\.length\) box\.appendChild\(scrollTail\);/.test(html),'固定的在途信息先放，蓝色尾段放后面');
 assert.ok(/prefers-reduced-motion: reduce/.test(html) && /lvbMarqueeRaf/.test(html),'减少动态效果系统设置下不自动滚，且能取消旧动画');
 
 const start=html.indexOf('  var lvbMarqueeRaf = 0;');
 const end=html.indexOf('  function renderLineBusesCore()',start);
 assert.ok(start>=0 && end>start);
-const dom=new JSDOM('<div id="lvbuses"></div>',{runScripts:'outside-only'});
+const dom=new JSDOM('<div id="lvbuses"><span class="lvb-num">🚌 1 辆在途 · 上一辆 20分钟前开走</span><span class="lvb-scroll-tail"><span class="lvb-next"> · 预计 12:05~12:15 发车</span></span></div>',{runScripts:'outside-only'});
 try {
   const w=dom.window;
   w.$=id=>w.document.getElementById(id);
@@ -24,24 +28,23 @@ try {
   w.matchMedia=()=>({matches:false});
   w.eval(html.slice(start,end));
   const box=w.document.getElementById('lvbuses');
-  // jsdom 连接状态默认为 false，临时模拟挂在文档上
+  const tail=box.querySelector('.lvb-scroll-tail');
   Object.defineProperty(box,'isConnected',{get:()=>true});
+  Object.defineProperty(tail,'isConnected',{get:()=>true});
   let scrollW=320;
-  Object.defineProperty(box,'scrollWidth',{get:()=>scrollW});
-  Object.defineProperty(box,'clientWidth',{get:()=>100});
+  Object.defineProperty(tail,'scrollWidth',{get:()=>scrollW});
+  Object.defineProperty(tail,'clientWidth',{get:()=>100});
   w.startLvbMarquee();
   assert.ok(typeof rafCb==='function','滚动函数要启动 requestAnimationFrame');
-  // 跳过开头 700ms 停顿，再推进时间
   rafCb(0);
-  assert.equal(box.scrollLeft,0,'暂停期间不移动');
+  assert.equal(tail.scrollLeft,0,'暂停期间不移动');
   for (let t=50; t<=1000; t+=50) rafCb(t);
-  assert.ok(box.scrollLeft>0,'超过可用宽度后应开始自动滚动');
-  assert.ok(box.scrollLeft<=220,'滚动位置不能超过内容末端');
-  assert.ok(box.classList.contains('lvb-scrollable'),'滚动时标记可滚动状态');
-  // 内容能放下时不应滚动
+  assert.ok(tail.scrollLeft>0,'蓝色尾段超过剩余宽度后应开始自动滚动');
+  assert.ok(tail.scrollLeft<=220,'滚动位置不能超过内容末端');
+  assert.equal(box.scrollLeft,0,'前面的在途信息不滚动');
   scrollW=90;
-  box.scrollLeft=10;
+  tail.scrollLeft=10;
   rafCb(1050);
-  assert.equal(box.scrollLeft,0,'内容放得下时不滚动');
-  console.log('PASS 运营状态行：预计发车时间超出宽度自动滚动，不换行不被时刻表遮挡');
+  assert.equal(tail.scrollLeft,0,'蓝色尾段放得下时不滚动');
+  console.log('PASS 运营状态行：只有蓝色预计发车时间超宽自动滚动，前面在途信息固定不滚');
 } finally { dom.window.close(); }

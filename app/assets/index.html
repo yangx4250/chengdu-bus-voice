@@ -2054,15 +2054,19 @@
   .dstatusrow { display: flex; align-items: center; justify-content: space-between;
     gap: 8px; min-width: 0; }
   .dstatusrow #lvbuses { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap;
-    overflow-x: auto; overflow-y: hidden; padding: 2px 4px 4px;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    touch-action: pan-x pan-y; }
-  .dstatusrow #lvbuses::-webkit-scrollbar { display: none; }
+    overflow: hidden; padding: 2px 4px 4px; display: flex; align-items: center; }
   .dstatusrow #lvbuses > * { flex: 0 0 auto; white-space: nowrap; }
   .dstatusrow #lvbuses .lvb-upd { margin-left: auto; }
   .dstatusrow #lvbuses .lvb-empty { min-width: 0; overflow: visible; text-overflow: clip; }
-  /* 预计发车时间等长状态：超出可用宽度时自动来回滚动，避免被右侧「发车时刻表」挡住 */
-  .dstatusrow #lvbuses.lvb-scrollable { cursor: default; }
+  /* 只有蓝色预计发车时间这一段在剩余宽度内来回滚动，前面的「N 辆在途/上一辆」固定不动 */
+  .dstatusrow #lvbuses .lvb-scroll-tail {
+    flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center;
+    overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+  .dstatusrow #lvbuses .lvb-scroll-tail::-webkit-scrollbar { display: none; }
+  .dstatusrow #lvbuses .lvb-scroll-tail > * { flex: 0 0 auto; white-space: nowrap; }
   #dtimebar { flex: 0 0 auto; display: flex; justify-content: flex-end; margin: 0 0 0 auto; }
   #dtimebar #dtimetable { margin-top: 0; }
   #detail.station-mode .dstatusrow { display: none !important; }
@@ -7746,21 +7750,22 @@
   function startLvbMarquee() {
     stopLvbMarquee();
     var box = $("lvbuses");
-    if (!box || !window.requestAnimationFrame) return;
+    if (!box || !box.querySelector || !window.requestAnimationFrame) return;
+    var tail = box.querySelector(".lvb-scroll-tail");
+    if (!tail) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     var pos = 0, dir = 1, pause = 700, last = 0;
-    box.scrollLeft = 0;
+    tail.scrollLeft = 0;
     function tick(ts) {
-      if (!box.isConnected || (box.classList && box.classList.contains("hidden"))) {
+      if (!tail.isConnected || (box.classList && box.classList.contains("hidden"))) {
         lvbMarqueeRaf = 0; return;
       }
-      var max = (box.scrollWidth || 0) - (box.clientWidth || 0);
+      var max = (tail.scrollWidth || 0) - (tail.clientWidth || 0);
       if (max <= 1) {
-        box.scrollLeft = 0;
+        tail.scrollLeft = 0;
         lvbMarqueeRaf = window.requestAnimationFrame(tick);
         return;
       }
-      if (box.classList) box.classList.add("lvb-scrollable");
       var dt = last ? Math.min(50, ts - last) : 16;
       last = ts;
       if (pause > 0) {
@@ -7769,7 +7774,7 @@
         pos += dir * 0.04 * dt;   /* 约 40px/s，慢慢滚，方便看清预计发车时间 */
         if (pos >= max) { pos = max; dir = -1; pause = 700; }
         else if (pos <= 0) { pos = 0; dir = 1; pause = 700; }
-        box.scrollLeft = pos;
+        tail.scrollLeft = pos;
       }
       lvbMarqueeRaf = window.requestAnimationFrame(tick);
     }
@@ -7841,7 +7846,10 @@
           tip.textContent = "本时段暂无在途车辆";
         }
       }
-      box.appendChild(tip);
+      var tipTail = document.createElement("span");
+      tipTail.className = "lvb-scroll-tail";
+      tipTail.appendChild(tip);
+      box.appendChild(tipTail);
       return;
     }
     /* 末班车已经开过「所选站」：虽然它还在往终点跑（所以列表里还有车），
@@ -7857,7 +7865,10 @@
       var tipEnded = document.createElement("span");
       tipEnded.className = "lvb-empty ended";
       tipEnded.textContent = endedText(lv.firstTime, lv.lastTime);
-      box.appendChild(tipEnded);
+      var endedTail = document.createElement("span");
+      endedTail.className = "lvb-scroll-tail";
+      endedTail.appendChild(tipEnded);
+      box.appendChild(endedTail);
       return;
     }
     box.classList.remove("hidden");
@@ -7891,6 +7902,10 @@
       left.textContent = " · " + leftTxt;
       label.appendChild(left);
     }
+    /* 蓝色预计发车/下一辆到站信息单独放进可滚动尾段：
+       前面的「N 辆在途 · 上一辆…」固定不动，只有这段超宽时来回滚。 */
+    var scrollTail = document.createElement("span");
+    scrollTail.className = "lvb-scroll-tail";
     /* 这一站已经没有车会来了：在「上一辆…」后面补上**预测发车时间**，
        用户至少知道下一班什么时候从起点发出（用户要求）。 */
     if (!comingToStation) {
@@ -7904,7 +7919,7 @@
         var depEl = document.createElement("span");
         depEl.className = "lvb-next";
         depEl.textContent = " · " + depTxt;
-        label.appendChild(depEl);
+        scrollTail.appendChild(depEl);
       }
     }
     box.appendChild(label);
@@ -7916,8 +7931,9 @@
       var nx = document.createElement("span");
       nx.className = "lvb-next";
       nx.textContent = nextInfo;
-      box.appendChild(nx);
+      scrollTail.appendChild(nx);
     }
+    if (scrollTail.children && scrollTail.children.length) box.appendChild(scrollTail);
     /* 更新时间放到了副标题（用户要求），这里只同步一次副标题 */
     syncDsub(lv);
   }
