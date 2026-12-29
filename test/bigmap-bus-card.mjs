@@ -23,7 +23,7 @@ assert.ok(/lineMapSelectNearestBus\(true\);\s*renderDmapBusCard\(\);\s*renderLin
 assert.ok(/if \(detailMapBigOpen\) renderDmapBusCard\(\);/.test(html),'大地图自动刷新地图时要同步刷新车辆信息卡');
 assert.ok(/var busCard = \$\("dmapBusCard"\);\s*if \(busCard\) busCard\.classList\.add\("hidden"\);/.test(html),'关闭大地图要隐藏车辆信息卡');
 assert.ok(/\.dmap-bus\.bigmap \{[^}]*pointer-events: auto; cursor: pointer;/.test(html),'大地图车辆标记要可点击选择');
-assert.ok(/\.dmap-marks\.has-sel \.dmap-bus\.bigmap:not\(\.on\) \{ opacity: \.42; \}/.test(html),'选中车辆是实体，其他车辆半透明');
+assert.ok(/\.dmap-marks\.has-sel \.dmap-bus\.bigmap:not\(\.on\) \{ opacity: \.68; \}/.test(html),'选中车辆是实体，其他车辆半透明');
 assert.ok(/\.dmap-bus\.bigmap:not\(\.on\)/.test(html),'其他车辆半透明样式只作用于大地图');
 assert.ok(/d\.setAttribute\("data-bus-id", String\(bp\.busId \|\| bp\.plate \|\| ""\)\);/.test(html),'兜底地图车辆标记要带车辆 ID');
 assert.ok(/marksBox\.addEventListener\("click"[\s\S]{0,600}lineMapSelectBusById\(bid\)/.test(html),'点击大地图车辆标记要切换选中车辆');

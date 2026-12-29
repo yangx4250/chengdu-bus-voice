@@ -42,6 +42,8 @@ assert.ok(/assets\/ap2d\.data/.test(java) === false && /PYMAP/.test(build), '构
 
 /* 兜底：没有原生桥时用高德瓦片在页面内绘制线路/站点/车辆 */
 assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜底地图要使用高德瓦片');
+assert.ok(/style=7&ltype=3/.test(html) && /style=8&ltype=3/.test(html), '底图只用 ltype=3 底图，去掉高德自带白色公交站等 POI 图标');
+assert.ok(/\.dmap-page-head \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, auto\) minmax\(0, 1fr\)/.test(html) && /\.dmap-page-title \{[^}]*justify-self: center;/.test(html), '大地图标题要相对整屏居中，不被返回按钮挤偏');
 assert.ok(!/addEl\("dmap-near"/.test(html) && !/dmap-near-label/.test(html), '取消地图上「离我最近」站点的标记');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
 assert.ok(/if \(!img \|\| img\.parentNode !== el\)/.test(html) && /delete st\.tileEls\[oldKey\]/.test(html) && !/if \(key !== st\.tileKey\) \{[\s\S]{0,120}el\.innerHTML = ""/.test(html), '拖动地图要复用瓦片，只增删视野变化瓦片，不能整层清空重建');

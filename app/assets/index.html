@@ -2595,7 +2595,7 @@
   .dmap-bus.bigmap.on { box-shadow: none;
     filter: drop-shadow(0 0 4px rgba(52,130,255,.85)) drop-shadow(0 2px 4px rgba(15,49,100,.38)); }
   .dmap-bus.bigmap { pointer-events: auto; cursor: pointer; transition: opacity .2s ease; }
-  .dmap-marks.has-sel .dmap-bus.bigmap:not(.on) { opacity: .42; }
+  .dmap-marks.has-sel .dmap-bus.bigmap:not(.on) { opacity: .68; }
   .dmap-busplate { position: absolute; transform: translateX(-50%); margin-top: 2px;
     padding: 2px 5px; border-radius: 6px; background: rgba(255,255,255,.94);
     color: #1f3b5c; font-size: 10px; font-weight: 700; white-space: nowrap;
@@ -2625,12 +2625,13 @@
     background: #e9eff6; }
   .dmap-page.hidden { display: none !important; }
   .dmap-page-head { position: absolute; top: 0; left: 0; right: 0; z-index: 6;
-    display: flex; align-items: center; gap: 8px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    align-items: center; gap: 8px;
     padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px;
     background: linear-gradient(180deg, rgba(245,249,255,.96) 0%, rgba(245,249,255,.82) 58%, rgba(245,249,255,0) 100%);
     pointer-events: none; }
   .dmap-page-head > * { pointer-events: auto; }
-  #dmapPageBack { flex: 0 0 auto; padding: 8px 12px; border-radius: 999px;
+  #dmapPageBack { flex: 0 0 auto; justify-self: start; padding: 8px 12px; border-radius: 999px;
     font-size: var(--fs); font-weight: 600; color: var(--text);
     background: var(--glass-surface); border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow); }
@@ -2645,9 +2646,9 @@
     stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .dmap-quick-zoom { font-size: 28px; font-weight: 600; line-height: 1; }
   .dmap-quick-btn:active { transform: scale(.96); }
-  .dmap-page-title { flex: 1 1 auto; min-width: 0; text-align: center;
+  .dmap-page-title { justify-self: center; min-width: 0; max-width: 100%; text-align: center;
     font-size: var(--fs); font-weight: 700; color: var(--text);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .dmap-big-wrap { position: absolute; inset: 0; z-index: 1; overflow: hidden;
     background: #e9eff6; }
   /* 大地图底部车辆信息卡：占屏高三分之一，圆角白卡 + 候车站 + 上下车提醒 */
@@ -13395,11 +13396,13 @@
   function lineMapTileUrl(x, y, z, fallback) {
     var sub = 1 + (Math.abs(Math.round(x + y)) % 4);
     if (fallback) {
-      return "https://webrd0" + sub + ".is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=" +
+      return "https://webrd0" + sub + ".is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&ltype=3&x=" +
         x + "&y=" + y + "&z=" + z;
     }
+    /* ltype=3 只要底图（路网/建筑/水系），不要 ltype=4 的 POI 图标与文字标注：
+       高德底图自带的白色竖向公交站图标会贴在站点圆点旁，去掉后只保留我们的线路/站点/车辆标记。 */
     return "https://wprd0" + sub + ".is.autonavi.com/appmaptile?x=" +
-      x + "&y=" + y + "&z=" + z + "&lang=zh_cn&size=1&scl=1&style=7";
+      x + "&y=" + y + "&z=" + z + "&lang=zh_cn&size=1&scl=1&style=7&ltype=3";
   }
 
   function lineMapPathKey(lv) {
