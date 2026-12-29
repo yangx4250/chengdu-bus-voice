@@ -2,8 +2,10 @@ package com.chengdu.bus;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -31,6 +33,7 @@ import com.amap.api.maps2d.model.PolylineOptions;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -69,6 +72,8 @@ final class DetailMap {
     private BitmapDescriptor nearIcon;
     private BitmapDescriptor selIcon;
     private BitmapDescriptor busIcon;
+    private BitmapDescriptor busIconLeft;
+    private BitmapDescriptor busIconRight;
     private BitmapDescriptor userIcon;
     private BitmapDescriptor startIcon;
     private BitmapDescriptor endIcon;
@@ -384,8 +389,18 @@ final class DetailMap {
                     LatLng ll = new LatLng(lat, lng);
                     String plate = b.optString("plate", "");
                     boolean on = b.optBoolean("on", false);
-                    map.addMarker(new MarkerOptions().position(ll).icon(busIcon)
+                    boolean flip = b.optBoolean("flip", false);
+                    BitmapDescriptor bIcon = (flip && busIconRight != null) ? busIconRight
+                            : (busIconLeft != null ? busIconLeft : busIcon);
+                    Marker busMarker = map.addMarker(new MarkerOptions().position(ll).icon(bIcon)
                             .anchor(0.5f, 0.5f).title(plate).zIndex(on ? 9 : 8));
+                    if (busMarker != null) {
+                        try {
+                            float deg = (float) b.optDouble("deg", 0);
+                            deg = ((deg % 360f) + 360f) % 360f;
+                            busMarker.setRotateAngle(deg);
+                        } catch (Throwable ignored) {}
+                    }
                     if (on || focusPoint == null) focusPoint = ll;
                 }
             }
@@ -509,6 +524,24 @@ final class DetailMap {
         nearIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(7)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
         selIcon = BitmapDescriptorFactory.fromBitmap(selectedBitmap(Math.round(dp(13))));
         busIcon = BitmapDescriptorFactory.fromBitmap(busBitmap(Math.round(dp(14))));
+        /* 大地图车标：彩色侧视公交图片（车头朝左原图 + 水平镜像朝右版本），按行驶方向旋转 */
+        try {
+            InputStream in = activity.getAssets().open("nav-icons/bus-map.png");
+            Bitmap raw = BitmapFactory.decodeStream(in);
+            try { in.close(); } catch (Throwable ignored) {}
+            if (raw != null) {
+                int bw = Math.max(2, Math.round(dp(64)));
+                int bh = Math.max(2, Math.round(dp(22)));
+                Bitmap scaled = Bitmap.createScaledBitmap(raw, bw, bh, true);
+                busIconLeft = BitmapDescriptorFactory.fromBitmap(scaled);
+                Matrix mirror = new Matrix();
+                mirror.setScale(-1f, 1f);
+                Bitmap flipped = Bitmap.createBitmap(scaled, 0, 0, bw, bh, mirror, true);
+                busIconRight = BitmapDescriptorFactory.fromBitmap(flipped);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "大地图公交车图标加载失败，退回圆标", e);
+        }
         userIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(6)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
         startIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "起", 0xFF1AA260));
         endIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "终", 0xFFE05656));

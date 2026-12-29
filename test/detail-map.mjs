@@ -94,11 +94,15 @@ const tiles = d.querySelectorAll('#dmapTiles img');
 assert.ok(tiles.length > 0, '兜底地图应生成高德瓦片');
 assert.ok(/wprd0\d\.is\.autonavi\.com\/appmaptile\?x=\d+&y=\d+&z=\d+&lang=zh_cn&size=1&scl=1&style=7/.test(tiles[0].src), '瓦片 URL 应指向高德地图');
 assert.ok(d.querySelector('#dmapMarks .dmap-bus'), '应画出车辆标记');
-/* 大地图车标用用户给的彩色公交图，并按行驶方向旋转（图源车头朝左） */
-assert.ok(/\.dmap-bus \{[^}]*background: url\("nav-icons\/bus-map\.png"\) center \/ contain no-repeat;/.test(html), '大地图车标要用彩色公交图片');
-assert.ok(/\.dmap-bus svg \{ display: none; \}/.test(html), '大地图车标不再显示旧的白底公交 SVG');
-assert.ok(/function busHeading\(sx, sy\)/.test(html) && /rotate\(" \+ hd\.deg\.toFixed\(1\) \+ "deg\)/.test(html), '车标要按行驶方向旋转');
-assert.ok(/bx > 0\.001/.test(html) && /scaleX\(-1\)/.test(html), '向右行驶时车头镜像朝右');
+/* 小地图保持旧蓝底圆标；只有大地图用彩色公交图片并按行驶方向旋转 */
+assert.ok(/\.dmap-bus \{[^}]*border-radius: 50%;[\s\S]{0,300}background: linear-gradient\(180deg, #4a9bff, #1f6fdc\)/.test(html), '小地图要保留原蓝底圆标');
+assert.ok(/\.dmap-bus\.bigmap \{[^}]*background: url\("nav-icons\/bus-map\.png"\) center \/ contain no-repeat;/.test(html), '大地图车标要用彩色公交图片');
+assert.ok(/\.dmap-bus\.bigmap svg \{ display: none; \}/.test(html), '大地图车标不再显示旧的白底公交 SVG');
+assert.ok(/function lineMapBusHeading\(lat, lng, seq\)/.test(html), '要有车辆行驶方向计算');
+assert.ok(/deg: busDir\.deg, flip: busDir\.flip/.test(html), '车辆数据要带方向角和镜像标记');
+assert.ok(/flip \? " scaleX\(-1\)" : ""/.test(html), '大地图向右行驶时车头镜像朝右');
+const javaBus = java;
+assert.ok(/nav-icons\/bus-map\.png/.test(java) && /setRotateAngle/.test(java) && /busIconRight/.test(java), '原生大地图也要用彩色公交图片并按方向旋转');
 {
   const png = fs.readFileSync(new URL('../app/assets/nav-icons/bus-map.png', import.meta.url));
   assert.equal(png.slice(1, 4).toString(), 'PNG', 'bus-map.png 应为 PNG');
@@ -108,7 +112,8 @@ assert.ok(/bx > 0\.001/.test(html) && /scaleX\(-1\)/.test(html), '向右行驶�
 }
 {
   const busMark = d.querySelector('#dmapMarks .dmap-bus');
-  assert.ok(/rotate\(/.test(String(busMark.style.transform || '')), '车辆标记要设置朝行驶方向的旋转角');
+  assert.ok(!/bigmap/.test(busMark.className), '小地图车辆标记不能换成大图车标');
+  assert.ok(!/rotate\(/.test(String(busMark.style.transform || '')), '小地图车辆标记保持旧圆标，不旋转');
 }
 assert.ok(d.querySelector('#dmapMarks .dmap-sel'), '应画选中站标记');
 assert.ok(d.querySelector('#dmapMarks .dmap-me'), '应画我的位置');
@@ -143,6 +148,13 @@ assert.ok(d.body.classList.contains('dmap-big-open'), '大地图页应隐藏底�
 assert.equal(d.getElementById('dmap').parentElement.id, 'dmapBigWrap', '地图应移进大地图页铺满');
 assert.equal(w.cdBusLineMapState().zoom, 17, '进入大地图应自动放大到最近站点');
 assert.ok(w.cdBusLineMapState().center, '进入大地图应把视角移到最近站点');
+/* 回到全览，确保所有车辆都在视野内，验证大地图新车标与方向旋转 */
+w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: true });
+{
+  const bigMark = d.querySelector('#dmapMarks .dmap-bus');
+  assert.ok(bigMark && /bigmap/.test(bigMark.className), '大地图车辆标记要切换成新图片车标');
+  assert.ok(/rotate\(/.test(String(bigMark.style.transform || '')), '大地图车辆标记要按行驶方向旋转');
+}
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
 d.getElementById('dmapPageLocate').onclick();
