@@ -42,6 +42,7 @@ assert.ok(/assets\/ap2d\.data/.test(java) === false && /PYMAP/.test(build), '构
 
 /* 兜底：没有原生桥时用高德瓦片在页面内绘制线路/站点/车辆 */
 assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜底地图要使用高德瓦片');
+assert.ok(!/addEl\("dmap-near"/.test(html) && !/dmap-near-label/.test(html), '取消地图上「离我最近」站点的标记');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
 assert.ok(/if \(!img \|\| img\.parentNode !== el\)/.test(html) && /delete st\.tileEls\[oldKey\]/.test(html) && !/if \(key !== st\.tileKey\) \{[\s\S]{0,120}el\.innerHTML = ""/.test(html), '拖动地图要复用瓦片，只增删视野变化瓦片，不能整层清空重建');
 assert.ok(/renderLineMap\(\);/.test(html) && /function lineMapGetPath/.test(html) && /rpc\("linePath"/.test(html), '前端要拉取并缓存车来了道路几何');
@@ -112,7 +113,7 @@ assert.ok(/deg: busDir\.deg, flip: busDir\.flip/.test(html), '车辆数据要带
 assert.ok(/flip \? " scaleX\(-1\)" : ""/.test(html), '大地图向右行驶时车头镜像朝右');
 const javaBus = java;
 assert.ok(/nav-icons\/bus-map\.png/.test(java) && /setRotateAngle/.test(java) && /busIconRight/.test(java), '原生大地图也要用彩色公交图片并按方向旋转');
-assert.ok(/STATION_LABEL_MIN_ZOOM = 15f/.test(java) && /setOnCameraChangeListener/.test(java) && /updateStationLabelsVisibility/.test(java) && /setVisible\(show\)/.test(java), '原生大地图缩小时隐藏站名、放大后再显示');
+assert.ok(/STATION_LABEL_MIN_ZOOM = 14f/.test(java) && /setOnCameraChangeListener/.test(java) && /updateStationLabelsVisibility/.test(java) && /setVisible\(show\)/.test(java), '原生大地图缩小时隐藏站名、放大后再显示');
 assert.ok(/Math\.round\(dp\(44\)\)/.test(java) && /Math\.round\(dp\(15\)\)/.test(java), '原生大地图车标要缩小到 44×15dp');
 assert.ok(/float deg = -\(float\) b\.optDouble\("deg", 0\)/.test(java), '原生车标旋转角要取反，保证车头朝行驶方向');
 {
@@ -128,6 +129,8 @@ assert.ok(/float deg = -\(float\) b\.optDouble\("deg", 0\)/.test(java), '原生�
   assert.ok(!/rotate\(/.test(String(busMark.style.transform || '')), '小地图车辆标记保持旧圆标，不旋转');
 }
 assert.ok(d.querySelector('#dmapMarks .dmap-sel'), '应画选中站标记');
+assert.equal(d.querySelectorAll('#dmapMarks .dmap-near').length, 0, '地图不再显示离我最近站点标记');
+assert.equal(d.querySelector('#dmapMarks .dmap-sel-label').textContent, '天府广场', '选中站标签只显示站名，不带离我最近');
 assert.ok(d.querySelector('#dmapMarks .dmap-me'), '应画我的位置');
 /* 自动刷新重画地图时，选中站圆点/站名标签必须复用原节点，不能清空重建导致闪一下 */
 {
@@ -187,9 +190,9 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
   stBig.zoom = 12;
   w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
   assert.equal(d.getElementById('dmapStNames').style.display, 'none', '缩小时不显示站名');
-  stBig.zoom = 16;
+  stBig.zoom = 14;
   w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
-  assert.notEqual(d.getElementById('dmapStNames').style.display, 'none', '放大后显示站名');
+  assert.notEqual(d.getElementById('dmapStNames').style.display, 'none', '放大到 14 级就显示站名');
 }
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
