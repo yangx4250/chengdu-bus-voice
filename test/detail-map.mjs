@@ -44,6 +44,7 @@ assert.ok(/assets\/ap2d\.data/.test(java) === false && /PYMAP/.test(build), '构
 assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜底地图要使用高德瓦片');
 assert.ok(/style=7&ltype=3/.test(html) && /style=8&ltype=3/.test(html), '底图只用 ltype=3 底图，去掉高德自带白色公交站等 POI 图标');
 assert.ok(/\.dmap-page-head \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, auto\) minmax\(0, 1fr\)/.test(html) && /\.dmap-page-title \{[^}]*justify-self: center;/.test(html), '大地图标题要相对整屏居中，不被返回按钮挤偏');
+assert.ok(/html\[data-mode="dark"\] \.dmap-bus:not\(\.bigmap\) \{[^}]*background: #fff;/.test(html) && /html\[data-mode="dark"\] \.dmap-bus\.bigmap \{[^}]*brightness\(0\) invert\(1\)/.test(html), '深色模式地图车标要改为白色');
 assert.ok(!/addEl\("dmap-near"/.test(html) && !/dmap-near-label/.test(html), '取消地图上「离我最近」站点的标记');
 assert.ok(!/\.dmap-sel-dot\s*\{/.test(html) && !/dot\.className = "dmap-sel-dot"/.test(html), '取消选中站旁的白色胶囊标记');
 assert.ok(/选中站的名称由 \.dmap-sel-label 显示，固定站名不再重复画一份/.test(html), '选中站名与固定站名合并，只显示一份');

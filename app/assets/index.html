@@ -2586,6 +2586,13 @@
     box-shadow: 0 2px 6px rgba(15,49,100,.35); color: #fff; }
   .dmap-bus svg { width: 16px; height: 16px; display: block; }
   .dmap-bus.on { box-shadow: 0 0 0 3px rgba(52,130,255,.28), 0 3px 8px rgba(15,49,100,.42); }
+  /* 深色模式：小地图车标改白色圆底 + 深蓝车形，和站名条白色车标一致 */
+  html[data-mode="dark"] .dmap-bus:not(.bigmap) {
+    background: #fff; border-color: #dbe7f5; color: #1f6fdc;
+    box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+  html[data-mode="dark"] .dmap-bus:not(.bigmap).on {
+    box-shadow: 0 0 0 3px rgba(255,255,255,.28), 0 3px 8px rgba(0,0,0,.5); }
+  html[data-mode="dark"] .dmap-bus:not(.bigmap) svg path { fill: currentColor; }
   /* 只有大地图用车标图片：彩色侧视公交图按行驶方向旋转（图源车头朝左） */
   .dmap-bus.bigmap { width: 44px; height: 15px; border-radius: 0; display: block;
     background: url("nav-icons/bus-map.png") center / contain no-repeat;
@@ -2594,6 +2601,10 @@
   .dmap-bus.bigmap svg { display: none; }
   .dmap-bus.bigmap.on { box-shadow: none;
     filter: drop-shadow(0 0 4px rgba(52,130,255,.85)) drop-shadow(0 2px 4px rgba(15,49,100,.38)); }
+  html[data-mode="dark"] .dmap-bus.bigmap {
+    filter: brightness(0) invert(1) drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+  html[data-mode="dark"] .dmap-bus.bigmap.on {
+    filter: brightness(0) invert(1) drop-shadow(0 0 4px rgba(255,255,255,.75)) drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
   .dmap-bus.bigmap { pointer-events: auto; cursor: pointer; transition: opacity .2s ease; }
   .dmap-marks.has-sel .dmap-bus.bigmap:not(.on) { opacity: .68; }
   .dmap-busplate { position: absolute; transform: translateX(-50%); margin-top: 2px;
