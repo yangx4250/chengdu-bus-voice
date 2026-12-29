@@ -7771,7 +7771,7 @@
       if (pause > 0) {
         pause -= dt;
       } else {
-        pos += dir * 0.04 * dt;   /* 约 40px/s，慢慢滚，方便看清预计发车时间 */
+        pos += dir * 0.022 * dt;  /* 约 22px/s，放慢滚动，方便看清预计发车时间 */
         if (pos >= max) { pos = max; dir = -1; pause = 700; }
         else if (pos <= 0) { pos = 0; dir = 1; pause = 700; }
         tail.scrollLeft = pos;
