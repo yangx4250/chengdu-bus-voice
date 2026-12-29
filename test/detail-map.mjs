@@ -27,7 +27,9 @@ assert.ok(/focusPoint/.test(java) && /detailMapFocusPoint/.test(bridge), '进入
 assert.ok(/function lineMapFocusNearestStation/.test(html) && /detailMapFocusPoint/.test(html), '前端打开大地图后要调用最近站点聚焦');
 assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,260}detailMapBigOpen/.test(html), '小地图不能启用原生可拖动地图，只在大地图页启用');
 assert.ok(/touch-action:\s*pan-y/.test(html) && /body\.dmap-big-open #dmap \{ touch-action: none; \}/.test(html), '小地图滑动应让页面滚动，大地图才接管手势');
-assert.ok(/addEventListener\("click"[\s\S]{0,200}openDetailMapPage/.test(html), '小地图只能点击进入大地图');
+assert.ok(/if \(!detailMapBigOpen\) \{[\s\S]{0,300}st\._mapTouch\.moved = true;[\s\S]{0,300}return;\s*\}/.test(html), '小地图 touchmove 只记录滑动，不阻止页面滚动');
+assert.ok(/_suppressMapClick\) \{ st\._suppressMapClick = false; return; \}/.test(html), '滑动后补发的 click 不能跳转大地图');
+assert.ok(/addEventListener\("click"[\s\S]{0,420}openDetailMapPage/.test(html), '小地图只能点击进入大地图');
 const htmlBig = html.match(/id="dmapPage"[\s\S]{0,1200}/) || [''];
 assert.ok(/id="dmapPageBack"/.test(htmlBig[0]) && /id="dmapBigWrap"/.test(htmlBig[0]), '要有独立的大地图页和返回按钮');
 assert.ok(/linePath/.test(bridge) && /busLineGeometry/.test(bridge), 'BusBridge 要接车来了几何和高德公交线路几何兜底');
@@ -98,7 +100,19 @@ const beforeZoom = w.cdBusLineMapState().zoom;
 d.getElementById('dmapZoomIn').onclick();
 assert.ok(w.cdBusLineMapState().zoom > beforeZoom, '放大按钮应能放大');
 w.cdBusSetLineView({ lineId: '028-366-0', routeDirId: '', name: 'P36', stations: payload.stations });
-/* 点击小地图 → 新页大地图；返回按钮回详情页 */
+/* 在小地图上上下滑动：不能让页面跳转大地图；滑动后的补发 click 也要吞掉 */
+function fireMapTouch(type, x, y) {
+  const ev = new w.Event(type, { bubbles: true, cancelable: type === 'touchmove' });
+  Object.defineProperty(ev, 'touches', { value: type === 'touchend' ? [] : [{ clientX: x, clientY: y }] });
+  d.getElementById('dmap').dispatchEvent(ev);
+}
+fireMapTouch('touchstart', 100, 100);
+fireMapTouch('touchmove', 100, 160);
+fireMapTouch('touchend', 100, 160);
+d.getElementById('dmap').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+assert.ok(d.getElementById('dmapPage').classList.contains('hidden'), '在小地图上下滑动后不应跳转大地图');
+assert.ok(!d.body.classList.contains('dmap-big-open'), '滑动后不应进入大地图模式');
+/* 点一下小地图（无滑动）→ 新页大地图；返回按钮回详情页 */
 d.getElementById('dmap').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
 assert.ok(!d.getElementById('dmapPage').classList.contains('hidden'), '点击小地图应打开大地图页');
 assert.ok(d.body.classList.contains('dmap-big-open'), '大地图页应隐藏底栏/乘车码浮钮');

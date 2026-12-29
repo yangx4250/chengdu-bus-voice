@@ -2535,7 +2535,7 @@
   #dmap { position: relative; height: clamp(200px, 58vw, 260px); border-radius: 18px;
     overflow: hidden; background: #e9eff6; border: 1px solid var(--line);
     box-shadow: 0 4px 14px rgba(49,107,167,.12); touch-action: pan-y;
-    user-select: none; -webkit-user-select: none; overscroll-behavior: contain; }
+    user-select: none; -webkit-user-select: none; }
   body.dmap-big-open #dmap { touch-action: none; }
   html[data-mode="dark"] #dmap { background: #182433; border-color: var(--line2);
     box-shadow: 0 5px 18px rgba(0,0,0,.28); }
@@ -13571,7 +13571,18 @@
         x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
     }
     el.addEventListener("touchstart", function (ev) {
-      if (!detailMapBigOpen || inButton(ev.target)) return;
+      if (inButton(ev.target)) return;
+      if (!detailMapBigOpen) {
+        /* 小地图：只记录本轮触摸是否发生纵向/横向滑动，让外层 #dscroll 正常滚动；
+           不 preventDefault、不 stopPropagation，滑动结束后浏览器若仍补发 click 就忽略它。 */
+        st._suppressMapClick = false;
+        if (ev.touches && ev.touches.length === 1) {
+          st._mapTouch = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, moved: false };
+        } else {
+          st._mapTouch = null;
+        }
+        return;
+      }
       if (ev.stopPropagation) ev.stopPropagation();
       if (ev.touches && ev.touches.length >= 2) {
         st.drag = null; startPinch(ev.touches[0], ev.touches[1]);
@@ -13580,7 +13591,15 @@
       }
     }, { passive: true });
     el.addEventListener("touchmove", function (ev) {
-      if (!detailMapBigOpen || inButton(ev.target)) return;
+      if (!detailMapBigOpen) {
+        if (st._mapTouch && ev.touches && ev.touches.length === 1) {
+          var ddx = ev.touches[0].clientX - st._mapTouch.x;
+          var ddy = ev.touches[0].clientY - st._mapTouch.y;
+          if (Math.abs(ddx) > 8 || Math.abs(ddy) > 8) st._mapTouch.moved = true;
+        }
+        return;
+      }
+      if (inButton(ev.target)) return;
       if (ev.stopPropagation) ev.stopPropagation();
       if (ev.cancelable) ev.preventDefault();
       if (ev.touches && ev.touches.length >= 2) {
@@ -13600,7 +13619,11 @@
       }
     }, { passive: false });
     function endTouch(ev) {
-      if (!detailMapBigOpen) return;
+      if (!detailMapBigOpen) {
+        if (st._mapTouch) st._suppressMapClick = st._mapTouch.moved;
+        st._mapTouch = null;
+        return;
+      }
       st.drag = null;
       if (!ev.touches || ev.touches.length < 2) st.pinch = null;
       if (ev.stopPropagation) ev.stopPropagation();
@@ -13629,6 +13652,8 @@
     }, { passive: false });
     el.addEventListener("click", function (ev) {
       if (detailMapBigOpen || inButton(ev.target)) return;
+      /* 手指刚在图上上下滑动过（滚动页面），浏览器补发的 click 不能当成点击跳大地图 */
+      if (st._suppressMapClick) { st._suppressMapClick = false; return; }
       openDetailMapPage();
     });
     var zin = $("dmapZoomIn"), zout = $("dmapZoomOut");
