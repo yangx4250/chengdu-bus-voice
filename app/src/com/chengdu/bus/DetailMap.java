@@ -99,6 +99,8 @@ final class DetailMap {
     private BitmapDescriptor startIcon;
     private BitmapDescriptor endIcon;
     private final Map<String, BitmapDescriptor> stationLabelCache = new HashMap<>();
+    private final List<Marker> stationLabelMarkers = new ArrayList<>();
+    private static final float STATION_LABEL_MIN_ZOOM = 15f;
 
     DetailMap(MainActivity activity, FrameLayout root) {
         this.activity = activity;
@@ -257,6 +259,14 @@ final class DetailMap {
                     return false;
                 }
             });
+            map.setOnCameraChangeListener(new AMap.OnCameraChangeListener() {
+                @Override public void onCameraChange(CameraPosition position) {
+                    updateStationLabelsVisibility(position != null ? position.zoom : 0f);
+                }
+                @Override public void onCameraChangeFinish(CameraPosition position) {
+                    updateStationLabelsVisibility(position != null ? position.zoom : 0f);
+                }
+            });
             host.addView(mapView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             /* 小地图模式盖一层透明点击层：地图自身手势关掉，点一下交给网页打开大地图页 */
@@ -353,6 +363,7 @@ final class DetailMap {
             JSONObject fix = o.optJSONObject("fix");
 
             map.clear();
+            stationLabelMarkers.clear();
             routeBounds = null;
             firstPoint = null;
             focusPoint = null;
@@ -450,11 +461,16 @@ final class DetailMap {
                 if (stName != null && !stName.trim().isEmpty()) {
                     BitmapDescriptor labelIcon = stationLabelIcon(stName.trim(), passedDot);
                     if (labelIcon != null) {
-                        map.addMarker(new MarkerOptions().position(pts.get(i)).icon(labelIcon)
+                        Marker labelMarker = map.addMarker(new MarkerOptions().position(pts.get(i)).icon(labelIcon)
                                 .anchor(0.5f, 0f).zIndex(3));
+                        if (labelMarker != null) stationLabelMarkers.add(labelMarker);
                     }
                 }
             }
+            try {
+                CameraPosition cp = map.getCameraPosition();
+                updateStationLabelsVisibility(cp != null ? cp.zoom : 0f);
+            } catch (Throwable ignored) {}
             if (pts.size() >= 2) {
                 map.addMarker(new MarkerOptions().position(pts.get(0))
                         .icon(startIcon).anchor(0.5f, 0.5f).title("起点").zIndex(6));
@@ -648,6 +664,16 @@ final class DetailMap {
         userIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(6)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
         startIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "起", 0xFF1AA260));
         endIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "终", 0xFFE05656));
+    }
+
+    /** 缩小时隐藏全部站名，放大到一定级别后才显示。 */
+    private void updateStationLabelsVisibility(float zoom) {
+        boolean show = zoom >= STATION_LABEL_MIN_ZOOM;
+        for (int i = 0; i < stationLabelMarkers.size(); i++) {
+            Marker m = stationLabelMarkers.get(i);
+            if (m == null) continue;
+            try { m.setVisible(show); } catch (Throwable ignored) {}
+        }
     }
 
     private BitmapDescriptor stationLabelIcon(String name, boolean passed) {

@@ -33,6 +33,9 @@ assert.ok(/notifyDetailMapBusSelected/.test(mainJava) && /cdBusDetailMapBusSelec
 assert.ok(/id="dmapBusStation"/.test(html) && /id="dmapBusAlight"/.test(html) && /id="dmapBusBoard"/.test(html) && /id="dmapBusAlightBtn"/.test(html),'车辆卡要按图改成候车站 + 选择下车站 + 上下车提醒');
 assert.ok(/\.dmap-bus-card \{[^}]*border-radius: 24px 24px 0 0;/.test(html) && /\.dbc-actions \{[^}]*display: flex;/.test(html),'车辆卡要改成圆角白卡和底部两个操作按钮');
 assert.ok(/function lineMapUpdateCardButtons\(\)/.test(html) && /openElderStationPicker\("alight"\)/.test(html) && /watchStationByOrder\(st\.order\)/.test(html),'卡片按钮要能打开下车站选择、上下车提醒');
+assert.ok(/id="dmapBusAlightTime"/.test(html) && /function lineMapDestinationTimeText\(order\)/.test(html),'选择下车站后卡片要显示下车站时间信息');
+assert.ok(/function setAlightDestination\(order\)/.test(html) && /alightRunning = false;/.test(html),'选择下车站只设置目的地，不自动开启下车提醒');
+assert.ok(/detailMapBigOpen[\s\S]{0,120}setAlightDestination\(st\.order\)[\s\S]{0,120}else startAlight\(st\.order\)/.test(html),'大地图选择下车站不自动 startAlight');
 assert.ok(/classList\.contains\("elder-station-picker"\)\) return true;/.test(html) && /lineMapOverlayOpen\(\)[\s\S]{0,800}elder-station-picker/.test(html),'站点选择面板打开时要隐藏原生地图');
 assert.ok(/elder-station-picker"\);\s*\/\* 立刻隐藏原生地图/.test(html) && /选择面板关闭后恢复原生大地图/.test(html),'站点选择开关要同步隐藏/恢复原生地图');
 assert.ok(/dotIconPassed/.test(java) && /busIconLeftDim/.test(java) && /dimBitmap/.test(java) && /ptOrders/.test(java),'原生地图过站站点变灰、其他车辆半透明');
@@ -44,12 +47,12 @@ assert.ok(/stroke="#9aa7b5"/.test(html) && /selOrder !== null && isFinite\(selOr
 const start=html.indexOf('  function lineMapBusKey(b) {');
 const end=html.indexOf('  function openDetailMapPage(focusMode) {', start);
 assert.ok(start>=0 && end>start);
-const dom=new JSDOM('<section id="dmapBusCard" class="hidden"><span id="dmapBusPlate"></span><span id="dmapBusBadge"></span><div id="dmapBusStatus"></div><div id="dmapBusMeta"></div><div id="dmapBusStation"></div><button id="dmapBusAlight"><span id="dmapBusAlightRowText"></span></button><button id="dmapBusBoard"><span id="dmapBusBoardText"></span></button><button id="dmapBusAlightBtn"><span id="dmapBusAlightText"></span></button><span id="dmapBusBadge"></span></section>',{runScripts:'outside-only'});
+const dom=new JSDOM('<section id="dmapBusCard" class="hidden"><span id="dmapBusPlate"></span><span id="dmapBusBadge"></span><div id="dmapBusStatus"></div><div id="dmapBusMeta"></div><div id="dmapBusStation"></div><button id="dmapBusAlight"><span id="dmapBusAlightLabel"></span><span id="dmapBusAlightRowText"></span><span id="dmapBusAlightTime"></span></button><button id="dmapBusBoard"><span id="dmapBusBoardText"></span></button><button id="dmapBusAlightBtn"><span id="dmapBusAlightText"></span></button><span id="dmapBusBadge"></span></section>',{runScripts:'outside-only'});
 try {
   const w=dom.window;
   w.$=id=>w.document.getElementById(id);
   w.detailMapBigOpen=true;
-  w.state={ fix:{lat:30.0,lng:104.0}, station:{order:2,name:'本站'}, lineView:{stations:[{order:1,name:'起点',lat:30.01,lng:104.01},{order:2,name:'本站',lat:30.02,lng:104.02},{order:3,name:'终点',lat:30.03,lng:104.03}]} };
+  w.state={ fix:{lat:30.0,lng:104.0}, station:{order:2,name:'本站'}, lineView:{lineId:'L1',stations:[{order:1,name:'起点',lat:30.01,lng:104.01},{order:2,name:'本站',lat:30.02,lng:104.02},{order:3,name:'终点',lat:30.03,lng:104.03}]} };
   w.view={ buses:[
     { busId:'A', plate:'川A11111', order:1, lat:30.01, lng:104.01, stationsToEnd:5, times:[] },
     { busId:'B', plate:'川A22222', order:3, lat:30.001, lng:104.001, stationsToEnd:2, times:[] }
@@ -91,6 +94,15 @@ try {
   assert.equal(w.document.getElementById('dmapBusBadge').textContent,'暂无在途车辆','无车时显示暂无在途车辆');
   assert.ok(/15 分钟/.test(w.document.getElementById('dmapBusStatus').textContent),'无车时要显示发班时间/间隔');
   assert.ok(/候车站：本站/.test(w.document.getElementById('dmapBusMeta').textContent),'无车时显示候车站');
+  /* 选择下车站后显示下车站名与时间信息 */
+  w.alightDest={name:'友爱',order:3}; w.alightLine={lineId:'L1'}; w.view.departure='发车间隔约 15 分钟';
+  w.renderDmapBusCard();
+  assert.equal(w.document.getElementById('dmapBusAlightLabel').textContent,'下车站','选择后显示下车站标签');
+  assert.equal(w.document.getElementById('dmapBusAlightRowText').textContent,'友爱','选择后显示下车站名');
+  assert.ok(/15 分钟/.test(w.document.getElementById('dmapBusAlightTime').textContent),'选择下车站后显示时间信息');
+  assert.equal(w.alightRunning,false,'选择下车站后不能自动开启下车提醒');
+  assert.equal(w.document.getElementById('dmapBusAlightBtn').classList.contains('on'),false,'下车提醒按钮保持未开启');
+  assert.equal(w.document.getElementById('dmapBusAlightText').textContent,'下车提醒','选择下车站后仍显示下车提醒按钮');
   w.detailMapBigOpen=false;
   w.renderDmapBusCard();
   assert.equal(card.classList.contains('hidden'),true,'退出大地图后信息卡要隐藏');

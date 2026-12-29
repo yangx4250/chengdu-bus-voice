@@ -104,6 +104,7 @@ assert.ok(/deg: busDir\.deg, flip: busDir\.flip/.test(html), '车辆数据要带
 assert.ok(/flip \? " scaleX\(-1\)" : ""/.test(html), '大地图向右行驶时车头镜像朝右');
 const javaBus = java;
 assert.ok(/nav-icons\/bus-map\.png/.test(java) && /setRotateAngle/.test(java) && /busIconRight/.test(java), '原生大地图也要用彩色公交图片并按方向旋转');
+assert.ok(/STATION_LABEL_MIN_ZOOM = 15f/.test(java) && /setOnCameraChangeListener/.test(java) && /updateStationLabelsVisibility/.test(java) && /setVisible\(show\)/.test(java), '原生大地图缩小时隐藏站名、放大后再显示');
 assert.ok(/Math\.round\(dp\(44\)\)/.test(java) && /Math\.round\(dp\(15\)\)/.test(java), '原生大地图车标要缩小到 44×15dp');
 assert.ok(/float deg = -\(float\) b\.optDouble\("deg", 0\)/.test(java), '原生车标旋转角要取反，保证车头朝行驶方向');
 {
@@ -152,6 +153,12 @@ assert.equal(d.getElementById('dmap').parentElement.id, 'dmapBigWrap', '地图�
 assert.equal(w.cdBusLineMapState().zoom, 17, '进入大地图应自动放大到最近站点');
 assert.ok(w.cdBusLineMapState().center, '进入大地图应把视角移到最近站点');
 /* 回到全览，确保所有车辆都在视野内，验证大地图新车标与方向旋转 */
+/* 模拟大地图可视区域足够大，便于验证放大后的完整站名 */
+{
+  const dmapEl = d.getElementById('dmap');
+  Object.defineProperty(dmapEl, 'clientWidth', { value: 800, configurable: true });
+  Object.defineProperty(dmapEl, 'clientHeight', { value: 800, configurable: true });
+}
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: true });
 {
   const bigMark = d.querySelector('#dmapMarks .dmap-bus');
@@ -167,6 +174,14 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
   assert.ok(/春熙路/.test(nameEls[0].textContent) && /天府广场/.test(nameEls[1].textContent) && /人民公园/.test(nameEls[2].textContent), '站名要对应站点');
   assert.ok(/passed/.test(nameEls[0].className), '已驶过的站点站名也要变灰');
   assert.ok(!/passed/.test(nameEls[1].className), '未驶过的站点站名保持正常颜色');
+  /* 缩小时不显示站名，放大后才出现 */
+  const stBig = w.cdBusLineMapState();
+  stBig.zoom = 12;
+  w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
+  assert.equal(d.getElementById('dmapStNames').style.display, 'none', '缩小时不显示站名');
+  stBig.zoom = 16;
+  w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
+  assert.notEqual(d.getElementById('dmapStNames').style.display, 'none', '放大后显示站名');
 }
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });

@@ -2682,6 +2682,15 @@
     background: linear-gradient(180deg, #4a9bff, #1f6fdc); color: #fff;
     font-size: 12px; font-weight: 700; }
   .dbc-rowtext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dbc-destmain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .dbc-destlabel { font-size: var(--fs-sm); color: var(--muted); line-height: 1.2; }
+  .dbc-destlabel:empty { display: none; }
+  .dbc-destname { font-size: var(--fs-lg); font-weight: 800; line-height: 1.3;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dbc-destrow.empty .dbc-destname { font-size: var(--fs); font-weight: 600; }
+  .dbc-desttime { flex: 0 0 auto; max-width: 42%; text-align: right; color: var(--accent-soft);
+    font-size: var(--fs); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+  .dbc-desttime:empty { display: none; }
   .dbc-chev { flex: 0 0 auto; margin-left: auto; color: var(--muted); font-size: 21px; line-height: 1; }
   .dbc-actions { display: flex; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .dbc-action { flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0 12px; border-radius: 18px;
@@ -4644,9 +4653,13 @@
         </div>
       </div>
       <div id="dmapBusMeta" class="dbc-meta">—</div>
-      <button id="dmapBusAlight" class="dbc-row" type="button">
+      <button id="dmapBusAlight" class="dbc-row dbc-destrow empty" type="button">
         <span class="dbc-rowicon">下</span>
-        <span id="dmapBusAlightRowText" class="dbc-rowtext">选择下车站</span>
+        <span class="dbc-destmain">
+          <span id="dmapBusAlightLabel" class="dbc-destlabel"></span>
+          <span id="dmapBusAlightRowText" class="dbc-destname">选择下车站</span>
+        </span>
+        <span id="dmapBusAlightTime" class="dbc-desttime"></span>
         <span class="dbc-chev">›</span>
       </button>
       <div class="dbc-actions">
@@ -13797,6 +13810,31 @@
     }
     return "暂无发班时间";
   }
+  function lineMapDestinationTimeText(order) {
+    var bus = lineMapBigSelectedBus();
+    if (bus) {
+      var sl = busSliceAt(bus, order);
+      if (sl) {
+        if (sl.passed) return "已过站";
+        var eta = Number(sl.etaSeconds), dist = Number(sl.distanceMeters);
+        if (isFinite(eta) && eta > 0) return "预计 " + fmtEta(eta) + " 到站";
+        if (isFinite(dist) && dist >= 0) {
+          return dist <= 50 ? "已到站" : "距 " + Math.round(dist) + " 米";
+        }
+      }
+      return "暂无预测";
+    }
+    var stTxt = typeof stationDepartureText === "function" ? stationDepartureText(order) : "";
+    if (stTxt) return stTxt;
+    if (view.departure) return view.departure;
+    var lv = state.lineView || {};
+    var ld = (view.data && view.data.line) || lv;
+    if (typeof departureText === "function") {
+      var d = departureText(ld);
+      if (d && d.text) return d.text;
+    }
+    return "等待发车";
+  }
   function lineMapUpdateCardButtons() {
     var lv = state.lineView || {};
     var st = state.station || null;
@@ -13814,8 +13852,19 @@
     var alightText = $("dmapBusAlightText"), alightBtn = $("dmapBusAlightBtn");
     if (alightText) alightText.textContent = alightOn ? "已开启" : "下车提醒";
     if (alightBtn && alightBtn.classList) alightBtn.classList.toggle("on", alightOn);
-    var rowText = $("dmapBusAlightRowText");
-    if (rowText) rowText.textContent = (sameLineDest && alightDest.name) ? alightDest.name : "选择下车站";
+    var rowText = $("dmapBusAlightRowText"), rowLabel = $("dmapBusAlightLabel");
+    var rowTime = $("dmapBusAlightTime"), rowBtn = $("dmapBusAlight");
+    if (sameLineDest && alightDest.name) {
+      if (rowLabel) rowLabel.textContent = "下车站";
+      if (rowText) rowText.textContent = alightDest.name;
+      if (rowTime) rowTime.textContent = lineMapDestinationTimeText(alightDest.order);
+      if (rowBtn && rowBtn.classList) rowBtn.classList.remove("empty");
+    } else {
+      if (rowLabel) rowLabel.textContent = "";
+      if (rowText) rowText.textContent = "选择下车站";
+      if (rowTime) rowTime.textContent = "";
+      if (rowBtn && rowBtn.classList) rowBtn.classList.add("empty");
+    }
   }
   function renderDmapBusCard() {
     var card = $("dmapBusCard");
@@ -14251,6 +14300,11 @@
       st._nameEls = {};
       return;
     }
+    if (!(Number(st.zoom) >= 15)) {
+      box.style.display = "none";
+      return;
+    }
+    box.style.display = "";
     if (!st._nameEls) st._nameEls = {};
     var seen = {};
     pts.forEach(function (o) {
@@ -14669,6 +14723,27 @@
     } catch (e) {}
   }
 
+  /* 仅设置下车站，不启动后台提醒；用户点「下车提醒」按钮才开始。 */
+  function setAlightDestination(order) {
+    var stations = (view.data && view.data.stations) ||
+      (state.lineView && state.lineView.stations) || [];
+    var target = null;
+    for (var i = 0; i < stations.length; i++) {
+      if (Number(stations[i].order) === Number(order)) { target = stations[i]; break; }
+    }
+    if (!target) { setStatus("没有找到这一站", true); return false; }
+    if (alightRunning) stopAlight(true);
+    var lv = state.lineView || {};
+    alightDest = { name: target.name, order: target.order, stationId: target.stationId,
+                   lat: target.lat || 0, lng: target.lng || 0 };
+    alightLine = { lineId: lv.lineId || view.lineId, routeDirId: lv.routeDirId || view.routeDirId || "",
+                   lineName: lv.name || view.lineName || "", kind: "bus",
+                   toward: (view.data && view.data.line && view.data.line.endSn) || lv.endSn || "" };
+    alightRunning = false;
+    alightSave();
+    try { if (typeof updateAlightUI === "function") updateAlightUI(); } catch (e) {}
+    return true;
+  }
   function startAlight(order) {
     var stations = (view.data && view.data.stations) || [];
     var target = null;
@@ -16056,8 +16131,12 @@
       if (stationHasApproachingBus(st, approaching)) btn.classList.add("approaching");
       btn.textContent = Number(st.order) + ". " + (st.name || "未命名站");
       btn.onclick = function () {
-        if (elderStationPickerMode === "alight") startAlight(st.order);
-        else pickStation(st.order);
+        if (elderStationPickerMode === "alight") {
+          /* 大地图车辆卡选择下车站：只设置目的地，必须再点「下车提醒」才开始 */
+          if (typeof detailMapBigOpen !== "undefined" && detailMapBigOpen &&
+              typeof setAlightDestination === "function") setAlightDestination(st.order);
+          else startAlight(st.order);
+        } else pickStation(st.order);
         closeElderStationPicker();
       };
       list.appendChild(btn);
