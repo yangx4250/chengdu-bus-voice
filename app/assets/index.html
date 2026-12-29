@@ -2045,7 +2045,7 @@
   .detail-head .titles { min-width: 0; }
   .detail-head .titles div:first-child { font-size: var(--fs-lg); font-weight: 700;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .detail-head .titles div:last-child { font-size: var(--fs-sm); color: var(--muted);
+  .detail-head #dsub { font-size: var(--fs-sm); color: var(--muted);
     margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .titles-row { display: flex; align-items: flex-start; gap: 10px; }
   .titles-row .titles { flex: 1 1 auto; min-width: 0; }
@@ -2493,7 +2493,7 @@
   .srow .sname { flex: 1 1 auto; min-width: 0; word-break: break-all; }
   /* 顶部标题/副标题在字体大时允许换行，不截断成省略号 */
   .detail-head .titles div:first-child,
-  .detail-head .titles div:last-child { white-space: normal; overflow: visible;
+  .detail-head #dsub { white-space: normal; overflow: visible;
     text-overflow: clip; line-height: 1.35; }
   /* 芯片：横排的允许换行，竖排站名条保持横向滚动（不能换行） */
   .chip { white-space: normal; word-break: break-word; }
@@ -2741,7 +2741,7 @@
   #deptext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .srow .spk { flex: 0 0 auto; }
   .detail-head .titles div:first-child { font-size: var(--fs-lg); }
-  .detail-head .titles div:last-child { font-size: var(--fs-sm); }
+  .detail-head #dsub { font-size: var(--fs-sm); }
 
   /* 截图中的操作控件沿用底栏气泡的浅蓝磨砂材质，不改变布局和点击区域。 */
   .chip.dirchip, .chip.vchip, .chip.otherline, .navrow .navbtn, .gcell, #openRoute,
@@ -3763,16 +3763,16 @@
     line-height: 1.28;
     font-weight: 700;
   }
-  #detail .detail-head .titles div:last-child {
+  #detail .detail-head #dsub {
     font-size: calc(var(--fs) * 1.02);
     line-height: 1.4;
     margin-top: 2px;
   }
   /* 线路方向做成醒目的蓝色胶囊：起点 → 终点 · 全程 N 站 */
-  #detail:not(.station-mode) .detail-head .titles #dsub {
-    display: inline-block;
+  #detail:not(.station-mode) .detail-head #dsub {
+    display: block;
+    width: 100%;
     box-sizing: border-box;
-    max-width: 100%;
     margin-top: 6px;
     padding: 5px 10px;
     border-radius: 10px;
@@ -3784,7 +3784,7 @@
     line-height: 1.35;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
   }
-  html[data-mode="dark"] #detail:not(.station-mode) .detail-head .titles #dsub {
+  html[data-mode="dark"] #detail:not(.station-mode) .detail-head #dsub {
     border-color: rgba(120,180,255,.35);
     background: rgba(47,140,255,.18);
     color: #b9dcff;
@@ -4621,10 +4621,10 @@
       <div class="titles-row">
         <div class="titles">
           <div id="dtitle">—</div>
-          <div id="dsub"></div>
         </div>
         <button id="dswitchDir" style="display:none">⇄ 换向</button>
       </div>
+      <div id="dsub"></div>
     </div>
     <div id="alightbar" class="selbar hidden">
       <span class="dot3"></span>
