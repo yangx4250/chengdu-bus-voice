@@ -34,11 +34,14 @@ assert.ok(/setOnMarkerClickListener/.test(java) && /notifyDetailMapBusSelected/.
 assert.ok(/0xFF9AA7B5/.test(java) && /0xFF18A058/.test(java) && /nearestPointIndex/.test(java),'原生地图已驶过线路要画灰');
 assert.ok(/notifyDetailMapBusSelected/.test(mainJava) && /cdBusDetailMapBusSelected/.test(mainJava),'MainActivity 要新增车辆选择回调');
 assert.ok(/id="dmapBusStation"/.test(html) && /id="dmapBusAlight"/.test(html) && /id="dmapBusBoard"/.test(html) && /id="dmapBusAlightBtn"/.test(html),'车辆卡要按图改成候车站 + 选择下车站 + 上下车提醒');
-assert.ok(/\.dmap-bus-card \{[^}]*border-radius: 24px 24px 0 0;/.test(html) && /\.dbc-actions \{[^}]*display: flex;/.test(html),'车辆卡要改成圆角白卡和底部两个操作按钮');
+assert.ok(/\.dmap-bus-card \{[^}]*border-radius: 0;/.test(html) && /\.dbc-actions \{[^}]*display: flex;/.test(html),'车辆卡顶部不要圆角，保留底部两个操作按钮');
 assert.ok(/function lineMapUpdateCardButtons\(\)/.test(html) && /openElderStationPicker\("alight"\)/.test(html) && /watchStationByOrder\(st\.order\)/.test(html),'卡片按钮要能打开下车站选择、上下车提醒');
 assert.ok(/id="dmapBusAlightTime"/.test(html) && /function lineMapDestinationTimeText\(order\)/.test(html),'选择下车站后卡片要显示下车站时间信息');
 assert.ok(/var alightOn = Boolean\(alightRunning && sameLineDest\);/.test(html),'点下车提醒后按钮要变成已开启（按线路和目的地判断）');
-assert.ok(/elder-station-here/.test(html) && /here\.textContent = "车在这";/.test(html) && !/\.elder-station-item\.approaching \{ color: #0a8f4c/.test(html),'换站列表不要绿色字体，改为在后面标「车在这」');
+assert.ok(/elder-station-here/.test(html) && /here\.textContent = "车在这";/.test(html) && !/\.elder-station-item\.approaching \{ color: #0a8f4c/.test(html),'换站列表不要给站名加绿色，改为显示「车在这」');
+assert.ok(/\.elder-station-here \{[^}]*margin-left: auto;[^}]*border: 1px solid #18a058;[^}]*color: #0a8f4c;/.test(html) && /\.elder-station-item \{[^}]*display: flex;[^}]*align-items: center;/.test(html),'「车在这」放到行右侧，绿色字体加绿色圆角框');
+assert.ok(/if \(!alightRunning\) \{[\s\S]{0,200}alightDest = null;[\s\S]{0,200}alightLine = null;/.test(html),'进入大地图时未运行的下车站要清空，不自动选');
+assert.ok(/currentOrder = activeAlight \? Number\(activeAlight\.order\) : null;/.test(html),'下车站选择面板不要默认高亮当前站');
 assert.ok(/function setAlightDestination\(order\)/.test(html) && /alightRunning = false;/.test(html),'选择下车站只设置目的地，不自动开启下车提醒');
 assert.ok(/detailMapBigOpen[\s\S]{0,120}setAlightDestination\(st\.order\)[\s\S]{0,120}else startAlight\(st\.order\)/.test(html),'大地图选择下车站不自动 startAlight');
 assert.ok(/classList\.contains\("elder-station-picker"\)\) return true;/.test(html) && /lineMapOverlayOpen\(\)[\s\S]{0,800}elder-station-picker/.test(html),'站点选择面板打开时要隐藏原生地图');
