@@ -396,7 +396,8 @@ final class DetailMap {
                             .anchor(0.5f, 0.5f).title(plate).zIndex(on ? 9 : 8));
                     if (busMarker != null) {
                         try {
-                            float deg = (float) b.optDouble("deg", 0);
+                            /* JS 算的是 CSS 顺时针角；高德 Marker 的旋转方向相反，这里取负 */
+                            float deg = -(float) b.optDouble("deg", 0);
                             deg = ((deg % 360f) + 360f) % 360f;
                             busMarker.setRotateAngle(deg);
                         } catch (Throwable ignored) {}
@@ -530,8 +531,8 @@ final class DetailMap {
             Bitmap raw = BitmapFactory.decodeStream(in);
             try { in.close(); } catch (Throwable ignored) {}
             if (raw != null) {
-                int bw = Math.max(2, Math.round(dp(64)));
-                int bh = Math.max(2, Math.round(dp(22)));
+                int bw = Math.max(2, Math.round(dp(44)));
+                int bh = Math.max(2, Math.round(dp(15)));
                 Bitmap scaled = Bitmap.createScaledBitmap(raw, bw, bh, true);
                 busIconLeft = BitmapDescriptorFactory.fromBitmap(scaled);
                 Matrix mirror = new Matrix();

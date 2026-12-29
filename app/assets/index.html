@@ -2579,7 +2579,7 @@
   .dmap-bus svg { width: 16px; height: 16px; display: block; }
   .dmap-bus.on { box-shadow: 0 0 0 3px rgba(52,130,255,.28), 0 3px 8px rgba(15,49,100,.42); }
   /* 只有大地图用车标图片：彩色侧视公交图按行驶方向旋转（图源车头朝左） */
-  .dmap-bus.bigmap { width: 64px; height: 22px; border-radius: 0; display: block;
+  .dmap-bus.bigmap { width: 44px; height: 15px; border-radius: 0; display: block;
     background: url("nav-icons/bus-map.png") center / contain no-repeat;
     border: 0; box-shadow: none; color: transparent; transform-origin: center center;
     filter: drop-shadow(0 2px 3px rgba(15,49,100,.35)); z-index: 3; }
@@ -13964,7 +13964,7 @@
         if (d && bp.plate) d.title = bp.plate;
       }
       if (bp.on && bp.plate) {
-        var pl = addEl("dmap-busplate", s.x, s.y + (isBigMap ? 18 : 16), "");
+        var pl = addEl("dmap-busplate", s.x, s.y + (isBigMap ? 13 : 16), "");
         if (pl) { pl.textContent = bp.plate; pl.style.transform = "translateX(-50%)"; }
       }
     });

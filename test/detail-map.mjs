@@ -96,13 +96,15 @@ assert.ok(/wprd0\d\.is\.autonavi\.com\/appmaptile\?x=\d+&y=\d+&z=\d+&lang=zh_cn&
 assert.ok(d.querySelector('#dmapMarks .dmap-bus'), '应画出车辆标记');
 /* 小地图保持旧蓝底圆标；只有大地图用彩色公交图片并按行驶方向旋转 */
 assert.ok(/\.dmap-bus \{[^}]*border-radius: 50%;[\s\S]{0,300}background: linear-gradient\(180deg, #4a9bff, #1f6fdc\)/.test(html), '小地图要保留原蓝底圆标');
-assert.ok(/\.dmap-bus\.bigmap \{[^}]*background: url\("nav-icons\/bus-map\.png"\) center \/ contain no-repeat;/.test(html), '大地图车标要用彩色公交图片');
+assert.ok(/\.dmap-bus\.bigmap \{[^}]*width: 44px; height: 15px;[\s\S]{0,200}background: url\("nav-icons\/bus-map\.png"\) center \/ contain no-repeat;/.test(html), '大地图车标要用彩色公交图片并缩小到 44×15');
 assert.ok(/\.dmap-bus\.bigmap svg \{ display: none; \}/.test(html), '大地图车标不再显示旧的白底公交 SVG');
 assert.ok(/function lineMapBusHeading\(lat, lng, seq\)/.test(html), '要有车辆行驶方向计算');
 assert.ok(/deg: busDir\.deg, flip: busDir\.flip/.test(html), '车辆数据要带方向角和镜像标记');
 assert.ok(/flip \? " scaleX\(-1\)" : ""/.test(html), '大地图向右行驶时车头镜像朝右');
 const javaBus = java;
 assert.ok(/nav-icons\/bus-map\.png/.test(java) && /setRotateAngle/.test(java) && /busIconRight/.test(java), '原生大地图也要用彩色公交图片并按方向旋转');
+assert.ok(/Math\.round\(dp\(44\)\)/.test(java) && /Math\.round\(dp\(15\)\)/.test(java), '原生大地图车标要缩小到 44×15dp');
+assert.ok(/float deg = -\(float\) b\.optDouble\("deg", 0\)/.test(java), '原生车标旋转角要取反，保证车头朝行驶方向');
 {
   const png = fs.readFileSync(new URL('../app/assets/nav-icons/bus-map.png', import.meta.url));
   assert.equal(png.slice(1, 4).toString(), 'PNG', 'bus-map.png 应为 PNG');
