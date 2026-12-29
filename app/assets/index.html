@@ -2512,6 +2512,10 @@
   #dbuses .vchip .v1 { font-size: var(--fs-sm); gap: 4px; }
   #dbuses .vchip .v2 { font-size: calc(var(--fs-sm) * .92); line-height: 1.25;
     white-space: normal; word-break: normal; overflow-wrap: anywhere; }
+  /* 车辆芯片折叠：默认展开全部，点按钮收起列表；按钮复用「同站其它」的玻璃胶囊 */
+  #dbuses.folded { display: none !important; }
+  .dbus-fold { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+  .dbus-fold.hidden { display: none !important; }
   /* 这些块现在都在 #dscroll 里，需要自己带上下留白（以前靠 #dtop 的内边距） */
   /* 站名条在吸顶区：跟手横滑（pan-x），纵向仍不滚。
      高度要封顶——之前 120px × 1.6≈192px 加上标题方向会把吸顶区顶到一屏以上，
@@ -4462,6 +4466,9 @@
     <div id="lnav" class="navrow hidden"></div>
     <div id="dbusinfo" class="dhead" style="display:none"></div>
     <div id="dbuses" class="chips"></div>
+    <div id="dbusFold" class="dbus-fold hidden">
+      <span id="dbusFoldBtn" class="others-toggle" role="button" tabindex="0" aria-expanded="true">收起 ▴</span>
+    </div>
     <!-- 线路地图：高德瓦片 + 自绘线路/站点/车辆（普通模式详情页） -->
     <section id="dmapCard" class="dmap-card hidden" aria-label="线路地图">
       <div class="dmap-head">
@@ -9309,6 +9316,8 @@
     updateTimetableButton();
     /* 每次进详情页都让「同站其它」回到折叠态，不继承上次的展开 */
     resetOthersFold();
+    /* 车辆芯片正好相反：每次进入详情默认展开全部，折叠只在本次详情内临时生效 */
+    resetBusChipsFold();
     /* 进新线路：清空上一条线的「到过站」记忆（站序不同，不能混用） */
     resetEverArrived();
     /* 换线路也要清 busOrderSeen，否则上一条线的车牌还在旧站序上，
@@ -9969,16 +9978,51 @@
     }
   }
 
+  /* 车辆芯片折叠：进入详情页默认展开全部，按钮只控制本次详情的临时收起，
+     不写 localStorage、不跨页沿用。 */
+  var busChipsFolded = false;
+
+  function syncBusFold() {
+    var box = $("dbuses"), row = $("dbusFold"), btn = $("dbusFoldBtn");
+    if (!box) return;
+    var count = (view.buses || []).length;
+    if (row) row.classList.toggle("hidden", !count);
+    box.classList.toggle("folded", count > 0 && busChipsFolded);
+    if (btn) {
+      btn.textContent = busChipsFolded ? "展开 ▾" : "收起 ▴";
+      btn.setAttribute("aria-expanded", busChipsFolded ? "false" : "true");
+    }
+  }
+
+  function resetBusChipsFold() {
+    busChipsFolded = false;
+    var box = $("dbuses"); if (box) box.classList.remove("folded");
+    var row = $("dbusFold"); if (row) row.classList.add("hidden");
+    var btn = $("dbusFoldBtn");
+    if (btn) {
+      btn.textContent = "收起 ▴";
+      btn.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  function toggleBusChipsFold() {
+    if (!(view.buses || []).length) return;
+    busChipsFolded = !busChipsFolded;
+    syncBusFold();
+  }
+
   function renderBusChips() {
     var box = $("dbuses");
+    syncBusFold();
     /* 刷新时优先增量更新文字，不重建 DOM、不重置横向滚动 */
     if (updateBusChipsText()) {
+      syncBusFold();
       centerActiveChip(box);
       return;
     }
     box.innerHTML = "";
     var ordered = view.buses || [];
-    if (!ordered.length) return;
+    if (!ordered.length) { syncBusFold(); return; }
 
     ordered.forEach(function (bus, i) {
       var chip = document.createElement("div");
@@ -10059,6 +10103,7 @@
     });
 
     centerActiveChip(box);
+    syncBusFold();
   }
 
 
@@ -22623,6 +22668,12 @@
       addedAt: Date.now()
     });
     updateSelbar();
+  };
+
+  var dbusFoldBtn = $("dbusFoldBtn");
+  if (dbusFoldBtn) dbusFoldBtn.onclick = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    toggleBusChipsFold();
   };
 
   $("dfav").onclick = function () {
