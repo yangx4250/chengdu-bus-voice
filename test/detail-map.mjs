@@ -9,7 +9,7 @@ const build = fs.readFileSync(new URL('../build-apk.sh', import.meta.url), 'utf8
 
 /* 结构：地图在普通详情页滚动区、导航行之后；站点页/老人页不显示 */
 const dscroll = html.slice(html.indexOf('id="dscroll"'), html.indexOf('id="dscroll"') + 2600);
-assert.ok(/id="dscroll"[\s\S]*id="lnav"[\s\S]*id="dmapCard"[\s\S]*id="dbusinfo"/.test(dscroll), '地图卡片应插在详情页 #lnav 之后、车辆信息之前');
+assert.ok(/id="dscroll"[\s\S]*id="lnav"[\s\S]*id="dbusinfo"[\s\S]*id="dbuses"[\s\S]*id="dmapCard"[\s\S]*id="depbar"/.test(dscroll), '地图卡片应插在详情页车辆芯片 #dbuses 下方、发车预测条之前');
 assert.ok(!/id="dmapHint"/.test(html) && !/id="dmapLocate"/.test(html), '小地图卡片头部红框里的提示和车辆位置按钮应取消');
 assert.ok(/id="dmapPageLocate"[^>]*>车辆位置</.test(html), '大地图页仍保留车辆位置按钮');
 assert.ok(/#drefresh, #dfav \{[^}]*width:\s*38px[^}]*height:\s*38px[^}]*border-radius:\s*12px/.test(html), '详情页刷新和收藏按钮尺寸/圆角/图标要一致');
