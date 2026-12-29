@@ -2586,6 +2586,7 @@
   .dmap-bus.bigmap svg { display: none; }
   .dmap-bus.bigmap.on { box-shadow: none;
     filter: drop-shadow(0 0 4px rgba(52,130,255,.85)) drop-shadow(0 2px 4px rgba(15,49,100,.38)); }
+  .dmap-bus.bigmap { pointer-events: auto; cursor: pointer; }
   .dmap-busplate { position: absolute; transform: translateX(-50%); margin-top: 2px;
     padding: 2px 5px; border-radius: 6px; background: rgba(255,255,255,.94);
     color: #1f3b5c; font-size: 10px; font-weight: 700; white-space: nowrap;
@@ -13460,8 +13461,8 @@
         return { lat: p.lat, lng: p.lng, name: p.name || "", order: p.order, suspended: !!p.suspended };
       }),
       buses: payload.buses.map(function (p) {
-        return { lat: p.lat, lng: p.lng, plate: p.plate || "", on: !!p.on,
-          deg: Number(p.deg) || 0, flip: !!p.flip };
+        return { lat: p.lat, lng: p.lng, plate: p.plate || "", busId: p.busId || "",
+          on: !!p.on, deg: Number(p.deg) || 0, flip: !!p.flip };
       }),
       path: (payload.path || []).map(function (p) { return { lat: p.lat, lng: p.lng }; }),
       pathPending: !!payload.pathPending,
@@ -13631,6 +13632,26 @@
     try { if (state.lineView && typeof renderLineStations === "function") renderLineStations({ busesOnly: true }); } catch (e) {}
     return hit;
   }
+  function lineMapSelectBusById(busId) {
+    var list = view.buses || [];
+    var want = String(busId || "");
+    if (!want) return false;
+    for (var i = 0; i < list.length; i++) {
+      if (lineMapBusKey(list[i]) === want) {
+        var hit = list[i];
+        view.index = i;
+        view.selectedBusId = hit.busId;
+        view.pickedBusId = String(hit.busId || hit.plate || "");
+        view.highlightBusId = hit.busId || hit.plate;
+        try { if (typeof renderBusChips === "function") renderBusChips(); } catch (e) {}
+        try { if (state.lineView && typeof renderLineStations === "function") renderLineStations({ busesOnly: true }); } catch (e) {}
+        renderDmapBusCard();
+        renderLineMap();
+        return true;
+      }
+    }
+    return false;
+  }
   function renderDmapBusCard() {
     var card = $("dmapBusCard");
     if (!card) return;
@@ -13754,6 +13775,10 @@
   }
   window.cdBusDetailMapTapped = function () {
     if (!detailMapBigOpen) openDetailMapPage();
+  };
+  window.cdBusDetailMapBusSelected = function (busId) {
+    if (!detailMapBigOpen) return;
+    lineMapSelectBusById(busId);
   };
   function lineMapLocateVehicle() {
     if (!detailMapBigOpen) {
@@ -13901,6 +13926,24 @@
       if (st._suppressMapClick) { st._suppressMapClick = false; return; }
       openDetailMapPage();
     });
+    var marksBox = st.marksEl;
+    if (marksBox && marksBox.addEventListener) {
+      marksBox.addEventListener("click", function (ev) {
+        if (!detailMapBigOpen) return;
+        var node = ev.target;
+        while (node && node !== marksBox) {
+          if (node.classList && node.classList.contains("dmap-bus") && node.classList.contains("bigmap")) {
+            var bid = node.getAttribute ? (node.getAttribute("data-bus-id") || "") : "";
+            if (bid) {
+              if (ev.stopPropagation) ev.stopPropagation();
+              lineMapSelectBusById(bid);
+            }
+            return;
+          }
+          node = node.parentNode;
+        }
+      });
+    }
     var zin = $("dmapZoomIn"), zout = $("dmapZoomOut");
     if (zin) zin.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -14038,12 +14081,47 @@
     } else if (!st.pathPending && pts.length >= 2) {
       routePts = pts;
     }
+    var selBus = null;
+    for (var sbi = 0; sbi < st.buses.length; sbi++) {
+      if (st.buses[sbi].on) { selBus = st.buses[sbi]; break; }
+    }
+    var routeSplit = null;
+    if (selBus && routePts.length >= 2) {
+      var sb = screen(selBus);
+      var bestD = 1e9, bestI = 0, bx = 0, by = 0;
+      for (var ri = 0; ri + 1 < routePts.length; ri++) {
+        var ra = routePts[ri], rb = routePts[ri + 1];
+        var rdx = rb.x - ra.x, rdy = rb.y - ra.y, rlen2 = rdx * rdx + rdy * rdy;
+        if (rlen2 < 1e-6) continue;
+        var rt = ((sb.x - ra.x) * rdx + (sb.y - ra.y) * rdy) / rlen2;
+        if (rt < 0) rt = 0; else if (rt > 1) rt = 1;
+        var rpx = ra.x + rt * rdx, rpy = ra.y + rt * rdy;
+        var rdd = (sb.x - rpx) * (sb.x - rpx) + (sb.y - rpy) * (sb.y - rpy);
+        if (rdd < bestD) { bestD = rdd; bestI = ri; bx = rpx; by = rpy; }
+      }
+      if (bestD < 1e9) {
+        var passed = routePts.slice(0, bestI + 1);
+        passed.push({ x: bx, y: by });
+        var remain = [{ x: bx, y: by }].concat(routePts.slice(bestI + 1));
+        routeSplit = { passed: passed, remain: remain };
+      }
+    }
+    function polylineOf(arr) {
+      return arr.map(function (o) { return o.x.toFixed(1) + "," + o.y.toFixed(1); }).join(" ");
+    }
     if (routePts.length >= 2) {
-      var linePts = routePts.map(function (o) {
-        return o.x.toFixed(1) + "," + o.y.toFixed(1);
-      }).join(" ");
+      var linePts = polylineOf(routePts);
       svg += '<polyline points="' + linePts + '" fill="none" stroke="#ffffff" stroke-opacity=".92" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
-      svg += '<polyline points="' + linePts + '" fill="none" stroke="#18a058" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
+      if (routeSplit) {
+        if (routeSplit.passed.length >= 2) {
+          svg += '<polyline points="' + polylineOf(routeSplit.passed) + '" fill="none" stroke="#9aa7b5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
+        }
+        if (routeSplit.remain.length >= 2) {
+          svg += '<polyline points="' + polylineOf(routeSplit.remain) + '" fill="none" stroke="#18a058" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
+        }
+      } else {
+        svg += '<polyline points="' + linePts + '" fill="none" stroke="#18a058" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
+      }
     }
     pts.forEach(function (o) {
       if (o.x < -30 || o.x > st.width + 30 || o.y < -30 || o.y > st.height + 30) return;
@@ -14097,6 +14175,7 @@
           var deg = Number(bp.deg) || 0;
           var flip = !!bp.flip;
           d.style.transform = "translate(-50%, -50%) rotate(" + deg.toFixed(1) + "deg)" + (flip ? " scaleX(-1)" : "");
+          d.setAttribute("data-bus-id", String(bp.busId || bp.plate || ""));
           if (bp.plate) d.title = bp.plate;
         }
       } else {

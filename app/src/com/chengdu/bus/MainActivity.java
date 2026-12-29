@@ -23,6 +23,8 @@ import android.webkit.WebViewClient;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONObject;
+
 /**
  * 单页壳：界面全部在 assets/index.html 里，Java 只负责网络、解密、播报和定位。
  */
@@ -543,6 +545,16 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 if (web != null) web.evaluateJavascript(
                         "window.cdBusDetailMapTapped && window.cdBusDetailMapTapped()", null);
+            }
+        });
+    }
+    void notifyDetailMapBusSelected(final String busId) {
+        if (web == null || busId == null) return;
+        final String quoted = JSONObject.quote(busId);
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web != null) web.evaluateJavascript(
+                        "window.cdBusDetailMapBusSelected && window.cdBusDetailMapBusSelected(" + quoted + ")", null);
             }
         });
     }

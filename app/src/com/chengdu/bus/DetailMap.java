@@ -47,6 +47,20 @@ import java.util.List;
 final class DetailMap {
     private static final String TAG = "CdBusDetailMap";
 
+    /** 折线上离某点最近的顶点下标（路径点通常足够密；无道路几何时退化为站点）。 */
+    private static int nearestPointIndex(List<LatLng> pts, LatLng p) {
+        int best = 0;
+        double bd = Double.MAX_VALUE;
+        for (int i = 0; i < pts.size(); i++) {
+            LatLng q = pts.get(i);
+            double dlat = q.latitude - p.latitude;
+            double dlng = q.longitude - p.longitude;
+            double d = dlat * dlat + dlng * dlng;
+            if (d < bd) { bd = d; best = i; }
+        }
+        return best;
+    }
+
     private final MainActivity activity;
     private final FrameLayout root;
     private FrameLayout host;
@@ -220,6 +234,21 @@ final class DetailMap {
                     applyPendingFocusOnUi();
                 }
             });
+            map.setOnMarkerClickListener(new AMap.OnMarkerClickListener() {
+                @Override public boolean onMarkerClick(Marker marker) {
+                    if (marker == null) return false;
+                    Object tag = null;
+                    try { tag = marker.getObject(); } catch (Throwable ignored) {}
+                    if (tag instanceof String && ((String) tag).startsWith("bus:")) {
+                        String id = ((String) tag).substring(4);
+                        if (!id.isEmpty()) {
+                            activity.notifyDetailMapBusSelected(id);
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            });
             host.addView(mapView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             /* 小地图模式盖一层透明点击层：地图自身手势关掉，点一下交给网页打开大地图页 */
@@ -360,10 +389,38 @@ final class DetailMap {
             List<LatLng> linePts = pathPts.size() >= 2 ? pathPts
                     : (pathPending ? new ArrayList<LatLng>() : pts);
             if (linePts.size() >= 2) {
+                /* 选中车辆已驶过的线路段（从起点到车辆最近点）画灰，未驶过段保持绿色 */
+                LatLng selBusPoint = null;
+                if (buses != null) {
+                    for (int bi = 0; bi < buses.length(); bi++) {
+                        JSONObject bb = buses.optJSONObject(bi);
+                        if (bb == null || !bb.optBoolean("on", false)) continue;
+                        double blat = bb.optDouble("lat", 0), blng = bb.optDouble("lng", 0);
+                        if (valid(blat, blng)) { selBusPoint = new LatLng(blat, blng); break; }
+                    }
+                }
+                int splitIdx = -1;
+                if (selBusPoint != null) {
+                    splitIdx = nearestPointIndex(linePts, selBusPoint);
+                }
                 map.addPolyline(new PolylineOptions().addAll(linePts)
                         .width(dp(8)).color(0xE6FFFFFF).zIndex(2));
-                map.addPolyline(new PolylineOptions().addAll(linePts)
-                        .width(dp(5)).color(0xFF18A058).zIndex(3));
+                if (splitIdx > 0 && splitIdx < linePts.size()) {
+                    List<LatLng> passedPts = new ArrayList<>(linePts.subList(0, splitIdx + 1));
+                    List<LatLng> remainPts = new ArrayList<>(linePts.subList(splitIdx, linePts.size()));
+                    if (passedPts.size() >= 2) {
+                        map.addPolyline(new PolylineOptions().addAll(passedPts)
+                                .width(dp(5)).color(0xFF9AA7B5).zIndex(3));
+                    }
+                    if (remainPts.size() >= 2) {
+                        map.addPolyline(new PolylineOptions().addAll(remainPts)
+                                .width(dp(5)).color(0xFF18A058).zIndex(3));
+                    }
+                } else {
+                    /* 未选车辆或车辆在最起点：整条线路仍为绿色 */
+                    map.addPolyline(new PolylineOptions().addAll(linePts)
+                            .width(dp(5)).color(0xFF18A058).zIndex(3));
+                }
             }
 
             /* 站点小圆点 */
@@ -388,6 +445,8 @@ final class DetailMap {
                     if (!valid(lat, lng)) continue;
                     LatLng ll = new LatLng(lat, lng);
                     String plate = b.optString("plate", "");
+                    String busId = b.optString("busId", "");
+                    if (busId.isEmpty()) busId = plate;
                     boolean on = b.optBoolean("on", false);
                     boolean flip = b.optBoolean("flip", false);
                     BitmapDescriptor bIcon = (flip && busIconRight != null) ? busIconRight
@@ -395,6 +454,7 @@ final class DetailMap {
                     Marker busMarker = map.addMarker(new MarkerOptions().position(ll).icon(bIcon)
                             .anchor(0.5f, 0.5f).title(plate).zIndex(on ? 9 : 8));
                     if (busMarker != null) {
+                        try { busMarker.setObject("bus:" + busId); } catch (Throwable ignored) {}
                         try {
                             /* JS 算的是 CSS 顺时针角；高德 Marker 的旋转方向相反，这里取负 */
                             float deg = -(float) b.optDouble("deg", 0);

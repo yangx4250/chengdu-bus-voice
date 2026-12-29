@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
+const java=fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java',import.meta.url),'utf8');
+const mainJava=fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java',import.meta.url),'utf8');
 
 /* 结构：大地图页底部有车辆信息卡，占屏高三分之一 */
 const pageHtml=(html.match(/id="dmapPage"[\s\S]*?<\/section>\s*<\/div>/)||[''])[0];
@@ -15,6 +17,14 @@ assert.ok(/function lineMapSelectNearestBus\(force\)/.test(html) && /geoDistance
 assert.ok(/lineMapSelectNearestBus\(true\);\s*renderDmapBusCard\(\);\s*renderLineMap\(\);/.test(html),'进入大地图要先自动选最近车辆再渲染地图和信息卡');
 assert.ok(/if \(detailMapBigOpen\) renderDmapBusCard\(\);/.test(html),'大地图自动刷新地图时要同步刷新车辆信息卡');
 assert.ok(/var busCard = \$\("dmapBusCard"\);\s*if \(busCard\) busCard\.classList\.add\("hidden"\);/.test(html),'关闭大地图要隐藏车辆信息卡');
+assert.ok(/\.dmap-bus\.bigmap \{ pointer-events: auto; cursor: pointer; \}/.test(html),'大地图车辆标记要可点击选择');
+assert.ok(/d\.setAttribute\("data-bus-id", String\(bp\.busId \|\| bp\.plate \|\| ""\)\);/.test(html),'兜底地图车辆标记要带车辆 ID');
+assert.ok(/marksBox\.addEventListener\("click"[\s\S]{0,600}lineMapSelectBusById\(bid\)/.test(html),'点击大地图车辆标记要切换选中车辆');
+assert.ok(/function lineMapSelectBusById\(busId\)/.test(html) && /window\.cdBusDetailMapBusSelected = function \(busId\)/.test(html),'原生地图点选车辆要回调前端切换');
+assert.ok(/stroke="#9aa7b5"/.test(html) && /stroke="#18a058"/.test(html),'页面内兜底地图要把选中车已驶过线路画灰、未驶过保持绿色');
+assert.ok(/setOnMarkerClickListener/.test(java) && /notifyDetailMapBusSelected/.test(java) && /bus:" \+ busId/.test(java),'原生地图要监听车辆标记点击并回调车辆 ID');
+assert.ok(/0xFF9AA7B5/.test(java) && /0xFF18A058/.test(java) && /nearestPointIndex/.test(java),'原生地图已驶过线路要画灰');
+assert.ok(/notifyDetailMapBusSelected/.test(mainJava) && /cdBusDetailMapBusSelected/.test(mainJava),'MainActivity 要新增车辆选择回调');
 
 /* 行为：过站的车辆如果离我最近也要被选中，信息卡显示它 */
 const start=html.indexOf('  function lineMapBusKey(b) {');
@@ -45,6 +55,10 @@ try {
   assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A22222','信息卡要显示选中车牌');
   assert.ok(/已过本站/.test(w.document.getElementById('dmapBusStatus').textContent),'信息卡要显示过站状态');
   assert.ok(/距终点 2 站/.test(w.document.getElementById('dmapBusStatus').textContent),'信息卡要显示距终点站数');
+  w.renderLineMap=()=>{};
+  assert.equal(w.lineMapSelectBusById('A'),true,'大地图点选另一辆车要切换选中');
+  assert.equal(w.view.highlightBusId,'A','选中车辆要高亮');
+  assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A11111','信息卡要跟着切换');
   w.detailMapBigOpen=false;
   w.renderDmapBusCard();
   assert.equal(card.classList.contains('hidden'),true,'退出大地图后信息卡要隐藏');

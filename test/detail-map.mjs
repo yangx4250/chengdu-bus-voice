@@ -157,6 +157,9 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
   const bigMark = d.querySelector('#dmapMarks .dmap-bus');
   assert.ok(bigMark && /bigmap/.test(bigMark.className), '大地图车辆标记要切换成新图片车标');
   assert.ok(/rotate\(/.test(String(bigMark.style.transform || '')), '大地图车辆标记要按行驶方向旋转');
+  const svgBig = d.getElementById('dmapSvg').innerHTML;
+  assert.ok(/stroke="#9aa7b5"/.test(svgBig), '选中车辆已驶过的线路要画成灰色');
+  assert.ok(/stroke="#18a058"/.test(svgBig), '未驶过的线路保持绿色');
 }
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
