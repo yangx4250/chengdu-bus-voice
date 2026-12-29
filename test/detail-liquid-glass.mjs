@@ -16,4 +16,5 @@ assert.ok(/#detail \.srow\.current, #detail \.srow\.picked \{ border-color: var\
 assert.ok(/#detail #back:active[\s\S]{0,800}box-shadow: var\(--liquid-btn-pressed\);/.test(html),'按钮按压要有液态玻璃反馈');
 assert.ok(/#detail \.detail-head \.titles div:first-child \{[^}]*font-size: calc\(var\(--fs-xl\) \* 1\.02\)/.test(html),'详情页线路标题字号要放大');
 assert.ok(/#detail \.detail-head \.titles div:last-child \{[^}]*font-size: calc\(var\(--fs\) \* 1\.02\)/.test(html),'详情页副标题字号要放大');
+assert.ok(/#detail:not\(\.station-mode\) \.detail-head \.titles #dsub \{[^}]*background: rgba\(47,140,255,\.12\)[^}]*font-weight: 700/.test(html) && /html\[data-mode="dark"\] #detail:not\(\.station-mode\) \.detail-head \.titles #dsub \{[^}]*color: #b9dcff/.test(html),'线路方向信息要更醒目，深色模式也要适配');
 console.log('PASS 详情页按钮统一液态玻璃：顶部/换向/时刻表/导航行/车辆/同站其它/站行/地图按钮全覆盖');

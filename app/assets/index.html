@@ -3768,6 +3768,28 @@
     line-height: 1.4;
     margin-top: 2px;
   }
+  /* 线路方向做成醒目的蓝色胶囊：起点 → 终点 · 全程 N 站 */
+  #detail:not(.station-mode) .detail-head .titles #dsub {
+    display: inline-block;
+    box-sizing: border-box;
+    max-width: 100%;
+    margin-top: 6px;
+    padding: 5px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(47,140,255,.24);
+    background: rgba(47,140,255,.12);
+    color: #1766c2;
+    font-size: calc(var(--fs) * 1.1);
+    font-weight: 700;
+    line-height: 1.35;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  html[data-mode="dark"] #detail:not(.station-mode) .detail-head .titles #dsub {
+    border-color: rgba(120,180,255,.35);
+    background: rgba(47,140,255,.18);
+    color: #b9dcff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  }
 
   /* ================= 详情页按钮统一液态玻璃 =================
      与底栏/导航行同一套材质：多层高光渐变 + 高饱和背景模糊 + 白色亮边 + 内缘反光。 */
