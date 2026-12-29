@@ -2630,6 +2630,24 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dmap-big-wrap { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden;
     background: #e9eff6; }
+  /* 大地图底部车辆信息卡：占屏高三分之一，地图占剩余空间 */
+  .dmap-bus-card { flex: 0 0 33.333vh; flex-basis: 33.333dvh; height: 33.333vh; height: 33.333dvh;
+    min-height: 0; box-sizing: border-box; overflow-y: auto;
+    padding: 14px var(--pad) calc(16px + env(safe-area-inset-bottom));
+    background: var(--bg2); border-top: 1px solid var(--line);
+    box-shadow: 0 -10px 28px rgba(20,50,90,.12); color: var(--text); }
+  .dmap-bus-card.hidden { display: none !important; }
+  .dbc-kicker { font-size: var(--fs-sm); color: var(--muted); margin-bottom: 6px; }
+  .dbc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .dbc-plate { font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; line-height: 1.2; }
+  .dbc-badge { flex: 0 0 auto; padding: 2px 9px; border-radius: 999px;
+    font-size: var(--fs-sm); font-weight: 600; color: var(--accent-soft);
+    background: var(--accent-bg); border: 1px solid var(--accent-line); }
+  .dbc-status { margin-top: 10px; font-size: var(--fs-lg); font-weight: 700; line-height: 1.35; }
+  .dbc-meta { margin-top: 8px; font-size: var(--fs); color: var(--text2); line-height: 1.6;
+    word-break: break-word; }
+  html[data-mode="dark"] .dbc-badge { color: #d8eeff; background: rgba(52,130,255,.18);
+    border-color: rgba(120,180,255,.45); }
   body.dmap-big-open #tabbar, body.dmap-big-open #fabRide, body.dmap-big-open #fabSpeak { display: none !important; }
   body.dmap-big-open #dmap { height: 100%; border-radius: 0; border: 0; box-shadow: none; }
   body:not(.dmap-big-open) .dmap-ctrl { display: none; }
@@ -4559,6 +4577,15 @@
     <button id="dmapPageLocate" type="button" class="dmap-locate">车辆位置</button>
   </div>
   <div id="dmapBigWrap" class="dmap-big-wrap"></div>
+  <section id="dmapBusCard" class="dmap-bus-card hidden" aria-label="车辆信息">
+    <div class="dbc-kicker">车辆信息</div>
+    <div class="dbc-head">
+      <span id="dmapBusPlate" class="dbc-plate">—</span>
+      <span id="dmapBusBadge" class="dbc-badge">离我最近</span>
+    </div>
+    <div id="dmapBusStatus" class="dbc-status">—</div>
+    <div id="dmapBusMeta" class="dbc-meta">—</div>
+  </section>
 </div>
 
 <div id="elderDetail">
@@ -13556,6 +13583,104 @@
       closeDetailMapPage();
     };
   }
+  function lineMapBusKey(b) {
+    return String((b && (b.busId || b.plate)) || "");
+  }
+  function lineMapCurrentBus() {
+    var list = view.buses || [];
+    var want = String(view.highlightBusId || view.selectedBusId || view.pickedBusId || "");
+    if (want) {
+      for (var i = 0; i < list.length; i++) {
+        if (lineMapBusKey(list[i]) === want) return list[i];
+      }
+    }
+    var idx = Number(view.index);
+    if (isFinite(idx) && list[idx]) return list[idx];
+    return null;
+  }
+  /* 进入大地图时自动选「离我最近」的一辆车：过站的也算，不按是否过站过滤。 */
+  function lineMapSelectNearestBus(force) {
+    var list = view.buses || [];
+    if (!list.length) return null;
+    if (!force) {
+      var cur = lineMapCurrentBus();
+      if (cur) return cur;
+    }
+    var fx = state.fix;
+    var hasFix = fx && isFinite(Number(fx.lat)) && isFinite(Number(fx.lng));
+    var bestIdx = -1, bestD = Infinity;
+    if (hasFix) {
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        var lat = Number(b.lat), lng = Number(b.lng);
+        if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) continue;
+        var d = geoDistanceMeters(Number(fx.lat), Number(fx.lng), lat, lng);
+        if (d < bestD) { bestD = d; bestIdx = i; }
+      }
+    }
+    if (bestIdx < 0) {
+      var prefer = Number(view.index);
+      bestIdx = (isFinite(prefer) && list[prefer]) ? prefer : 0;
+    }
+    var hit = list[bestIdx];
+    view.index = bestIdx;
+    view.selectedBusId = hit.busId;
+    view.pickedBusId = String(hit.busId || hit.plate || "");
+    view.highlightBusId = hit.busId || hit.plate;
+    try { if (typeof renderBusChips === "function") renderBusChips(); } catch (e) {}
+    try { if (state.lineView && typeof renderLineStations === "function") renderLineStations({ busesOnly: true }); } catch (e) {}
+    return hit;
+  }
+  function renderDmapBusCard() {
+    var card = $("dmapBusCard");
+    if (!card) return;
+    if (!detailMapBigOpen) { card.classList.add("hidden"); return; }
+    var list = view.buses || [];
+    var bus = lineMapCurrentBus();
+    if (!bus && list.length) bus = lineMapSelectNearestBus(true);
+    if (!bus) { card.classList.add("hidden"); return; }
+    var lv = state.lineView || {};
+    var plateEl = $("dmapBusPlate"), statusEl = $("dmapBusStatus"), metaEl = $("dmapBusMeta");
+    if (plateEl) plateEl.textContent = bus.plate || String(bus.busId || "").slice(-4) || "未知车辆";
+    var away = busAwayFromSelected(bus);
+    var label = view.fromFavorite ? "收藏站" : "本站";
+    var part;
+    if (away.passed) part = "已过" + label;
+    else if (away.away === 0) part = "即将到" + label;
+    else part = "距" + label + " " + away.away + " 站";
+    var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
+      ? bus.stationsAway : bus.stationsToEnd;
+    if (toEnd !== null && toEnd !== undefined && isFinite(Number(toEnd))) {
+      part += " · 距终点 " + toEnd + " 站";
+    }
+    if (statusEl) statusEl.textContent = part;
+    var bits = [];
+    var total = (lv.stations || []).length;
+    var curName = "";
+    for (var si = 0; si < (lv.stations || []).length; si++) {
+      if (Number(lv.stations[si].order) === Number(bus.order)) { curName = lv.stations[si].name || ""; break; }
+    }
+    if (bus.order !== undefined && bus.order !== null) {
+      bits.push("当前在第 " + bus.order + " 站" + (curName ? "（" + curName + "）" : ""));
+    }
+    if (total) bits.push("全程 " + total + " 站");
+    var st = state.station;
+    if (st && st.order !== undefined && st.order !== null && !away.passed) {
+      var sl = busSliceAt(bus, st.order);
+      if (sl) {
+        var eta = Number(sl.etaSeconds), dist = Number(sl.distanceMeters);
+        if (isFinite(eta) && eta > 0) {
+          bits.push("预计 " + fmtEta(eta) + " 到" + label);
+        } else if (isFinite(dist) && dist >= 0) {
+          bits.push(dist <= 50 ? "已到" + label : "距" + label + " " + Math.round(dist) + " 米");
+        }
+      }
+    } else if (away.passed) {
+      bits.push("已过" + label);
+    }
+    if (metaEl) metaEl.textContent = bits.join(" · ") || "—";
+    card.classList.remove("hidden");
+  }
   function openDetailMapPage(focusMode) {
     if (detailMapBigOpen) return;
     if (isStationPageMode() || !state.lineView) return;
@@ -13570,6 +13695,9 @@
     var title = $("dmapPageTitle");
     if (title) title.textContent = (state.lineView.name || "线路") + " · 线路地图";
     if (lineMapState) lineMapState.tileKey = "";
+    /* 进入大地图：自动选离我最近的车辆（包括已过站的），并显示底部车辆信息卡 */
+    lineMapSelectNearestBus(true);
+    renderDmapBusCard();
     renderLineMap();
     scheduleLineMapNativeRect();
     if (focusMode === "vehicle") lineMapLocateVehicle();
@@ -13602,6 +13730,8 @@
     if (document.body && document.body.classList) document.body.classList.remove("dmap-big-open");
     var page = $("dmapPage");
     if (page) page.classList.add("hidden");
+    var busCard = $("dmapBusCard");
+    if (busCard) busCard.classList.add("hidden");
     var el = $("dmap");
     if (el && dmapHomeParent) {
       try { dmapHomeParent.insertBefore(el, dmapHomeNext); }
@@ -14115,6 +14245,7 @@
       return;
     }
     card.classList.remove("hidden");
+    if (detailMapBigOpen) renderDmapBusCard();
     if (lineMapNativeAvailable()) {
       bindLineMapScroll();
       card.classList.add("native-map");
