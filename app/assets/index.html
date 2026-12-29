@@ -2626,11 +2626,15 @@
     padding: 2px 5px; border-radius: 6px; background: rgba(47,140,255,.92); color: #fff;
     font-size: 9px; font-weight: 700; white-space: nowrap; }
   /* 点击小地图进入的大地图页：铺满全屏、上方返回栏，地图区域由原生 MapView 覆盖 */
-  .dmap-page { position: fixed; inset: 0; z-index: 58; display: flex; flex-direction: column;
-    background: var(--bg); }
+  .dmap-page { position: fixed; inset: 0; z-index: 58; display: block;
+    background: #e9eff6; }
   .dmap-page.hidden { display: none !important; }
-  .dmap-page-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
-    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 8px; }
+  .dmap-page-head { position: absolute; top: 0; left: 0; right: 0; z-index: 6;
+    display: flex; align-items: center; gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px;
+    background: linear-gradient(180deg, rgba(245,249,255,.96) 0%, rgba(245,249,255,.82) 58%, rgba(245,249,255,0) 100%);
+    pointer-events: none; }
+  .dmap-page-head > * { pointer-events: auto; }
   #dmapPageBack { flex: 0 0 auto; padding: 8px 12px; border-radius: 999px;
     font-size: var(--fs); font-weight: 600; color: var(--text);
     background: var(--glass-surface); border: 1px solid var(--glass-border);
@@ -2638,14 +2642,14 @@
   .dmap-page-title { flex: 1 1 auto; min-width: 0; text-align: center;
     font-size: var(--fs); font-weight: 700; color: var(--text);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dmap-big-wrap { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden;
+  .dmap-big-wrap { position: absolute; inset: 0; z-index: 1; overflow: hidden;
     background: #e9eff6; }
   /* 大地图底部车辆信息卡：占屏高三分之一，圆角白卡 + 候车站 + 上下车提醒 */
-  .dmap-bus-card { flex: 0 0 33.333vh; flex-basis: 33.333dvh; height: 33.333vh; height: 33.333dvh;
-    min-height: 0; box-sizing: border-box; overflow-y: auto; padding: 0;
+  .dmap-bus-card { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+    height: auto; min-height: 33.333vh; min-height: 33.333dvh;
+    max-height: 48vh; max-height: 48dvh; box-sizing: border-box; overflow-y: auto; padding: 0;
     background: var(--bg2); border-top: 0; border-radius: 24px 24px 0 0;
-    box-shadow: 0 -10px 30px rgba(20,50,90,.14); color: var(--text);
-    position: relative; z-index: 2; }
+    box-shadow: 0 -10px 30px rgba(20,50,90,.18); color: var(--text); }
   .dmap-bus-card.hidden { display: none !important; }
   .dbc-head { display: flex; align-items: center; gap: 12px; padding: 15px var(--pad) 11px; }
   .dbc-avatar { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
@@ -13589,8 +13593,25 @@
     var sr = clip.getBoundingClientRect ? clip.getBoundingClientRect() : null;
     if (!r || !sr || !(r.width > 0) || !(r.height > 0)) return null;
     var top = Math.max(r.top, sr.top), bottom = Math.min(r.bottom, sr.bottom);
+    var mapTop = r.top, mapH = r.height;
+    if (detailMapBigOpen) {
+      /* 地图层铺满全页，但原生 MapView 在 WebView 上层：可见区避开顶部标题栏与底部浮层卡片，
+         否则原生地图会把网页层的标题/卡片盖住。 */
+      var headEl = document.querySelector ? document.querySelector("#dmapPage .dmap-page-head") : null;
+      var busCard = $("dmapBusCard");
+      if (headEl && headEl.getBoundingClientRect) {
+        var hr = headEl.getBoundingClientRect();
+        if (hr.bottom > top && hr.bottom < bottom) top = hr.bottom;
+      }
+      if (busCard && !busCard.classList.contains("hidden") && busCard.getBoundingClientRect) {
+        var cr = busCard.getBoundingClientRect();
+        if (cr.top > top && cr.top < bottom) bottom = cr.top;
+      }
+      mapTop = top;
+      mapH = bottom - top;
+    }
     if (bottom <= top + 0.5) return null;
-    return { x: r.left, y: top, w: r.width, h: bottom - top, mapTop: r.top, mapH: r.height,
+    return { x: r.left, y: top, w: r.width, h: bottom - top, mapTop: mapTop, mapH: mapH,
       interactive: detailMapBigOpen };
   }
   function hideLineMapNative() {
@@ -13889,6 +13910,7 @@
       if (f || l) wbits.push("首班 " + (f || "—") + " · 末班 " + (l || "—"));
       if (metaEl) metaEl.textContent = wbits.join(" · ") || "暂无在途车辆";
       card.classList.remove("hidden");
+      try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
       return;
     }
     if (plateEl) plateEl.textContent = bus.plate || String(bus.busId || "").slice(-4) || "未知车辆";
@@ -13931,6 +13953,7 @@
     }
     if (metaEl) metaEl.textContent = bits.join(" · ") || "—";
     card.classList.remove("hidden");
+    try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
   }
   function openDetailMapPage(focusMode) {
     if (detailMapBigOpen) return;
@@ -14609,10 +14632,10 @@
     if (lineMapNativeAvailable()) {
       bindLineMapScroll();
       card.classList.add("native-map");
-      var tiles = $("dmapTiles"), svg = $("dmapSvg"), marks = $("dmapMarks");
-      if (tiles) tiles.innerHTML = "";
-      if (svg) svg.innerHTML = "";
-      if (marks) marks.innerHTML = "";
+      /* 原生地图只覆盖可见地图区；页面内瓦片地图继续铺满全页垫在下面，
+         让顶部标题栏和底部圆角卡片周围仍能看到地图背景。 */
+      var stBg = lineMapEnsure();
+      if (stBg) lineMapRenderPayload(stBg, payload, opts);
       syncLineMapNativeRect();
       lineMapNativeUpdate(payload, opts);
       return;

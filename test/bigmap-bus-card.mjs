@@ -11,7 +11,10 @@ assert.ok(/id="dmapBigWrap"[\s\S]{0,200}<section id="dmapBusCard"/.test(html),'�
 for(const id of ['dmapBusPlate','dmapBusBadge','dmapBusStatus','dmapBusMeta']) {
   assert.ok(new RegExp('id="'+id+'"').test(html),'车辆信息卡缺少 '+id);
 }
-assert.ok(/\.dmap-bus-card \{[^}]*flex: 0 0 33\.333vh;[^}]*flex-basis: 33\.333dvh;[^}]*height: 33\.333vh;[^}]*height: 33\.333dvh;/.test(html),'车辆信息卡要占屏高三分之一');
+assert.ok(/\.dmap-bus-card \{[^}]*position: absolute; left: 0; right: 0; bottom: 0;[^}]*min-height: 33\.333vh;[^}]*min-height: 33\.333dvh;[^}]*max-height: 48vh;[^}]*max-height: 48dvh;/.test(html),'车辆信息卡按内容抬高并浮在地图上，最小占屏三分之一、最大 48%');
+assert.ok(/\.dmap-big-wrap \{ position: absolute; inset: 0;/.test(html) && /\.dmap-page \{ position: fixed; inset: 0; z-index: 58; display: block;/.test(html),'地图层要铺满全页');
+assert.ok(/\.dmap-page-head \{ position: absolute; top: 0; left: 0; right: 0; z-index: 6;/.test(html),'标题栏浮在地图上层');
+assert.ok(/mapTop = top;\s*mapH = bottom - top;/.test(html) && /var stBg = lineMapEnsure\(\);\s*if \(stBg\) lineMapRenderPayload\(stBg, payload, opts\);/.test(html),'原生地图避开标题/卡片，页面内地图垫满全页');
 assert.ok(/\.dmap-bus-card\.hidden \{ display: none !important; \}/.test(html),'没有车辆时信息卡要隐藏');
 assert.ok(/function lineMapSelectNearestBus\(force\)/.test(html) && /geoDistanceMeters\(Number\(fx\.lat\), Number\(fx\.lng\), lat, lng\)/.test(html),'要按定位距离找最近车辆');
 assert.ok(/if \(lineMapBusPassedSelected\(b\)\) continue;/.test(html),'自动选车要跳过已过本站的车辆');
