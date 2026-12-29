@@ -12,6 +12,7 @@ assert.ok(/box\.querySelector\("\.lvb-scroll-tail"\)/.test(html),'滚动函数�
 assert.ok(/max = \(tail\.scrollWidth \|\| 0\) - \(tail\.clientWidth \|\| 0\)/.test(html),'只在蓝色尾段超出剩余宽度时滚动');
 assert.ok(/function renderLineBuses\(\) \{\s*renderLineBusesCore\(\);\s*startLvbMarquee\(\);\s*\}/.test(html),'每次重画状态行后都要重新启动滚动');
 assert.ok(html.includes('scrollTail.appendChild(depEl)') && !html.includes('label.appendChild(depEl)'),'蓝色预计发车时间要放进尾段，不能放进固定前缀');
+assert.ok(html.includes('depEl.textContent = " " + depTxt;') && !html.includes('depEl.textContent = " · " + depTxt;'),'预计前面的点要取消');
 assert.ok(html.includes('box.appendChild(label)') && /if \(scrollTail\.children && scrollTail\.children\.length\) box\.appendChild\(scrollTail\);/.test(html),'固定的在途信息先放，蓝色尾段放后面');
 assert.ok(/prefers-reduced-motion: reduce/.test(html) && /lvbMarqueeRaf/.test(html),'减少动态效果系统设置下不自动滚，且能取消旧动画');
 
