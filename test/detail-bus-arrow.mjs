@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
 assert.ok(html.includes('url("nav-icons/bus.png")'),'车标要用用户提供的公交车图标');
+assert.ok(html.includes('url("nav-icons/bus-white.png")') && /html\[data-mode="dark"\] #detail \.chip \.busmark \.onebus \{[^}]*background-image: url\("nav-icons\/bus-white\.png"\)/.test(html),'深色模式车标直接换白色图片，避免滤镜不生效');
 assert.ok(/\.chip \.busmark \.onebus \{[^}]*background: url\("nav-icons\/bus\.png"\)/.test(html),'车标要显示公交车图片');
 assert.ok(/\.chips\.vertical \.chip::before \{[^}]*content: "";/.test(html) && /border-top: 2\.5px solid currentColor; border-right: 2\.5px solid currentColor/.test(html),'站点圆点要改为右箭头');
 assert.ok(/\.chips\.vertical \.chip::before \{[^}]*top: calc\(var\(--beat-top\) - 1px\)/.test(html),'箭头要压在连线上（与线中心对齐）');

@@ -283,7 +283,7 @@
     color: transparent; font-size: 0; transform: scaleX(-1); }
   html[data-mode="dark"] .chip .busmark .onebus,
   html[data-mode="dark"] #detail .chip .busmark .onebus {
-    filter: brightness(0) invert(1); }
+    background-image: url("nav-icons/bus-white.png"); filter: none; }
   /* 车刚驶离本站（到站满 15 秒）：🚌 不再贴在本站，改画在本站与下一站之间。
      实现上把它挂在「下一站」的芯片里，用负 left 定位到左侧间隙 ——
      这样视觉上正好落在两站中间，且不用改 DOM 结构。 */
