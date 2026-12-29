@@ -45,6 +45,8 @@ assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜
 assert.ok(/style=7&ltype=3/.test(html) && /style=8&ltype=3/.test(html), '底图只用 ltype=3 底图，去掉高德自带白色公交站等 POI 图标');
 assert.ok(/\.dmap-page-head \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, auto\) minmax\(0, 1fr\)/.test(html) && /\.dmap-page-title \{[^}]*justify-self: center;/.test(html), '大地图标题要相对整屏居中，不被返回按钮挤偏');
 assert.ok(!/addEl\("dmap-near"/.test(html) && !/dmap-near-label/.test(html), '取消地图上「离我最近」站点的标记');
+assert.ok(!/\.dmap-sel-dot\s*\{/.test(html) && !/dot\.className = "dmap-sel-dot"/.test(html), '取消选中站旁的白色胶囊标记');
+assert.ok(/选中站的名称由 \.dmap-sel-label 显示，固定站名不再重复画一份/.test(html), '选中站名与固定站名合并，只显示一份');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
 assert.ok(/if \(!img \|\| img\.parentNode !== el\)/.test(html) && /delete st\.tileEls\[oldKey\]/.test(html) && !/if \(key !== st\.tileKey\) \{[\s\S]{0,120}el\.innerHTML = ""/.test(html), '拖动地图要复用瓦片，只增删视野变化瓦片，不能整层清空重建');
 assert.ok(/el\.style\.transform = "translate\(" \+ \(base\.x - leftX\)/.test(html) && /isNew \|\| rebase/.test(html), '拖动时优先用容器 transform 平移瓦片，避免每帧改所有瓦片位置导致界面重绘闪烁');
@@ -185,8 +187,9 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
   assert.ok(/<circle[^>]*stroke="#9aa7b5"/.test(svgBig), '选中车辆已驶过的站点也要变灰');
   assert.ok(/<circle[^>]*stroke="#1aa260"/.test(svgBig), '未驶过的站点保持绿色');
   const nameEls = d.querySelectorAll('#dmapStNames .dmap-stname');
-  assert.equal(nameEls.length, 3, '大地图要给每个站点标站名');
-  assert.ok(/春熙路/.test(nameEls[0].textContent) && /天府广场/.test(nameEls[1].textContent) && /人民公园/.test(nameEls[2].textContent), '站名要对应站点');
+  assert.equal(nameEls.length, 2, '大地图给非选中站标站名，选中站由标签显示');
+  assert.ok(/春熙路/.test(nameEls[0].textContent) && /人民公园/.test(nameEls[1].textContent), '站名要对应非选中站点');
+  assert.equal(d.querySelector('#dmapMarks .dmap-sel-label').textContent, '天府广场', '选中站标签显示站名且不重复固定站名');
   assert.ok(/passed/.test(nameEls[0].className), '已驶过的站点站名也要变灰');
   assert.ok(!/passed/.test(nameEls[1].className), '未驶过的站点站名保持正常颜色');
   /* 缩小时不显示站名，放大后才出现 */

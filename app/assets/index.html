@@ -2609,12 +2609,6 @@
     font-size: 11px; font-weight: 800; box-shadow: 0 1px 4px rgba(20,50,90,.22); }
   .dmap-end.end { border-color: #e05656; color: #b22c2c; }
   .dmap-sel { position: absolute; width: 26px; height: 26px; z-index: 5; }
-  .dmap-sel-dot { position: relative; width: 26px; height: 26px; border-radius: 50%;
-    background: #2f8cff; border: 2.5px solid #fff;
-    box-shadow: 0 0 0 3px rgba(47,140,255,.22), 0 2px 7px rgba(15,49,100,.4); }
-  .dmap-sel-dot::after { content: ""; position: absolute; left: 50%; top: 50%;
-    width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
-    background: #fff; }
   .dmap-sel-label { position: absolute; left: 50%; top: 31px; transform: translateX(-50%);
     padding: 3px 7px; border-radius: 8px; background: rgba(255,255,255,.96);
     color: #17324f; font-size: 11px; font-weight: 700; white-space: nowrap;
@@ -14424,6 +14418,9 @@
       if (o.x < -60 || o.x > st.width + 60 || o.y < -30 || o.y > st.height + 30) return;
       var label = String(o.p.name || "").trim();
       if (!label) return;
+      /* 选中站的名称由 .dmap-sel-label 显示，固定站名不再重复画一份，避免两个站名叠在一起 */
+      if (st.selected && String(o.p.order) === String(st.selected.order) &&
+          String(o.p.name || "") === String(st.selected.name || "")) return;
       var key = String(o.p.order !== undefined && o.p.order !== null ? o.p.order : label);
       seen[key] = true;
       var el = st._nameEls[key];
@@ -14594,14 +14591,14 @@
         if (!sel) {
           sel = document.createElement("div");
           sel.className = "dmap-sel";
-          var dot = document.createElement("span");
-          dot.className = "dmap-sel-dot";
-          sel.appendChild(dot);
           var lab = document.createElement("span");
           lab.className = "dmap-sel-label";
           sel.appendChild(lab);
           marks.appendChild(sel);
           st._selEl = sel;
+        } else {
+          var oldDot = sel.querySelector ? sel.querySelector(".dmap-sel-dot") : null;
+          if (oldDot) { try { sel.removeChild(oldDot); } catch (e) {} }
         }
         sel.style.left = (ss.x - 13) + "px";
         sel.style.top = (ss.y - 13) + "px";
