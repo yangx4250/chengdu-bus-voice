@@ -94,6 +94,22 @@ const tiles = d.querySelectorAll('#dmapTiles img');
 assert.ok(tiles.length > 0, '兜底地图应生成高德瓦片');
 assert.ok(/wprd0\d\.is\.autonavi\.com\/appmaptile\?x=\d+&y=\d+&z=\d+&lang=zh_cn&size=1&scl=1&style=7/.test(tiles[0].src), '瓦片 URL 应指向高德地图');
 assert.ok(d.querySelector('#dmapMarks .dmap-bus'), '应画出车辆标记');
+/* 大地图车标用用户给的彩色公交图，并按行驶方向旋转（图源车头朝左） */
+assert.ok(/\.dmap-bus \{[^}]*background: url\("nav-icons\/bus-map\.png"\) center \/ contain no-repeat;/.test(html), '大地图车标要用彩色公交图片');
+assert.ok(/\.dmap-bus svg \{ display: none; \}/.test(html), '大地图车标不再显示旧的白底公交 SVG');
+assert.ok(/function busHeading\(sx, sy\)/.test(html) && /rotate\(" \+ hd\.deg\.toFixed\(1\) \+ "deg\)/.test(html), '车标要按行驶方向旋转');
+assert.ok(/bx > 0\.001/.test(html) && /scaleX\(-1\)/.test(html), '向右行驶时车头镜像朝右');
+{
+  const png = fs.readFileSync(new URL('../app/assets/nav-icons/bus-map.png', import.meta.url));
+  assert.equal(png.slice(1, 4).toString(), 'PNG', 'bus-map.png 应为 PNG');
+  assert.equal(png.readUInt32BE(16), 192, 'bus-map.png 宽度应为 192');
+  assert.equal(png.readUInt32BE(20), 64, 'bus-map.png 高度应为 64');
+  assert.equal(png[25], 6, 'bus-map.png 应为透明 RGBA');
+}
+{
+  const busMark = d.querySelector('#dmapMarks .dmap-bus');
+  assert.ok(/rotate\(/.test(String(busMark.style.transform || '')), '车辆标记要设置朝行驶方向的旋转角');
+}
 assert.ok(d.querySelector('#dmapMarks .dmap-sel'), '应画选中站标记');
 assert.ok(d.querySelector('#dmapMarks .dmap-me'), '应画我的位置');
 /* 自动刷新重画地图时，选中站圆点/站名标签必须复用原节点，不能清空重建导致闪一下 */

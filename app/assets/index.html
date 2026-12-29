@@ -2571,16 +2571,18 @@
   .dmap-attr { position: absolute; left: 8px; bottom: 8px; z-index: 3;
     font-size: 10px; line-height: 1; color: #4d5f73; background: rgba(255,255,255,.72);
     padding: 4px 6px; border-radius: 6px; pointer-events: none; }
-  .dmap-bus { position: absolute; width: 28px; height: 28px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(180deg, #4a9bff, #1f6fdc); border: 2px solid #fff;
-    box-shadow: 0 2px 6px rgba(15,49,100,.35); color: #fff; }
-  .dmap-bus svg { width: 16px; height: 16px; display: block; }
-  .dmap-bus.on { box-shadow: 0 0 0 3px rgba(52,130,255,.28), 0 3px 8px rgba(15,49,100,.42); }
+  /* 大地图车辆标记：用彩色侧视公交图，车头按行驶方向旋转（图源车头朝左） */
+  .dmap-bus { position: absolute; width: 64px; height: 22px; border-radius: 0;
+    display: block; background: url("nav-icons/bus-map.png") center / contain no-repeat;
+    border: 0; box-shadow: none; color: transparent; transform-origin: center center;
+    filter: drop-shadow(0 2px 3px rgba(15,49,100,.35)); z-index: 3; }
+  .dmap-bus svg { display: none; }
+  .dmap-bus.on { box-shadow: none;
+    filter: drop-shadow(0 0 4px rgba(52,130,255,.85)) drop-shadow(0 2px 4px rgba(15,49,100,.38)); }
   .dmap-busplate { position: absolute; transform: translateX(-50%); margin-top: 2px;
     padding: 2px 5px; border-radius: 6px; background: rgba(255,255,255,.94);
     color: #1f3b5c; font-size: 10px; font-weight: 700; white-space: nowrap;
-    box-shadow: 0 1px 4px rgba(20,50,90,.22); }
+    box-shadow: 0 1px 4px rgba(20,50,90,.22); z-index: 4; }
   .dmap-me { position: absolute; width: 14px; height: 14px; border-radius: 50%;
     background: #2f8cff; border: 2px solid #fff;
     box-shadow: 0 0 0 4px rgba(47,140,255,.20), 0 1px 4px rgba(20,50,90,.3); }
@@ -13909,12 +13911,58 @@
         if (endEl) endEl.className = "dmap-end end";
       }
     }
+    /* 车辆行驶方向：优先用道路几何的最近一段；没有几何时退回「最近站→下一站」。 */
+    var routeSeq = [];
+    if (st.path && st.path.length >= 2) {
+      for (var rpi = 0; rpi < st.path.length; rpi++) routeSeq.push(screen(st.path[rpi]));
+    } else {
+      for (var rpi2 = 0; rpi2 < pts.length; rpi2++) routeSeq.push({ x: pts[rpi2].x, y: pts[rpi2].y });
+    }
+    function busHeading(sx, sy) {
+      var bestD = 1e9, bx = 0, by = 0;
+      for (var i = 0; i + 1 < routeSeq.length; i++) {
+        var a = routeSeq[i], b = routeSeq[i + 1];
+        var dx = b.x - a.x, dy = b.y - a.y;
+        var len2 = dx * dx + dy * dy;
+        if (len2 < 1e-6) continue;
+        var t = ((sx - a.x) * dx + (sy - a.y) * dy) / len2;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        var px = a.x + t * dx, py = a.y + t * dy;
+        var dd = Math.sqrt((sx - px) * (sx - px) + (sy - py) * (sy - py));
+        if (dd < bestD) { bestD = dd; bx = dx; by = dy; }
+      }
+      if (bestD > 120 || (!bx && !by)) {
+        var ni = -1, nd = 1e9;
+        for (var k = 0; k < pts.length; k++) {
+          var d2 = (pts[k].x - sx) * (pts[k].x - sx) + (pts[k].y - sy) * (pts[k].y - sy);
+          if (d2 < nd) { nd = d2; ni = k; }
+        }
+        if (ni >= 0 && pts.length > 1) {
+          var nj = ni + 1 < pts.length ? ni + 1 : ni - 1;
+          bx = pts[nj].x - pts[ni].x;
+          by = pts[nj].y - pts[ni].y;
+        }
+      }
+      if (!bx && !by) return { deg: 0, flip: false };
+      var th = Math.atan2(by, bx) * 180 / Math.PI;
+      if (bx > 0.001) {
+        /* 前景图车头朝左：向右走时先水平镜像再按方向角旋转 */
+        return { deg: th, flip: true };
+      }
+      var deg = th - 180;
+      if (deg < -180) deg += 360; else if (deg > 180) deg -= 360;
+      return { deg: deg, flip: false };
+    }
     st.buses.forEach(function (bp) {
       var s = screen(bp);
-      var d = addEl("dmap-bus" + (bp.on ? " on" : ""), s.x - 14, s.y - 14, LINE_MAP_BUS_ICON);
-      if (d && bp.plate) d.title = bp.plate;
+      var d = addEl("dmap-bus" + (bp.on ? " on" : ""), s.x, s.y, "");
+      if (d) {
+        var hd = busHeading(s.x, s.y);
+        d.style.transform = "translate(-50%, -50%) rotate(" + hd.deg.toFixed(1) + "deg)" + (hd.flip ? " scaleX(-1)" : "");
+        if (bp.plate) d.title = bp.plate;
+      }
       if (bp.on && bp.plate) {
-        var pl = addEl("dmap-busplate", s.x, s.y + 16, "");
+        var pl = addEl("dmap-busplate", s.x, s.y + 18, "");
         if (pl) { pl.textContent = bp.plate; pl.style.transform = "translateX(-50%)"; }
       }
     });
