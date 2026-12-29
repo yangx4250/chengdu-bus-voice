@@ -100,7 +100,7 @@ final class DetailMap {
     private BitmapDescriptor endIcon;
     private final Map<String, BitmapDescriptor> stationLabelCache = new HashMap<>();
     private final List<Marker> stationLabelMarkers = new ArrayList<>();
-    private static final float STATION_LABEL_MIN_ZOOM = 14f;
+    private static final float STATION_LABEL_MIN_ZOOM = 11f;
 
     DetailMap(MainActivity activity, FrameLayout root) {
         this.activity = activity;

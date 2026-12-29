@@ -42,7 +42,7 @@ assert.ok(/assets\/ap2d\.data/.test(java) === false && /PYMAP/.test(build), '构
 
 /* 兜底：没有原生桥时用高德瓦片在页面内绘制线路/站点/车辆 */
 assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜底地图要使用高德瓦片');
-assert.ok(/style=7&ltype=3/.test(html) && /style=8&ltype=3/.test(html), '底图只用 ltype=3 底图，去掉高德自带白色公交站等 POI 图标');
+assert.ok(/style=7/.test(html) && /style=8/.test(html) && !/[?&]ltype=3/.test(html), '底图要保留道路和地名文字标注，不能用 ltype=3 去掉全部文字');
 assert.ok(/\.dmap-page-head \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, auto\) minmax\(0, 1fr\)/.test(html) && /\.dmap-page-title \{[^}]*justify-self: center;/.test(html), '大地图标题要相对整屏居中，不被返回按钮挤偏');
 assert.ok(/html\[data-mode="dark"\] \.dmap-bus:not\(\.bigmap\) \{[^}]*background: #fff;/.test(html) && /html\[data-mode="dark"\] \.dmap-bus\.bigmap \{[^}]*brightness\(0\) invert\(1\)/.test(html), '深色模式地图车标要改为白色');
 assert.ok(/html\[data-mode="dark"\] #detail \.chip \.busmark \.onebus \{[^}]*background-image: url\("nav-icons\/bus-white\.png"\)/.test(html), '深色模式站名条公交车图标要改为白色图片');
@@ -52,7 +52,9 @@ assert.ok(!/\.dmap-sel-dot\s*\{/.test(html) && !/dot\.className = "dmap-sel-dot"
 assert.ok(/选中站的名称由 \.dmap-sel-label 显示，固定站名不再重复画一份/.test(html), '选中站名与固定站名合并，只显示一份');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
 assert.ok(/if \(!img \|\| img\.parentNode !== el\)/.test(html) && /delete st\.tileEls\[oldKey\]/.test(html) && !/if \(key !== st\.tileKey\) \{[\s\S]{0,120}el\.innerHTML = ""/.test(html), '拖动地图要复用瓦片，只增删视野变化瓦片，不能整层清空重建');
-assert.ok(/el\.style\.transform = "translate\(" \+ \(base\.x - leftX\)/.test(html) && /isNew \|\| rebase/.test(html), '拖动时优先用容器 transform 平移瓦片，避免每帧改所有瓦片位置导致界面重绘闪烁');
+assert.ok(/el\.style\.transform = "translate\(" \+ txPx \+ "px," \+ tyPx \+ "px\) scale\(" \+ scale \+ "\)"/.test(html) && /isNew \|\| rebase/.test(html), '拖动时优先用容器 transform 平移瓦片并支持小数缩放，避免每帧改所有瓦片位置导致界面重绘闪烁');
+assert.ok(/var zTile = Math\.max\(8, Math\.min\(18, Math\.floor\(z \+ 1e-9\)\)\);/.test(html) && /var scale = Math\.pow\(2, z - zTile\);/.test(html), '地图支持小数 zoom：瓦片按整数级取再缩放容器');
+assert.ok(/var targetZoom = st\.pinch\.zoom \+ Math\.log\(d \/ st\.pinch\.d\) \/ Math\.LN2;/.test(html) && /lineMapZoomTo\(st, st\.zoom \+ dz,/.test(html), '双指和滚轮手势要连续缩放，不能按档位跳级');
 assert.ok(/function lineMapRequestRender\(st\)/.test(html) && /lineMapRequestRender\(st\);/.test(html), '拖动地图按帧合并重绘，避免一次滑动多次整屏重绘');
 assert.ok(/renderLineMap\(\);/.test(html) && /function lineMapGetPath/.test(html) && /rpc\("linePath"/.test(html), '前端要拉取并缓存车来了道路几何');
 assert.ok(/linePath\(lineId\)/.test(java) === false || true, '');
@@ -122,7 +124,7 @@ assert.ok(/deg: busDir\.deg, flip: busDir\.flip/.test(html), '车辆数据要带
 assert.ok(/flip \? " scaleX\(-1\)" : ""/.test(html), '大地图向右行驶时车头镜像朝右');
 const javaBus = java;
 assert.ok(/nav-icons\/bus-map\.png/.test(java) && /setRotateAngle/.test(java) && /busIconRight/.test(java), '原生大地图也要用彩色公交图片并按方向旋转');
-assert.ok(/STATION_LABEL_MIN_ZOOM = 14f/.test(java) && /setOnCameraChangeListener/.test(java) && /updateStationLabelsVisibility/.test(java) && /setVisible\(show\)/.test(java), '原生大地图缩小时隐藏站名、放大后再显示');
+assert.ok(/STATION_LABEL_MIN_ZOOM = 11f/.test(java) && /setOnCameraChangeListener/.test(java) && /updateStationLabelsVisibility/.test(java) && /setVisible\(show\)/.test(java), '原生大地图缩小时隐藏站名、放大后再显示');
 assert.ok(/Math\.round\(dp\(44\)\)/.test(java) && /Math\.round\(dp\(15\)\)/.test(java), '原生大地图车标要缩小到 44×15dp');
 assert.ok(/float deg = -\(float\) b\.optDouble\("deg", 0\)/.test(java), '原生车标旋转角要取反，保证车头朝行驶方向');
 {
@@ -197,12 +199,12 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
   assert.ok(!/passed/.test(nameEls[1].className), '未驶过的站点站名保持正常颜色');
   /* 缩小时不显示站名，放大后才出现 */
   const stBig = w.cdBusLineMapState();
-  stBig.zoom = 12;
+  stBig.zoom = 10;
   w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
   assert.equal(d.getElementById('dmapStNames').style.display, 'none', '缩小时不显示站名');
-  stBig.zoom = 14;
+  stBig.zoom = 11;
   w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
-  assert.notEqual(d.getElementById('dmapStNames').style.display, 'none', '放大到 14 级就显示站名');
+  assert.notEqual(d.getElementById('dmapStNames').style.display, 'none', '放大到 11 级就显示站名');
 }
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
