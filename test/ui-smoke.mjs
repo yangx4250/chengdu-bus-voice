@@ -7457,7 +7457,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const fail = [];
   const h = String(html);
   /* ① 节拍点与连线：每个芯片顶部一个圆点，与下一站之间一条连线 */
-  if (!/\.chips\.vertical \.chip::before[\s\S]{0,600}content:\s*"›"/.test(h)) {
+  if (!/\.chips\.vertical \.chip::before[\s\S]{0,600}border-top:\s*2\.5px solid currentColor[\s\S]{0,200}rotate\(45deg\)/.test(h)) {
     fail.push('站名条没有站点右箭头（chip::before）');
   }
   if (!/\.chips\.vertical \.chip::after[\s\S]{0,600}height:\s*4px/.test(h)) {

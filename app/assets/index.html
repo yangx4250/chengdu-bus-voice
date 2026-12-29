@@ -217,15 +217,17 @@
      任何负偏移的图标都会被裁掉，这是之前 🚌 只露一半的原因。 */
   .chips.vertical .chip { --beat-top: 18px; }
   .chips.vertical .chip::before {
-    content: "›";
-    /* --beat-x：站点圆点的横坐标 = **站名列的中心**（由 layoutLchipsTrack 量出来）。
-       以前这里是 50%（芯片正中），而芯片里「站名列 + 时间列」并排时，
-       正中正好落在两列之间 → 圆点看着没对准站名。没量到（0 站/隐藏）时退回 50%。 */
-    position: absolute; top: var(--beat-top); left: var(--beat-x, 50%);
-    width: 18px; height: 22px; margin-left: -9px; border-radius: 0;
-    background: transparent; box-shadow: none;
-    color: var(--line2); font-size: 28px; font-weight: 700; line-height: 18px;
-    text-align: center; z-index: 2; pointer-events: none;
+    content: "";
+    /* 右箭头 ">"：用两条边框旋转 45°，盒中心落在节拍线中心
+       （线 top = --beat-top + 1px、高 4px → 中心 = --beat-top + 3px；
+        盒子 8×8、中心在 top + 4px → top = --beat-top - 1px）。 */
+    position: absolute; top: calc(var(--beat-top) - 1px); left: var(--beat-x, 50%);
+    width: 8px; height: 8px; margin-left: -4px; box-sizing: border-box;
+    border-top: 2.5px solid currentColor; border-right: 2.5px solid currentColor;
+    border-left: 0; border-bottom: 0; border-radius: 1px;
+    transform: rotate(45deg);
+    color: var(--line2);
+    z-index: 2; pointer-events: none;
   }
   /* 连线要从本芯片一直画到下一站的圆点，所以宽度 = 芯片宽 + 站间距(gap)。
      gap 提成变量，两处用同一个值，收紧/放松间距时线不会断开。 */
@@ -277,8 +279,8 @@
   /* 🚌 默认车头朝左，用 scaleX(-1) 镜像成朝右（线路前进方向）。
      注意：脉冲动画也必须带上 scaleX(-1)，否则动画的 transform 会覆盖镜像。 */
   .chip .busmark .onebus { font-style: normal; display: inline-block;
-    width: 28px; height: 18px; background: url("nav-icons/bus.png") center / contain no-repeat;
-    color: transparent; font-size: 0; transform: none; }
+    width: 44px; height: 18px; background: url("nav-icons/bus.png") center / contain no-repeat;
+    color: transparent; font-size: 0; transform: scaleX(-1); }
   html[data-mode="dark"] .chip .busmark .onebus { filter: invert(1); }
   /* 车刚驶离本站（到站满 15 秒）：🚌 不再贴在本站，改画在本站与下一站之间。
      实现上把它挂在「下一站」的芯片里，用负 left 定位到左侧间隙 ——
@@ -301,8 +303,8 @@
   .chip.hasbus.moving .busmark .onebus,
   .chip.hasbus-between .busmark .onebus { animation: busPulse 2s ease-in-out infinite; }
   @keyframes busPulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.18); }
+    0%, 100% { transform: scaleX(-1) scale(1); }
+    50% { transform: scaleX(-1) scale(1.18); }
   }
   .lvbuses { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     font-size: 12px; color: var(--muted); padding: 2px 4px 6px; }
@@ -422,19 +424,19 @@
      优先级：盯站 > 下车提醒 > 选中 > 最近（越具体的提醒越靠后覆盖）。 */
   .chips.vertical .chip.nearest { background: transparent; border-color: transparent; }
   .chips.vertical .chip.nearest .cname { color: var(--ok); font-weight: 600; }
-  .chips.vertical .chip.nearest::before { background: var(--ok); }
+  .chips.vertical .chip.nearest::before { color: var(--ok); }
 
   .chips.vertical .chip.on { color: var(--text); }
   .chips.vertical .chip.on .cname { color: var(--accent); font-weight: 600; }
-  .chips.vertical .chip.on::before { background: var(--accent); }
+  .chips.vertical .chip.on::before { color: var(--accent); }
 
   .chips.vertical .chip.alighting { background: transparent; }
   .chips.vertical .chip.alighting .cname { color: var(--warn); font-weight: 700; }
-  .chips.vertical .chip.alighting::before { background: var(--warn); }
+  .chips.vertical .chip.alighting::before { color: var(--warn); }
 
   .chips.vertical .chip.watched { background: transparent; }
   .chips.vertical .chip.watched .cname { color: var(--err); font-weight: 700; }
-  .chips.vertical .chip.watched::before { background: var(--err); }
+  .chips.vertical .chip.watched::before { color: var(--err); }
 
   /* 站名芯片：站名**竖排逐字**（和车来了一样的读法），
      右侧再补一列到站信息（已到站 / X 分 / XXX 米）。 */
