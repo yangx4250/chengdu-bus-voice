@@ -22,4 +22,7 @@ assert.ok(/width:\s*26px/.test(icoCss) && /height:\s*26px/.test(icoCss) && /obje
 assert.ok(/\.navrow \.navbtn \.navlabel/.test(html),'文字应有独立标签层');
 assert.ok(/html\[data-mode="dark"\] \.navrow \.navbtn \.navico \{\s*filter:\s*invert\(1\)/.test(html),'深色模式图标要反白');
 assert.ok(/\.navrow \.navbtn\.alightbtn \.navico \{ width: 30px; height: 30px; flex: 0 0 30px; \}/.test(html),'下车提醒图标单独放大一档');
+assert.ok(/\.navrow \.navbtn \.navlabel \{ display: block; max-width: 100%; \}\n  \/\* 大字模式/.test(html) || /overflow-wrap: anywhere; text-align: center;/.test(html),'大字模式导航行按钮文字要能换行，不截成省略号');
+assert.ok(/\.dbc-title \{[^}]*overflow-wrap: anywhere;/.test(html),'大字模式车辆卡标题要允许换行');
+assert.ok(/#dmapPageBack \{[^}]*white-space: nowrap; word-break: keep-all;/.test(html),'大地图返回按钮要单行显示，大字模式压字号不折行');
 console.log('PASS 导航行：四等分上下两排图标+文字，站点收藏/上车提醒/下车提醒文案与四张图统一');
