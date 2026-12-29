@@ -15,7 +15,7 @@ assert.match(html,/检测到小米手机[\s\S]{0,120}省电策略[\s\S]{0,40}无
 assert.match(html,/检测到荣耀手机[\s\S]{0,140}后台运行/);
 // 三个开启入口均触发
 const calls=[...html.matchAll(/showBackgroundTip\(\);/g)].length;
-assert.equal(calls,3,'应有盯站/公交下车/地铁下车三个开启入口，实际 '+calls);
+assert.equal(calls,3,'应有上车提醒/公交下车/地铁下车三个开启入口，实际 '+calls);
 console.log('✓ 弹窗结构、一次性标记、机型文案与三个开启入口检查通过');
 // 用真实 DOM 提取函数，验证一次性行为与机型文案
 // 提取从 bgTipShown 到 showBackgroundTip 结束的整段（含单行/多行函数）

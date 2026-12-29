@@ -12,7 +12,7 @@ import android.os.Build;
 import android.util.Log;
 
 /**
- * 锁屏通知：盯站 / 下车提醒的每个播报节点，除了念出来，还在锁屏上弹一条。
+ * 锁屏通知：上车提醒 / 下车提醒的每个播报节点，除了念出来，还在锁屏上弹一条。
  *
  * <p>为什么要单独一条通道：前台服务自带的那条通知（{@code cdbus_watch} /
  * {@code cdbus_alight}）是 IMPORTANCE_LOW 的常驻通知，系统在锁屏上只会把它折叠成

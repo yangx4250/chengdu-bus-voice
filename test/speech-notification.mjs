@@ -15,7 +15,7 @@ assert.ok(!fs.existsSync(new URL('app/src/com/chengdu/bus/SpeechNotice.java',roo
 assert.match(speech,/code = tts\.speak\(text, TextToSpeech\.QUEUE_ADD, null, "cdbus"\)/);
 assert.match(speech,/if \(code == TextToSpeech\.SUCCESS\) \{\s*\n\s*lastResult = "已交给系统 TTS/);
 assert.match(speech,/main\.postDelayed\(new Runnable\(\) \{[\s\S]{0,120}toStart\.start\(\)/);
-// 盯站：通知ID/渠道沿用，一站节点存在，预热竞态已修复
+// 上车提醒：通知ID/渠道沿用，一站节点存在，预热竞态已修复
 assert.match(watchJava,/CHANNEL_ID = "cdbus_watch_v4"/);
 assert.match(watchJava,/IMPORTANCE_DEFAULT/);
 assert.match(watchJava,/NOTIFICATION_ID = 1001/);

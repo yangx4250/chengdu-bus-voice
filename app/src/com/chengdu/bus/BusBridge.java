@@ -425,7 +425,7 @@ public final class BusBridge {
 
     /**
      * 车来了明确无实时的线路：把详情换成掌上公交站表（实时到站也来自掌上公交），
-     * lineId 和显示名保持车来了原值，页面/收藏/盯站无需感知数据源切换。
+     * lineId 和显示名保持车来了原值，页面/收藏/上车提醒无需感知数据源切换。
      */
     private JSONObject fallbackDetailOrOriginal(JSONObject detail, String lineId, JSONObject args) {
         MgMatch match = fallbackMatchFor(args, lineId, detail);
@@ -876,7 +876,7 @@ public final class BusBridge {
             intent.putExtra("lat", args.optDouble("lat", 0));
             intent.putExtra("lng", args.optDouble("lng", 0));
             intent.putExtra("busId", args.optString("busId", ""));
-            // 盯站要跨城市：把当前城市带进去，服务重启后也能恢复
+            // 上车提醒要跨城市：把当前城市带进去，服务重启后也能恢复
             String cityId = args.optString("cityId", "");
             if (cityId.isEmpty()) {
                 String cityName = args.optString("city", "");
@@ -886,7 +886,7 @@ public final class BusBridge {
             if (android.os.Build.VERSION.SDK_INT >= 26) activity.startForegroundService(intent);
             else activity.startService(intent);
         } catch (Exception e) {
-            Log.w(TAG, "启动盯站服务失败", e);
+            Log.w(TAG, "启动上车提醒服务失败", e);
         }
     }
 
@@ -898,23 +898,23 @@ public final class BusBridge {
             activity.startService(intent);
             activity.stopService(new android.content.Intent(activity, WatchService.class));
         } catch (Exception e) {
-            Log.w(TAG, "停止盯站服务失败", e);
+            Log.w(TAG, "停止上车提醒服务失败", e);
         }
     }
 
-    /** 盯站服务的运行状态（自检面板用）。 */
+    /** 上车提醒服务的运行状态（自检面板用）。 */
     @JavascriptInterface
     public String watchStatus() {
         return WatchService.statusJson();
     }
 
-    /** 切换盯站诊断模式：开启后每次轮询都念一句，用来确认服务是否在跑。 */
+    /** 切换上车提醒诊断模式：开启后每次轮询都念一句，用来确认服务是否在跑。 */
     @JavascriptInterface
     public boolean toggleWatchDiag() {
         return WatchService.toggleDiag();
     }
 
-    /** 锁屏通知开关：关掉后盯站/下车提醒只在后台播报，不弹锁屏通知。 */
+    /** 锁屏通知开关：关掉后上车提醒/下车提醒只在后台播报，不弹锁屏通知。 */
     @JavascriptInterface
     public void setLockNotify(boolean on) {
         Notify.setEnabled(activity, on);
@@ -926,7 +926,7 @@ public final class BusBridge {
         return Notify.enabled(activity);
     }
 
-    /** 盯站播报开关（默认开）。 */
+    /** 上车提醒播报开关（默认开）。 */
     @JavascriptInterface
     public boolean watchVoiceOn() { return VoicePrefs.watchOn(activity); }
 
@@ -966,8 +966,8 @@ public final class BusBridge {
      * 首次拿到通知权限后预热两个前台服务渠道。
      *
      * <p>只启动服务发一条常驻通知（让系统生成 cdbus_watch_v3 / cdbus_alight_v3
-     * 渠道），3 秒后自停，不做盯站/定位/播报。这样用户第一次进系统通知设置
-     * 就能看到这两个渠道、去开「锁屏显示」——不用等真正用过盯站才有渠道。
+     * 渠道），3 秒后自停，不做上车提醒/定位/播报。这样用户第一次进系统通知设置
+     * 就能看到这两个渠道、去开「锁屏显示」——不用等真正用过上车提醒才有渠道。
      */
     @JavascriptInterface
     public void primeNotificationChannels() {
@@ -983,17 +983,17 @@ public final class BusBridge {
                 activity.startService(wi);
                 activity.startService(ai);
             }
-            Log.i(TAG, "已预热盯站/下车通知渠道");
+            Log.i(TAG, "已预热上车提醒/下车通知渠道");
         } catch (Throwable e) {
             Log.w(TAG, "预热通知渠道失败", e);
         }
     }
 
-    /** 直接打开盯站通知渠道的系统设置页，让用户一步打开「锁屏显示」。 */
+    /** 直接打开上车提醒通知渠道的系统设置页，让用户一步打开「锁屏显示」。 */
     @JavascriptInterface
     public void openWatchChannelSettings() {
         try { activity.openChannelSettings(WatchService.channelId()); }
-        catch (Throwable e) { Log.w(TAG, "打开盯站渠道设置失败", e); }
+        catch (Throwable e) { Log.w(TAG, "打开上车提醒渠道设置失败", e); }
     }
 
     /** 实时活动 / 各家灵动岛当前能力自检。 */
@@ -1133,7 +1133,7 @@ public final class BusBridge {
     /**
      * 页面视图栈已经到底了：退回桌面，但不结束进程。
      * 用 moveTaskToBack 而不是 finish()，这样从桌面点图标回来时页面状态还在，
-     * 盯站/下车提醒等后台服务也不受影响。
+     * 上车提醒/下车提醒等后台服务也不受影响。
      */
     @JavascriptInterface
     public void exitApp() {

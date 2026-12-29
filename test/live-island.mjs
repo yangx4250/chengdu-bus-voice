@@ -17,8 +17,8 @@ assert.ok(/ProgressStyle/.test(live), '缺少 Android 16 ProgressStyle 支持');
 assert.ok(/miui\.focus\.param/.test(live) && /miui\.focus\.pics/.test(live) && /miui\.focus\.pic_icon/.test(live), '缺少小米焦点通知模板');
 assert.ok(/notification_focus_protocol/.test(live) && /canShowFocus/.test(live), '缺少小米焦点通知权限检查');
 assert.ok(/canPostPromotedNotifications/.test(live), '缺少实时活动权限自检');
-assert.ok(/LiveIsland\.apply\(this, builder, "cdbus_watch", islandChip\(\), islandClock\(\)/.test(watch), '盯站通知未接入左站数/右时间布局');
-assert.ok(/lastEta/.test(watch) && /SimpleDateFormat\("HH:mm"/.test(watch), '盯站通知未计算预计到站时刻');
+assert.ok(/LiveIsland\.apply\(this, builder, "cdbus_watch", islandChip\(\), islandClock\(\)/.test(watch), '上车提醒通知未接入左站数/右时间布局');
+assert.ok(/lastEta/.test(watch) && /SimpleDateFormat\("HH:mm"/.test(watch), '上车提醒通知未计算预计到站时刻');
 assert.ok(/bigIsland\.put\("textInfo", rightArea\)/.test(live), '小米摘要态缺少右侧时间文本');
 assert.ok(/setTextSmallIcon\(builder, iconLabel\(left\)\)/.test(live), '标准实时活动缺少左侧文字图标兜底');
 assert.ok(/LiveIsland\.apply\(this, builder, "cdbus_alight"/.test(alight), '下车提醒通知未接入实时活动');
@@ -30,4 +30,4 @@ assert.ok(/id="lockNotifyIsland"/.test(html) && /lockNotifyIslandInfo/.test(html
 assert.ok(/put\("islandFirstFloat", false\)/.test(live), '小米摘要态应禁止首次自动展开大岛');
 assert.ok(/if \(lastAway >= 0 \|\| FINISHED_ARRIVED\)/.test(watch), '无数据时不应请求实时活动展示');
 
-console.log('PASS 实时活动/灵动岛：Android 16 标准 + 小米焦点通知，盯站/下车通知与设置入口已接入');
+console.log('PASS 实时活动/灵动岛：Android 16 标准 + 小米焦点通知，上车提醒/下车通知与设置入口已接入');

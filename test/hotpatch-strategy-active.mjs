@@ -59,7 +59,7 @@ function assertBoxes(r, label) {
   assert.notEqual(r.vOn.shadow, r.vOff.shadow, label + '：车辆芯片选中内描边要恢复');
   assert.notEqual(r.favOn.border, r.favOff.border, label + '：收藏按钮选中框要恢复');
   assert.notEqual(r.favOn.color, r.favOff.color, label + '：收藏按钮选中文字要恢复');
-  assert.notEqual(r.watchOn.border, r.favOff.border, label + '：盯站按钮选中框要恢复');
+  assert.notEqual(r.watchOn.border, r.favOff.border, label + '：上车提醒按钮选中框要恢复');
   assert.notEqual(r.alightOn.border, r.favOff.border, label + '：下车提醒按钮选中框要恢复');
 }
 

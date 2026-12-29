@@ -417,13 +417,13 @@
     --beat-gap: 24px; --track-room: 2px;
     gap: var(--beat-gap); padding-top: var(--track-room); }
   /* 站名条只留文字 + 节拍点：去掉椭圆气泡的底色和描边。
-     选中/最近/盯站这些状态仍然要看得见，所以用文字颜色和圆点区分，
+     选中/最近/上车提醒这些状态仍然要看得见，所以用文字颜色和圆点区分，
      不靠气泡框。 */
   .chips.vertical .chip { background: transparent; border-color: transparent;
     border-radius: 0; min-height: 0; }
   /* 站名条四种状态各自一个颜色，按优先级写在后面覆盖前面：
-       最近(离我最近) = 绿、选中 = 蓝、盯站 = 红、下车提醒 = 橙。
-     优先级：盯站 > 下车提醒 > 选中 > 最近（越具体的提醒越靠后覆盖）。 */
+       最近(离我最近) = 绿、选中 = 蓝、上车提醒 = 红、下车提醒 = 橙。
+     优先级：上车提醒 > 下车提醒 > 选中 > 最近（越具体的提醒越靠后覆盖）。 */
   .chips.vertical .chip.nearest { background: transparent; border-color: transparent; }
   .chips.vertical .chip.nearest .cname { color: var(--ok); font-weight: 600; }
   .chips.vertical .chip.nearest::before { color: var(--ok); }
@@ -1858,7 +1858,7 @@
     animation: pullSpin .75s linear infinite; }
   @keyframes pullSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .pullhint .pulltext { display: block; }
-  /* 首页吸顶区下面这一整块（收藏/盯站/下车提醒/站名条/站点列表）：
+  /* 首页吸顶区下面这一整块（收藏/上车提醒/下车提醒/站名条/站点列表）：
      下拉时整体往下位移，露出上面的提示，松手回弹。
      关键：位移必须走 transform（合成层），不能改 top / margin ——
      改 top 会让这一整块长列表每帧重排，手机上就是明显卡顿。
@@ -1893,12 +1893,12 @@
   .selbar .seltext { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--text2);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .selbar button { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
-  /* 盯站状态条（v1.0.46）：不再用通知样式的横条，改为顶部一条蓝色高亮文字 */
+  /* 上车提醒状态条（v1.0.46）：不再用通知样式的横条，改为顶部一条蓝色高亮文字 */
   .dwatchstop { font-size: 12px; color: var(--muted); padding: 4px 8px; border-radius: 8px;
     border: 1px solid var(--line); white-space: nowrap; }
   .dwatchstop:active { background: var(--press); color: var(--text); }
   /* 下车提醒：详情页状态条、首页卡片、顶部按钮排里的 🔔 */
-  /* 按钮排里的下车提醒：开启时红色高亮，和盯站的蓝色区分开 */
+  /* 按钮排里的下车提醒：开启时红色高亮，和上车提醒的蓝色区分开 */
   .navrow .navbtn.alightbtn.on { border-color: var(--hot); color: var(--err-soft); background: var(--err-2); }
   #alightbar { border-color: var(--hot); }
   #malight { border-color: var(--hot); }
@@ -2170,7 +2170,7 @@
      现在改成可换行：一行放不下就折到下一行，所有按钮始终完整可见。 */
   .navrow { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px;
     flex-wrap: wrap; }
-  /* 四个按钮**一行排开**（导航 / 收藏站点 / 盯站 / 下车提醒）：
+  /* 四个按钮**一行排开**（导航 / 收藏站点 / 上车提醒 / 下车提醒）：
      以前每个都是 7px 13px 的胖胶囊，四个挤不进一行，最后那个孤零零
      掉到第二行。现在等分宽度、内边距和字号各收一档。 */
   .navrow .navbtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch;
@@ -3945,10 +3945,10 @@
     <div class="eulatext">
 <p>本 App 用于查询全国城市公交班次与预计到达信息（车来了 + 掌上公交双源），并可选语音播报。</p>
       <p><b>定位</b>：为显示附近站点，需要读取你的位置；位置只在本机使用，不上传服务器。</p>
-      <p><b>通知</b>：盯站和下车提醒需要发送通知，用于在后台/锁屏显示到站进度。</p>
+      <p><b>通知</b>：上车提醒和下车提醒需要发送通知，用于在后台/锁屏显示到站进度。</p>
       <p><b>数据</b>：线路与到站数据来自车来了、掌上公交、月城公交等第三方公开接口，
       到站时间为算法预测，仅供参考，不作为出行承诺。</p>
-      <p><b>本地存储</b>：收藏、盯站状态、设置项仅保存在你的手机上。</p>
+      <p><b>本地存储</b>：收藏、上车提醒状态、设置项仅保存在你的手机上。</p>
       <p>点击「我同意」表示你已阅读并接受上述条款。</p>
     </div>
     <div class="gmbtns">
@@ -3998,7 +3998,7 @@
   </div>
 </div>
 
-<!-- 首次开启盯站/下车提醒时的后台设置引导：不同机型给不同路径，只弹一次 -->
+<!-- 首次开启上车提醒/下车提醒时的后台设置引导：不同机型给不同路径，只弹一次 -->
 <div id="bgTipModal" class="guidemodal hidden" style="z-index:88">
   <div class="gmbox">
     <div class="gmhead">
@@ -4286,10 +4286,10 @@
       <div class="setlist">
       <div class="setitem" id="setWatchVoice">
         <div class="seticon">🔊</div>
-        <div class="setinfo"><div class="setname">盯站播报</div>
-          <div class="setsub" id="setWatchVoiceSub">盯站时语音播报站数和到站</div></div>
+        <div class="setinfo"><div class="setname">上车提醒播报</div>
+          <div class="setsub" id="setWatchVoiceSub">上车提醒时语音播报站数和到站</div></div>
         <label class="set-switch">
-          <input type="checkbox" id="watchVoiceToggle" aria-label="盯站播报">
+          <input type="checkbox" id="watchVoiceToggle" aria-label="上车提醒播报">
           <span class="sw-track"></span><span class="sw-knob"></span>
         </label>
       </div>
@@ -4316,7 +4316,7 @@
       <div class="setitem" id="setDiag">
         <div class="seticon">🛠</div>
         <div class="setinfo"><div class="setname">后台诊断</div>
-          <div class="setsub">心跳测试 · 盯站诊断 · 电池白名单</div></div>
+          <div class="setsub">心跳测试 · 上车提醒诊断 · 电池白名单</div></div>
         <div class="setarrow">›</div>
       </div>
       <div class="setitem" id="setAbout">
@@ -4372,13 +4372,13 @@
           <span class="seticon">🔔</span>
           <span class="setinfo">
             <span class="setname">锁屏显示到站提醒</span>
-            <span class="setsub">盯站和下车提醒在息屏/锁屏时弹通知</span>
+            <span class="setsub">上车提醒和下车提醒在息屏/锁屏时弹通知</span>
           </span>
           <label class="switch"><input type="checkbox" id="lockNotify"><span class="knob"></span></label>
         </div>
         <div class="btns"><button id="lockNotifyTest">发一条测试通知</button></div>
         <div class="btns"><button id="lockNotifyPerm">检查通知权限 / 去开启</button></div>
-        <div class="btns"><button id="lockNotifyWatchCh">打开盯站通知设置</button></div>
+        <div class="btns"><button id="lockNotifyWatchCh">打开上车提醒通知设置</button></div>
         <div class="btns"><button id="lockNotifyAlightCh">打开下车提醒通知设置</button></div>
         <div class="btns"><button id="lockNotifyIsland">实时活动 / 灵动岛设置</button></div>
         <div id="lockNotifyIslandInfo" class="dhead">正在检查实时活动 / 灵动岛能力…</div>
@@ -4392,9 +4392,9 @@
         <div id="heartbeatInfo" class="dhead"></div>
       </div>
       <div class="setcard">
-        <div class="setcardtitle">盯站诊断</div>
-        <div class="btns"><button id="dWatchDiag">盯站诊断模式（每轮都出声）</button></div>
-        <div class="dhead">盯站不播报时用它确认服务是否在跑。</div>
+        <div class="setcardtitle">上车提醒诊断</div>
+        <div class="btns"><button id="dWatchDiag">上车提醒诊断模式（每轮都出声）</button></div>
+        <div class="dhead">上车提醒不播报时用它确认服务是否在跑。</div>
       </div>
       <div class="setcard">
         <div class="setcardtitle">后台运行与机型设置</div>
@@ -4928,7 +4928,7 @@
     /* 只有「重要」的提示才弹 toast（避免每次刷新都弹）。
        「再按一次返回退出」这种确认提示必须算重要，否则第一次按返回
        什么都不显示，用户以为没反应。 */
-    var important = isError || /收藏|盯站|停止|回到首页|失败|错误|不可用|未授权|不在运营|再按一次|退出/.test(text);
+    var important = isError || /收藏|上车提醒|停止|回到首页|失败|错误|不可用|未授权|不在运营|再按一次|退出/.test(text);
     if (!important) return;
     toast.textContent = text;
     toast.className = "show" + (isError ? " err" : "");
@@ -5418,7 +5418,7 @@
       } catch (e) { /* 忽略 */ }
     }, 1400);
   }
-  /** 盯站/下车提醒播报开关只影响这两个功能，不影响手动播报和到站预览。 */
+  /** 上车提醒/下车提醒播报开关只影响这两个功能，不影响手动播报和到站预览。 */
   function watchSpeak(text) {
     if (!watchVoiceOn()) return;
     speak(text, true);
@@ -7484,7 +7484,7 @@
   /* 线路页的导航按钮条：每个已装的地图 App 一个按钮 */
   /* 详情页的「收藏站点」按钮行：与导航条并列，收藏当前选中的站 */
   function renderStationFavRow() {
-    /* 收藏/盯站按钮现在挂在导航行里，重画导航行即可 */
+    /* 收藏/上车提醒按钮现在挂在导航行里，重画导航行即可 */
     renderLineNav();
   }
 
@@ -7537,11 +7537,11 @@
     return btn;
   }
 
-  /* 线路页的盯站按钮：当前盯的就是这一站时显示「📌 已盯站」并可点取消 */
+  /* 线路页的上车提醒按钮：当前盯的就是这一站时显示「📌 已上车提醒」并可点取消 */
   /**
    * 「下车提醒」按钮（原来每行一个 🔔，现在统一收到这里）。
    *
-   * 提醒的是**当前选中的这一站**（导航/收藏/盯站用的也是同一站）。
+   * 提醒的是**当前选中的这一站**（导航/收藏/上车提醒用的也是同一站）。
    * 想看别的站？点站名芯片或到站表那一行切换，按钮跟着变。
    *
    * 只在详情页出现 —— 首页没有"当前线路+当前站"的语境。
@@ -7569,7 +7569,7 @@
     btn.onclick = function () {
       if (on) {
         stopWatch();
-        setStatus("已取消盯站");
+        setStatus("已取消上车提醒");
       } else {
         var wb = watchBusFromView();
         startWatch({
@@ -7622,7 +7622,7 @@
     };
     btns.appendChild(btn);
 
-    /* ② 收藏站点 ③ 盯站 ④ 下车提醒：和导航同一排 */
+    /* ② 收藏站点 ③ 上车提醒 ④ 下车提醒：和导航同一排 */
     btns.appendChild(makeStationFavBtn(target));
     btns.appendChild(renderLineWatchBtn(target));
     btns.appendChild(renderAlightBtn(target));
@@ -9073,7 +9073,7 @@
       /* 临时不停靠的站：整条变淡，并在站名后加「不停靠」小字。
          （车来了给这种站的坐标是 0,0、order 是 999，已由 lib 层纠正） */
       if (station.suspended) classes += " suspended";
-      /* 盯站中的那一站 */
+      /* 上车提醒中的那一站 */
       if (watch.on && watch.target &&
           String(watch.target.lineId) === String(lv.lineId) &&
           Number(watch.target.order) === Number(station.order)) {
@@ -9175,7 +9175,7 @@
         refreshStationStatus();
         /* 点站名 = 只刷数据、不出声（用户要求：从任何入口进详情、
            点上面的站名都不要念）。想听就点左下角 🔊 悬浮按钮。
-           不走 run()（它有 state.busy 守卫，盯站轮询期间点站名会被静默吞掉），
+           不走 run()（它有 state.busy 守卫，上车提醒轮询期间点站名会被静默吞掉），
            直接刷这一站，失败只在状态栏提示。 */
         refresh(false).catch(function (err) {
           setStatus(err && err.message ? err.message : "刷新失败", true);
@@ -9798,7 +9798,7 @@
       view.data = data;
       view.preview = null;
       /* 兜底状态要等 refreshStationStatus 拿到本站预测后再清，防中间闪暂无 */
-      /* 合并页：站名芯片、导航、收藏/盯站行、顶栏标题都读 state.station。
+      /* 合并页：站名芯片、导航、收藏/上车提醒行、顶栏标题都读 state.station。
          这里把它换成 matrix 返回的同一站对象（带经纬度等完整字段）。
 
          关键：**必须优先保留用户当前选中的站**。
@@ -9993,7 +9993,7 @@
       }
       updateFavStar();
       renderBusChips();
-      /* 线路信息（方向芯片 / 站名芯片 / 导航 / 收藏盯站行）跟着一起刷新，
+      /* 线路信息（方向芯片 / 站名芯片 / 导航 / 收藏上车提醒行）跟着一起刷新，
          这样上下两半永远是同一份数据。这里直接改原有对象，不换引用——
          refreshLineBuses() 里靠引用判断「期间有没有换线路」。 */
       var lineStations = (data.stations || []).slice().sort(function (a, b) {
@@ -10208,7 +10208,7 @@
       var idx = Number(view.index);
       if (isFinite(idx) && list[idx]) hit = list[idx];
     }
-    /* 已过本站的车不能作为「盯站的车」，按普通盯站等下一辆 */
+    /* 已过本站的车不能作为「上车提醒的车」，按普通上车提醒等下一辆 */
     if (hit && typeof busAwayFromSelected === "function" && busAwayFromSelected(hit).passed) return null;
     return hit;
   }
@@ -10221,7 +10221,7 @@
     var st = state.station || {};
     if (st && (String(watch.target.stationId) !== String(st.stationId) ||
         Number(watch.target.order) !== Number(st.order))) return false;
-    /* 已经开过本站的车不算「盯站中的车」，不再挂「盯」徽标 */
+    /* 已经开过本站的车不算「上车提醒中的车」，不再挂「盯」徽标 */
     var away = typeof busAwayFromSelected === "function" ? busAwayFromSelected(bus) : null;
     if (away && away.passed) return false;
     return String(watch.target.busId) === String(bus.busId || bus.plate || "");
@@ -10238,7 +10238,7 @@
     if (isWatched) {
       var wb = document.createElement("i");
       wb.className = "vbadge watchbadge";
-      wb.textContent = "盯";
+      wb.textContent = "醒";
       v1.appendChild(wb);
     }
   }
@@ -10348,7 +10348,7 @@
            换方向、从同站其它返回，站名条都还卡在单车上，大片空白）。 */
         view.pickedBusId = String(hitBus.busId || hitBus.plate || "");
         view.highlightBusId = hitBus.busId;   /* 只有主动点车号才切高亮 */
-        /* 盯站中：点别的车 = 换盯这辆车（不是只换到站表显示） */
+        /* 上车提醒中：点别的车 = 换盯这辆车（不是只换到站表显示） */
         if (typeof switchWatchBus === "function") switchWatchBus(hitBus);
         /* 换车后站名条那一列的「几分几秒」是这辆车自己的预测，必须立刻重算：
            走轻量路径（只换文字和 🚌，不重建 DOM、不动横向滚动）。
@@ -10405,7 +10405,7 @@
     renderElderDetail();
     window.cdBusLastPick = { order: st.order, name: st.name, stationId: st.stationId };
 
-    /* 不走 run()：它有 state.busy 守卫，盯站轮询 / 自动刷新期间点站会被静默吞掉，
+    /* 不走 run()：它有 state.busy 守卫，上车提醒轮询 / 自动刷新期间点站会被静默吞掉，
        同站其它就还是旧的。这里直接刷，失败不打断界面。 */
     loadStationOthers().catch(function () {});
   }
@@ -10874,10 +10874,10 @@
     box.className = "chips";
   }
 
-  /* 按站序切盯站（详情页行内 📌 用） */
+  /* 按站序切上车提醒（详情页行内 📌 用） */
   function watchStationByOrder(order) {
     /* 先判断「是否点在已盯的站上」—— 这一步不依赖 view.data，
-       这样即使当前不在详情/车辆页（比如刚返回首页），也能正常取消盯站。 */
+       这样即使当前不在详情/车辆页（比如刚返回首页），也能正常取消上车提醒。 */
     /* 判断「当前是否在盯这一站」：watch.on 可能和 UI/服务不同步
        （比如服务被系统重启、或页面状态刚恢复），所以再看一眼服务是否在跑。 */
     var watching = watch.on && watch.target &&
@@ -10893,7 +10893,7 @@
     }
     if (watching) {
       stopWatch();
-      setStatus("已取消盯站");
+      setStatus("已取消上车提醒");
       return;
     }
 
@@ -11340,7 +11340,7 @@
   }
 
   /* ---------------------------------------------------- 统一的「到站」判定
-     三个地方要判到站：到站表、页面盯站播报、原生锁屏服务（Java 另有一份等价逻辑）。
+     三个地方要判到站：到站表、页面上车提醒播报、原生锁屏服务（Java 另有一份等价逻辑）。
      以前各自写 `away == 0 || eta == 0`，两个坑：
        ① `Number(null) === 0` —— 掌上公交/西昌数站模式没有 ETA，
           etaSeconds 是 null，被算成 0 → 车还在几站外就报「已到站」；
@@ -11351,7 +11351,7 @@
          连续 N 秒（ARRIVE_CONFIRM_MS）都还是 0 才确认，挡住站序提前跳变。
        - eta 为 null 一律当「没有 ETA」，绝不当成 0。 */
   var ARRIVE_ON_STATION_M = 50;           /* ≤50 米：界面直接显示「已到站」 */
-  var WATCH_ARRIVE_M = 100;               /* 盯站：提前到 100 米就播「已到站，请上车」 */
+  var WATCH_ARRIVE_M = 100;               /* 上车提醒：提前到 100 米就播「已到站，请上车」 */
   var ARRIVE_NEAR_M = 30;                 /* 有米数时：这么多米内算到站 */
   var ARRIVE_CONFIRM_MS = 45 * 1000;      /* 没米数时：连续 0 站持续这么久才确认 */
   /* key = 车牌@站序 → 首次看到 away==0 的时间戳（连续确认用） */
@@ -11930,7 +11930,7 @@
 
     card.appendChild(head);
     card.appendChild(sub);
-    /* 盯站按钮挂在这张卡上：站点收藏本来就指定了「哪条线的哪一站」，
+    /* 上车提醒按钮挂在这张卡上：站点收藏本来就指定了「哪条线的哪一站」，
        直接盯它最自然（纯线路收藏没有站点，所以那边不挂）。 */
     if (fav.stationId && fav.lineId) {
       var pinS = document.createElement("div");
@@ -12001,8 +12001,8 @@
       eta.className = "fe";
       eta.textContent = "刷新中…";
 
-      /* 盯站必须针对「某一站」：纯线路收藏（没站点）不挂 📌，
-         否则点了只会弹「先选一个站点再盯站」。 */
+      /* 上车提醒必须针对「某一站」：纯线路收藏（没站点）不挂 📌，
+         否则点了只会弹「先选一个站点再上车提醒」。 */
       var pin = null;
       if (fav.stationId) {
         pin = document.createElement("div");
@@ -12216,7 +12216,7 @@
     return moved;
   }
 
-  /* statusHoldUntil：盯站/下车提醒刚结束时的提示保留期，
+  /* statusHoldUntil：上车提醒/下车提醒刚结束时的提示保留期，
      期间首页 5 秒自动刷新不覆盖状态栏（结束提示要看得到）。 */
   var statusHoldUntil = 0;
   function holdStatus(ms) { statusHoldUntil = Date.now() + (ms || 8000); }
@@ -12275,7 +12275,7 @@
     state.groups = groups;
     if (elderModeEnabled()) renderElderHome();
     resetCountdown();
-    /* 盯站 / 下车提醒运行中时，状态栏归它们（轮询次数、到站提示、自动结束），
+    /* 上车提醒 / 下车提醒运行中时，状态栏归它们（轮询次数、到站提示、自动结束），
        首页 5 秒一次的自动刷新别把状态覆盖掉；
        刚结束的几秒内也一样（结束提示要看得到）。 */
     if (!watch.on && !alightRunning && Date.now() >= statusHoldUntil) {
@@ -12900,7 +12900,7 @@
     }
   }
 
-  /* ------------------------------------------------------------ 盯站 */
+  /* ------------------------------------------------------------ 上车提醒 */
 
   var watch = { on: false, target: null, timer: null, lastSpoken: 0, lastUrgent: false };
 
@@ -12908,7 +12908,7 @@
     return luName(t.lineName) + " · " + t.stationName + (t.toward ? " · 往 " + t.toward : "");
   }
 
-  /* 首页的「当前盯站」卡片：点一下进详情 */
+  /* 首页的「当前上车提醒」卡片：点一下进详情 */
   function renderWatchCard() {
     var box = $("watchcard");
     if (!box) return;
@@ -12923,7 +12923,7 @@
 
     var title = document.createElement("div");
     title.className = "wc-title";
-    title.textContent = "盯站中 · " + luName(watch.target.lineName);
+    title.textContent = "上车提醒中 · " + luName(watch.target.lineName);
 
     var sub = document.createElement("div");
     sub.className = "wc-sub";
@@ -12958,13 +12958,13 @@
   }
 
   function updateWatchUI() {
-    /* v1.0.46：详情页顶部的盯站通知条已取消，改成站名芯片蓝色高亮。
-       盯站的实时进度仍在首页「当前盯站」卡片里，取消入口是导航行的「📌 已盯站」。 */
+    /* v1.0.46：详情页顶部的上车提醒通知条已取消，改成站名芯片蓝色高亮。
+       上车提醒的实时进度仍在首页「当前上车提醒」卡片里，取消入口是导航行的「📌 已上车提醒」。 */
     renderWatchCard();
     renderFavsOffset();
   }
 
-  /* 收藏卡在盯站卡上方，这里只负责在盯站开启/关闭时保持分隔自然（空实现，占位避免未定义） */
+  /* 收藏卡在上车提醒卡上方，这里只负责在上车提醒开启/关闭时保持分隔自然（空实现，占位避免未定义） */
   function renderFavsOffset() {}
 
   function watchPayload(target) {
@@ -12979,7 +12979,7 @@
     });
   }
 
-  /* 盯站中换车：换到用户点选的这辆车，并同步重启后台服务（服务按 busId 追踪） */
+  /* 上车提醒中换车：换到用户点选的这辆车，并同步重启后台服务（服务按 busId 追踪） */
   function switchWatchBus(bus) {
     if (!watch.on || !watch.target || !bus) return false;
     var lv = state.lineView || {};
@@ -12995,7 +12995,7 @@
     watch.liveText = "";
     watchMarks = { busId: id, ten: false, five: false, two: false, one: false, arrived: false, depart: false };
     startBackgroundWatch();
-    setStatus("换盯 " + (bus.plate || "这辆车") + " · 每 15 秒刷新");
+    setStatus("已切换上车提醒车辆 " + (bus.plate || "这辆车") + " · 每 15 秒刷新");
     repaintWatchState();
     if (typeof renderBusChips === "function") renderBusChips();
     watchTick().catch(function () {});
@@ -13014,19 +13014,19 @@
   }
 
   window.cdBusStartBackgroundWatch = startBackgroundWatch;
-  window.cdBusWatchTick = watchTick;   // 测试钩子：直接跑一次盯站刷新
-  window.cdBusStartWatch = startWatch;  // 测试钩子：直接开启盯站（跳过 UI 点击）
-  window.cdBusStopWatch = stopWatch;    // 测试钩子：直接停止盯站
+  window.cdBusWatchTick = watchTick;   // 测试钩子：直接跑一次上车提醒刷新
+  window.cdBusStartWatch = startWatch;  // 测试钩子：直接开启上车提醒（跳过 UI 点击）
+  window.cdBusStopWatch = stopWatch;    // 测试钩子：直接停止上车提醒
 
   /* 回到前台也不停服务：播报统一由服务负责，避免前后台两套逻辑抢占，
      也避免 WebView 在退后台时来不及时机（之前后台不播就是这个问题）。 */
 
   function startWatch(target) {
     if (!target || !target.lineId || !target.stationId) {
-      setStatus("先选一个站点再盯站", true);
+      setStatus("先选一个站点再开启上车提醒", true);
       return;
     }
-    stopWatch(true);          // 静默清理旧状态，别和下面的「盯站中」抢 toast
+    stopWatch(true);          // 静默清理旧状态，别和下面的「上车提醒中」抢 toast
     watch.on = true;
     watch.target = target;
     watch.lastSpoken = 0;
@@ -13037,9 +13037,9 @@
     }, 15000);
     /* 先刷 UI 再调原生服务：startWatchService 是跨 JNI 的同步调用，
        放在前面会让图标「点了过一会儿才变灰」。 */
-    setStatus("盯站中 · " + (target.toward ? "往 " + target.toward + " · " : "") +
+    setStatus("上车提醒中 · " + (target.toward ? "往 " + target.toward + " · " : "") +
       (target.stationName || "当前站点") + (target.busPlate ? " · " + target.busPlate : ""));
-    repaintWatchState();      // 站名高亮、「📌 已盯站」按钮立即更新，不等轮询
+    repaintWatchState();      // 站名高亮、「📌 已上车提醒」按钮立即更新，不等轮询
     startBackgroundWatch();   // 交给前台服务，后台也能播
     showBackgroundTip();      // 首次开启时提示放开后台限制（按机型）
   }
@@ -13051,9 +13051,9 @@
     if (view.name === "detail" && state.lineView) renderLineStations();
   }
 
-  /* 盯站状态变了：站名芯片蓝色高亮、「📌 已盯站」按钮一起刷新。
-     （v1.0.28 修：停止盯站时只刷了顶部状态和行内图标，导航条下面那个
-      「📌 已盯站」按钮要等下一次重画才恢复，看起来像卡住了。） */
+  /* 上车提醒状态变了：站名芯片蓝色高亮、「📌 已上车提醒」按钮一起刷新。
+     （v1.0.28 修：停止上车提醒时只刷了顶部状态和行内图标，导航条下面那个
+      「📌 已上车提醒」按钮要等下一次重画才恢复，看起来像卡住了。） */
   function repaintWatchState() {
     updateWatchUI();
     repaintStationRows();
@@ -13061,12 +13061,12 @@
   }
 
   /**
-   * 停止盯站。
+   * 停止上车提醒。
    *
-   * @param silent true 时不弹「已停止盯站」提示。
+   * @param silent true 时不弹「已停止上车提醒」提示。
    *   startWatch() 开头会先 stopWatch() 清理旧状态，如果它弹一次 toast，
-   *   紧接着「盯站中…」又弹一次，两条在 2.2 秒内互相覆盖 ——
-   *   用户看到的就是「点了盯站没反应」。所以重开时走静默清理。
+   *   紧接着「上车提醒中…」又弹一次，两条在 2.2 秒内互相覆盖 ——
+   *   用户看到的就是「点了上车提醒没反应」。所以重开时走静默清理。
    */
   function stopWatch(silent) {
     if (watch.timer) clearInterval(watch.timer);
@@ -13074,9 +13074,9 @@
     watch.on = false;
     watch.target = null;
     watch.lastUrgent = false;
-    if (!silent) setStatus("已停止盯站");
+    if (!silent) setStatus("已停止上车提醒");
     stopBackgroundWatch();
-    repaintWatchState();   // 站名高亮、「📌 已盯站」按钮一起恢复
+    repaintWatchState();   // 站名高亮、「📌 已上车提醒」按钮一起恢复
   }
 
   /* 30 秒一刷；同一辆车只在 10 分钟 / 5 分钟 / 2 站 / 1 站 各播一次 */
@@ -13140,15 +13140,15 @@
     if (!document.hidden) {
       var stSync = syncWatchMarksFromNative();
       /* 后台服务已经自己结束了（到站自动收尾 / 被系统回收）：
-         页面这边也要跟着收，否则回前台还显示「盯站中」。
+         页面这边也要跟着收，否则回前台还显示「上车提醒中」。
          后台在息屏时轮询变稀，车可能直接开过站（数据源会把已过站的车丢掉），
          服务侧已按 busId 追踪兜住，这里同步它的结果。 */
-      /* 只有服务**明确因为到站收尾**才清盯站。
+      /* 只有服务**明确因为到站收尾**才清上车提醒。
          以前只看 running===false：服务还在启动中（RUNNING 默认 false）、
-         或刚被系统重启还没进入循环时，页面就误判「已结束」把盯站清掉。 */
+         或刚被系统重启还没进入循环时，页面就误判「已结束」把上车提醒清掉。 */
       if (stSync && stSync.cancelled === true && watch.on) {
         stopWatch(true);
-        setStatus("已取消盯站", false);
+        setStatus("已取消上车提醒", false);
         return;
       }
       if (stSync && stSync.finishedArrived === true && watch.on) {
@@ -13167,7 +13167,7 @@
       first = buses && buses.length ? buses[0] : null;
     }
     if (t.busId && !first) {
-      /* 指定的车已过本站：放弃指定车，回到普通盯站（有下一辆就盯下一辆，没车就继续等） */
+      /* 指定的车已过本站：放弃指定车，回到普通上车提醒（有下一辆就盯下一辆，没车就继续等） */
       var passedBus = false;
       var vlist = (view && view.buses) ? view.buses : [];
       for (var vi = 0; vi < vlist.length; vi++) {
@@ -13184,9 +13184,9 @@
         first = buses && buses.length ? buses[0] : null;
       } else {
         /* 车只是暂时查不到：保持盯这辆，不自动换成别的车 */
-        watch.liveText = "盯的车暂无位置";
+        watch.liveText = "上车提醒车辆暂无位置";
         updateWatchUI();
-        if (!view.open) setStatus(clockTime() + " 盯站 · " + watch.liveText);
+        if (!view.open) setStatus(clockTime() + " 上车提醒 · " + watch.liveText);
         return;
       }
     }
@@ -13215,7 +13215,7 @@
            ③ 2 站   ：0 < away <= 2（不含 0，避免和「已到站」连播）
            ④ 已到站 ：away == 0 或 eta == 0
          阈值只决定「什么时候播」，文案用实际 ETA。 */
-      /* 盯站提前到 100 米就播「已到站，请上车」——
+      /* 上车提醒提前到 100 米就播「已到站，请上车」——
          人听到语音后还要站起来、走到车门，50 米常常来不及。
          界面上的「已到站」仍是 50 米，两者互不影响。 */
       var arrivedF = isReallyArrived(first, t.order, WATCH_ARRIVE_M);
@@ -13258,7 +13258,7 @@
           watchMarks.two = true;
           watchMarks.one = true;
           watchSpeak(headF + "已到站，请上车。");
-          /* 车到了就结束盯站：不再盯下一辆。
+          /* 车到了就结束上车提醒：不再盯下一辆。
              延迟 10 秒让语音播完（含开头 0.5 秒缓冲），再收掉页面状态和服务。 */
           setTimeout(function () { watchArrivedCleanup(); }, 10000);
         }
@@ -13295,19 +13295,19 @@
     watch.liveText = first ? describe(first) : "暂无车辆";
     updateWatchUI();
     if (!view.open) {
-      setStatus(clockTime() + " 盯站 · " + watch.liveText);
+      setStatus(clockTime() + " 上车提醒 · " + watch.liveText);
     }
   }
 
-  /* 到站后自动结束盯站：停页面定时器、停后台服务、清状态和持久化 */
+  /* 到站后自动结束上车提醒：停页面定时器、停后台服务、清状态和持久化 */
   function watchArrivedCleanup() {
     if (!watch.on) return;
     if (watch.timer) { clearInterval(watch.timer); watch.timer = null; }
     stopBackgroundWatch();
     watch.on = false;
     watch.target = null;
-    watch.liveText = "已到站，盯站结束";
-    setStatus("已到站，盯站自动结束", false);
+    watch.liveText = "已到站，上车提醒结束";
+    setStatus("已到站，上车提醒自动结束", false);
     holdStatus(10000);              /* 结束提示保留 10 秒，别被 5 秒刷新冲掉 */
     repaintWatchState();
   }
@@ -15421,8 +15421,8 @@
         desc: "能换地铁/有轨电车的站，站名下面会挂线路标签，底色就是官方线路色（3号线洋红、7号线青色、蓉2号线橄榄绿…）。同名但隔了很远的站不会误标——比如郫都区的「西大街」公交站，不会挂上市中心那个西大街的 17 号线。",
         img: "guide/metro-track.jpg" },
       { icon: "🎨", name: "站名颜色",
-        desc: "绿＝离你最近，蓝＝你正在看的站，红＝盯站中，橙＝下车提醒的目的站。",
-        demo: "绿 = 最近　蓝 = 选中\n红 = 盯站　橙 = 下车" },
+        desc: "绿＝离你最近，蓝＝你正在看的站，红＝上车提醒中，橙＝下车提醒的目的站。",
+        demo: "绿 = 最近　蓝 = 选中\n红 = 上车提醒　橙 = 下车" },
       { icon: "🚌", name: "车在哪",
         desc: "🚌 停在车所在那一站的圆点上方；车正处在两站之间时，🚌 画在两个圆点中间。几辆车就叠几个图标。",
         demo: "●─────🚌─────●\n已过　　　下一站" },
@@ -15449,8 +15449,8 @@
       { icon: "👆", name: "点车号看位置",
         desc: "点任意一辆车：站名条立刻滚到它 🚌 所在的那一站并居中，右侧时间列当场换成这辆车的预测，不用等下一次刷新。",
         demo: "点 P1130 → 站名条滚到 🚌 所在站" },
-      { icon: '<img class="giconimg" src="nav-icons/nav.png" alt="">', name: "导航 · 收藏 · 盯站 · 提醒",
-        desc: "顶部一排四个按钮，作用对象都是当前选中的那一站：导航（选地图 App）、收藏、盯站、下车提醒。开启后按钮会变色。",
+      { icon: '<img class="giconimg" src="nav-icons/nav.png" alt="">', name: "导航 · 收藏 · 上车提醒 · 提醒",
+        desc: "顶部一排四个按钮，作用对象都是当前选中的那一站：导航（选地图 App）、收藏、上车提醒、下车提醒。开启后按钮会变色。",
         img: "guide/detail-btns.jpg" },
       { icon: "🚏", name: "同站其它",
         desc: "这一站还有哪些别的线路，默认收起，点「展开」看全部。",
@@ -15497,22 +15497,22 @@
         desc: "列车位置、到站时间、站间距离都来自成都地铁官方接口，和「成都地铁」App 同源。都江堰 M-TR 旅游专线不在该接口内，打开会提示「暂无实时列车数据」。",
         demo: "ℹ 这条线暂无实时列车数据（官方接口未开放）" }
     ]},
-    { title: "盯站与提醒", items: [
-      { icon: "📌", name: "盯站",
-        desc: "顶部按钮排里的「盯站」，盯当前这一站的车。分四次播报：约 10 分钟、约 5 分钟、还有 2 站、已到站。",
-        demo: "📌盯站 → 站名变红" },
-      { icon: "✅", name: "盯站自动结束",
-        desc: "车到站、播完「请上车」就自动取消，不会接着盯下一辆，也不用你手动关。",
-        demo: "已到站，请上车 → 盯站结束" },
+    { title: "上车提醒与提醒", items: [
+      { icon: "📌", name: "上车提醒",
+        desc: "顶部按钮排里的「上车提醒」，提醒当前这一站的车。分四次播报：约 10 分钟、约 5 分钟、还有 2 站、已到站。",
+        demo: "📌上车提醒 → 站名变红" },
+      { icon: "✅", name: "上车提醒自动结束",
+        desc: "车到站、播完「请上车」就自动取消，不会接着提醒下一辆，也不用你手动关。",
+        demo: "已到站，请上车 → 上车提醒结束" },
       { icon: "🔔", name: "下车提醒",
         desc: "顶部按钮排里的「提醒」，把当前这一站设成目的地，快到站时提醒你下车。",
         demo: "🔔提醒 → 站名变橙" },
       { icon: "🔒", name: "锁屏与后台",
-        desc: "盯站和下车提醒在息屏、锁屏时也会播报，并在通知栏显示到站进度，结束后自动收起。",
+        desc: "上车提醒和下车提醒在息屏、锁屏时也会播报，并在通知栏显示到站进度，结束后自动收起。",
         demo: "P36 · 花园场口\n已到站，请上车" },
       { icon: "🔇", name: "怎么取消",
-        desc: "盯站、下车提醒都是再点一次同一个按钮；车到了也会自己停。语音可在设置里分别关闭「盯站播报」和「下车提醒播报」。",
-        demo: "📌已盯 → 再点一次取消" },
+        desc: "上车提醒、下车提醒都是再点一次同一个按钮；车到了也会自己停。语音可在设置里分别关闭「上车提醒播报」和「下车提醒播报」。",
+        demo: "📌已上车提醒 → 再点一次取消" },
       { icon: "★", name: "按方向收藏",
         desc: "同一个站的两个方向可以分开收藏，首页收藏卡会写清往哪个方向。",
         demo: "★已收藏\nP36路 · 往 花园公交站" }
@@ -15531,7 +15531,7 @@
         desc: "控制首页左下角的乘车码快捷入口是否显示，关掉后首页、详情、地铁都不再出现；设置会记住。",
         demo: "乘车码按钮　［开］" },
       { icon: "🛠", name: "后台诊断",
-        desc: "锁屏通知开关与各通知渠道设置、后台心跳、盯站诊断、电池优化白名单，都在这里。",
+        desc: "锁屏通知开关与各通知渠道设置、后台心跳、上车提醒诊断、电池优化白名单，都在这里。",
         demo: "后台诊断　›" },
       { icon: "ℹ️", name: "关于",
         desc: "版本号、运行环境，以及手动检查更新。",
@@ -16462,7 +16462,7 @@
 
   applyElderMode();
 
-  /* 盯站 / 下车提醒语音播报开关：默认开启，三个控制点（这里只做前端与原生偏好同步）。 */
+  /* 上车提醒 / 下车提醒语音播报开关：默认开启，三个控制点（这里只做前端与原生偏好同步）。 */
   var WATCH_VOICE_KEY = "cdbus.watchVoice";
   var ALIGHT_VOICE_KEY = "cdbus.alightVoice";
   function readVoicePref(key) {
@@ -16483,7 +16483,7 @@
     if (wb) wb.checked = w;
     if (ab) ab.checked = a;
     var ws = $("setWatchVoiceSub"), as = $("setAlightVoiceSub");
-    if (ws) ws.textContent = w ? "盯站时语音播报站数和到站" : "盯站播报已关闭";
+    if (ws) ws.textContent = w ? "上车提醒时语音播报站数和到站" : "上车提醒播报已关闭";
     if (as) as.textContent = a ? "下车提醒时语音播报准备下车和到站" : "下车提醒播报已关闭";
   }
   function setWatchVoice(on) {
@@ -16558,7 +16558,7 @@
   applyFontScale(fontScale());
   /* 启动即应用乘车码开关（避免按钮先显示再被隐藏） */
   applyRideFab();
-  /* 启动即同步并应用盯站/下车提醒播报开关 */
+  /* 启动即同步并应用上车提醒/下车提醒播报开关 */
   applyVoiceSettings();
 
   /* 设置主页那行「关于」的版本号，启动时就填好 */
@@ -22782,7 +22782,7 @@
   };
   $("watchVoiceToggle").onchange = function () {
     setWatchVoice(this.checked);
-    showToast(this.checked ? "已打开盯站播报" : "已关闭盯站播报");
+    showToast(this.checked ? "已打开上车提醒播报" : "已关闭上车提醒播报");
   };
   $("alightVoiceToggle").onchange = function () {
     setAlightVoice(this.checked);
@@ -22916,7 +22916,7 @@
       guide.textContent = s.guide || "请检查本应用的电池与后台管理设置。";
     } catch (e) { status.textContent = "后台状态读取失败，请到系统应用设置核对"; }
   }
-  /* 首次开启盯站/下车提醒时，按机型提示放开后台限制，只弹一次。
+  /* 首次开启上车提醒/下车提醒时，按机型提示放开后台限制，只弹一次。
      读不到机型时用通用文案；任何情况下都不阻塞提醒功能本身。 */
   var BG_TIP_KEY = "cdbus.bg.tip.shown";
   function bgTipShown() { try { return localStorage.getItem(BG_TIP_KEY) === "1"; } catch (e) { return true; } }
@@ -22924,7 +22924,7 @@
   function bgTipTextFor(status) {
     var family = (status && status.deviceFamily) || "";
     var map = {
-      xiaomi: "检测到小米手机：请到 设置 → 应用设置 → 应用管理 → 公交来了 → 省电策略，选择“无限制”，并在自启动管理中允许本应用。锁屏后盯站和下车提醒才不会中断。",
+      xiaomi: "检测到小米手机：请到 设置 → 应用设置 → 应用管理 → 公交来了 → 省电策略，选择“无限制”，并在自启动管理中允许本应用。锁屏后上车提醒和下车提醒才不会中断。",
       redmi: "检测到 Redmi 手机：请到 设置 → 应用设置 → 应用管理 → 公交来了 → 省电策略，选择“无限制”，并在自启动管理中允许本应用。",
       poco: "检测到 POCO 手机：请到 设置 → 应用设置 → 应用管理 → 公交来了 → 省电策略，选择“无限制”，并在自启动管理中允许本应用。",
       honor: "检测到荣耀手机：请到 设置 → 应用 → 应用启动管理 → 公交来了，改为手动管理并允许“后台运行 / 自启动 / 关联启动”，再在电池设置里关闭省电模式。",
@@ -22971,7 +22971,7 @@
 
   /* ------------------------------------------------------------ 后台心跳测试
      每 30 秒报一次「第 N 次」，用来验证锁屏/后台时到底还响不响。
-     关键：走的是**原生前台服务**（和真实盯站播报同一条路径），
+     关键：走的是**原生前台服务**（和真实上车提醒播报同一条路径），
      不是页面自己的定时器 —— 页面的定时器息屏就会被冻结，测不出真问题。 */
   $("dHeartbeat").onclick = function () {
     if (!bridge || !bridge.startHeartbeat) {
@@ -22990,7 +22990,7 @@
     renderHeartbeatInfo();
   };
 
-  /* 锁屏通知开关（v1.0.44）：默认开。关掉后盯站/下车提醒只在后台念，不弹锁屏。 */
+  /* 锁屏通知开关（v1.0.44）：默认开。关掉后上车提醒/下车提醒只在后台念，不弹锁屏。 */
   function syncLockNotifySwitch() {
     var box = $("lockNotify");
     if (!box) return;
@@ -23092,10 +23092,10 @@
     var on = false;
     try { on = bridge.toggleWatchDiag(); } catch (e) { on = false; }
     $("dWatchDiag").textContent = on
-      ? "关闭盯站诊断（当前：每轮都出声）"
-      : "盯站诊断模式（每轮都出声）";
+      ? "关闭上车提醒诊断（当前：每轮都出声）"
+      : "上车提醒诊断模式（每轮都出声）";
     setStatus(on
-      ? "诊断已开：盯站每 15 秒会念「第 N 次轮询」，能听到说明服务在跑"
+      ? "诊断已开：上车提醒每 15 秒会念「第 N 次轮询」，能听到说明服务在跑"
       : "诊断已关", false);
   };
 
@@ -23756,7 +23756,7 @@
   };
 
   /* -------------------------------------------------- 下拉刷新（首页）
-     手感：在首页从吸顶区下面那一整块（收藏/盯站/下车提醒/站名条/站点列表）
+     手感：在首页从吸顶区下面那一整块（收藏/上车提醒/下车提醒/站名条/站点列表）
      往下拖，**整块内容跟手下移**，吸顶区和它之间露出一行提示：
      没过阈值「下拉刷新」，过了「松开刷新」，松手刷新再回弹。
      吸顶区（标题/搜索/去哪儿/地铁）里往上划必须拦住，不能带着页面滚。

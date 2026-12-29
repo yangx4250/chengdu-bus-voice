@@ -34,7 +34,7 @@ import java.util.Date;
 public final class AlightService extends Service implements LocationListener {
 
     private static final String TAG = "CdBusAlight";
-    /* v2：锁屏常驻可见（同盯站，换 ID 才能提高重要度） */
+    /* v2：锁屏常驻可见（同上车提醒，换 ID 才能提高重要度） */
     private static final String CHANNEL_ID = "cdbus_alight_v3";
     private static final String CHANNEL_NAME = "下车提醒（锁屏常驻）";
     private static final int NOTIFICATION_ID = 1002;
@@ -383,7 +383,7 @@ public final class AlightService extends Service implements LocationListener {
     }
 
     private void announce(String what) {
-        /* 分工同盯站：亮屏前台由页面播（页面轮询在跑），后台/息屏由服务播。
+        /* 分工同上车提醒：亮屏前台由页面播（页面轮询在跑），后台/息屏由服务播。
            两者条件互斥，不会重复也不会都没声。 */
         if (MainActivity.frontAndScreenOn(this)) {
             Log.i(TAG, "亮屏前台，由页面播报（服务跳过避免重复）");

@@ -12,7 +12,7 @@ for (const name of ['nav','fav','board','alight']) {
 assert.ok(/function makeNavBtn\(icon, label, extraClass\)[\s\S]{0,500}nav-icons\/" \+ icon \+ "\.png"/.test(html),'导航行按钮应统一用图片图标');
 assert.ok(/makeNavBtn\("nav", "导航"/.test(html),'导航按钮图标/文案');
 assert.ok(/makeNavBtn\("fav", isFav \? "已收藏" : "站点收藏"/.test(html),'收藏按钮改为站点收藏，图标用 star');
-assert.ok(/makeNavBtn\("board", on \? "已开启" : "上车提醒"/.test(html),'盯站按钮改为上车提醒，图标用向上箭头');
+assert.ok(/makeNavBtn\("board", on \? "已开启" : "上车提醒"/.test(html),'上车提醒按钮改为上车提醒，图标用向上箭头');
 assert.ok(/makeNavBtn\("alight", on \? "已开启" : "下车提醒"/.test(html),'提醒按钮改为下车提醒，图标用向下箭头');
 const navCss=(html.match(/\.navrow \.navbtn \{([^}]*)\}/)||[])[1]||'';
 assert.ok(/display:\s*flex/.test(navCss) && /flex-direction:\s*column/.test(navCss),'按钮应上下两排（图标上、文字下）');

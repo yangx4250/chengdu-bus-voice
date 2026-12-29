@@ -71,7 +71,7 @@ final class LiveIsland {
     }
 
     /**
-     * 盯站等需要左右两列内容的形态：
+     * 上车提醒等需要左右两列内容的形态：
      * 左边剩余站数，右边预计到达时间。
      *
      * <p>小米焦点模板的摘要态直接用 A 区纯文字 + B 区文字时间；
@@ -86,7 +86,7 @@ final class LiveIsland {
     }
 
     /**
-     * 完整版本：额外带一个通知快捷动作（盯站/下车提醒的「取消」）。
+     * 完整版本：额外带一个通知快捷动作（上车提醒/下车提醒的「取消」）。
      *
      * @param actionTitle  按钮文案；为 null 时不加按钮
      * @param actionClass  收到按钮后启动的服务类
@@ -176,7 +176,7 @@ final class LiveIsland {
             paint.setColor(Color.WHITE);
             paint.setTypeface(Typeface.DEFAULT_BOLD);
             paint.setTextAlign(Paint.Align.CENTER);
-            String text = label == null || label.isEmpty() ? "盯站" : label;
+            String text = label == null || label.isEmpty() ? "上车提醒" : label;
             // 图标槽位只有正方形大小；文字放大并略作横向压缩，让「14站」尽量接近右侧字号
             paint.setTextScaleX(0.72f);
             float textSize = size * 0.80f;
@@ -221,7 +221,7 @@ final class LiveIsland {
         if (s.startsWith("剩")) s = s.substring(1);
         else if (s.startsWith("还有")) s = s.substring(2);
         else if (s.startsWith("已")) s = s.substring(1);
-        if ("盯站中".equals(s)) s = "盯站";
+        if ("上车提醒中".equals(s)) s = "上车提醒";
         return s;
     }
 
@@ -340,7 +340,7 @@ final class LiveIsland {
             imageText.put("textInfo", textInfo);
             JSONObject bigIsland = new JSONObject();
             if (rightText != null) {
-                // 盯站摘要态：A 区只放剩余站数（不带图标），B 区放预计时间
+                // 上车提醒摘要态：A 区只放剩余站数（不带图标），B 区放预计时间
                 JSONObject leftArea = new JSONObject();
                 leftArea.put("type", 1);
                 JSONObject leftTextInfo = new JSONObject();
@@ -375,7 +375,7 @@ final class LiveIsland {
             v2.put("ticker", pTicker);
             v2.put("aodTitle", chip);
             v2.put("param_island", paramIsland);
-            // 带取消动作的盯站/下车提醒：使用 hintInfo 的圆头图文按钮，
+            // 带取消动作的上车提醒/下车提醒：使用 hintInfo 的圆头图文按钮，
             // 才能得到卡片右上角的蓝色圆形按钮；不再使用底部的 actions 按钮行。
             if (actionTitle != null && actionIntent != null) {
                 JSONObject actionInfo = new JSONObject();
@@ -468,7 +468,7 @@ final class LiveIsland {
             } else {
                 sb.append("；系统灵动岛：").append(Build.VERSION.SDK_INT >= API_36 ? "由系统实时活动决定" : "需 Android 16+");
             }
-            sb.append("。盯站/下车提醒会请求显示为实时活动或小米焦点通知。");
+            sb.append("。上车提醒/下车提醒会请求显示为实时活动或小米焦点通知。");
         } catch (Throwable e) {
             return "实时活动能力检查失败：" + e.getClass().getSimpleName();
         }

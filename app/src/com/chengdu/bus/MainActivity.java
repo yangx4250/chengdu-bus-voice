@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
         pendingRideShortcut = rideShortcutOf(getIntent());
 
         speech = new Speech(this);
-        /* 清理上一测试版误加的独立播报渠道；盯站沿用自己的常驻通知。 */
+        /* 清理上一测试版误加的独立播报渠道；上车提醒沿用自己的常驻通知。 */
         try {
             android.app.NotificationManager manager = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (manager != null) {
@@ -294,14 +294,14 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * 直接打开「盯站通知」渠道的设置页。
+     * 直接打开「上车提醒通知」渠道的设置页。
      *
      * <p>小米/荣耀的「在锁定屏幕上显示通知」是 ROM 级的渠道开关，
      * Android API 没法替用户打开（不是运行时权限）。能做的是把用户
      * 一步带到这个渠道的设置页，而不是笼统的应用通知页——
-     * 用户不用自己在长列表里翻「公交盯站（锁屏常驻）」这一条。</p>
+     * 用户不用自己在长列表里翻「公交上车提醒（锁屏常驻）」这一条。</p>
      *
-     * @param channelId 渠道 ID（盯站/下车提醒/到站提醒/心跳）
+     * @param channelId 渠道 ID（上车提醒/下车提醒/到站提醒/心跳）
      */
     void openChannelSettings(String channelId) {
         try {

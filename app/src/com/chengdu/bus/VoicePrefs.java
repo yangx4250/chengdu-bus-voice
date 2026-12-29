@@ -3,7 +3,7 @@ package com.chengdu.bus;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** 盯站 / 下车提醒语音播报开关（原生后台服务与页面共用）。 */
+/** 上车提醒 / 下车提醒语音播报开关（原生后台服务与页面共用）。 */
 final class VoicePrefs {
     private static final String PREFS = "cdbus_voice";
     private static final String KEY_WATCH = "watchOn";

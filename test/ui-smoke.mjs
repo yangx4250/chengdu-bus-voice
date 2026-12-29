@@ -303,7 +303,7 @@ const transitCalls = [];
 const poiQueries = [];
 const batteryLog = [];
 const notes = [];
-/* 让 arrivals 桩返回「已到站」的车（盯站到站播报测试用） */
+/* 让 arrivals 桩返回「已到站」的车（上车提醒到站播报测试用） */
 let arrivalsArrived = false;
 let arrivalsCalls = 0;   // arrivals 被调用次数（验证回到前台会重新拉数据）
 let arrivalsEta = null;
@@ -552,7 +552,7 @@ const bridge = {
             arrivalAt: Date.now() + arrivalsEta * 1000, arrived: false },
         ] });
       }
-      /* 盯站「已到站」测试：把首辆车设成已到站（stationsAway/eta 都为 0） */
+      /* 上车提醒「已到站」测试：把首辆车设成已到站（stationsAway/eta 都为 0） */
       if (arrivalsArrived) {
         return JSON.stringify({ state: 'ok', data: [
           { busId: 'b9', plate: '42519', order: 9, stationsAway: 0,
@@ -917,11 +917,11 @@ trace('脚本启动完成，检查首次弹窗');
   // 假 DOM 不解析 HTML 属性，不能靠 className 判断「是否隐藏」；
   // 直接等自动触发（脚本里是 1500ms）后检查内容是否被填进来。
   const gmBox = document.getElementById('guideModalList');
-  for (let i = 0; i < 60 && !String(gmBox.__rawHtml || '').includes('盯站'); i++) {
+  for (let i = 0; i < 60 && !String(gmBox.__rawHtml || '').includes('上车提醒'); i++) {
     await new Promise((r) => setTimeout(r, 100));
   }
   const gml = textOf(gmBox);
-  if (!gml.includes('盯站')) {
+  if (!gml.includes('上车提醒')) {
     console.error('✗ 首次打开没有自动弹出使用说明（1.5 秒后仍未填充内容）');
     process.exit(1);
   }
@@ -1056,7 +1056,7 @@ else {
     }
     const gbody = textOf(document.getElementById('guideBody'));
     if (gbody.length < 100) failures.push('使用说明内容太少：' + gbody.length);
-    if (!gbody.includes('盯站')) failures.push('使用说明缺少「盯站」条目');
+    if (!gbody.includes('上车提醒')) failures.push('使用说明缺少「上车提醒」条目');
     if (!gbody.includes('下车提醒')) failures.push('使用说明缺少「下车提醒」条目');
     if (!gbody.includes('收藏站点')) failures.push('使用说明缺少「收藏站点」条目');
     // 图解：每条说明都带示意（内容由 innerHTML 生成，直接数类名出现次数）
@@ -1080,7 +1080,7 @@ else {
       failures.push('首次使用说明弹窗没有弹出');
     }
     const mlist = textOf(document.getElementById('guideModalList'));
-    if (!mlist.includes('盯站') || !mlist.includes('下车提醒')) {
+    if (!mlist.includes('上车提醒') || !mlist.includes('下车提醒')) {
       failures.push('首次弹窗内容不完整：' + mlist.slice(0, 80));
     }
     /* 只能点弹窗里的按钮关：点空白（遮罩）和返回键都不许 */
@@ -1131,7 +1131,7 @@ if (html.includes('id="speakBtn"')) failures.push('底部还残留大播报按�
 if (/id="voice"/.test(html)) failures.push('还残留自动播报开关 #voice');
 if (/自动播报/.test(html)) failures.push('还残留「自动播报」文案');
 if (/<footer/.test(html)) failures.push('首页底栏 <footer> 还在');
-if (html.includes('id="watch"')) failures.push('底部还残留盯站开关');
+if (html.includes('id="watch"')) failures.push('底部还残留上车提醒开关');
 /* v1.0.24：搜索/线路/首页的车辆统一进详情页，不再有独立的 #veh */
 if (/<div id="veh"/.test(html)) failures.push('还残留独立的车辆页 #veh');
 if (/function renderVehicleTimes/.test(html)) failures.push('还残留车辆页渲染函数 renderVehicleTimes');
@@ -1204,9 +1204,9 @@ if (/查询并播报|自动播报开关|「当前位置」|id="near"/.test(html)
 if (/点击车辆看沿途各站/.test(html)) failures.push('使用说明里还在讲已合并的「车辆页」');
 const guideAll = (html.match(/var GUIDE_FULL = \[([\s\S]*?)\n  \];/) || ['', ''])[1];
 /* 覆盖当前真实入口：搜索、刷新、站点卡片、方向、站名条、到站表、
-   锁屏通知、字体大小、盯站、下车提醒、导航、同站其它、字号首启选择 */
+   锁屏通知、字体大小、上车提醒、下车提醒、导航、同站其它、字号首启选择 */
 for (const need of ['🔍', '刷新', '站点卡片', '方向', '站名条', '右侧时间列', '锁屏',
-  '字体大小', '盯站', '下车提醒', '导航', '同站其它', '米数', '已过',
+  '字体大小', '上车提醒', '下车提醒', '导航', '同站其它', '米数', '已过',
   /* v2.1.24：新入口/新交互也要写到说明里 */
   '松开刷新', '正在刷新', '刷新按钮', '吸顶区', '车在哪', '换乘标签']) {
   if (guideAll.indexOf(need) < 0) failures.push('使用说明缺少「' + need + '」相关说明');
@@ -2049,7 +2049,7 @@ console.log('✓ UI 冒烟通过：站点渲染、三列线路名都正常');
 console.log('✓ 双向显示通过：同一站点两个方向分行显示，无 ⇄ 按钮');
 console.log('✓ 收藏链路通过：选站出现收藏条 → 点收藏写入并展示在首页');
 
-// ------------------------------------------------ 第四阶段：收藏卡上的 📌 盯站
+// ------------------------------------------------ 第四阶段：收藏卡上的 📌 上车提醒
 
 function findByClass(node, cls, out = [], seen = new Set()) {
   if (!node || seen.has(node)) return out;
@@ -2071,25 +2071,25 @@ function findByText(node, text, out = []) {
 
 const stage4 = [];
 /* 纯线路收藏没有站点，不挂 📌；📌 挂在站点收藏卡上（盯的就是那一站）。
-   点一下验证能把盯站开起来，然后立刻清理 —— 否则这条外线路的盯站状态
-   会污染后面「详情页盯站 → 芯片高亮」的前后依赖。 */
+   点一下验证能把上车提醒开起来，然后立刻清理 —— 否则这条外线路的上车提醒状态
+   会污染后面「详情页上车提醒 → 芯片高亮」的前后依赖。 */
 const pins = findByText(document.getElementById('favs'), '📌');
-if (!pins.length) stage4.push('站点收藏卡没有 📌 盯站按钮');
+if (!pins.length) stage4.push('站点收藏卡没有 📌 上车提醒按钮');
 else {
   pins[0].onclick({ stopPropagation() {} });
   await new Promise((r) => setTimeout(r, 200));
   const statusText = String(document.getElementById('status').textContent || '');
-  if (!/盯站中/.test(statusText)) stage4.push('点 📌 后没有进入盯站：' + statusText);
-  if (!/盯站中/.test(textOf(document.getElementById('watchcard')))) {
-    stage4.push('盯站后首页没有出现盯站卡片');
+  if (!/上车提醒中/.test(statusText)) stage4.push('点 📌 后没有进入上车提醒：' + statusText);
+  if (!/上车提醒中/.test(textOf(document.getElementById('watchcard')))) {
+    stage4.push('上车提醒后首页没有出现上车提醒卡片');
   }
   if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
   await new Promise((r) => setTimeout(r, 300));
 
-  /* 盯站播报：服务在跑时由服务播（页面不播，避免重复）；
+  /* 上车提醒播报：服务在跑时由服务播（页面不播，避免重复）；
      服务没跑时页面兜底播，保证前台一定有声音。 */
   {
-    /* 前面为了不污染后续断言把盯站停了，这里重新开启再验证播报 */
+    /* 前面为了不污染后续断言把上车提醒停了，这里重新开启再验证播报 */
     if (typeof window.cdBusStartWatch === 'function') {
       window.cdBusStartWatch({
         lineId: '028-p02-0', lineName: 'P02',
@@ -2107,7 +2107,7 @@ else {
     await new Promise((r) => setTimeout(r, 300));
     const pageSpoke = speakLog.slice(before1);
     if (!pageSpoke.length) {
-      stage4.push('前台盯站没有播报（页面必须负责前台播报）');
+      stage4.push('前台上车提醒没有播报（页面必须负责前台播报）');
     } else if (!/到站|分钟|进站/.test(pageSpoke.join('|'))) {
       stage4.push('前台播报内容不对：' + pageSpoke.join('|'));
     }
@@ -2131,7 +2131,7 @@ else {
     await new Promise((r) => setTimeout(r, 400));
     const said = speakLog.slice(before).join('|');
     if (!/起点站已发车/.test(said)) {
-      stage4.push('盯站离起点 3 站时，起点发车没有播报：' + JSON.stringify(said.slice(0, 120)));
+      stage4.push('上车提醒离起点 3 站时，起点发车没有播报：' + JSON.stringify(said.slice(0, 120)));
     }
 
     // 同一辆车（busId 不变）不能再播一次
@@ -2186,15 +2186,15 @@ else {
       stage4.push('到站后仍在重复播报：' + speakLog.slice(before).join('|'));
     }
 
-    /* ⑤ 到站后自动取消盯站（不等下一辆车）：
+    /* ⑤ 到站后自动取消上车提醒（不等下一辆车）：
        等页面那个 10 秒定时器跑完（播报时限延长到 10 秒，含 0.5 秒缓冲），
-       盯站开关应复位、服务应被停掉。 */
+       上车提醒开关应复位、服务应被停掉。 */
     await new Promise((r) => setTimeout(r, 10500));
-    if (/盯站中/.test(textOf(document.getElementById('watchcard')))) {
-      stage4.push('到站后盯站没有自动结束（卡片仍在）');
+    if (/上车提醒中/.test(textOf(document.getElementById('watchcard')))) {
+      stage4.push('到站后上车提醒没有自动结束（卡片仍在）');
     }
     if (!watchServiceLog.some((x) => x[0] === 'stop')) {
-      stage4.push('到站后没有停止后台盯站服务');
+      stage4.push('到站后没有停止后台上车提醒服务');
     }
     const statusAfter = String(document.getElementById('status').textContent || '');
     if (!/自动结束|已到站/.test(statusAfter)) {
@@ -2286,7 +2286,7 @@ else {
   }
 }
 
-/* v1.0.17：线路页也能盯站（不用先进详情页） */
+/* v1.0.17：线路页也能上车提醒（不用先进详情页） */
 {
   /* 走「搜索 P36 → 线路页」这条路，确保真的停在线路页上 */
   document.getElementById('line').value = 'P36';
@@ -2296,7 +2296,7 @@ else {
   {
     const chips1 = findByClass(document.getElementById('lchips'), 'chip');
     if (!chips1.length) {
-      stage4.push('线路页没有站名芯片，无法测盯站按钮');
+      stage4.push('线路页没有站名芯片，无法测上车提醒按钮');
     } else {
       chips1[0].onclick();
       await new Promise((r) => setTimeout(r, 400));
@@ -2325,8 +2325,8 @@ else {
           if (stopAfter <= stopBefore) stage4.push('再点「已开启」没有取消上车提醒');
         }
 
-        /* v1.0.46：盯站通知条取消，改为站名芯片蓝色高亮（.watched）。
-           盯站后必须有一个芯片带 watched，取消后一个都不能剩。 */
+        /* v1.0.46：上车提醒通知条取消，改为站名芯片蓝色高亮（.watched）。
+           上车提醒后必须有一个芯片带 watched，取消后一个都不能剩。 */
         /* 直接调 startWatch 重新盯上（不看按钮闭包、也不走 toggle 判断：
            watchStationByOrder 会参考原生服务状态，桩里服务一直是 running，
            会被误判成「已经在盯」而走了取消分支）。这里盯 P36 的第 3 站。 */
@@ -2345,20 +2345,20 @@ else {
         await new Promise((r) => setTimeout(r, 400));
         const chipsWatched = findByClass(document.getElementById('lchips'), 'watched');
         if (chipsWatched.length !== 1) {
-          stage4.push('盯站后站名芯片没有蓝色高亮（.watched 数量 ' + chipsWatched.length + '）');
+          stage4.push('上车提醒后站名芯片没有蓝色高亮（.watched 数量 ' + chipsWatched.length + '）');
         }
-        /* 顶部盯站通知条整个元素都已删除（v1.0.46 改成站名蓝色高亮） */
+        /* 顶部上车提醒通知条整个元素都已删除（v1.0.46 改成站名蓝色高亮） */
         if (/id="dwatchbar"/.test(html)) {
-          stage4.push('盯站通知条元素还在（v1.0.46 已删除，改为站名高亮）');
+          stage4.push('上车提醒通知条元素还在（v1.0.46 已删除，改为站名高亮）');
         }
-        /* 取消盯站：走 stopWatch 接口（导航行按钮的闭包里 on 状态可能已经过期，
+        /* 取消上车提醒：走 stopWatch 接口（导航行按钮的闭包里 on 状态可能已经过期，
            点下去会变成「再开一次」），同时验证按钮文案跟着刷新。 */
         {
           if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
           await new Promise((r) => setTimeout(r, 400));
           const chipsAfter = findByClass(document.getElementById('lchips'), 'watched');
           if (chipsAfter.length !== 0) {
-            stage4.push('取消盯站后站名芯片还有蓝色高亮（.watched 数量 ' + chipsAfter.length + '）');
+            stage4.push('取消上车提醒后站名芯片还有蓝色高亮（.watched 数量 ' + chipsAfter.length + '）');
           }
           const wBtn4 = findByClass(document.getElementById('lnav'), 'stationwatch');
           const label4 = wBtn4.length ? textOf(wBtn4[0]) : '';
@@ -2388,20 +2388,20 @@ else {
   }
 }
 
-/* 📌 切换：再点同一个站应取消盯站（与 🔔 一致） */
+/* 📌 切换：再点同一个站应取消上车提醒（与 🔔 一致） */
 {
   if (typeof window.cdBusWatchStation === 'function') {
     /* 先明确开启盯 order 9（上一步已经 stopWatch 归零） */
     window.cdBusWatchStation(9);
     await new Promise((r) => setTimeout(r, 250));
-    if (!/盯站中/.test(textOf(document.getElementById('watchcard')))) {
-      stage4.push('点 📌 没有开始盯站（卡片没出现）');
+    if (!/上车提醒中/.test(textOf(document.getElementById('watchcard')))) {
+      stage4.push('点 📌 没有开始上车提醒（卡片没出现）');
     }
     const stopBefore = watchServiceLog.filter((x) => x[0] === 'stop').length;
     window.cdBusWatchStation(9);   // 同一个站 → 取消
     await new Promise((r) => setTimeout(r, 200));
-    if (/盯站中/.test(textOf(document.getElementById('watchcard')))) {
-      stage4.push('再点同一个站 📌 没有取消盯站（卡片仍在）');
+    if (/上车提醒中/.test(textOf(document.getElementById('watchcard')))) {
+      stage4.push('再点同一个站 📌 没有取消上车提醒（卡片仍在）');
     }
     if (watchServiceLog.filter((x) => x[0] === 'stop').length <= stopBefore) {
       stage4.push('再点 📌 没有停止后台服务');
@@ -2413,15 +2413,15 @@ else {
 }
 
 if (stage4.length) {
-  console.error('✗ UI 冒烟失败（盯站）：');
+  console.error('✗ UI 冒烟失败（上车提醒）：');
   for (const f of stage4) console.error('  - ' + f);
   process.exit(1);
 }
 if (!watchServiceLog.some((x) => x[0] === 'start')) {
-  console.error('✗ UI 冒烟失败：开始盯站没有启动前台服务（后台会不播报）');
+  console.error('✗ UI 冒烟失败：开始上车提醒没有启动前台服务（后台会不播报）');
   process.exit(1);
 }
-console.log('✓ 盯站通过：收藏卡 📌 → 进入盯站，底部开关同步，并启动前台服务');
+console.log('✓ 上车提醒通过：收藏卡 📌 → 进入上车提醒，底部开关同步，并启动前台服务');
 
 /* 播报统一由 WatchService 负责（v9.18 起）：页面不再自己播，
    这样前台/后台/锁屏只有一条播报路径，不会出现「两边互相让、谁都不念」。
@@ -2431,13 +2431,13 @@ if (/etaFront/.test(html)) {
   process.exit(1);
 }
 if (!/startBackgroundWatch\(\)/.test(html)) {
-  console.error('✗ UI 冒烟失败：盯站没有启动后台服务（那就真的没人播报了）');
+  console.error('✗ UI 冒烟失败：上车提醒没有启动后台服务（那就真的没人播报了）');
   process.exit(1);
 }
 console.log('✓ 前台播报通过：页面自身仍会按 10/5/2 播报，服务只在后台说话');
 
-// 首页盯站卡片：显示 + 点击进详情
-/* 上一步「到站自动取消盯站」已经把盯站关掉了，这里重新开一个用于卡片测试 */
+// 首页上车提醒卡片：显示 + 点击进详情
+/* 上一步「到站自动取消上车提醒」已经把上车提醒关掉了，这里重新开一个用于卡片测试 */
 {
   const pins2 = findByText(document.getElementById('favs'), '📌');
   if (pins2.length) {
@@ -2446,31 +2446,31 @@ console.log('✓ 前台播报通过：页面自身仍会按 10/5/2 播报，服�
   }
 }
 const wcText = textOf(document.getElementById('watchcard'));
-if (!/盯站中/.test(wcText)) {
-  console.error('✗ UI 冒烟失败：首页没有显示盯站卡片');
+if (!/上车提醒中/.test(wcText)) {
+  console.error('✗ UI 冒烟失败：首页没有显示上车提醒卡片');
   process.exit(1);
 }
 const wcCards = findByClass(document.getElementById('watchcard'), 'watchcard');
 if (!wcCards.length) {
-  console.error('✗ UI 冒烟失败：盯站卡片不可点击');
+  console.error('✗ UI 冒烟失败：上车提醒卡片不可点击');
   process.exit(1);
 }
 wcCards[0].onclick();
 await new Promise((r) => setTimeout(r, 900));
 const dTitle = String(document.getElementById('dtitle').textContent || '');
 if (!/路/.test(dTitle)) {
-  console.error('✗ UI 冒烟失败：点盯站卡片没有进入详情：' + dTitle);
+  console.error('✗ UI 冒烟失败：点上车提醒卡片没有进入详情：' + dTitle);
   process.exit(1);
 }
 document.getElementById('back').onclick();
 await new Promise((r) => setTimeout(r, 200));
-console.log('✓ 盯站卡片通过：首页展示当前盯站，点击进入详情');
+console.log('✓ 上车提醒卡片通过：首页展示当前上车提醒，点击进入详情');
 
-// 模拟退到后台：应把盯站交给前台服务
+// 模拟退到后台：应把上车提醒交给前台服务
 if (typeof window.cdBusStartBackgroundWatch === 'function') {
   window.cdBusStartBackgroundWatch();
   if (!watchServiceLog.some((x) => x[0] === 'start')) {
-    console.error('✗ UI 冒烟失败：退到后台没有启动盯站服务');
+    console.error('✗ UI 冒烟失败：退到后台没有启动上车提醒服务');
     process.exit(1);
   }
   console.log('✓ 后台常驻通过：退到后台会启动前台服务');
@@ -2551,22 +2551,22 @@ else {
     }
   }
   const dlistHtml = textOf(document.getElementById('dlist'));
-  /* v1.0.31：行内 📌 已取消——盯站入口是「📌 盯站」按钮和顶部盯站条 */
-  if (/class="spk stpin/.test(dlistHtml)) stage5.push('详情页站点行还残留 📌 盯站按钮（已取消）');
+  /* v1.0.31：行内 📌 已取消——上车提醒入口是「📌 上车提醒」按钮和顶部上车提醒条 */
+  if (/class="spk stpin/.test(dlistHtml)) stage5.push('详情页站点行还残留 📌 上车提醒按钮（已取消）');
 
-  // 点某一站盯站（走导出的接口）：站名芯片应蓝色高亮（v1.0.46 取代盯站条）
+  // 点某一站上车提醒（走导出的接口）：站名芯片应蓝色高亮（v1.0.46 取代上车提醒条）
   if (typeof window.cdBusWatchStation === 'function') {
-    /* 之前可能还留着 order 9 的盯站，先停再开，否则 toggle 会变成取消 */
+    /* 之前可能还留着 order 9 的上车提醒，先停再开，否则 toggle 会变成取消 */
     if (typeof window.cdBusStopWatch === 'function') window.cdBusStopWatch();
     await new Promise((r) => setTimeout(r, 200));
     window.cdBusWatchStation(9);
     await new Promise((r) => setTimeout(r, 400));
     const watched = findByClass(document.getElementById('lchips'), 'watched');
-    if (watched.length !== 1) stage5.push('盯站后站名芯片没有蓝色高亮（.watched 数量 ' + watched.length + '）');
+    if (watched.length !== 1) stage5.push('上车提醒后站名芯片没有蓝色高亮（.watched 数量 ' + watched.length + '）');
     else if (String(watched[0].getAttribute ? watched[0].getAttribute('data-order') : '') !== '9') {
       /* 桩里没存 data-order 也允许，主要看数量 */
     }
-    // 清理：停掉盯站，别影响后面
+    // 清理：停掉上车提醒，别影响后面
     window.cdBusStopWatch ? window.cdBusStopWatch() : null;
     await new Promise((r) => setTimeout(r, 300));
   }
@@ -3700,9 +3700,9 @@ else {
 {
   const wc = document.getElementById('lockNotifyWatchCh');
   const ac = document.getElementById('lockNotifyAlightCh');
-  if (!wc || typeof wc.onclick !== 'function') stage10.push('缺少「打开盯站通知设置」按钮');
+  if (!wc || typeof wc.onclick !== 'function') stage10.push('缺少「打开上车提醒通知设置」按钮');
   else { wc.onclick(); await new Promise((r) => setTimeout(r, 80));
-    if (!lockNotifyLog.some((x) => x[0] === 'watchch')) stage10.push('点盯站通知设置没有调用 openWatchChannelSettings'); }
+    if (!lockNotifyLog.some((x) => x[0] === 'watchch')) stage10.push('点上车提醒通知设置没有调用 openWatchChannelSettings'); }
   if (!ac || typeof ac.onclick !== 'function') stage10.push('缺少「打开下车提醒通知设置」按钮');
   else { ac.onclick(); await new Promise((r) => setTimeout(r, 80));
     if (!lockNotifyLog.some((x) => x[0] === 'alightch')) stage10.push('点下车通知设置没有调用 openAlightChannelSettings'); }
@@ -4572,7 +4572,7 @@ const stage24 = [];
   }
   if (/\.srow \.bell \{/.test(html)) stage24.push('行内铃铛的样式没清理');
 
-  /* 2) 按钮排必须有「下车提醒」，且排在「盯站」之后 */
+  /* 2) 按钮排必须有「下车提醒」，且排在「上车提醒」之后 */
   if (!/renderAlightBtn/.test(html)) {
     stage24.push('没有 renderAlightBtn，顶部按钮排缺下车提醒');
   }
@@ -4583,7 +4583,7 @@ const stage24 = [];
   if (iAlight < 0) {
     stage24.push('renderLineNav 里没挂下车提醒按钮');
   } else {
-    if (iWatch >= 0 && iAlight < iWatch) stage24.push('下车提醒排在盯站之前，要求是之后');
+    if (iWatch >= 0 && iAlight < iWatch) stage24.push('下车提醒排在上车提醒之前，要求是之后');
     if (iFav >= 0 && iAlight < iFav) stage24.push('下车提醒排在收藏之前');
   }
 
@@ -4654,7 +4654,7 @@ if (stage25.length) {
 }
 console.log('✓ 更新弹窗通过：发现新版即弹、立即更新触发下载、以后再说只关一次、下次打开仍弹');
 
-console.log('✓ 下车提醒按钮通过：行内铃铛已移除、按钮排在盯站后、可开关且有高亮');
+console.log('✓ 下车提醒按钮通过：行内铃铛已移除、按钮排在上车提醒后、可开关且有高亮');
 
 /* ---------- 「临时不停靠」的站：站序要用 specialOrder，不能用 order */
 const stage26 = [];
@@ -5555,15 +5555,15 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   const watchJava = readSafe('app/src/com/chengdu/bus/WatchService.java');
   const alightJava = readSafe('app/src/com/chengdu/bus/AlightService.java');
   const speechJava = readSafe('app/src/com/chengdu/bus/Speech.java');
-  /* 收尾延迟：盯站服务 / 下车服务 / 页面盯站 都要 10 秒，别再 3~4 秒把播报掐断 */
+  /* 收尾延迟：上车提醒服务 / 下车服务 / 页面上车提醒 都要 10 秒，别再 3~4 秒把播报掐断 */
   if (!/finishAndStop\(10 \* 1000\)/.test(watchJava)) {
-    fail.push('盯站服务收尾不是 10 秒');
+    fail.push('上车提醒服务收尾不是 10 秒');
   }
   if (!/finishAndAutoCancel\(10 \* 1000\)/.test(alightJava)) {
     fail.push('下车提醒服务收尾不是 10 秒');
   }
   if (!/watchArrivedCleanup\(\); \}, 10000\)/.test(htmlStr)) {
-    fail.push('页面盯站收尾不是 10 秒');
+    fail.push('页面上车提醒收尾不是 10 秒');
   }
   /* 开头 0.5 秒静音缓冲：系统 TTS 静音 utterance + 在线播放延时 start */
   if (!/playSilentUtterance\(500/.test(speechJava)) {
@@ -5923,7 +5923,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   }
   console.log('✓ 西昌通过：xc- 分流、实时车辆/站表/速率走裸 TCP、站数公式与停站 ETA 保护');
 
-/* ---------------------- 盯站：回前台不重播 / 请上车 / 通知锁屏常驻 */
+/* ---------------------- 上车提醒：回前台不重播 / 请上车 / 通知锁屏常驻 */
 {
   const fail = [];
   const htmlStr = String(html);
@@ -5939,17 +5939,17 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* ② 到站播报加「请上车」：原生和页面两处 */
   if (!/已到站，请上车/.test(ws)) fail.push('原生到站播报没加「请上车」');
   if (!/已到站，请上车/.test(htmlStr)) fail.push('页面到站播报没加「请上车」');
-  /* ③ 盯站用 DEFAULT 避免实时活动刷新时 heads-up；下车提醒仍为 HIGH */
+  /* ③ 上车提醒用 DEFAULT 避免实时活动刷新时 heads-up；下车提醒仍为 HIGH */
   const al = readSafe('app/src/com/chengdu/bus/AlightService.java');
   if (!/cdbus_watch_v4/.test(ws) || !/IMPORTANCE_DEFAULT/.test(ws)) {
-    fail.push('盯站通知渠道应为 DEFAULT，避免实时活动更新时弹出大卡片');
+    fail.push('上车提醒通知渠道应为 DEFAULT，避免实时活动更新时弹出大卡片');
   }
   if (!/cdbus_alight_v3/.test(al) || !/IMPORTANCE_HIGH/.test(al)) {
     fail.push('下车提醒通知渠道没升级为锁屏常驻（HIGH + 新 ID）');
   }
   /* 小米坑：完全静默的渠道会被默认设成「锁屏完全不显示通知」。
      所有渠道必须有声音+震动（用户也要求自动开震动），且震动 pattern 要能真震。 */
-  for (const [name, src] of [['盯站', ws], ['下车提醒', al]]) {
+  for (const [name, src] of [['上车提醒', ws], ['下车提醒', al]]) {
     if (!/enableVibration\(true\)/.test(src)) fail.push(name + '渠道没开震动');
     if (!/setVibrationPattern\(new long\[\]\{0, 120\}\)/.test(src)) {
       fail.push(name + '渠道震动 pattern 不对（{120} 小米会解析成静音）');
@@ -5960,15 +5960,15 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/enableVibration\(true\)/.test(hb)) fail.push('心跳渠道没开震动（用户要求所有通知震动）');
   /* 常驻通知已能锁屏显示，就不要再 Notify.post() 另发一条 ——
      否则锁屏会叠两条通知（用户实测截图确认过）。 */
-  if (/Notify\.post\(/.test(ws)) fail.push('盯站还在另发一条提醒通知，锁屏会叠两条');
+  if (/Notify\.post\(/.test(ws)) fail.push('上车提醒还在另发一条提醒通知，锁屏会叠两条');
   if (/Notify\.post\(/.test(al)) fail.push('下车提醒还在另发一条通知，锁屏会叠两条');
 
   if (fail.length) {
-    console.error('✗ UI 冒烟失败（盯站通知/去重）：');
+    console.error('✗ UI 冒烟失败（上车提醒通知/去重）：');
     for (const f of fail) console.error('  - ' + f);
     process.exit(1);
   }
-  console.log('✓ 盯站通过：回前台不重播、到站加请上车、盯站/下车通知锁屏常驻');
+  console.log('✓ 上车提醒通过：回前台不重播、到站加请上车、上车提醒/下车通知锁屏常驻');
 
   /* 首次启动：定位 + 通知权限合并成一次请求，首次就能拿到通知权限 */
   const ma = readSafe('app/src/com/chengdu/bus/MainActivity.java');
@@ -5990,7 +5990,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const alSrc = readSafe('app/src/com/chengdu/bus/AlightService.java');
   const bdSrc = readSafe('app/src/com/chengdu/bus/BusBridge.java');
   if (!/ACTION_PRIME/.test(wsSrc) || !/ACTION_PRIME/.test(alSrc)) {
-    fail.push('盯站/下车服务缺少预热 ACTION_PRIME（渠道不会自动创建）');
+    fail.push('上车提醒/下车服务缺少预热 ACTION_PRIME（渠道不会自动创建）');
   }
   if (!/primeNotificationChannels/.test(bdSrc)) {
     fail.push('BusBridge 缺少预热通知渠道的桥接方法');
@@ -5998,10 +5998,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/notificationPrimed/.test(ma)) {
     fail.push('首次授权后没有「只预热一次」的标记（会每次启动都弹通知）');
   }
-  console.log('✓ 首次通知权限通过：自动预热盯站/下车常驻通知渠道（只一次）');
+  console.log('✓ 首次通知权限通过：自动预热上车提醒/下车常驻通知渠道（只一次）');
 }
 
-/* ---------------------- 点盯站必须只弹一条提示 */
+/* ---------------------- 点上车提醒必须只弹一条提示 */
 {
   const fail = [];
   const h = String(html);
@@ -6009,21 +6009,21 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const fn = (h.match(/function stopWatch\([^)]*\) \{[\s\S]{0,400}/) || [''])[0];
   if (!/function stopWatch\(silent\)/.test(fn)) fail.push('stopWatch 没有 silent 参数');
   if (!/if \(!silent\) setStatus/.test(fn)) fail.push('stopWatch 静默时仍会弹提示');
-  /* startWatch 开头必须静默清理，否则「已停止盯站」和「盯站中」抢 toast */
+  /* startWatch 开头必须静默清理，否则「已停止上车提醒」和「上车提醒中」抢 toast */
   const sw = (h.match(/function startWatch\(target\) \{[\s\S]{0,300}/) || [''])[0];
   if (!/stopWatch\(true\)/.test(sw)) {
     fail.push('startWatch 重开时没静默清理（会连弹两条、看起来像没反应）');
   }
-  /* 用户主动取消盯站仍要有提示 */
-  if (!/stopWatch\(\);\s*\n\s*setStatus\("已取消盯站"\)/.test(h)) {
-    fail.push('取消盯站没有提示');
+  /* 用户主动取消上车提醒仍要有提示 */
+  if (!/stopWatch\(\);\s*\n\s*setStatus\("已取消上车提醒"\)/.test(h)) {
+    fail.push('取消上车提醒没有提示');
   }
   if (fail.length) {
-    console.error('✗ UI 冒烟失败（盯站提示）：');
+    console.error('✗ UI 冒烟失败（上车提醒提示）：');
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
-  console.log('✓ 盯站提示通过：开启只弹「盯站中」，取消仍弹「已取消盯站」');
+  console.log('✓ 上车提醒提示通过：开启只弹「上车提醒中」，取消仍弹「已取消上车提醒」');
 }
 
 /* ---------------------- toast 必须跟随明暗主题 */
@@ -6502,7 +6502,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 设置乘车码下拉通过：与外观选择器同款样式/玻璃/深色/间距');
 }
 
-/* ---------------------- 刷新周期：地铁/详情/首页 5 秒，盯站 15 秒 */
+/* ---------------------- 刷新周期：地铁/详情/首页 5 秒，上车提醒 15 秒 */
 {
   const fail = [];
   const h = String(html);
@@ -6518,17 +6518,17 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('首页自动刷新不是 5 秒');
   }
   if (!/state\.nextRefreshAt = Date\.now\(\) \+ 5000/.test(h)) fail.push('首页倒计时不是 5 秒');
-  /* 原生盯站服务保持 15 秒轮询（后台播报节奏，不随页面刷新改） */
+  /* 原生上车提醒服务保持 15 秒轮询（后台播报节奏，不随页面刷新改） */
   const watchJava3 = readSafe('app/src/com/chengdu/bus/WatchService.java');
   if (!/INTERVAL_MS = 15000/.test(watchJava3)) {
-    fail.push('原生盯站服务不是 15 秒轮询');
+    fail.push('原生上车提醒服务不是 15 秒轮询');
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（刷新周期）：');
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
-  console.log('✓ 刷新周期通过：地铁/详情/首页 5 秒，盯站 15 秒');
+  console.log('✓ 刷新周期通过：地铁/详情/首页 5 秒，上车提醒 15 秒');
 }
 
 /* ---------------------- 刷新保持查看状态：只更新时间/米数/🚌 */
@@ -6671,25 +6671,25 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
       fail.push('没米数时 away=0 第一次就报了到站（应连续确认）');
     }
   }
-  /* 三处判定都接上了统一函数：到站表 / 盯站 / 无遗漏 */
+  /* 三处判定都接上了统一函数：到站表 / 上车提醒 / 无遗漏 */
   if (!/arrived = !passed && isReallyArrived\(/.test(h)) {
     fail.push('到站表没用统一判定');
   }
-  /* 盯站用统一判定，但阈值放宽到 100 米（听到就能站起来走到车门） */
+  /* 上车提醒用统一判定，但阈值放宽到 100 米（听到就能站起来走到车门） */
   if (!/arrivedF = isReallyArrived\(first, t\.order, WATCH_ARRIVE_M\)/.test(h)) {
-    fail.push('盯站没用统一判定（100 米阈值）');
+    fail.push('上车提醒没用统一判定（100 米阈值）');
   }
   if (!/var WATCH_ARRIVE_M = 100;/.test(h)) {
-    fail.push('没有盯站 100 米阈值常量');
+    fail.push('没有上车提醒 100 米阈值常量');
   }
   /* 锁屏播报由原生服务负责，阈值必须同步，否则前台/息屏行为不一致 */
   const watchJava2 = readSafe('app/src/com/chengdu/bus/WatchService.java');
   if (!/ARRIVE_NEAR_M = 100;/.test(watchJava2)) {
     fail.push('原生 WatchService 的播报阈值没同步到 100 米');
   }
-  /* 盯站里 Number(null) 的坑：eta 要先排除 null */
+  /* 上车提醒里 Number(null) 的坑：eta 要先排除 null */
   if (!/etaRawF === null \|\| etaRawF === undefined/.test(h)) {
-    fail.push('盯站的 eta=null 没被排除（Number(null)=0 误报到站）');
+    fail.push('上车提醒的 eta=null 没被排除（Number(null)=0 误报到站）');
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（统一到站判定）：');
@@ -7426,7 +7426,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   console.log('✓ 节拍线通过：连线贯穿、🚌 在圆点上方、15 秒后移到两站之间');
 }
 
-/* ---------------------- 站名字体四色（最近/选中/盯站/下车提醒） */
+/* ---------------------- 站名字体四色（最近/选中/上车提醒/下车提醒） */
 {
   const fail = [];
   const h = String(html);
@@ -7441,7 +7441,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const alighting = color('alighting');
   if (!/color:\s*var\(--ok\)/.test(near)) fail.push('最近站的站名不是绿色');
   if (!/color:\s*var\(--accent\)/.test(on)) fail.push('选中站的站名不是蓝色');
-  if (!/color:\s*var\(--err\)/.test(watched)) fail.push('盯站中的站名不是红色');
+  if (!/color:\s*var\(--err\)/.test(watched)) fail.push('上车提醒中的站名不是红色');
   if (!/color:\s*var\(--warn\)/.test(alighting)) fail.push('下车提醒的站名不是橙色');
   /* 下车提醒站要在渲染时打上 alighting class */
   if (!/classes \+= " alighting"/.test(h)) fail.push('站名条没有标记下车提醒的目的站');
@@ -7450,7 +7450,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     for (const x of fail) console.error('  - ' + x);
     process.exit(1);
   }
-  console.log('✓ 站名字体四色通过：最近绿 / 选中蓝 / 盯站红 / 下车提醒橙');
+  console.log('✓ 站名字体四色通过：最近绿 / 选中蓝 / 上车提醒红 / 下车提醒橙');
 }
 
 /* ---------------------- 站名条节拍点 + 车辆到站 15 秒后移到两站之间 */

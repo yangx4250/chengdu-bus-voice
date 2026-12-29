@@ -20,7 +20,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * 盯站前台服务：App 退到后台后继续每 30 秒查一次，按 10 分钟 / 5 分钟 / 2 站三个节点各播一次。
+ * 上车提醒前台服务：App 退到后台后继续每 30 秒查一次，按 10 分钟 / 5 分钟 / 2 站三个节点各播一次。
  *
  * 为什么必须放原生：WebView 的 JS 定时器在后台会被系统挂起，靠 JS 是盯不住的。
  */
@@ -30,7 +30,7 @@ public final class WatchService extends Service {
     /* v4：重要度改回 DEFAULT。v3 的 HIGH 在实时活动刷新时会被系统放大成
        heads-up 卡片；DEFAULT 仍可在锁屏常驻，但不会在每次更新时弹大卡片。 */
     private static final String CHANNEL_ID = "cdbus_watch_v4";
-    private static final String CHANNEL_NAME = "公交盯站（锁屏常驻）";
+    private static final String CHANNEL_NAME = "公交上车提醒（锁屏常驻）";
     private static final int NOTIFICATION_ID = 1001;
     private static final long INTERVAL_MS = 15000;
     /** 仅刷新常驻通知的间隔：系统实时活动约 5 秒无更新会收起，网络轮询仍保持 15 秒。 */
@@ -38,7 +38,7 @@ public final class WatchService extends Service {
 
     public static final String ACTION_START = "com.chengdu.bus.WATCH_START";
     public static final String ACTION_STOP = "com.chengdu.bus.WATCH_STOP";
-    /** 首次授权后预热：只建渠道+发常驻通知，不做盯站/定位/播报，几秒后自停。 */
+    /** 首次授权后预热：只建渠道+发常驻通知，不做上车提醒/定位/播报，几秒后自停。 */
     public static final String ACTION_PRIME = "com.chengdu.bus.WATCH_PRIME";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -48,11 +48,11 @@ public final class WatchService extends Service {
     /** 上一轮轮询是否还在跑（singleflight）：防止慢网时任务在单线程池里无限堆积。 */
     private final java.util.concurrent.atomic.AtomicBoolean pollInFlight =
             new java.util.concurrent.atomic.AtomicBoolean(false);
-    /** 盯站的城市。启动时从 Intent 带入，服务重启时从 SharedPreferences 恢复。 */
+    /** 上车提醒的城市。启动时从 Intent 带入，服务重启时从 SharedPreferences 恢复。 */
     private String cityId = ChelaileClient.CITY_ID;
     private String cityName = ChelaileClient.CITY_NAME;
     private ChelaileClient client = new ChelaileClient();
-    /* 广元/德阳/广安/甘孜/阿坝走掌上公交、西昌走月城公交，后台盯站必须和前台
+    /* 广元/德阳/广安/甘孜/阿坝走掌上公交、西昌走月城公交，后台上车提醒必须和前台
        一样分流。以前这里只有 ChelaileClient，setCity("mg-deyang") 在车来了里
        落空后仍停在成都节点，于是这些城市一进后台就永远「查询失败」。 */
     private MyGolbsClient mgClient;
@@ -86,7 +86,7 @@ public final class WatchService extends Service {
         0 表示当前没在确认。 */
     private long zeroAwaySince = 0;
     private static final long ARRIVE_CONFIRM_MS = 45 * 1000;  /* 无米数时连续 0 站 45 秒 */
-    /* 盯站播报阈值：100 米。人听到「已到站，请上车」后要站起来、走到车门，
+    /* 上车提醒播报阈值：100 米。人听到「已到站，请上车」后要站起来、走到车门，
        50 甚至 30 米常常来不及。界面上的「已到站」另有一套（50 米），互不影响。 */
     private static final int ARRIVE_NEAR_M = 100;
     /* static：这些「已播节点」要暴露给页面 —— 后台/锁屏播过之后，
@@ -99,14 +99,14 @@ public final class WatchService extends Service {
     private static volatile boolean spokeArrived = false;
     /** 起点站发车提醒：盯的站离起点 1~3 站时，起点一有车发出就播一次。 */
     private static volatile boolean spokeDepart = false;
-    private String lastMessage = "准备开始盯站…";
+    private String lastMessage = "准备开始上车提醒…";
 
     /* 给「后台播报自检」面板用的运行状态 */
     private static volatile boolean RUNNING = false;
-    /** 服务是不是因为「到站」自己收尾了。页面只认这个标记来清盯站，
+    /** 服务是不是因为「到站」自己收尾了。页面只认这个标记来清上车提醒，
         running=false 本身可能只是「还没起来」，不能当成结束。 */
     private static volatile boolean FINISHED_ARRIVED = false;
-    /** 用户从通知「取消」按钮手动取消盯站：页面回前台时要同步收掉。 */
+    /** 用户从通知「取消」按钮手动取消上车提醒：页面回前台时要同步收掉。 */
     private static volatile boolean CANCELLED_BY_USER = false;
     private static volatile String LAST_SPEAK = "还没播过";
     private static volatile long LAST_TICK_AT = 0;
@@ -177,7 +177,7 @@ public final class WatchService extends Service {
             if (wake != null) { wake.acquire(); WAKE_HELD = wake.held(); }
             LAST_TICK_AT = System.currentTimeMillis();
             /* poll() 里有 HTTP 请求，必须放到后台线程；
-               之前直接在主线程跑 → NetworkOnMainThreadException，盯站永远查不到数据。
+               之前直接在主线程跑 → NetworkOnMainThreadException，上车提醒永远查不到数据。
 
                加防重入：单线程池是无界队列，网速慢时一次 poll 可能超过 15 秒
                （连查详情 + 到站，各有十几秒超时），每 15 秒又塞一个任务进去，
@@ -210,7 +210,7 @@ public final class WatchService extends Service {
             notifyWithDataAge();
             /* 诊断模式：每轮都念一句，用来区分「服务没跑」和「服务跑了但没触发播报」 */
             if (DIAG_SPEAK && speech != null) {
-                speech.speak("盯站服务第 " + (++diagCount) + " 次轮询", new Speech.Callback() {
+                speech.speak("上车提醒服务第 " + (++diagCount) + " 次轮询", new Speech.Callback() {
                     @Override
                     public void onResult(boolean spoken, String detail) {
                         LAST_SPEAK = (spoken ? "✅ " : "❌ ") + detail;
@@ -302,7 +302,7 @@ public final class WatchService extends Service {
         spoke2s = false;
         spoke1s = false;
         spokeArrived = false;
-        lastMessage = BusText.lineLabel(lineName) + " · " + stationName + " · 盯站中";
+        lastMessage = BusText.lineLabel(lineName) + " · " + stationName + " · 上车提醒中";
 
         startForeground(NOTIFICATION_ID, buildNotification(lastMessage));
         if (speech == null) speech = new Speech(this);
@@ -372,7 +372,7 @@ public final class WatchService extends Service {
         /* DEFAULT：实时活动只做常驻通知岛/锁屏卡片，不触发 heads-up 大卡片 */
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT);
-        channel.setDescription("盯站时在后台刷新到站并播报，锁屏常驻显示");
+        channel.setDescription("上车提醒时在后台刷新到站并播报，锁屏常驻显示");
         /* 小米/HyperOS 的坑：完全静默（无声无震动）的渠道，会被默认设成
            「在锁定屏幕上 = 完全不显示通知」，代码设的 VISIBILITY_PUBLIC 会被忽略。
            给一条极短的提示音 + 轻震动，让它被归类成「重要通知」，锁屏才会显示。
@@ -402,7 +402,7 @@ public final class WatchService extends Service {
         } else {
             builder = new Notification.Builder(this);
         }
-        /* Android 12+ 默认可延后前台服务通知；盯站点击后应直接给出可见反馈。
+        /* Android 12+ 默认可延后前台服务通知；上车提醒点击后应直接给出可见反馈。
            这里用字面量 1（= FOREGROUND_SERVICE_IMMEDIATE）而不是引用常量：
            常量要求编译目标 ≥ API 31，用低版本 android.jar 编译会直接报
            「cannot find symbol」，而值本身是稳定的。 */
@@ -422,7 +422,7 @@ public final class WatchService extends Service {
                    默认按「私密」处理，不设 PUBLIC 的话锁屏上只显示「已隐藏内容」。 */
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
         /* 首次启动还没有站数/ETA：先只发普通常驻通知，不请求实时活动。
-           否则系统先显示「盯站 --:--」，数据回来再切换时岛会短暂消失并触发大卡片。 */
+           否则系统先显示「上车提醒 --:--」，数据回来再切换时岛会短暂消失并触发大卡片。 */
         if (lastAway >= 0 || FINISHED_ARRIVED) {
             LiveIsland.apply(this, builder, "cdbus_watch", islandChip(), islandClock(),
                     title, text == null ? "" : text, islandProgress(), islandProgressIndeterminate(),
@@ -446,7 +446,7 @@ public final class WatchService extends Service {
     private String islandChip() {
         if (FINISHED_ARRIVED) return "已到站";
         if (lastAway >= 0) return lastAway == 0 ? "已到站" : "剩" + lastAway + "站";
-        return "盯站中";
+        return "上车提醒中";
     }
 
     /** 以「从线路起点到盯的站」的进度映射到 0..100；数据未知时用不确定进度。 */
@@ -479,10 +479,10 @@ public final class WatchService extends Service {
 
     private void poll() {
         LAST_TICK_AT = System.currentTimeMillis();
-        /* 参数不全时把原因写进通知，而不是静默 return —— 否则界面看起来「在盯站」，
+        /* 参数不全时把原因写进通知，而不是静默 return —— 否则界面看起来「在上车提醒」，
            实际上一次都没查过，用户完全无从判断。 */
         if (lineId.isEmpty() || stationId.isEmpty()) {
-            updateNotification("⚠ 盯站参数缺失（线路=" + (lineId.isEmpty() ? "空" : "有")
+            updateNotification("⚠ 上车提醒参数缺失（线路=" + (lineId.isEmpty() ? "空" : "有")
                     + " 站点=" + (stationId.isEmpty() ? "空" : "有") + "），请重新点 📌");
             Log.w(TAG, "poll 参数缺失：lineId=" + lineId + " stationId=" + stationId);
             return;
@@ -509,7 +509,7 @@ public final class WatchService extends Service {
                （distanceToWaitStn < 0 → continue），stationsAway 又被截断到 0。
                于是 30 秒一轮的轮询很容易看到「还有 1 站」→ 下一轮车直接消失，
                列表第一个换成了后面那辆很远的车 —— away == 0 永远等不到，
-               盯站就一直不结束（息屏时轮询更稀，几乎必然错过）。
+               上车提醒就一直不结束（息屏时轮询更稀，几乎必然错过）。
                现在：车从列表里消失 + 上一轮已经很近 → 判定为已到站。 */
             JSONObject bus = null;
             for (int i = 0; i < buses.length(); i++) {
@@ -520,7 +520,7 @@ public final class WatchService extends Service {
                 }
             }
 
-            /* 刚开始盯站（还没记住是哪辆车）：取最近的那辆 */
+            /* 刚开始上车提醒（还没记住是哪辆车）：取最近的那辆 */
             if (bus == null && currentBusId.isEmpty() && buses.length() > 0) {
                 bus = buses.getJSONObject(0);
             }
@@ -531,7 +531,7 @@ public final class WatchService extends Service {
             if (vanished || emptyList) {
                 missTicks++;
                 /* 指定的车一直没出现（比如选到了已过站的车 / 数据源不再返回）：
-                   两轮后放弃指定车，退回普通盯站，下一辆出现时照常提醒 */
+                   两轮后放弃指定车，退回普通上车提醒，下一辆出现时照常提醒 */
                 if (vanished && lastAway < 0 && missTicks >= 2) {
                     currentBusId = "";
                     targetBusId = "";
@@ -653,7 +653,7 @@ public final class WatchService extends Service {
 
             if (arrivedNow) {
                 /* 到站优先：一旦到站就只播「已到站」，不再补播前面的节点。
-                   播完即**自动取消盯站** —— 盯站是「等这一辆车」，
+                   播完即**自动取消上车提醒** —— 上车提醒是「等这一辆车」，
                    车到了任务就完成，不接着盯下一辆（避免半夜被后续车辆吵醒）。 */
                 if (!spokeArrived) {
                     spokeArrived = true;
@@ -692,7 +692,7 @@ public final class WatchService extends Service {
                 }
             }
         } catch (Exception e) {
-            Log.w(TAG, "盯站刷新失败", e);
+            Log.w(TAG, "上车提醒刷新失败", e);
             updateNotification("⚠ 查询失败：" + (e.getMessage() == null ? e.toString() : e.getMessage()));
             LAST_SPEAK = "查询失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
         }
@@ -700,12 +700,12 @@ public final class WatchService extends Service {
 
     /**
      * 到站后的自动收尾：延迟几秒（让「已到站」播完），
-     * 然后清掉持久化目标、停掉前台服务 —— 盯站就此结束，不再盯下一辆车。
+     * 然后清掉持久化目标、停掉前台服务 —— 上车提醒就此结束，不再盯下一辆车。
      */
     private void finishAndStop(long delayMs) {
         if (autoStopping) return;
         autoStopping = true;
-        Log.i(TAG, "盯站到站，"+ delayMs +"ms 后自动结束");
+        Log.i(TAG, "上车提醒到站，"+ delayMs +"ms 后自动结束");
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -715,20 +715,20 @@ public final class WatchService extends Service {
                     RUNNING = false;
                     FINISHED_ARRIVED = true;
                     WAKE_HELD = false;
-                    LAST_SPEAK = "已到站，盯站自动结束";
+                    LAST_SPEAK = "已到站，上车提醒自动结束";
                     LAST_SPEAK_AT = System.currentTimeMillis();
                     stopForeground(true);
                     stopSelf();
-                    Log.i(TAG, "盯站已自动结束");
+                    Log.i(TAG, "上车提醒已自动结束");
                 } catch (Throwable e) {
-                    Log.w(TAG, "自动结束盯站失败", e);
+                    Log.w(TAG, "自动结束上车提醒失败", e);
                 }
             }
         }, delayMs);
     }
 
     /** 把秒数说成中文：「大约 6 分 30 秒」/「大约 10 分钟」/「30 秒内」。 */
-    /** 两点球面距离（米），用于盯站 GPS 兜底：车 GPS 到本站坐标。 */
+    /** 两点球面距离（米），用于上车提醒 GPS 兜底：车 GPS 到本站坐标。 */
     private static double geoMeters(double lat1, double lng1, double lat2, double lng2) {
         if (lat1 == 0 && lng1 == 0) return -1;
         final double R = 6371000.0;
@@ -784,14 +784,14 @@ public final class WatchService extends Service {
      * stationsAway 就是「刚发出的车现在离起点几站」。0 站＝还在起点没走，
      * 1~3 站＝刚发车不久。拿不到数据返回 null（不播，避免误报）。</p>
      */
-    /** 后台盯站的到站查询：按城市分流到对应数据源，和 BusBridge 一致。 */
+    /** 后台上车提醒的到站查询：按城市分流到对应数据源，和 BusBridge 一致。 */
     private JSONArray arrivalsOf(String wantLineId, JSONObject station) throws Exception {
         if (mgClient != null) return mgClient.arrivals(wantLineId, station);
         if (xcClient != null) return xcClient.arrivals(wantLineId, station);
         return client.arrivals(wantLineId, station);
     }
 
-    /** 后台盯站的线路详情：同上。 */
+    /** 后台上车提醒的线路详情：同上。 */
     private JSONObject lineDetailOf(String wantLineId) throws Exception {
         if (mgClient != null) return mgClient.lineDetail(wantLineId);
         if (xcClient != null) return xcClient.lineDetail(wantLineId);

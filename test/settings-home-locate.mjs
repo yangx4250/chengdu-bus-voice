@@ -11,7 +11,7 @@ assert.ok(/class="set-switch"/.test(html), '开关缺少统一样式');
 const rideAt = html.indexOf('id="setRideFab"');
 const locAt = html.indexOf('id="setHomeLocate"');
 const watchAt = html.indexOf('id="setWatchVoice"');
-assert.ok(rideAt < locAt && locAt < watchAt, '开关应放在乘车码按钮之后、盯站播报之前');
+assert.ok(rideAt < locAt && locAt < watchAt, '开关应放在乘车码按钮之后、上车提醒播报之前');
 assert.ok(/var HOME_AUTO_LOCATE_KEY = "cdbus\.homeAutoLocate"/.test(html), '缺少开关存储键');
 assert.ok(/return localStorage\.getItem\(HOME_AUTO_LOCATE_KEY\) !== "0"/.test(html),
   '默认应为开启（只有显式 0 才关闭）');

@@ -215,20 +215,20 @@ assert.ok(!/elder-card-arrow|head\.onclick|openStationView\(\{ stationId: group\
   '老人模式附近站卡片标题不应有箭头或点击行为');
 assert.ok(!/elder-fav-open|textContent = "›"/.test(elderFavFn), '老人模式收藏项不应显示“›”');
 assert.ok(/watchingHere \? "不用叫我了" : "车快到了叫我"/.test(html),
-  '盯站开启后按钮没有切换成“不用叫我了”');
-assert.ok(/setStatus\("盯站中 · " \+ \(target\.toward \? "往 " \+ target\.toward \+ " · " : ""\) \+[\s\S]{0,80}?target\.stationName/.test(html),
-  '盯站 toast 应为 盯站中 + 方向 + 当前站点');
+  '上车提醒开启后按钮没有切换成“不用叫我了”');
+assert.ok(/setStatus\("上车提醒中 · " \+ \(target\.toward \? "往 " \+ target\.toward \+ " · " : ""\) \+[\s\S]{0,80}?target\.stationName/.test(html),
+  '上车提醒 toast 应为 上车提醒中 + 方向 + 当前站点');
 assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
-  '老人模式盯站按钮再次点击没有停止盯站');
+  '老人模式上车提醒按钮再次点击没有停止上车提醒');
 assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
-  '老人模式盯站按钮背景未加深');
+  '老人模式上车提醒按钮背景未加深');
 assert.ok(/\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
-  '盯站开启时按钮背景应为浅色玻璃');
+  '上车提醒开启时按钮背景应为浅色玻璃');
 const elderDetailBlock = (html.match(/<div id="elderDetail">[\s\S]*?<div id="elderStationPicker">/) || [''])[0];
 assert.ok(elderDetailBlock && !/🔊|🔔|⇄|☆|★/.test(elderDetailBlock),
   '老人详情页按钮不应带图标');
 assert.ok(/alert\.classList\.toggle\("active", watchingHere\)/.test(html),
-  '盯站开启状态没有同步到按钮白底样式');
+  '上车提醒开启状态没有同步到按钮白底样式');
 assert.ok(/if \(fav\) fav\.textContent = isFav\(name\) \? "已收藏" : "收藏";/.test(html),
   '老人详情页收藏按钮不应显示星标图标');
 assert.ok(/if \(elderStationPickerOpen\) \{ closeElderStationPicker\(\); return true; \}/.test(html),

@@ -7,7 +7,7 @@
  *   cd-bus near   [--city 绵阳]      附近站点实时到站
  *   cd-bus line   1路 --stop 大业路   指定线路 + 站点
  *   cd-bus stations 1路              线路沿途所有站点
- *   cd-bus watch  16路 --stop 天府广场南  盯站并自动播报
+ *   cd-bus watch  16路 --stop 天府广场南  上车提醒并自动播报
  *
  * 数据来自车来了小程序接口，仅供个人出行参考。
  * 城市清单与数据边界见 lib/cities.mjs。
@@ -44,7 +44,7 @@ const USAGE = `cd-bus —— 四川全省公交到站语音播报
   cd-bus near   [--city 绵阳] [--lat 31.4 --lng 104.6]   附近站点实时到站
   cd-bus line   <线路号> [--stop <站名>] [--dir 0|1]      指定线路到站信息
   cd-bus stations <线路号> [--dir 0|1]                    线路沿途站点
-  cd-bus watch  <线路号> --stop <站名> [--every 30]        盯站并自动播报
+  cd-bus watch  <线路号> --stop <站名> [--every 30]        上车提醒并自动播报
   cd-bus say    <文字>                                    试听语音后端
 
 通用参数:
@@ -349,7 +349,7 @@ async function cmdWatch(client, values, positionals) {
   const speaker = new Speaker({ mode: values.voice });
   const speakEnabled = values.speak !== false; // watch 默认发声
 
-  console.log(c.bold(`盯站中：${client.cityName} · ${detail.name} → ${station.name}站`));
+  console.log(c.bold(`上车提醒中：${client.cityName} · ${detail.name} → ${station.name}站`));
   console.log(c.dim(`每 ${intervalMs / 1000} 秒刷新一次；车 ≤2 站或 ≤3 分钟时自动播报。Ctrl+C 结束。\n`));
 
   let lastSpoken = { text: '', at: 0 };
@@ -391,7 +391,7 @@ async function cmdWatch(client, values, positionals) {
   const timer = setInterval(tick, intervalMs);
   const stop = () => {
     clearInterval(timer);
-    console.log(c.dim('\n已停止盯站。'));
+    console.log(c.dim('\n已停止上车提醒。'));
     process.exit(0);
   };
   process.on('SIGINT', stop);

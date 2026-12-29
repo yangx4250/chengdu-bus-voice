@@ -854,7 +854,7 @@ public final class MyGolbsClient {
     private static int parseAway(String text) {
         /* 解析不出来必须返回 -1（未知），不能返回 0。
            0 站在全链路里的含义是「车已到站」：neartext 不含「N站」
-           （如「等待发车」「已过站」）时会被当成到站，后台盯站直接播
+           （如「等待发车」「已过站」）时会被当成到站，后台上车提醒直接播
            「已到站」并结束，前端也会显示 0 米。 */
         if (text == null) return -1;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*站").matcher(text);

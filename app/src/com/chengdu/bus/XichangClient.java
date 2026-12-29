@@ -255,8 +255,8 @@ public final class XichangClient {
     private static final java.util.concurrent.ConcurrentHashMap<String, Object[]> detailCache =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    /* static：盯站服务和界面在不同实例上查同一条线路，映射要共享，
-       否则后台盯站在冷启动（App 刚起、还没刷过附近）时必然失败。 */
+    /* static：上车提醒服务和界面在不同实例上查同一条线路，映射要共享，
+       否则后台上车提醒在冷启动（App 刚起、还没刷过附近）时必然失败。 */
     private static final java.util.concurrent.ConcurrentHashMap<String, String> routeDirByLineId =
             new java.util.concurrent.ConcurrentHashMap<String, String>();
 
@@ -278,7 +278,7 @@ public final class XichangClient {
         if (digits) return t;
         String hit = lookup(t);
         if (hit == null) {
-            /* 收藏 / 盯站 / 下车提醒是跨启动的：新进程里还没刷过附近，
+            /* 收藏 / 上车提醒 / 下车提醒是跨启动的：新进程里还没刷过附近，
                映射是空的。用市中心坐标扫一次 seq=2 现捞（结果会登记进映射）。 */
             if (System.currentTimeMillis() - lastNearbyLookup > 60000L) {
                 lastNearbyLookup = System.currentTimeMillis();
