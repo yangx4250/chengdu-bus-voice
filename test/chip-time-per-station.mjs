@@ -5,6 +5,7 @@ assert.ok(/for \(int i = 0; i < all\.length\(\); i\+\+\) \{\s*\n\s*JSONObject st
   '矩阵必须查整条线路的全部站（不能只从选中站往后）');
 assert.ok(html.includes('function busForStation'),'站名条要有车辆选择逻辑');
 assert.ok(html.includes('view.pickedBusId'),'手动选车要能被识别（pickedBusId）');
+assert.ok(/var manualKeep = keep >= 0 && !!view\.pickedBusId &&[\s\S]{0,400}keepPassed = !manualKeep && isFinite\(fromOrd\)/.test(html),'用户手动选中的车即使已过本站，自动刷新也要保持选中，不能回到列表第一辆');
 assert.ok(!html.includes('view.userPickedBus'),'旧的永不复位标记要删干净');
 
 /* 真实抽取 busSliceAt + busForStation 跑一遍 */

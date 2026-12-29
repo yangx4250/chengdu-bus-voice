@@ -9936,10 +9936,14 @@
         /* 当前显示的车已经开过本站：不再钉着旧车显示「暂无到站时间」，
            自动切到下一辆还没过站的车。 */
         var keepPassed = false;
+        /* 用户亲手点选的车（pickedBusId 与当前选中一致）即使已过本站也要保住；
+           自动选中的车过站才自动切到下一辆，不能把手动选择也切回列表第一辆。 */
+        var manualKeep = keep >= 0 && !!view.pickedBusId &&
+          String(view.pickedBusId) === String(view.selectedBusId || "");
         if (keep >= 0) {
           var keepBus = buses[keep];
           var keepSlice = busSliceAt(keepBus, fromOrd);
-          keepPassed = isFinite(fromOrd) &&
+          keepPassed = !manualKeep && isFinite(fromOrd) &&
             (Number(keepBus.order) > fromOrd || (keepSlice && keepSlice.passed));
         }
         if (keep >= 0 && !keepPassed) {
