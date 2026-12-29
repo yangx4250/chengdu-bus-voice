@@ -3373,6 +3373,19 @@ if (stage8.length) {
 }
 console.log('✓ 地铁/有轨通过：线路芯片、站点列表、换乘标注、站点详情');
 
+/* 地铁页大字模式适配（2026-12-29）：标题允许换行、首末班行允许换行、线路芯片压字号 */
+{
+  const fail = [];
+  if (!/#metro \.stop-title \{[^}]*white-space: normal; overflow-wrap: anywhere/.test(html)) fail.push('地铁标题大字模式没允许换行');
+  if (!/\.mtrow \{[^}]*flex-wrap: wrap/.test(html) || !/\.mtrow \.mspan \{ flex: 1 1 auto/.test(html)) fail.push('地铁首末班行大字模式没允许换行');
+  if (!/#mlines \.chip \{ font-size: calc\(var\(--fs-sm\) \* \.94\)/.test(html)) fail.push('地铁线路芯片大字模式没压字号');
+  if (fail.length) {
+    console.error('✗ UI 冒烟失败（地铁大字模式）：');
+    for (const f of fail) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 地铁页大字模式通过：标题/首末班可换行，线路芯片压字号');
+}
 /* ---------------------- 天津 / 武汉地铁：整张线路图 + 双指缩放 */
 {
   const fail = [];

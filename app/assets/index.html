@@ -670,7 +670,7 @@
   .tabbtn .tbicon { font-size: 20px; line-height: 1; }
   .tabbtn .tbicon.navimg { width: 20px; height: 20px; object-fit: contain; display: block; opacity: .86; }
   .tabbtn.on .tbicon.navimg { opacity: 1; }
-  html[data-mode="dark"] .tabbtn .tbicon.navimg { filter: invert(1) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  html[data-mode="dark"] .tabbtn .tbicon.navimg { content: url("nav-icons/nav-white.png"); filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
   .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px;
     white-space: nowrap; }
   /* 选中/未选中都不再画自己的底 —— 统一由 #tabPill 那块滑动玻璃表现 */
@@ -1446,20 +1446,33 @@
   .gcell.ended .noeta, .noeta.noservice { color: #8b4c08; }
   html[data-mode="dark"] .gcell.ended .noeta,
   html[data-mode="dark"] .noeta.noservice { color: #e6b26b; }
-  .stop-title { font-size: 16px; font-weight: 600; margin: 4px 2px 8px; }
+  /* 地铁标题：大字模式下方向长，允许换行显示完整内容，不截断 */
+  #metro .stop-title { font-size: var(--fs-lg); font-weight: 700;
+    margin: 4px 2px 8px; white-space: normal; overflow-wrap: anywhere;
+    word-break: keep-all; line-height: 1.35; }
   .stop-title small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
 
   /* 首末班车（地铁/有轨）：一条方向一行，方向在左、时间在右，和到站表同一套对齐习惯 */
+  /* 地铁线路选择芯片：大字模式压一档字号防溢出，保持单行 */
+  #mlines .chip { font-size: calc(var(--fs-sm) * .94); }
+  @media (max-width: 420px) {
+    #mlines .chip { font-size: calc(var(--fs-sm) * .86); }
+  }
   .mtimes { margin: 0 2px 10px; }
   .mtrow { display: flex; align-items: baseline; gap: 8px;
     padding: 7px 10px; margin-bottom: 6px; border-radius: 10px;
-    background: var(--card, rgba(255,255,255,.05)); }
+    background: var(--card, rgba(255,255,255,.05));
+    flex-wrap: wrap; }
+  /* 大字模式：方向和时间放不下就换行成两行，不再溢出屏幕 */
+  .mtrow .mdir { white-space: normal; overflow-wrap: anywhere;
+    word-break: keep-all; max-width: 100%; flex: 1 1 auto; min-width: 0; }
+  .mtrow .mspan { flex: 1 1 auto; min-width: 0; white-space: normal;
+    overflow-wrap: anywhere; }
   .mtrow:last-child { margin-bottom: 0; }
-  .mtrow .mdir { flex: 0 0 auto; font-size: var(--fs); color: var(--text);
-    font-weight: 600; max-width: 52%; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; }
-  .mtrow .mspan { flex: 0 0 auto; margin-left: auto; font-size: var(--fs);
-    color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mtrow .mdir { font-size: var(--fs); color: var(--text);
+    font-weight: 600; }
+  .mtrow .mspan { font-size: var(--fs); color: var(--muted);
+    font-variant-numeric: tabular-nums; }
   .mtrow .mspan b { color: var(--text); font-weight: 600; }
   .mtip { color: var(--muted); font-size: 12px; margin: 2px 2px 10px; }
 
@@ -1908,7 +1921,7 @@
     background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); }
   .mabtn .navico { width: 18px; height: 18px; object-fit: contain; vertical-align: -3px;
     margin-right: 4px; display: inline-block; }
-  html[data-mode="dark"] .mabtn .navico { filter: invert(1); }
+  html[data-mode="dark"] .mabtn .navico { content: url("nav-icons/nav-white.png"); }
   .mabtn.on { background: var(--err-bg); border-color: var(--hot); color: var(--err); }
   .mabtn:active { opacity: .75; }
   /* 地铁站出入口 */
@@ -2209,7 +2222,7 @@
   .guidemodal .gmhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .guidemodal .gmicon { flex: 0 0 auto; font-size: 30px; }
   .guidemodal .gmicon.navimg { width: 30px; height: 30px; object-fit: contain; display: block; }
-  html[data-mode="dark"] .gmicon.navimg { filter: invert(1); }
+  html[data-mode="dark"] .gmicon.navimg { content: url("nav-icons/nav-white.png"); }
   .guidemodal .gmtext { min-width: 0; }
   .guidemodal .gmtitle { font-size: var(--fs-lg); font-weight: 700; }
   .guidemodal .gmsub { font-size: var(--fs-sm); color: var(--muted); margin-top: 3px; }
@@ -2235,7 +2248,7 @@
     border-bottom: 1px solid var(--line); }
   .gitem:last-child { border-bottom: none; }
   .gitem .gico .giconimg { width: 26px; height: 26px; object-fit: contain; display: block; }
-  html[data-mode="dark"] .gitem .gico .giconimg { filter: invert(1); }
+  html[data-mode="dark"] .gitem .gico .giconimg { content: url("nav-icons/nav-white.png"); }
   .gitem .gico { flex: 0 0 auto; width: 34px; height: 34px; display: flex;
     align-items: center; justify-content: center; font-size: 18px;
     background: var(--card2); border: 1px solid var(--line); border-radius: 10px; }
@@ -2740,7 +2753,9 @@
   #dmapBusAlightBtn.on { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
   html[data-mode="dark"] .dbc-badge { color: #d8eeff; background: rgba(52,130,255,.18);
     border-color: rgba(120,180,255,.45); }
-  html[data-mode="dark"] .dbc-action .dbc-ico { filter: invert(1); }
+  html[data-mode="dark"] .dbc-action .dbc-ico { filter: none; }
+  html[data-mode="dark"] .dbc-action .dbc-ico[src="nav-icons/board.png"] { content: url("nav-icons/board-white.png"); }
+  html[data-mode="dark"] .dbc-action .dbc-ico[src="nav-icons/alight.png"] { content: url("nav-icons/alight-white.png"); }
   html[data-mode="dark"] .dbc-avatar { background: linear-gradient(145deg, #17304d, #0f2136); }
   body.dmap-big-open #tabbar, body.dmap-big-open #fabRide, body.dmap-big-open #fabSpeak { display: none !important; }
   body.dmap-big-open #dmap { height: 100%; border-radius: 0; border: 0; box-shadow: none; }
@@ -3103,9 +3118,14 @@
   html[data-mode="dark"] #fabRide svg {
     filter: drop-shadow(0 1px 1px rgba(0,0,0,.5));
   }
+  /* 深色模式：导航行图标换白色图片（WebView 对 img 的 filter: invert 不稳定） */
   html[data-mode="dark"] .navrow .navbtn .navico {
-    filter: invert(1) drop-shadow(0 1px 1px rgba(0,0,0,.5));
+    content: url("nav-icons/nav-white.png");
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.5));
   }
+  html[data-mode="dark"] .navrow .navbtn.stationfav .navico { content: url("nav-icons/fav-white.png"); }
+  html[data-mode="dark"] .navrow .navbtn.stationwatch .navico { content: url("nav-icons/board-white.png"); }
+  html[data-mode="dark"] .navrow .navbtn.alightbtn .navico { content: url("nav-icons/alight-white.png"); }
   html[data-mode="dark"] .chip.dirchip::after,
   html[data-mode="dark"] .chip.vchip::after,
   html[data-mode="dark"] .chip.otherline::after,
@@ -3452,7 +3472,7 @@
   .segwalknav { margin: 0; padding: 3px 10px; font-size: 12px; white-space: nowrap;
     display: inline-flex; align-items: center; gap: 4px; }
   .segwalknav .navico { width: 15px; height: 15px; object-fit: contain; display: block; }
-  html[data-mode="dark"] .segwalknav .navico { filter: invert(1); }
+  html[data-mode="dark"] .segwalknav .navico { content: url("nav-icons/nav-white.png"); }
   .mcur-r { padding: 5px 9px; }
   .msheet-x { min-width: 30px; min-height: 30px; display: flex; align-items: center; justify-content: center; padding: 0; }
   .msheet { background: var(--glass-panel); border: 1px solid var(--glass-border);
