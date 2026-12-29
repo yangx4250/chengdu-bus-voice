@@ -281,7 +281,9 @@
   .chip .busmark .onebus { font-style: normal; display: inline-block;
     width: 44px; height: 18px; background: url("nav-icons/bus.png") center / contain no-repeat;
     color: transparent; font-size: 0; transform: scaleX(-1); }
-  html[data-mode="dark"] .chip .busmark .onebus { filter: invert(1); }
+  html[data-mode="dark"] .chip .busmark .onebus,
+  html[data-mode="dark"] #detail .chip .busmark .onebus {
+    filter: brightness(0) invert(1); }
   /* 车刚驶离本站（到站满 15 秒）：🚌 不再贴在本站，改画在本站与下一站之间。
      实现上把它挂在「下一站」的芯片里，用负 left 定位到左侧间隙 ——
      这样视觉上正好落在两站中间，且不用改 DOM 结构。 */
@@ -2635,6 +2637,9 @@
     padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px;
     background: linear-gradient(180deg, rgba(245,249,255,.96) 0%, rgba(245,249,255,.82) 58%, rgba(245,249,255,0) 100%);
     pointer-events: none; }
+  html[data-mode="dark"] .dmap-page-head {
+    background: linear-gradient(180deg, rgba(13,21,32,.96) 0%, rgba(13,21,32,.82) 58%, rgba(13,21,32,0) 100%); }
+  html[data-mode="dark"] .dmap-page-title { color: #eaf2ff; }
   .dmap-page-head > * { pointer-events: auto; }
   #dmapPageBack { flex: 0 0 auto; justify-self: start; padding: 8px 12px; border-radius: 999px;
     font-size: var(--fs); font-weight: 600; color: var(--text);
