@@ -9,6 +9,7 @@ import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -35,7 +36,9 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 普通模式详情页里的高德地图（2D MapView）。
@@ -83,14 +86,19 @@ final class DetailMap {
     private int routeCount = 0;
 
     private BitmapDescriptor dotIcon;
+    private BitmapDescriptor dotIconPassed;
     private BitmapDescriptor nearIcon;
     private BitmapDescriptor selIcon;
     private BitmapDescriptor busIcon;
+    private BitmapDescriptor busIconDim;
     private BitmapDescriptor busIconLeft;
     private BitmapDescriptor busIconRight;
+    private BitmapDescriptor busIconLeftDim;
+    private BitmapDescriptor busIconRightDim;
     private BitmapDescriptor userIcon;
     private BitmapDescriptor startIcon;
     private BitmapDescriptor endIcon;
+    private final Map<String, BitmapDescriptor> stationLabelCache = new HashMap<>();
 
     DetailMap(MainActivity activity, FrameLayout root) {
         this.activity = activity;
@@ -352,6 +360,8 @@ final class DetailMap {
             routeCount = 0;
 
             List<LatLng> pts = new ArrayList<>();
+            List<Integer> ptOrders = new ArrayList<>();
+            List<String> ptNames = new ArrayList<>();
             LatLngBounds.Builder bounds = new LatLngBounds.Builder();
             if (stations != null) {
                 for (int i = 0; i < stations.length(); i++) {
@@ -362,6 +372,8 @@ final class DetailMap {
                     if (!valid(lat, lng)) continue;
                     LatLng ll = new LatLng(lat, lng);
                     pts.add(ll);
+                    ptOrders.add(st.optInt("order", -1));
+                    ptNames.add(st.optString("name", ""));
                     bounds.include(ll);
                     routeCount++;
                     if (firstPoint == null) firstPoint = ll;
@@ -388,17 +400,20 @@ final class DetailMap {
             boolean pathPending = o.optBoolean("pathPending", false);
             List<LatLng> linePts = pathPts.size() >= 2 ? pathPts
                     : (pathPending ? new ArrayList<LatLng>() : pts);
+            JSONObject selBusObj = null;
+            if (buses != null) {
+                for (int bi = 0; bi < buses.length(); bi++) {
+                    JSONObject bb = buses.optJSONObject(bi);
+                    if (bb == null || !bb.optBoolean("on", false)) continue;
+                    double blat = bb.optDouble("lat", 0), blng = bb.optDouble("lng", 0);
+                    if (valid(blat, blng)) { selBusObj = bb; break; }
+                }
+            }
+            LatLng selBusPoint = selBusObj != null
+                    ? new LatLng(selBusObj.optDouble("lat", 0), selBusObj.optDouble("lng", 0)) : null;
+            int selBusOrder = selBusObj != null ? selBusObj.optInt("order", -1) : -1;
             if (linePts.size() >= 2) {
                 /* 选中车辆已驶过的线路段（从起点到车辆最近点）画灰，未驶过段保持绿色 */
-                LatLng selBusPoint = null;
-                if (buses != null) {
-                    for (int bi = 0; bi < buses.length(); bi++) {
-                        JSONObject bb = buses.optJSONObject(bi);
-                        if (bb == null || !bb.optBoolean("on", false)) continue;
-                        double blat = bb.optDouble("lat", 0), blng = bb.optDouble("lng", 0);
-                        if (valid(blat, blng)) { selBusPoint = new LatLng(blat, blng); break; }
-                    }
-                }
                 int splitIdx = -1;
                 if (selBusPoint != null) {
                     splitIdx = nearestPointIndex(linePts, selBusPoint);
@@ -425,8 +440,20 @@ final class DetailMap {
 
             /* 站点小圆点 */
             for (int i = 0; i < pts.size(); i++) {
+                boolean passedDot = selBusPoint != null && selBusOrder > 0 &&
+                        i < ptOrders.size() && ptOrders.get(i) > 0 && ptOrders.get(i) < selBusOrder;
                 map.addMarker(new MarkerOptions().position(pts.get(i))
-                        .icon(dotIcon).anchor(0.5f, 0.5f).zIndex(4));
+                        .icon(passedDot && dotIconPassed != null ? dotIconPassed : dotIcon)
+                        .anchor(0.5f, 0.5f).zIndex(4));
+                /* 大地图给每个站点标站名（标签位图顶部留白，文字落在圆点下方） */
+                String stName = i < ptNames.size() ? ptNames.get(i) : "";
+                if (stName != null && !stName.trim().isEmpty()) {
+                    BitmapDescriptor labelIcon = stationLabelIcon(stName.trim(), passedDot);
+                    if (labelIcon != null) {
+                        map.addMarker(new MarkerOptions().position(pts.get(i)).icon(labelIcon)
+                                .anchor(0.5f, 0f).zIndex(3));
+                    }
+                }
             }
             if (pts.size() >= 2) {
                 map.addMarker(new MarkerOptions().position(pts.get(0))
@@ -449,8 +476,18 @@ final class DetailMap {
                     if (busId.isEmpty()) busId = plate;
                     boolean on = b.optBoolean("on", false);
                     boolean flip = b.optBoolean("flip", false);
-                    BitmapDescriptor bIcon = (flip && busIconRight != null) ? busIconRight
-                            : (busIconLeft != null ? busIconLeft : busIcon);
+                    boolean hasSelBus = selBusObj != null;
+                    boolean dim = hasSelBus && !on;
+                    BitmapDescriptor bIcon;
+                    if (flip) {
+                        if (dim && busIconRightDim != null) bIcon = busIconRightDim;
+                        else if (busIconRight != null) bIcon = busIconRight;
+                        else bIcon = (dim && busIconDim != null) ? busIconDim : busIcon;
+                    } else {
+                        if (dim && busIconLeftDim != null) bIcon = busIconLeftDim;
+                        else if (busIconLeft != null) bIcon = busIconLeft;
+                        else bIcon = (dim && busIconDim != null) ? busIconDim : busIcon;
+                    }
                     Marker busMarker = map.addMarker(new MarkerOptions().position(ll).icon(bIcon)
                             .anchor(0.5f, 0.5f).title(plate).zIndex(on ? 9 : 8));
                     if (busMarker != null) {
@@ -582,9 +619,12 @@ final class DetailMap {
 
     private void makeIcons() {
         dotIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(5)), Color.WHITE, 0xFF1AA260, dp(1.5f)));
+        dotIconPassed = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(5)), Color.WHITE, 0xFF9AA7B5, dp(1.5f)));
         nearIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(7)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
         selIcon = BitmapDescriptorFactory.fromBitmap(selectedBitmap(Math.round(dp(13))));
-        busIcon = BitmapDescriptorFactory.fromBitmap(busBitmap(Math.round(dp(14))));
+        Bitmap fallbackBus = busBitmap(Math.round(dp(14)));
+        busIcon = BitmapDescriptorFactory.fromBitmap(fallbackBus);
+        busIconDim = BitmapDescriptorFactory.fromBitmap(dimBitmap(fallbackBus, 0.42f));
         /* 大地图车标：彩色侧视公交图片（车头朝左原图 + 水平镜像朝右版本），按行驶方向旋转 */
         try {
             InputStream in = activity.getAssets().open("nav-icons/bus-map.png");
@@ -595,10 +635,12 @@ final class DetailMap {
                 int bh = Math.max(2, Math.round(dp(15)));
                 Bitmap scaled = Bitmap.createScaledBitmap(raw, bw, bh, true);
                 busIconLeft = BitmapDescriptorFactory.fromBitmap(scaled);
+                busIconLeftDim = BitmapDescriptorFactory.fromBitmap(dimBitmap(scaled, 0.42f));
                 Matrix mirror = new Matrix();
                 mirror.setScale(-1f, 1f);
                 Bitmap flipped = Bitmap.createBitmap(scaled, 0, 0, bw, bh, mirror, true);
                 busIconRight = BitmapDescriptorFactory.fromBitmap(flipped);
+                busIconRightDim = BitmapDescriptorFactory.fromBitmap(dimBitmap(flipped, 0.42f));
             }
         } catch (Throwable e) {
             Log.w(TAG, "大地图公交车图标加载失败，退回圆标", e);
@@ -606,6 +648,55 @@ final class DetailMap {
         userIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(6)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
         startIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "起", 0xFF1AA260));
         endIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "终", 0xFFE05656));
+    }
+
+    private BitmapDescriptor stationLabelIcon(String name, boolean passed) {
+        String key = (passed ? "p|" : "n|") + name;
+        BitmapDescriptor cached = stationLabelCache.get(key);
+        if (cached != null) return cached;
+        Bitmap bmp = stationLabelBitmap(name, passed ? 0xFF9AA7B5 : 0xFF1A7F4B);
+        if (bmp == null) return null;
+        BitmapDescriptor d = BitmapDescriptorFactory.fromBitmap(bmp);
+        if (stationLabelCache.size() > 400) stationLabelCache.clear();
+        stationLabelCache.put(key, d);
+        return d;
+    }
+
+    private Bitmap stationLabelBitmap(String text, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextSize(dp(11f));
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        p.setTextAlign(Paint.Align.CENTER);
+        float tw = p.measureText(text);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        int padX = Math.round(dp(4));
+        int padTop = Math.round(dp(10));
+        int padBottom = Math.round(dp(2));
+        int w = Math.max(2, (int) Math.ceil(tw + padX * 2));
+        int h = Math.max(2, (int) Math.ceil(fm.descent - fm.ascent + padTop + padBottom));
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint outline = new Paint(p);
+        outline.setStyle(Paint.Style.STROKE);
+        outline.setStrokeWidth(dp(2.4f));
+        outline.setColor(Color.WHITE);
+        float baseline = padTop - fm.ascent;
+        c.drawText(text, w / 2f, baseline, outline);
+        p.setColor(color);
+        c.drawText(text, w / 2f, baseline, p);
+        return bmp;
+    }
+
+    private Bitmap dimBitmap(Bitmap src, float alpha) {
+        if (src == null) return null;
+        Bitmap b = src.copy(Bitmap.Config.ARGB_8888, true);
+        if (b == null) return null;
+        b.eraseColor(0);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint();
+        p.setAlpha(Math.round(255f * alpha));
+        c.drawBitmap(src, 0, 0, p);
+        return b;
     }
 
     private Bitmap circleBitmap(int radius, int ringColor, int fillColor, float ringWidth) {

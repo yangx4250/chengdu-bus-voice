@@ -70,7 +70,7 @@ const payload = {
     { lat: 30.6572, lng: 104.0658, name: '天府广场', order: 2 },
     { lat: 30.6622, lng: 104.0662, name: '人民公园', order: 3 }
   ],
-  buses: [{ lat: 30.6550, lng: 104.0654, plate: '川A12345', on: true }],
+  buses: [{ lat: 30.6550, lng: 104.0654, plate: '川A12345', order: 2, on: true }],
   selected: { lat: 30.6572, lng: 104.0658, name: '天府广场', order: 2 },
   nearest: { lat: 30.6572, lng: 104.0658, name: '天府广场', order: 2 },
   fix: { lat: 30.6575, lng: 104.0660 }
@@ -160,6 +160,13 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
   const svgBig = d.getElementById('dmapSvg').innerHTML;
   assert.ok(/stroke="#9aa7b5"/.test(svgBig), '选中车辆已驶过的线路要画成灰色');
   assert.ok(/stroke="#18a058"/.test(svgBig), '未驶过的线路保持绿色');
+  assert.ok(/<circle[^>]*stroke="#9aa7b5"/.test(svgBig), '选中车辆已驶过的站点也要变灰');
+  assert.ok(/<circle[^>]*stroke="#1aa260"/.test(svgBig), '未驶过的站点保持绿色');
+  const nameEls = d.querySelectorAll('#dmapStNames .dmap-stname');
+  assert.equal(nameEls.length, 3, '大地图要给每个站点标站名');
+  assert.ok(/春熙路/.test(nameEls[0].textContent) && /天府广场/.test(nameEls[1].textContent) && /人民公园/.test(nameEls[2].textContent), '站名要对应站点');
+  assert.ok(/passed/.test(nameEls[0].className), '已驶过的站点站名也要变灰');
+  assert.ok(!/passed/.test(nameEls[1].className), '未驶过的站点站名保持正常颜色');
 }
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });

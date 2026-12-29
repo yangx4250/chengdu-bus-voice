@@ -14,10 +14,15 @@ for(const id of ['dmapBusPlate','dmapBusBadge','dmapBusStatus','dmapBusMeta']) {
 assert.ok(/\.dmap-bus-card \{[^}]*flex: 0 0 33\.333vh;[^}]*flex-basis: 33\.333dvh;[^}]*height: 33\.333vh;[^}]*height: 33\.333dvh;/.test(html),'车辆信息卡要占屏高三分之一');
 assert.ok(/\.dmap-bus-card\.hidden \{ display: none !important; \}/.test(html),'没有车辆时信息卡要隐藏');
 assert.ok(/function lineMapSelectNearestBus\(force\)/.test(html) && /geoDistanceMeters\(Number\(fx\.lat\), Number\(fx\.lng\), lat, lng\)/.test(html),'要按定位距离找最近车辆');
+assert.ok(/if \(lineMapBusPassedSelected\(b\)\) continue;/.test(html),'自动选车要跳过已过本站的车辆');
+assert.ok(/if \(!bus\) \{[\s\S]{0,700}lineMapDepartureInfo\(\)/.test(html),'没有车辆时车辆卡要显示发班时间');
+assert.ok(/bigMapSelManual = true;/.test(html) && /var selBusId = detailMapBigOpen \? bigMapSelBusId/.test(html),'手动选中的车辆不能被自动选车覆盖');
 assert.ok(/lineMapSelectNearestBus\(true\);\s*renderDmapBusCard\(\);\s*renderLineMap\(\);/.test(html),'进入大地图要先自动选最近车辆再渲染地图和信息卡');
 assert.ok(/if \(detailMapBigOpen\) renderDmapBusCard\(\);/.test(html),'大地图自动刷新地图时要同步刷新车辆信息卡');
 assert.ok(/var busCard = \$\("dmapBusCard"\);\s*if \(busCard\) busCard\.classList\.add\("hidden"\);/.test(html),'关闭大地图要隐藏车辆信息卡');
-assert.ok(/\.dmap-bus\.bigmap \{ pointer-events: auto; cursor: pointer; \}/.test(html),'大地图车辆标记要可点击选择');
+assert.ok(/\.dmap-bus\.bigmap \{[^}]*pointer-events: auto; cursor: pointer;/.test(html),'大地图车辆标记要可点击选择');
+assert.ok(/\.dmap-marks\.has-sel \.dmap-bus\.bigmap:not\(\.on\) \{ opacity: \.42; \}/.test(html),'选中车辆是实体，其他车辆半透明');
+assert.ok(/\.dmap-bus\.bigmap:not\(\.on\)/.test(html),'其他车辆半透明样式只作用于大地图');
 assert.ok(/d\.setAttribute\("data-bus-id", String\(bp\.busId \|\| bp\.plate \|\| ""\)\);/.test(html),'兜底地图车辆标记要带车辆 ID');
 assert.ok(/marksBox\.addEventListener\("click"[\s\S]{0,600}lineMapSelectBusById\(bid\)/.test(html),'点击大地图车辆标记要切换选中车辆');
 assert.ok(/function lineMapSelectBusById\(busId\)/.test(html) && /window\.cdBusDetailMapBusSelected = function \(busId\)/.test(html),'原生地图点选车辆要回调前端切换');
@@ -25,12 +30,19 @@ assert.ok(/stroke="#9aa7b5"/.test(html) && /stroke="#18a058"/.test(html),'页面
 assert.ok(/setOnMarkerClickListener/.test(java) && /notifyDetailMapBusSelected/.test(java) && /bus:" \+ busId/.test(java),'原生地图要监听车辆标记点击并回调车辆 ID');
 assert.ok(/0xFF9AA7B5/.test(java) && /0xFF18A058/.test(java) && /nearestPointIndex/.test(java),'原生地图已驶过线路要画灰');
 assert.ok(/notifyDetailMapBusSelected/.test(mainJava) && /cdBusDetailMapBusSelected/.test(mainJava),'MainActivity 要新增车辆选择回调');
+assert.ok(/id="dmapBusStation"/.test(html) && /id="dmapBusAlight"/.test(html) && /id="dmapBusBoard"/.test(html) && /id="dmapBusAlightBtn"/.test(html),'车辆卡要按图改成候车站 + 选择下车站 + 上下车提醒');
+assert.ok(/\.dmap-bus-card \{[^}]*border-radius: 24px 24px 0 0;/.test(html) && /\.dbc-actions \{[^}]*display: flex;/.test(html),'车辆卡要改成圆角白卡和底部两个操作按钮');
+assert.ok(/function lineMapUpdateCardButtons\(\)/.test(html) && /openElderStationPicker\("alight"\)/.test(html) && /watchStationByOrder\(st\.order\)/.test(html),'卡片按钮要能打开下车站选择、上下车提醒');
+assert.ok(/dotIconPassed/.test(java) && /busIconLeftDim/.test(java) && /dimBitmap/.test(java) && /ptOrders/.test(java),'原生地图过站站点变灰、其他车辆半透明');
+assert.ok(/id="dmapStNames"/.test(html) && /function lineMapRenderStationNames/.test(html),'大地图要给每个站点加站名层');
+assert.ok(/stationLabelIcon/.test(java) && /stationLabelBitmap/.test(java) && /ptNames/.test(java),'原生大地图也要给每个站点画站名');
+assert.ok(/stroke="#9aa7b5"/.test(html) && /selOrder !== null && isFinite\(selOrder\)/.test(html),'兜底地图已驶过站点也要变灰');
 
-/* 行为：过站的车辆如果离我最近也要被选中，信息卡显示它 */
+/* 行为：不再自动选已过站车辆；无车显示发班时间；手动选车后刷新不自动切回 */
 const start=html.indexOf('  function lineMapBusKey(b) {');
 const end=html.indexOf('  function openDetailMapPage(focusMode) {', start);
 assert.ok(start>=0 && end>start);
-const dom=new JSDOM('<section id="dmapBusCard" class="hidden"><span id="dmapBusPlate"></span><span id="dmapBusBadge"></span><div id="dmapBusStatus"></div><div id="dmapBusMeta"></div></section>',{runScripts:'outside-only'});
+const dom=new JSDOM('<section id="dmapBusCard" class="hidden"><span id="dmapBusPlate"></span><span id="dmapBusBadge"></span><div id="dmapBusStatus"></div><div id="dmapBusMeta"></div><div id="dmapBusStation"></div><button id="dmapBusAlight"><span id="dmapBusAlightRowText"></span></button><button id="dmapBusBoard"><span id="dmapBusBoardText"></span></button><button id="dmapBusAlightBtn"><span id="dmapBusAlightText"></span></button><span id="dmapBusBadge"></span></section>',{runScripts:'outside-only'});
 try {
   const w=dom.window;
   w.$=id=>w.document.getElementById(id);
@@ -39,28 +51,46 @@ try {
   w.view={ buses:[
     { busId:'A', plate:'川A11111', order:1, lat:30.01, lng:104.01, stationsToEnd:5, times:[] },
     { busId:'B', plate:'川A22222', order:3, lat:30.001, lng:104.001, stationsToEnd:2, times:[] }
-  ], fromFavorite:false, fromOrder:2, index:0, selectedBusId:'A', highlightBusId:'A' };
+  ], fromFavorite:false, fromOrder:2, index:0, selectedBusId:'A', highlightBusId:'A', departure:'' };
   w.geoDistanceMeters=(lat1,lng1,lat2,lng2)=>{ const dx=(lat2-lat1)*111000, dy=(lng2-lng1)*96000; return Math.sqrt(dx*dx+dy*dy); };
   w.busAwayFromSelected=bus=>{ const f=Number(w.view.fromOrder), o=Number(bus.order); return {passed:o>f, away:f-o}; };
   w.busSliceAt=()=>null;
   w.fmtEta=()=> '3分';
-  w.renderBusChips=()=>{}; w.renderLineStations=()=>{};
+  w.renderBusChips=()=>{}; w.renderLineStations=()=>{}; w.renderLineMap=()=>{};
+  w.watch={on:false,target:null}; w.alightRunning=false; w.alightDest=null; w.alightLine=null;
+  w.eval('var bigMapSelBusId="", bigMapSelAuto=false, bigMapSelManual=false;');
   w.eval(html.slice(start,end));
   const hit=w.lineMapSelectNearestBus(true);
-  assert.equal(hit.busId,'B','即使已过站，离我最近的 B 车也要被选中');
-  assert.equal(w.view.highlightBusId,'B','选中车辆要高亮到地图上');
+  assert.equal(hit.busId,'A','已过站的 B 即使更近也不能被自动选中，要选未过站的 A');
+  assert.equal(w.view.highlightBusId,'A','选中车辆要高亮到地图上');
   w.renderDmapBusCard();
   const card=w.document.getElementById('dmapBusCard');
   assert.equal(card.classList.contains('hidden'),false,'有车辆时信息卡要显示');
-  assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A22222','信息卡要显示选中车牌');
+  assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A11111','信息卡要显示自动选中车牌');
+  assert.equal(w.document.getElementById('dmapBusBadge').textContent,'离我最近','自动选中显示离我最近');
+  /* 手动点选已过站的 B，之后刷新卡片不能自动切回 A */
+  assert.equal(w.lineMapSelectBusById('B'),true,'手动可以点选已过站车辆查看');
+  assert.equal(w.bigMapSelBusId,'B','手动选中 B');
+  assert.equal(w.bigMapSelManual,true,'标记为手动选择');
+  assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A22222','信息卡要跟着切换');
+  assert.equal(w.document.getElementById('dmapBusBadge').textContent,'已选择','手动选择显示已选择');
   assert.ok(/已过本站/.test(w.document.getElementById('dmapBusStatus').textContent),'信息卡要显示过站状态');
-  assert.ok(/距终点 2 站/.test(w.document.getElementById('dmapBusStatus').textContent),'信息卡要显示距终点站数');
-  w.renderLineMap=()=>{};
-  assert.equal(w.lineMapSelectBusById('A'),true,'大地图点选另一辆车要切换选中');
-  assert.equal(w.view.highlightBusId,'A','选中车辆要高亮');
-  assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A11111','信息卡要跟着切换');
+  w.renderDmapBusCard(); w.renderDmapBusCard();
+  assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A22222','刷新后不能自动切回自动选择的 A 车');
+  assert.equal(w.view.highlightBusId,'B','刷新后高亮仍是手动选择的 B');
+  /* 没有未过站车辆：不自动选过站车，显示发班时间 */
+  w.view.buses=[w.view.buses[1]];
+  w.bigMapSelBusId=''; w.view.departure='发车间隔约 15 分钟';
+  assert.equal(w.lineMapSelectNearestBus(true),null,'全部车辆已过站时不应自动选择');
+  assert.equal(w.bigMapSelBusId,'','没有未过站车辆时选中为空');
+  w.renderDmapBusCard();
+  assert.equal(card.classList.contains('hidden'),false,'没有车辆时信息卡仍要显示');
+  assert.equal(w.document.getElementById('dmapBusPlate').textContent,'等待发车','无车时显示等待发车');
+  assert.equal(w.document.getElementById('dmapBusBadge').textContent,'暂无在途车辆','无车时显示暂无在途车辆');
+  assert.ok(/15 分钟/.test(w.document.getElementById('dmapBusStatus').textContent),'无车时要显示发班时间/间隔');
+  assert.ok(/候车站：本站/.test(w.document.getElementById('dmapBusMeta').textContent),'无车时显示候车站');
   w.detailMapBigOpen=false;
   w.renderDmapBusCard();
   assert.equal(card.classList.contains('hidden'),true,'退出大地图后信息卡要隐藏');
-  console.log('PASS 大地图车辆卡：进入自动选离我最近的车辆（含过站），底部卡片占屏 1/3');
+  console.log('PASS 大地图车辆卡：不自动选过站车，无车显示发班时间，手动选车不被自动切回');
 } finally { dom.window.close(); }
