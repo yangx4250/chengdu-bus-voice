@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
+assert.ok(html.includes('url("nav-icons/bus.png")'),'车标要用用户提供的公交车图标');
+assert.ok(/\.chip \.busmark \.onebus \{[^}]*background: url\("nav-icons\/bus\.png"\)/.test(html),'车标要显示公交车图片');
+assert.ok(/\.chips\.vertical \.chip::before \{[^}]*content: "›"/.test(html),'站点圆点要改为右箭头');
+assert.ok(/width: 18px; height: 22px; margin-left: -9px; border-radius: 0/.test(html),'箭头要有适合站点节拍线的尺寸');
+assert.ok(/font-size: 28px; font-weight: 700/.test(html),'箭头要清晰可见');
+assert.ok(/\.chips\.vertical \.chip\.passed::before \{ color: var\(--muted2\); \}/.test(html),'已过站箭头要保持灰色');
+assert.ok(/\.chip \.busmark \.onebus \{[^}]*color: transparent; font-size: 0; transform: none;/.test(html),'车标不再用 emoji 文字');
+console.log('PASS 详情页：公交车图片车标、站点圆点改右箭头');

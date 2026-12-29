@@ -7354,11 +7354,11 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   /* 芯片要能按站序定位 */
   if (!/setAttribute\("data-order"/.test(h)) fail.push('芯片没有 data-order，无法按站更新 🚌');
 
-  /* ② 🚌 车头朝右（emoji 原朝左，需 scaleX(-1) 镜像） */
-  const onebus = (h.match(/\.chip \.busmark \.onebus \{[\s\S]{0,160}/) || [''])[0];
-  if (!/scaleX\(-1\)/.test(onebus)) fail.push('🚌 没有镜像（车头仍朝左）');
+  /* ② 车标改为统一公交车图片，不再依赖 emoji 镜像 */
+  const onebus = (h.match(/\.chip \.busmark \.onebus \{[\s\S]{0,240}/) || [''])[0];
+  if (!/nav-icons\/bus\.png/.test(onebus)) fail.push('公交车图片车标未接入');
   const pulse = (h.match(/@keyframes busPulse \{[\s\S]{0,200}/) || [''])[0];
-  if (!/scaleX\(-1\)/.test(pulse)) fail.push('脉冲动画覆盖了镜像（车头会翻回左边）');
+  if (!/scale\(1\.18\)/.test(pulse)) fail.push('公交车图片脉冲动画未保留');
 
   if (fail.length) {
     console.error('✗ UI 冒烟失败（自动刷新/车头方向）：');
@@ -7457,8 +7457,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const fail = [];
   const h = String(html);
   /* ① 节拍点与连线：每个芯片顶部一个圆点，与下一站之间一条连线 */
-  if (!/\.chips\.vertical \.chip::before[\s\S]{0,600}border-radius:\s*50%/.test(h)) {
-    fail.push('站名条没有节拍点（chip::before 圆点）');
+  if (!/\.chips\.vertical \.chip::before[\s\S]{0,600}content:\s*"›"/.test(h)) {
+    fail.push('站名条没有站点右箭头（chip::before）');
   }
   if (!/\.chips\.vertical \.chip::after[\s\S]{0,600}height:\s*4px/.test(h)) {
     fail.push('站名条没有站与站之间的连线（chip::after）');

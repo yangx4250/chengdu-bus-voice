@@ -217,14 +217,15 @@
      任何负偏移的图标都会被裁掉，这是之前 🚌 只露一半的原因。 */
   .chips.vertical .chip { --beat-top: 18px; }
   .chips.vertical .chip::before {
-    content: "";
+    content: "›";
     /* --beat-x：站点圆点的横坐标 = **站名列的中心**（由 layoutLchipsTrack 量出来）。
        以前这里是 50%（芯片正中），而芯片里「站名列 + 时间列」并排时，
        正中正好落在两列之间 → 圆点看着没对准站名。没量到（0 站/隐藏）时退回 50%。 */
     position: absolute; top: var(--beat-top); left: var(--beat-x, 50%);
-    width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
-    background: var(--line2); box-shadow: 0 0 0 2px var(--card);
-    z-index: 2; pointer-events: none;
+    width: 18px; height: 22px; margin-left: -9px; border-radius: 0;
+    background: transparent; box-shadow: none;
+    color: var(--line2); font-size: 28px; font-weight: 700; line-height: 18px;
+    text-align: center; z-index: 2; pointer-events: none;
   }
   /* 连线要从本芯片一直画到下一站的圆点，所以宽度 = 芯片宽 + 站间距(gap)。
      gap 提成变量，两处用同一个值，收紧/放松间距时线不会断开。 */
@@ -257,7 +258,7 @@
   html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-3 { background: #f36b5a; }
   html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-4 { background: #d23c50; }
   /* 已过的站：圆点变淡，表示车已经过 */
-  .chips.vertical .chip.passed::before { background: var(--muted2); }
+  .chips.vertical .chip.passed::before { color: var(--muted2); }
 
   .chip.hasbus { position: relative; padding-top: 20px; }
   /* 🚌 画在节拍圆点的**上方**：圆点在 top:2px，车图标放到负偏移。
@@ -276,7 +277,9 @@
   /* 🚌 默认车头朝左，用 scaleX(-1) 镜像成朝右（线路前进方向）。
      注意：脉冲动画也必须带上 scaleX(-1)，否则动画的 transform 会覆盖镜像。 */
   .chip .busmark .onebus { font-style: normal; display: inline-block;
-    transform: scaleX(-1); }
+    width: 28px; height: 18px; background: url("nav-icons/bus.png") center / contain no-repeat;
+    color: transparent; font-size: 0; transform: none; }
+  html[data-mode="dark"] .chip .busmark .onebus { filter: invert(1); }
   /* 车刚驶离本站（到站满 15 秒）：🚌 不再贴在本站，改画在本站与下一站之间。
      实现上把它挂在「下一站」的芯片里，用负 left 定位到左侧间隙 ——
      这样视觉上正好落在两站中间，且不用改 DOM 结构。 */
@@ -298,8 +301,8 @@
   .chip.hasbus.moving .busmark .onebus,
   .chip.hasbus-between .busmark .onebus { animation: busPulse 2s ease-in-out infinite; }
   @keyframes busPulse {
-    0%, 100% { transform: scaleX(-1) scale(1); }
-    50% { transform: scaleX(-1) scale(1.18); }
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.18); }
   }
   .lvbuses { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     font-size: 12px; color: var(--muted); padding: 2px 4px 6px; }
@@ -8225,7 +8228,7 @@
     for (var i = 0; i < (buses || []).length; i++) {
       var one = document.createElement("em");
       one.className = "onebus";
-      one.textContent = "🚌";
+      one.textContent = "";
       bm.appendChild(one);
       if (buses[i]) ids.push(String(buses[i].busId || buses[i].plate || ""));
     }
