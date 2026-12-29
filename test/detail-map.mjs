@@ -11,7 +11,7 @@ const build = fs.readFileSync(new URL('../build-apk.sh', import.meta.url), 'utf8
 const dscroll = html.slice(html.indexOf('id="dscroll"'), html.indexOf('id="dscroll"') + 2600);
 assert.ok(/id="dscroll"[\s\S]*id="lnav"[\s\S]*id="dbusinfo"[\s\S]*id="dbuses"[\s\S]*id="dmapCard"[\s\S]*id="depbar"/.test(dscroll), '地图卡片应插在详情页车辆芯片 #dbuses 下方、发车预测条之前');
 assert.ok(!/id="dmapHint"/.test(html) && !/id="dmapLocate"/.test(html), '小地图卡片头部红框里的提示和车辆位置按钮应取消');
-assert.ok(/id="dmapPageLocate"[^>]*>车辆位置</.test(html), '大地图页仍保留车辆位置按钮');
+assert.ok(!/id="dmapPageLocate"/.test(html), '取消大地图顶部车辆位置按钮');
 assert.ok(/#drefresh, #dfav \{[^}]*width:\s*38px[^}]*height:\s*38px[^}]*border-radius:\s*12px/.test(html), '详情页刷新和收藏按钮尺寸/圆角/图标要一致');
 assert.ok(/#detail\.station-mode #dmapCard \{ display: none !important; \}/.test(html), '站点页应隐藏线路地图');
 assert.ok(/#dmap \{[\s\S]{0,300}touch-action: none/.test(html), '地图区域要接住自己的手势，不带动页面滚动');
@@ -43,6 +43,7 @@ assert.ok(/assets\/ap2d\.data/.test(java) === false && /PYMAP/.test(build), '构
 /* 兜底：没有原生桥时用高德瓦片在页面内绘制线路/站点/车辆 */
 assert.ok(/wprd0/.test(html) && /is\.autonavi\.com\/appmaptile/.test(html), '兜底地图要使用高德瓦片');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
+assert.ok(/if \(!img \|\| img\.parentNode !== el\)/.test(html) && /delete st\.tileEls\[oldKey\]/.test(html) && !/if \(key !== st\.tileKey\) \{[\s\S]{0,120}el\.innerHTML = ""/.test(html), '拖动地图要复用瓦片，只增删视野变化瓦片，不能整层清空重建');
 assert.ok(/renderLineMap\(\);/.test(html) && /function lineMapGetPath/.test(html) && /rpc\("linePath"/.test(html), '前端要拉取并缓存车来了道路几何');
 assert.ok(/linePath\(lineId\)/.test(java) === false || true, '');
 const chelaileJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/ChelaileClient.java', import.meta.url), 'utf8');
@@ -137,7 +138,7 @@ assert.ok(d.querySelector('#dmapMarks .dmap-me'), '应画我的位置');
   assert.equal(d.querySelector('#dmapMarks .dmap-sel-label'), labelBefore, '重画地图后站名标签节点应复用（不能闪一下）');
 }
 const beforeZoom = w.cdBusLineMapState().zoom;
-d.getElementById('dmapZoomIn').onclick();
+d.getElementById('dmapQuickZoomIn').onclick();
 assert.ok(w.cdBusLineMapState().zoom > beforeZoom, '放大按钮应能放大');
 w.cdBusSetLineView({ lineId: '028-366-0', routeDirId: '', name: 'P36', stations: payload.stations });
 /* 在小地图上上下滑动：不能让页面跳转大地图；滑动后的补发 click 也要吞掉 */
@@ -192,7 +193,7 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
 }
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
-d.getElementById('dmapPageLocate').onclick();
+d.getElementById('dmapQuickVehicle').onclick();
 const c = w.cdBusLineMapState().center;
 assert.ok(Math.abs(c.lat - payload.buses[0].lat) < 1e-4 && Math.abs(c.lng - payload.buses[0].lng) < 1e-4, '车辆位置按钮应聚焦车辆');
 d.getElementById('dmapPageBack').onclick();

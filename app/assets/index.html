@@ -2639,7 +2639,7 @@
     font-size: var(--fs); font-weight: 600; color: var(--text);
     background: var(--glass-surface); border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow); }
-  #dmapPage #dmapPageBack, #dmapPage #dmapPageLocate { opacity: .7; }
+  #dmapPage #dmapPageBack { opacity: .7; }
   .dmap-quick { position: absolute; right: 12px; bottom: calc(var(--dmap-card-h, 0px) + 14px);
     z-index: 6; display: flex; flex-direction: column; gap: 10px; }
   .dmap-quick-btn { width: 48px; height: 48px; padding: 0; border-radius: 16px;
@@ -2648,6 +2648,7 @@
     box-shadow: var(--glass-shadow); color: var(--text); }
   .dmap-quick-btn svg { width: 23px; height: 23px; display: block; fill: none;
     stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .dmap-quick-zoom { font-size: 28px; font-weight: 600; line-height: 1; }
   .dmap-quick-btn:active { transform: scale(.96); }
   .dmap-page-title { flex: 1 1 auto; min-width: 0; text-align: center;
     font-size: var(--fs); font-weight: 700; color: var(--text);
@@ -4631,10 +4632,6 @@
         <svg id="dmapSvg" class="dmap-svg" aria-hidden="true"></svg>
         <div id="dmapStNames" class="dmap-stnames"></div>
         <div id="dmapMarks" class="dmap-marks"></div>
-        <div class="dmap-ctrl">
-          <button id="dmapZoomIn" type="button" aria-label="放大地图">＋</button>
-          <button id="dmapZoomOut" type="button" aria-label="缩小地图">－</button>
-        </div>
         <span class="dmap-attr">高德地图</span>
       </div>
     </section>
@@ -4648,10 +4645,11 @@
   <div class="dmap-page-head">
     <button id="dmapPageBack" type="button">← 返回</button>
     <div id="dmapPageTitle" class="dmap-page-title">线路地图</div>
-    <button id="dmapPageLocate" type="button" class="dmap-locate">车辆位置</button>
   </div>
   <div id="dmapBigWrap" class="dmap-big-wrap"></div>
   <div id="dmapQuick" class="dmap-quick" aria-label="地图快捷操作">
+    <button id="dmapQuickZoomOut" class="dmap-quick-btn dmap-quick-zoom" type="button" aria-label="缩小地图" title="缩小地图">−</button>
+    <button id="dmapQuickZoomIn" class="dmap-quick-btn dmap-quick-zoom" type="button" aria-label="放大地图" title="放大地图">＋</button>
     <button id="dmapQuickVehicle" class="dmap-quick-btn" type="button" aria-label="快速定位选中车辆" title="快速定位选中车辆">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
     </button>
@@ -13710,11 +13708,6 @@
   function bindLineMapControls() {
     if (lineMapControlsBound) return;
     lineMapControlsBound = true;
-    var loc2 = $("dmapPageLocate");
-    if (loc2) loc2.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      lineMapLocateVehicle();
-    };
     var back = $("dmapPageBack");
     if (back) back.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -13746,6 +13739,18 @@
     if (alightRow) alightRow.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       if (typeof openElderStationPicker === "function") openElderStationPicker("alight");
+    };
+    var quickZoomIn = $("dmapQuickZoomIn");
+    if (quickZoomIn) quickZoomIn.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
+      if (st) lineMapZoomBy(st, 1);
+    };
+    var quickZoomOut = $("dmapQuickZoomOut");
+    if (quickZoomOut) quickZoomOut.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
+      if (st) lineMapZoomBy(st, -1);
     };
     var quickVehicle = $("dmapQuickVehicle");
     if (quickVehicle) quickVehicle.onclick = function (ev) {
@@ -14131,7 +14136,7 @@
       namesEl: $("dmapStNames"), marksEl: $("dmapMarks"),
       width: 0, height: 0, zoom: 15, center: null,
       stations: [], buses: [], selected: null, nearest: null, fix: null,
-      lineKey: "", selectedKey: "", tileKey: "", tileLeft: { x: 0, y: 0 },
+      lineKey: "", selectedKey: "", tileKey: "", tileLeft: { x: 0, y: 0 }, tileEls: {},
       bound: false, drag: null, pinch: null
     };
     lineMapBind(lineMapState);
@@ -14261,15 +14266,6 @@
         }
       });
     }
-    var zin = $("dmapZoomIn"), zout = $("dmapZoomOut");
-    if (zin) zin.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      lineMapZoomBy(st, 1);
-    };
-    if (zout) zout.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      lineMapZoomBy(st, -1);
-    };
   }
   function lineMapFitZoom(st, pts) {
     if (!pts || !pts.length) return 15;
@@ -14344,15 +14340,17 @@
     var leftX = cw.x - st.width / 2, topY = cw.y - st.height / 2;
     var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + st.width) / 256);
     var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + st.height) / 256);
-    var key = z + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
-    if (key !== st.tileKey) {
-      st.tileKey = key;
-      el.innerHTML = "";
-      for (var y = y0; y <= y1; y++) {
-        if (y < 0 || y >= n) continue;
-        for (var x = x0; x <= x1; x++) {
-          var tx = ((x % n) + n) % n;
-          var img = document.createElement("img");
+    if (!st.tileEls) st.tileEls = {};
+    var keep = {};
+    for (var y = y0; y <= y1; y++) {
+      if (y < 0 || y >= n) continue;
+      for (var x = x0; x <= x1; x++) {
+        var key = z + ":" + x + ":" + y;
+        keep[key] = true;
+        var tx = ((x % n) + n) % n;
+        var img = st.tileEls[key];
+        if (!img || img.parentNode !== el) {
+          img = document.createElement("img");
           img.className = "dmap-tile";
           img.alt = "";
           img.draggable = false;
@@ -14367,17 +14365,24 @@
               Number(this.getAttribute("data-y")), Number(this.getAttribute("data-z")), true);
           };
           img.src = lineMapTileUrl(tx, y, z, false);
-          img.style.left = (x * 256 - leftX) + "px";
-          img.style.top = (y * 256 - topY) + "px";
+          st.tileEls[key] = img;
           el.appendChild(img);
         }
+        img.style.left = (x * 256 - leftX) + "px";
+        img.style.top = (y * 256 - topY) + "px";
       }
-      st.tileLeft = { x: leftX, y: topY };
-      el.style.transform = "translate(0px,0px)";
-    } else {
-      el.style.transform = "translate(" + (st.tileLeft.x - leftX) + "px," +
-        (st.tileLeft.y - topY) + "px)";
     }
+    /* 拖动时只补新进入视野的瓦片、移除离开的瓦片，不能清空整层重建，否则滑动会整屏闪 */
+    for (var oldKey in st.tileEls) {
+      if (!Object.prototype.hasOwnProperty.call(st.tileEls, oldKey)) continue;
+      if (keep[oldKey]) continue;
+      var oldImg = st.tileEls[oldKey];
+      if (oldImg && oldImg.parentNode === el) el.removeChild(oldImg);
+      delete st.tileEls[oldKey];
+    }
+    st.tileKey = z + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
+    st.tileLeft = { x: leftX, y: topY };
+    el.style.transform = "translate(0px,0px)";
   }
   function lineMapRenderStationNames(st, pts, selOrder) {
     var box = st.namesEl;

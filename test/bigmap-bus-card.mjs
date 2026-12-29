@@ -39,7 +39,8 @@ assert.ok(/id="dmapBusAlightTime"/.test(html) && /function lineMapDestinationTim
 assert.ok(/id="dmapQuickVehicle"/.test(html) && /id="dmapQuickMe"/.test(html),'大地图要有定位选中车辆和回到我的位置两个快捷按钮');
 assert.ok(/if \(bp\.plate && \(!isBigMap \|\| bp\.on\)\)/.test(html),'小地图要显示所有车辆号，大地图只显示选中车辆号');
 assert.ok(/function lineMapFocusMyLocation\(\)/.test(html) && /lineMapFocusMyLocation\(\);/.test(html) && /lineMapLocateVehicle\(\);/.test(html),'快捷按钮要能聚焦选中车辆/我的位置');
-assert.ok(/#dmapPage #dmapPageBack, #dmapPage #dmapPageLocate \{ opacity: \.7; \}/.test(html),'大地图返回和车辆位置按钮透明度 70%');
+assert.ok(/#dmapPage #dmapPageBack \{ opacity: \.7; \}/.test(html) && !/id="dmapPageLocate"/.test(html),'大地图返回按钮透明度 70%，取消车辆位置按钮');
+assert.ok(/id="dmapQuickZoomOut"/.test(html) && /id="dmapQuickZoomIn"/.test(html) && /id="dmapQuickZoomIn"[\s\S]{0,300}id="dmapQuickVehicle"/.test(html),'在刷新按钮上面增加缩小/放大快捷按钮');
 assert.ok(/\.dmap-quick \{[^}]*position: absolute; right: 12px; bottom: calc\(var\(--dmap-card-h, 0px\) \+ 14px\);/.test(html) && /--dmap-card-h/.test(html),'快捷按钮要浮在车辆卡上方右侧');
 assert.ok(/var alightOn = Boolean\(alightRunning && sameLineDest\);/.test(html),'点下车提醒后按钮要变成已开启（按线路和目的地判断）');
 assert.ok(/elder-station-here/.test(html) && /here\.textContent = "车在这";/.test(html) && !/\.elder-station-item\.approaching \{ color: #0a8f4c/.test(html),'换站列表不要给站名加绿色，改为显示「车在这」');
