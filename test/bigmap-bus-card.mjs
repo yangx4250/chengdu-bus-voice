@@ -37,6 +37,8 @@ assert.ok(/id="dmapBusStation"/.test(html) && /id="dmapBusAlight"/.test(html) &&
 assert.ok(/\.dmap-bus-card \{[^}]*border-radius: 24px 24px 0 0;/.test(html) && /\.dbc-actions \{[^}]*display: flex;/.test(html),'车辆卡要改成圆角白卡和底部两个操作按钮');
 assert.ok(/function lineMapUpdateCardButtons\(\)/.test(html) && /openElderStationPicker\("alight"\)/.test(html) && /watchStationByOrder\(st\.order\)/.test(html),'卡片按钮要能打开下车站选择、上下车提醒');
 assert.ok(/id="dmapBusAlightTime"/.test(html) && /function lineMapDestinationTimeText\(order\)/.test(html),'选择下车站后卡片要显示下车站时间信息');
+assert.ok(/var alightOn = Boolean\(alightRunning && sameLineDest\);/.test(html),'点下车提醒后按钮要变成已开启（按线路和目的地判断）');
+assert.ok(/elder-station-here/.test(html) && /here\.textContent = "车在这";/.test(html) && !/\.elder-station-item\.approaching \{ color: #0a8f4c/.test(html),'换站列表不要绿色字体，改为在后面标「车在这」');
 assert.ok(/function setAlightDestination\(order\)/.test(html) && /alightRunning = false;/.test(html),'选择下车站只设置目的地，不自动开启下车提醒');
 assert.ok(/detailMapBigOpen[\s\S]{0,120}setAlightDestination\(st\.order\)[\s\S]{0,120}else startAlight\(st\.order\)/.test(html),'大地图选择下车站不自动 startAlight');
 assert.ok(/classList\.contains\("elder-station-picker"\)\) return true;/.test(html) && /lineMapOverlayOpen\(\)[\s\S]{0,800}elder-station-picker/.test(html),'站点选择面板打开时要隐藏原生地图');
@@ -106,6 +108,12 @@ try {
   assert.equal(w.alightRunning,false,'选择下车站后不能自动开启下车提醒');
   assert.equal(w.document.getElementById('dmapBusAlightBtn').classList.contains('on'),false,'下车提醒按钮保持未开启');
   assert.equal(w.document.getElementById('dmapBusAlightText').textContent,'下车提醒','选择下车站后仍显示下车提醒按钮');
+  /* 点下车提醒后按钮要变成已开启 */
+  w.alightRunning=true;
+  w.renderDmapBusCard();
+  assert.equal(w.document.getElementById('dmapBusAlightText').textContent,'已开启','点下车提醒后要显示已开启');
+  assert.equal(w.document.getElementById('dmapBusAlightBtn').classList.contains('on'),true,'点下车提醒后按钮要高亮');
+  w.alightRunning=false;
   w.detailMapBigOpen=false;
   w.renderDmapBusCard();
   assert.equal(card.classList.contains('hidden'),true,'退出大地图后信息卡要隐藏');

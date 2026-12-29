@@ -3734,8 +3734,7 @@
     background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text);
     text-align: left; font-size: var(--fs-lg); cursor: pointer; }
   .elder-station-item.current { border-color: var(--accent); color: var(--accent); font-weight: 800; }
-  .elder-station-item.approaching { color: #0a8f4c; }
-  html[data-mode="dark"] .elder-station-item.approaching { color: #5fd08a; }
+  .elder-station-here { margin-left: 6px; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
 
 
   /* 详情页标题区字体放大：线路名用更大字号，副标题同步放大一档 */
@@ -13868,8 +13867,7 @@
     if (boardBtn && boardBtn.classList) boardBtn.classList.toggle("on", boardOn);
     var sameLineDest = Boolean(alightDest && alightLine &&
       String(alightLine.lineId || "") === String(lv.lineId || ""));
-    var alightOn = Boolean(alightRunning && sameLineDest && order !== null &&
-      Number(alightDest.order) === order);
+    var alightOn = Boolean(alightRunning && sameLineDest);
     var alightText = $("dmapBusAlightText"), alightBtn = $("dmapBusAlightBtn");
     if (alightText) alightText.textContent = alightOn ? "已开启" : "下车提醒";
     if (alightBtn && alightBtn.classList) alightBtn.classList.toggle("on", alightOn);
@@ -16151,8 +16149,13 @@
         btn.classList.add("current");
         currentBtn = btn;
       }
-      if (stationHasApproachingBus(st, approaching)) btn.classList.add("approaching");
       btn.textContent = Number(st.order) + ". " + (st.name || "未命名站");
+      if (stationHasApproachingBus(st, approaching)) {
+        var here = document.createElement("span");
+        here.className = "elder-station-here";
+        here.textContent = "车在这";
+        btn.appendChild(here);
+      }
       btn.onclick = function () {
         if (elderStationPickerMode === "alight") {
           /* 大地图车辆卡选择下车站：只设置目的地，必须再点「下车提醒」才开始 */
