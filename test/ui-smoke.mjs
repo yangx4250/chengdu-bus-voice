@@ -4475,9 +4475,11 @@ const stage20 = [];
       stage20.push('滚动分支没有保留退回最近站的兜底');
     }
   }
-  /* 没有定位时要补一次定位再对齐，否则第一次进详情页停在哪全靠运气 */
-  if (!/relocate\(6000\)/.test(html) || !/nearestRetrying/.test(html)) {
-    stage20.push('进详情页时没有定位就没有补定位，最近站永远滚不过去');
+  /* 进详情页不能再被「定位最近站（nearestFirst）」抢走滚动：
+     否则进入指定站（如 五公祠）时会停到 GPS 最近站，自动选中的最近车
+     已经驶过那几站，站名条时间列全空（用户截图 bug）。 */
+  if (/nearestFirst/.test(html) || /enterNearest/.test(html)) {
+    stage20.push('进详情页仍会被 nearestFirst 抢去滚到定位最近站，当前站的时间列会看不到');
   }
   /* 最近站排在 60 站之后时也要画出来 */
   if (!/var cap = 60;/.test(html) || !/slice\(0, cap\)/.test(html)) {
@@ -5188,20 +5190,16 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   /* 进详情页那一屏必须用 pinChipCenter 钉住「当前站」（用户点进来的那站）；
      当前站找不到时才退回最近站。 */
   const block = (html.match(/if \(opts && opts\.scroll\) \{[\s\S]{0,2400}?\n    \}/) || [''])[0];
-  /* 首次进详情页：优先对准「离我最近」那一站（nearestFirst），
-     拿不到再退回当前站，最后退回最近站兜底。 */
-  if (!/pinChipCenter\(box, nearChip\)/.test(block)) {
-    fail.push('opts.scroll 分支没有对准最近站');
-  }
+  /* 进详情页：优先对准「当前这一站」（点进来的那一站），当前站找不到
+     才退回最近站。不能再有 nearestFirst 把当前站抢走。 */
   if (!/pinChipCenter\(box, curChip\)/.test(block)) {
-    fail.push('opts.scroll 分支没有保留「当前站」兜底');
+    fail.push('opts.scroll 分支没有对准当前站');
   }
   if (!/pinChipCenter\(box, target\)/.test(block)) {
     fail.push('opts.scroll 分支没有保留「退回最近站」的兜底');
   }
-  /* 最近站这一路必须排在最前面 */
-  if (block.indexOf('pinChipCenter(box, nearChip)') > block.indexOf('pinChipCenter(box, curChip)')) {
-    fail.push('最近站应优先于当前站');
+  if (/opts\.nearestFirst/.test(block) || block.indexOf('pinChipCenter(box, curChip)') > block.indexOf('pinChipCenter(box, target)')) {
+    fail.push('当前站应优先于最近站，不能被 nearestFirst 抢走');
   }
   if (!/delays = \[0, 50, 150, 350, 700\]/.test(html)) fail.push('pinChipCenter 没有重试时间表');
   if (!/touchstart/.test(html) || !/touched/.test(html)) fail.push('用户自己滑动时没有停手');

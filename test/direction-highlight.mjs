@@ -38,7 +38,7 @@ chips=[...c.document.querySelectorAll('#ddirs .chip')];
 assert.ok(chips[0].classList.contains('on')&&!chips[1].classList.contains('on'),'点击后按下标高亮');
 
 // renderLineDirections 同样能高亮（lv 的 lineId 对不上时靠起终点/兜底）
-const rld=block('^  function renderLineDirections\\(\\) \\{','^  var nearestRetrying');
+const rld=block('^  function renderLineDirections\\(\\) \\{','^  function busMarksOf');
 c.fillDirectionTimes=async d=>d;
 vm.runInContext(rld,c);
 c.state.lineView={lineId:'130',directions:c.view.directions};

@@ -37,6 +37,24 @@ assert.equal(c.busForStation(18).plate,'川H00103D','选中川H00103D后第18站
 assert.equal(c.busForStation(27).plate,'川H00103D','第27站不在它覆盖范围，也不能换成川H00189D');
 assert.equal(c.chipWhenText({order:27}),'','选中车没覆盖的站应留空，不显示其他车辆的时间');
 assert.ok(c.chipWhenText({order:18}),'选中车覆盖的站应显示它的预测');
+/* 进详情页停到当前站（38 站）时，自动选中的最近车就在 38 站、距 250 米：
+   当前站那列必须显示时间，已驶过的 15 站留空；不能因为站名条滚到定位最近站
+   （14~19 站）而整屏看不到这辆车的预测时间 */
+const buses2=[
+ {busId:'琼A01775D',plate:'琼A01775D',order:38,times:[
+   {order:38,etaSeconds:30,distanceMeters:250},
+   {order:39,etaSeconds:90,distanceMeters:-1}
+ ]}
+];
+c.view.buses=buses2;c.state.lineView.buses=buses2;
+c.view.index=0;c.view.selectedBusId='琼A01775D';c.view.pickedBusId='';c.view.fromOrder=38;
+assert.equal(c.busForStation(38).busId,'琼A01775D','当前站应选自动选中的最近车');
+assert.equal(c.chipWhenText({order:38}),'250米','当前站有距本站 250 米时应显示时间信息');
+assert.equal(c.chipWhenText({order:39}),'ETA','后续站显示这辆车的预计时间');
+assert.equal(c.chipWhenText({order:15}),'','已驶过站留空');
+/* 恢复原测试数据，继续验证选中车下线兜底 */
+c.view.buses=buses;c.state.lineView.buses=buses;
+c.view.index=1;c.view.selectedBusId='川H00103D';c.view.fromOrder=12;
 /* 选中车下线：才退回每站最先到，避免异常数据下整条空白 */
 c.view.selectedBusId='已下线车牌';
 assert.equal(c.busForStation(27).plate,'川H00189D','选中车没了才退回每站最先到的车');

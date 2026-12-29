@@ -7460,7 +7460,6 @@
        否则正看着后面几站时会被反复拽回去。 */
     renderLineStations({
       scroll: Boolean(opts && opts.scroll),
-      nearestFirst: Boolean(opts && opts.nearestFirst),
       busesOnly: Boolean(opts && opts.busesOnly)
     });
     renderLineNav();
@@ -8518,7 +8517,6 @@
     if (typeof updateSwitchDirButton === "function") updateSwitchDirButton();
   }
 
-  var nearestRetrying = false;
 
   /**
    * 只更新站名条上的 🚌，**不重建 DOM**。
@@ -9079,15 +9077,6 @@
     var nearSt = nearestStation(lv.stations);
     var nearestId = nearSt ? nearSt.stationId : null;
     var nearestOrder = nearSt ? Number(nearSt.order) : null;
-    /* 进/刷详情页却还没有定位：补一次定位，拿到坐标后重新对齐到最近站。
-       只补一次，别每次重画都发请求。 */
-    if (opts && opts.scroll && !nearSt && !nearestRetrying) {
-      nearestRetrying = true;
-      relocate(6000).then(function () {
-        nearestRetrying = false;
-        if (state.lineView === lv) renderLineStations({ scroll: true, nearestFirst: true });
-      }).catch(function () { nearestRetrying = false; });
-    }
     /* 站名条默认只画前 60 站；当前站 / 最近站在更后面就把上限撑到它，
        否则「滚到当前站」找不到目标节点 */
     var cap = 60;
@@ -9263,16 +9252,6 @@
        点某个站进来却滚到另一个定位算出来的最近站，用户会找不到自己那一站。
        当前站不在列表里时退回最近站，再退回选中态。 */
     if (opts && opts.scroll) {
-      /* 刚进详情页：优先把「离我最近」那一站滚到中间。
-         用户要的是自己所在的位置，而不是站序 1。 */
-      if (opts.nearestFirst) {
-        /* 先同步量一遍（圆点位置写进 --beat-x），再按圆点居中，避免刚渲染时偏几像素 */
-        layoutLchipsTrack();
-        var nearChip = nearestId && box.querySelector ? box.querySelector(".chip.nearest") : null;
-        if (nearChip) { pinChipCenter(box, nearChip); return; }
-        /* 还没定位到：先别退回站序 1，等下面的补定位拿到坐标后重新居中 */
-        return;
-      }
       var curOrder = state.station && state.station.order !== undefined
         ? Number(state.station.order) : null;
       var curChip = null;
@@ -9650,7 +9629,7 @@
     setTimeout(syncTopOffset, 30);
     startDetailAutoRefresh();
     startLineBusTimer();
-    /* scrollStations: true → 首次渲染时站名条要对准（配合 nearestFirst 就近居中） */
+    /* scrollStations: true → 首次渲染时站名条要对准当前站（无当前站退回最近站） */
     await Promise.all([loadMatrix({ scrollStations: true }), loadDetailDirections()]);
     /* 合并页进来看一次全线在途车辆，把 🚌 挂到站名芯片上（之后每 30 秒刷） */
     refreshLineBuses();
@@ -10106,15 +10085,14 @@
          自动刷新和手动刷新都走这条路；首次进页 / 切方向才完整重建并对齐。 */
       /* 新数据到了：先按最新「已过」状态重算 🚌 该贴站还是画在中间 */
       if (lv.buses && lv.buses.length) updateBusBetween(lv.buses);
-      /* 首次进详情页：站名条要滚到「离我最近」那一站（用户要的是自己
-         所在的位置），不是停在站序 1 或进入时点的那一站。 */
-      var enterNearest = Boolean(view.scrollOnLoad);
+      /* 首次进详情页：站名条对准「当前这一站」（state.station，即点进来的站），
+         这样自动选中的最近车辆在站名条上的预测时间能立刻看到；
+         用户没有指定站时才退回离我最近的一站。 */
       renderLineView({
         scroll: scrollStations,
-        nearestFirst: enterNearest,
         busesOnly: (auto || keepView) && !view.scrollOnLoad
       });
-      /* 进详情页只让「上方站名条」横向对准最近站；
+      /* 进详情页只让「上方站名条」横向对准当前站；
          下面的到站表（现在已并进站名条，DOM 保留但隐藏）保持不动。 */
       view.scrollOnLoad = false;
       renderTimes({ scroll: false, nearest: false });
@@ -15498,9 +15476,9 @@
       { icon: "🚌", name: "车在哪",
         desc: "🚌 停在车所在那一站的圆点上方；车正处在两站之间时，🚌 画在两个圆点中间。几辆车就叠几个图标。",
         demo: "●─────🚌─────●\n已过　　　下一站" },
-      { icon: "📍", name: "自动对准最近站",
-        desc: "刚进详情页时，站名条会自动横向滚到「离我最近」那一站并居中；定位还没回来会等一两秒再归位。之后自动刷新不会再抢你的位置。",
-        demo: "进详情页 → 站名条居中在最近站" },
+      { icon: "📍", name: "自动对准当前站",
+        desc: "刚进详情页时，站名条会自动横向滚到你点进来的那一站并居中（没指定站时退回离你最近的一站）；之后自动刷新不会再抢你的位置。",
+        demo: "进详情页 → 站名条居中在当前站" },
       { icon: "↔", name: "只有站名条能横滑",
         desc: "页面只能上下滚，不会左右晃；左右滑动只作用在站名条上。",
         demo: "上下滑 = 滚页面\n左右滑 = 只动站名条" },

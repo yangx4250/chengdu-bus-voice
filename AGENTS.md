@@ -351,3 +351,4 @@ Sec-WebSocket-Accept
 - 发布或推送前如发现统计文件被跟踪，立即停止并移除，不要继续推送。
 - 统计看板/统计页不得部署到 GitHub Pages、Gitee Pages 或其他公网托管；发布页 gh-pages 只保留下载页。
 - 如果已部署过统计页，立即从部署分支和公开仓库移除并确认公网 URL 返回 404。
+- 进详情页对准当前站修复最近车时间不显示（2026-12-30）：用户反馈部分线路进详情页自动选中的最近车辆没有时间信息（截图 1 路·五公祠：站名条停在 14~19 站、时间列全空，而自动选中的 38 站最近车在 五公祠）。原因是 `renderLineStations` 里残留的 `if (opts.nearestFirst)` 分支排在「当前站」之前，`loadMatrix` 首次进页时传了 `nearestFirst: enterNearest` 把站名条滚到 GPS 最近站（14~19），而自动选中的最近车已经在 38 站、驶过那些站（已过站时间列留空），看起来就是最近车没有时间信息。修复：删掉 `nearestFirst` 优先分支与 `loadMatrix` 的 `enterNearest` 参数，进详情页一律按 `state.station`（点进来的当前站）用 `pinChipCenter` 居中，当前站找不到才退回 `.chip.nearest`；同时删掉进页无定位时 `relocate` 后再 `nearestFirst` 重滚的残留逻辑；说明文案由「自动对准最近站」改为「自动对准当前站」。测试：更新 `test/ui-smoke.mjs` 的进页滚动断言（当前站优先、禁止 nearestFirst），`test/chip-time-per-station.mjs` 补回归用例（38 站最近车 250 米时当前站显示时间、已过的 15 站留空），`test/direction-highlight.mjs` 的函数块边界改为 `busMarksOf`。
