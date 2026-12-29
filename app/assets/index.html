@@ -2589,7 +2589,7 @@
     background: #fff; border: 1.5px solid #1aa260; color: #147a4a;
     font-size: 11px; font-weight: 800; box-shadow: 0 1px 4px rgba(20,50,90,.22); }
   .dmap-end.end { border-color: #e05656; color: #b22c2c; }
-  .dmap-sel { position: absolute; width: 26px; height: 26px; }
+  .dmap-sel { position: absolute; width: 26px; height: 26px; z-index: 5; }
   .dmap-sel-dot { position: relative; width: 26px; height: 26px; border-radius: 50%;
     background: #2f8cff; border: 2.5px solid #fff;
     box-shadow: 0 0 0 3px rgba(47,140,255,.22), 0 2px 7px rgba(15,49,100,.4); }
@@ -2601,7 +2601,7 @@
     color: #17324f; font-size: 11px; font-weight: 700; white-space: nowrap;
     max-width: 44vw; overflow: hidden; text-overflow: ellipsis;
     box-shadow: 0 2px 7px rgba(20,50,90,.24); }
-  .dmap-near { position: absolute; width: 16px; height: 16px; border-radius: 50%;
+  .dmap-near { position: absolute; width: 16px; height: 16px; border-radius: 50%; z-index: 4;
     background: #2f8cff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(15,49,100,.35); }
   .dmap-near-label { position: absolute; left: 50%; top: 19px; transform: translateX(-50%);
     padding: 2px 5px; border-radius: 6px; background: rgba(47,140,255,.92); color: #fff;
@@ -13881,7 +13881,16 @@
 
     var marks = st.marksEl;
     if (!marks) return;
-    marks.innerHTML = "";
+    /* 自动刷新会反复调用这里：选中站圆点/站名标签和「离我最近」标签必须复用原节点，
+       不能每次 innerHTML="" 后重建，否则站名会闪一下（录屏里能看到一帧空白）。 */
+    var keepSel = st._selEl && st._selEl.parentNode === marks ? st._selEl : null;
+    var keepNear = st._nearEl && st._nearEl.parentNode === marks ? st._nearEl : null;
+    var oldMarks = [];
+    for (var mki = 0; mki < marks.children.length; mki++) {
+      var mkChild = marks.children[mki];
+      if (mkChild !== keepSel && mkChild !== keepNear) oldMarks.push(mkChild);
+    }
+    oldMarks.forEach(function (k) { try { marks.removeChild(k); } catch (e) {} });
     function addEl(cls, x, y, html) {
       if (x < -50 || x > st.width + 50 || y < -50 || y > st.height + 50) return null;
       var d = document.createElement("div");
@@ -13917,24 +13926,58 @@
     if (st.nearest && (!st.selected ||
         st.nearest.order !== st.selected.order || st.nearest.name !== st.selected.name)) {
       var ns = screen(st.nearest);
-      var near = addEl("dmap-near", ns.x - 8, ns.y - 8,
-        '<span class="dmap-near-label">离我最近</span>');
-      if (near) near.title = "离我最近";
+      if (ns.x >= -50 && ns.x <= st.width + 50 && ns.y >= -50 && ns.y <= st.height + 50) {
+        var near = keepNear;
+        if (!near) {
+          near = document.createElement("div");
+          near.className = "dmap-near";
+          near.innerHTML = '<span class="dmap-near-label">离我最近</span>';
+          marks.appendChild(near);
+          st._nearEl = near;
+        }
+        near.style.left = (ns.x - 8) + "px";
+        near.style.top = (ns.y - 8) + "px";
+        near.title = "离我最近";
+      } else if (keepNear) {
+        try { marks.removeChild(keepNear); } catch (e) {}
+        st._nearEl = null;
+      }
+    } else if (keepNear) {
+      try { marks.removeChild(keepNear); } catch (e) {}
+      st._nearEl = null;
     }
     if (st.selected) {
       var ss = screen(st.selected);
-      var sel = addEl("dmap-sel", ss.x - 13, ss.y - 13, "");
-      if (sel) {
-        var dot = document.createElement("span");
-        dot.className = "dmap-sel-dot";
-        sel.appendChild(dot);
-        var lab = document.createElement("span");
-        lab.className = "dmap-sel-label";
-        var isNear = st.nearest && st.nearest.order === st.selected.order &&
-          st.nearest.name === st.selected.name;
-        lab.textContent = (st.selected.name || "当前站") + (isNear ? " · 离我最近" : "");
-        sel.appendChild(lab);
+      if (ss.x >= -50 && ss.x <= st.width + 50 && ss.y >= -50 && ss.y <= st.height + 50) {
+        var sel = keepSel;
+        if (!sel) {
+          sel = document.createElement("div");
+          sel.className = "dmap-sel";
+          var dot = document.createElement("span");
+          dot.className = "dmap-sel-dot";
+          sel.appendChild(dot);
+          var lab = document.createElement("span");
+          lab.className = "dmap-sel-label";
+          sel.appendChild(lab);
+          marks.appendChild(sel);
+          st._selEl = sel;
+        }
+        sel.style.left = (ss.x - 13) + "px";
+        sel.style.top = (ss.y - 13) + "px";
+        var lab2 = sel.querySelector ? sel.querySelector(".dmap-sel-label") : null;
+        if (lab2) {
+          var isNear = st.nearest && st.nearest.order === st.selected.order &&
+            st.nearest.name === st.selected.name;
+          var wantLabel = (st.selected.name || "当前站") + (isNear ? " · 离我最近" : "");
+          if (lab2.textContent !== wantLabel) lab2.textContent = wantLabel;
+        }
+      } else if (keepSel) {
+        try { marks.removeChild(keepSel); } catch (e) {}
+        st._selEl = null;
       }
+    } else if (keepSel) {
+      try { marks.removeChild(keepSel); } catch (e) {}
+      st._selEl = null;
     }
   }
   function lineMapRender(st) {

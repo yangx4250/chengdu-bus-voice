@@ -96,6 +96,14 @@ assert.ok(/wprd0\d\.is\.autonavi\.com\/appmaptile\?x=\d+&y=\d+&z=\d+&lang=zh_cn&
 assert.ok(d.querySelector('#dmapMarks .dmap-bus'), '应画出车辆标记');
 assert.ok(d.querySelector('#dmapMarks .dmap-sel'), '应画选中站标记');
 assert.ok(d.querySelector('#dmapMarks .dmap-me'), '应画我的位置');
+/* 自动刷新重画地图时，选中站圆点/站名标签必须复用原节点，不能清空重建导致闪一下 */
+{
+  const selBefore = d.querySelector('#dmapMarks .dmap-sel');
+  const labelBefore = d.querySelector('#dmapMarks .dmap-sel-label');
+  w.cdBusLineMapRenderTest({ ...payload }, { fit: false });
+  assert.equal(d.querySelector('#dmapMarks .dmap-sel'), selBefore, '重画地图后选中站圆点节点应复用');
+  assert.equal(d.querySelector('#dmapMarks .dmap-sel-label'), labelBefore, '重画地图后站名标签节点应复用（不能闪一下）');
+}
 const beforeZoom = w.cdBusLineMapState().zoom;
 d.getElementById('dmapZoomIn').onclick();
 assert.ok(w.cdBusLineMapState().zoom > beforeZoom, '放大按钮应能放大');
