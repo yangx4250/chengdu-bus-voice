@@ -25,7 +25,7 @@ assert.ok(/clickCatcher/.test(java) && /setScrollGesturesEnabled\(interactive\)/
 assert.ok(/notifyDetailMapTapped/.test(java) && /cdBusDetailMapTapped/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8')), '点击小地图要回调前端打开大地图');
 assert.ok(/focusPoint/.test(java) && /detailMapFocusPoint/.test(bridge), '进入大地图要能自动聚焦最近站点');
 assert.ok(/function lineMapFocusNearestStation/.test(html) && /detailMapFocusPoint/.test(html), '前端打开大地图后要调用最近站点聚焦');
-assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,260}detailMapBigOpen/.test(html), '小地图不能启用原生可拖动地图，只在大地图页启用');
+assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,420}return false;/.test(html), '大地图改用页面内瓦片地图铺满全页，原生地图不再盖住标题/卡片');
 assert.ok(/touch-action:\s*pan-y/.test(html) && /body\.dmap-big-open #dmap \{ touch-action: none; \}/.test(html), '小地图滑动应让页面滚动，大地图才接管手势');
 assert.ok(/if \(!detailMapBigOpen\) \{[\s\S]{0,300}st\._mapTouch\.moved = true;[\s\S]{0,300}return;\s*\}/.test(html), '小地图 touchmove 只记录滑动，不阻止页面滚动');
 assert.ok(/_suppressMapClick\) \{ st\._suppressMapClick = false; return; \}/.test(html), '滑动后补发的 click 不能跳转大地图');

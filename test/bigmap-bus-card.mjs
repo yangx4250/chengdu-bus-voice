@@ -88,6 +88,7 @@ try {
   assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A22222','信息卡要跟着切换');
   assert.equal(w.document.getElementById('dmapBusBadge').textContent,'已选择','手动选择显示已选择');
   assert.ok(/已过本站/.test(w.document.getElementById('dmapBusStatus').textContent),'信息卡要显示过站状态');
+  assert.ok(!/已过本站/.test(w.document.getElementById('dmapBusMeta').textContent),'下方信息行不要再重复显示已过本站');
   w.renderDmapBusCard(); w.renderDmapBusCard();
   assert.equal(w.document.getElementById('dmapBusPlate').textContent,'川A22222','刷新后不能自动切回自动选择的 A 车');
   assert.equal(w.view.highlightBusId,'B','刷新后高亮仍是手动选择的 B');
