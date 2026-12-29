@@ -6,8 +6,7 @@ const java=fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java',i
 const mainJava=fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java',import.meta.url),'utf8');
 
 /* 结构：大地图页底部有车辆信息卡，占屏高三分之一 */
-const pageHtml=(html.match(/id="dmapPage"[\s\S]*?<\/section>\s*<\/div>/)||[''])[0];
-assert.ok(/id="dmapBigWrap"[\s\S]{0,200}<section id="dmapBusCard"/.test(html),'大地图页底部要有车辆信息卡');
+assert.ok(/id="dmapBigWrap"[\s\S]{0,900}<section id="dmapBusCard"/.test(html),'大地图页底部要有车辆信息卡');
 for(const id of ['dmapBusPlate','dmapBusBadge','dmapBusStatus','dmapBusMeta']) {
   assert.ok(new RegExp('id="'+id+'"').test(html),'车辆信息卡缺少 '+id);
 }
@@ -37,6 +36,11 @@ assert.ok(/id="dmapBusStation"/.test(html) && /id="dmapBusAlight"/.test(html) &&
 assert.ok(/\.dmap-bus-card \{[^}]*border-radius: 0;/.test(html) && /\.dbc-actions \{[^}]*display: flex;/.test(html),'车辆卡顶部不要圆角，保留底部两个操作按钮');
 assert.ok(/function lineMapUpdateCardButtons\(\)/.test(html) && /openElderStationPicker\("alight"\)/.test(html) && /watchStationByOrder\(st\.order\)/.test(html),'卡片按钮要能打开下车站选择、上下车提醒');
 assert.ok(/id="dmapBusAlightTime"/.test(html) && /function lineMapDestinationTimeText\(order\)/.test(html),'选择下车站后卡片要显示下车站时间信息');
+assert.ok(/id="dmapQuickVehicle"/.test(html) && /id="dmapQuickMe"/.test(html),'大地图要有定位选中车辆和回到我的位置两个快捷按钮');
+assert.ok(/if \(bp\.plate && \(!isBigMap \|\| bp\.on\)\)/.test(html),'小地图要显示所有车辆号，大地图只显示选中车辆号');
+assert.ok(/function lineMapFocusMyLocation\(\)/.test(html) && /lineMapFocusMyLocation\(\);/.test(html) && /lineMapLocateVehicle\(\);/.test(html),'快捷按钮要能聚焦选中车辆/我的位置');
+assert.ok(/#dmapPage #dmapPageBack, #dmapPage #dmapPageLocate \{ opacity: \.7; \}/.test(html),'大地图返回和车辆位置按钮透明度 70%');
+assert.ok(/\.dmap-quick \{[^}]*position: absolute; right: 12px; bottom: calc\(var\(--dmap-card-h, 0px\) \+ 14px\);/.test(html) && /--dmap-card-h/.test(html),'快捷按钮要浮在车辆卡上方右侧');
 assert.ok(/var alightOn = Boolean\(alightRunning && sameLineDest\);/.test(html),'点下车提醒后按钮要变成已开启（按线路和目的地判断）');
 assert.ok(/elder-station-here/.test(html) && /here\.textContent = "车在这";/.test(html) && !/\.elder-station-item\.approaching \{ color: #0a8f4c/.test(html),'换站列表不要给站名加绿色，改为显示「车在这」');
 assert.ok(/\.elder-station-here \{[^}]*margin-left: auto;[^}]*border: 1px solid #18a058;[^}]*color: #0a8f4c;/.test(html) && /\.elder-station-item \{[^}]*display: flex;[^}]*align-items: center;/.test(html),'「车在这」放到行右侧，绿色字体加绿色圆角框');

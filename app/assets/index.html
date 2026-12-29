@@ -2639,6 +2639,16 @@
     font-size: var(--fs); font-weight: 600; color: var(--text);
     background: var(--glass-surface); border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow); }
+  #dmapPage #dmapPageBack, #dmapPage #dmapPageLocate { opacity: .7; }
+  .dmap-quick { position: absolute; right: 12px; bottom: calc(var(--dmap-card-h, 0px) + 14px);
+    z-index: 6; display: flex; flex-direction: column; gap: 10px; }
+  .dmap-quick-btn { width: 48px; height: 48px; padding: 0; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--glass-border); background: var(--glass-surface);
+    box-shadow: var(--glass-shadow); color: var(--text); }
+  .dmap-quick-btn svg { width: 23px; height: 23px; display: block; fill: none;
+    stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .dmap-quick-btn:active { transform: scale(.96); }
   .dmap-page-title { flex: 1 1 auto; min-width: 0; text-align: center;
     font-size: var(--fs); font-weight: 700; color: var(--text);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4641,6 +4651,14 @@
     <button id="dmapPageLocate" type="button" class="dmap-locate">车辆位置</button>
   </div>
   <div id="dmapBigWrap" class="dmap-big-wrap"></div>
+  <div id="dmapQuick" class="dmap-quick" aria-label="地图快捷操作">
+    <button id="dmapQuickVehicle" class="dmap-quick-btn" type="button" aria-label="快速定位选中车辆" title="快速定位选中车辆">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+    </button>
+    <button id="dmapQuickMe" class="dmap-quick-btn" type="button" aria-label="回到我的位置" title="回到我的位置">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="8"/></svg>
+    </button>
+  </div>
   <section id="dmapBusCard" class="dmap-bus-card hidden" aria-label="车辆信息">
     <div class="dbc-head">
       <span class="dbc-avatar"><img src="nav-icons/bus-map.png" alt=""></span>
@@ -13729,6 +13747,16 @@
       if (ev && ev.stopPropagation) ev.stopPropagation();
       if (typeof openElderStationPicker === "function") openElderStationPicker("alight");
     };
+    var quickVehicle = $("dmapQuickVehicle");
+    if (quickVehicle) quickVehicle.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      lineMapLocateVehicle();
+    };
+    var quickMe = $("dmapQuickMe");
+    if (quickMe) quickMe.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      lineMapFocusMyLocation();
+    };
   }
   function lineMapBusKey(b) {
     return String((b && (b.busId || b.plate)) || "");
@@ -13910,6 +13938,11 @@
       if (f || l) wbits.push("首班 " + (f || "—") + " · 末班 " + (l || "—"));
       if (metaEl) metaEl.textContent = wbits.join(" · ") || "暂无在途车辆";
       card.classList.remove("hidden");
+      try {
+        if (document.documentElement && document.documentElement.style) {
+          document.documentElement.style.setProperty("--dmap-card-h", (card.offsetHeight || 0) + "px");
+        }
+      } catch (e) {}
       try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
       return;
     }
@@ -13951,6 +13984,11 @@
     }
     if (metaEl) metaEl.textContent = bits.join(" · ") || "—";
     card.classList.remove("hidden");
+    try {
+      if (document.documentElement && document.documentElement.style) {
+        document.documentElement.style.setProperty("--dmap-card-h", (card.offsetHeight || 0) + "px");
+      }
+    } catch (e) {}
     try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
   }
   function openDetailMapPage(focusMode) {
@@ -14037,6 +14075,28 @@
     if (!detailMapBigOpen) return;
     lineMapSelectBusById(busId);
   };
+  function lineMapFocusMyLocation() {
+    var apply = function () {
+      var fix = state.fix;
+      if (!fix || !isFinite(Number(fix.lat)) || !isFinite(Number(fix.lng))) return false;
+      var g = lineMapGcj(Number(fix.lat), Number(fix.lng));
+      if (!g) return false;
+      var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
+      if (!st) return false;
+      st.center = { lat: g.lat, lng: g.lng };
+      st.zoom = Math.max(16, st.zoom || 15);
+      st.tileKey = "";
+      lineMapRender(st);
+      return true;
+    };
+    /* 先用现有定位立即回中，再后台重新定位一次，回来后修正 */
+    apply();
+    if (typeof relocate === "function") {
+      try {
+        Promise.resolve(relocate(3500)).then(function () { apply(); }).catch(function () {});
+      } catch (e) {}
+    }
+  }
   function lineMapLocateVehicle() {
     if (!detailMapBigOpen) {
       openDetailMapPage("vehicle");
@@ -14491,7 +14551,8 @@
         d = addEl(cls, s.x - 14, s.y - 14, LINE_MAP_BUS_ICON);
         if (d && bp.plate) d.title = bp.plate;
       }
-      if (bp.on && bp.plate) {
+      /* 小地图显示所有车辆号；大地图只显示当前选中车辆的号（其余信息在底部卡片） */
+      if (bp.plate && (!isBigMap || bp.on)) {
         var pl = addEl("dmap-busplate", s.x, s.y + (isBigMap ? 13 : 16), "");
         if (pl) { pl.textContent = bp.plate; pl.style.transform = "translateX(-50%)"; }
       }

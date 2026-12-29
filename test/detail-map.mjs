@@ -70,14 +70,21 @@ const payload = {
     { lat: 30.6572, lng: 104.0658, name: '天府广场', order: 2 },
     { lat: 30.6622, lng: 104.0662, name: '人民公园', order: 3 }
   ],
-  buses: [{ lat: 30.6550, lng: 104.0654, plate: '川A12345', order: 2, on: true }],
+  buses: [
+    { lat: 30.6550, lng: 104.0654, plate: '川A12345', order: 2, on: true },
+    { lat: 30.6600, lng: 104.0660, plate: '川A67890', order: 3, on: false }
+  ],
   selected: { lat: 30.6572, lng: 104.0658, name: '天府广场', order: 2 },
   nearest: { lat: 30.6572, lng: 104.0658, name: '天府广场', order: 2 },
   fix: { lat: 30.6575, lng: 104.0660 }
 };
 /* 几何还没回来时先不画直线，避免「这段没在路上」 */
 let st = w.cdBusLineMapRenderTest({ ...payload, path: [], pathPending: true }, { fit: true });
-assert.ok(st && st.stations === 3 && st.buses === 1, '兜底地图应渲染站点与车辆');
+assert.ok(st && st.stations === 3 && st.buses === 2, '兜底地图应渲染站点与车辆');
+{
+  const plates = Array.from(d.querySelectorAll('#dmapMarks .dmap-busplate')).map(x => x.textContent);
+  assert.ok(plates.includes('川A12345') && plates.includes('川A67890'), '小地图要显示所有车辆号');
+}
 assert.ok(!card.classList.contains('hidden'), '有数据后地图卡片显示');
 assert.ok(!/<polyline/.test(d.getElementById('dmapSvg').innerHTML), '道路几何加载中不应先画站点直线');
 /* 道路几何到达后，按沿路点串画线（不是把站点直线连起来） */
