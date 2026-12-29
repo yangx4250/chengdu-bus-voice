@@ -87,6 +87,10 @@ public final class MainActivity extends Activity {
         applySystemBar(isLightModeSaved());
 
         web = new WebView(this);
+        /* 性能：去掉 WebView 自身的边缘光晕和滚动条，减少滚动时每帧绘制与边缘拉伸开销 */
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

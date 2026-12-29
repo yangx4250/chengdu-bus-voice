@@ -11,6 +11,6 @@ assert.ok(/id="mnavBtn"><img class="navico" src="nav-icons\/nav\.png"/.test(html
 assert.ok(/navIco\.src = "nav-icons\/nav\.png"/.test(html),'规划步行段导航按钮要用统一导航图标');
 assert.ok(/\.tabbtn \.tbicon\.navimg \{ width: 20px; height: 20px; object-fit: contain;/.test(html),'底栏导航图标尺寸统一');
 assert.ok(/\.guidemodal \.gmicon\.navimg \{ width: 30px; height: 30px; object-fit: contain;/.test(html),'弹层导航图标尺寸统一');
-assert.ok(/html\[data-mode="dark"\] \.tabbtn \.tbicon\.navimg \{ filter: invert\(1\)/.test(html),'深色模式导航图标反白');
-assert.ok(/html\[data-mode="dark"\] \.mabtn \.navico \{ filter: invert\(1\); \}/.test(html),'地铁导航图标深色反白');
+assert.ok(/html\[data-mode="dark"\] \.tabbtn \.tbicon\.navimg \{ content: url\("nav-icons\/nav-white\.png"\)/.test(html),'深色模式底栏导航图标要换白色图片');
+assert.ok(/html\[data-mode="dark"\] \.mabtn \.navico \{ content: url\("nav-icons\/nav-white\.png"\)/.test(html),'深色模式地铁导航图标要换白色图片');
 console.log('PASS 导航图标统一：底栏/弹层/地图列表/地铁站面板/规划步行段都改用 nav-icons/nav.png');

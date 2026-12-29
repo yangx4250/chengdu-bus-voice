@@ -3955,6 +3955,16 @@
     color: #d8eeff; background: transparent; border-color: transparent;
     box-shadow: none; text-shadow: none;
   }
+  /* 性能：首页/列表卡片背景本身接近不透明，毛玻璃几乎看不出来，却让每个卡片
+     都建一层 backdrop-filter；Android WebView 滚动时每帧都要重新模糊，掉帧且
+     点击响应拖慢。列表卡片直接去掉模糊和噪点，悬浮底栏/浮钮的玻璃保留但减一档。 */
+  .bus, .gcell { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .bus::after, .gcell::after { display: none !important; }
+  #tabbar { -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
+    backdrop-filter: blur(16px) saturate(150%) !important; }
+  html[data-mode="dark"] #tabbar { -webkit-backdrop-filter: blur(16px) saturate(145%) !important;
+    backdrop-filter: blur(16px) saturate(145%) !important; }
+  #tabPill { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -8591,6 +8601,13 @@
     if (!known) return false;
 
     /* 与完整渲染用同一套归集逻辑：统一走 busChipPlacement（≤50 米才贴站） */
+    /* 站序 -> 站对象：以前每个芯片都线性扫一遍 lv.stations（60×60 次），自动刷新
+       每轮都白烧一遍 CPU，改成只建一次索引 */
+    var stByOrder = {};
+    var allStsForMap = lv.stations || [];
+    for (var sm = 0; sm < allStsForMap.length; sm++) {
+      if (allStsForMap[sm]) stByOrder[Number(allStsForMap[sm].order)] = allStsForMap[sm];
+    }
     var busesAtStop = {};
     var busesBetween = {};
     for (var bi = 0; bi < (lv.buses || []).length; bi++) {
@@ -8623,11 +8640,7 @@
          注意时间列在 .cbody 里面，不能只翻 chip.children。 */
       var whenNode = whenOf(chip);
       if (whenNode) {
-        var stForChip = null;
-        var allSts = (lv.stations || []);
-        for (var sj = 0; sj < allSts.length; sj++) {
-          if (Number(allSts[sj].order) === ord) { stForChip = allSts[sj]; break; }
-        }
+        var stForChip = stByOrder[ord] || null;
         if (stForChip) fillWhenNode(whenNode, chipWhenText(stForChip));
       }
 
@@ -8678,14 +8691,23 @@
     }
     for (var k = 0; k < chips.length; k++) {
       var chip = chips[k];
+      var idx = Number(chip.getAttribute("data-road-index"));
+      var pieces = (k + 1 < chips.length && isFinite(idx))
+        ? roadTrafficPieces(lv, idx) : null;
+      var sig = "";
+      if (pieces) {
+        for (var ps = 0; ps < pieces.length; ps++) {
+          sig += (ps ? "|" : "") + pieces[ps].tvl + ":" + pieces[ps].tpc;
+        }
+      }
+      /* 路况没变就不重建细分条：以前 30 秒刷新都把整条站名条的彩色段拆了重画 */
+      if (chip._trafficSig === sig) continue;
+      chip._trafficSig = sig;
       if (chip._ltraffic) {
         try { if (chip._ltraffic.parentNode === chip) chip.removeChild(chip._ltraffic); } catch (e) {}
         chip._ltraffic = null;
       }
       if (chip.classList) chip.classList.remove("traffic-on");
-      if (k + 1 >= chips.length) continue;
-      var idx = Number(chip.getAttribute("data-road-index"));
-      var pieces = isFinite(idx) ? roadTrafficPieces(lv, idx) : null;
       if (!pieces) continue;
       var bar = document.createElement("span");
       bar.className = "ltraffic";
@@ -8931,6 +8953,7 @@
     if (!chips.length) return false;
     var gap = chipsGap(box);
     var xs = [], bws = [];
+    /* 先把全部宽度量完，再统一写 CSS 变量：读-写交替会让每个芯片都触发一次重排 */
     for (i = 0; i < chips.length; i++) {
       /* 圆点对准「站名列」的中心（不是芯片正中：右边还有时间列） */
       var x = chipLeadCenter(chips[i]);
@@ -8939,10 +8962,10 @@
       /* 左右边框合计（芯片是 1px 透明边框）：计算连线长度时要把它算进去，
          否则两段连线之间会留 2px 小豁口。 */
       bws.push(Math.max(0, (chips[i].offsetWidth || 0) - (chips[i].clientWidth || 0)));
-      try { chips[i].style.setProperty("--beat-x", x.toFixed(1) + "px"); } catch (e) {}
     }
     for (i = 0; i < chips.length; i++) {
       var chip = chips[i];
+      try { chip.style.setProperty("--beat-x", xs[i].toFixed(1) + "px"); } catch (e) {}
       if (i + 1 < chips.length) {
         /* 圆点到下一站圆点：本站剩下一半 + 本站右边框 + 站间距
            + 下一站左边框 + 下一站的圆点位置 */
@@ -9039,7 +9062,11 @@
   /** 把到站文案按「不可拆片段」填进时间列（整条重画和轻量刷新共用一套结构）。 */
   function fillWhenNode(node, text) {
     if (!node) return;
-    var segs = chipWhenSegments(text);
+    var t = text || "";
+    /* 自动刷新每 5~30 秒会对全部站跑一遍：文案没变就别拆掉重建子节点 */
+    if (node._whenText === t) return;
+    node._whenText = t;
+    var segs = chipWhenSegments(t);
     try {
       while (node.firstChild) node.removeChild(node.firstChild);
       for (var i = 0; i < segs.length; i++) {
@@ -9049,7 +9076,7 @@
         node.appendChild(seg);
       }
     } catch (e) {
-      node.textContent = text || "";
+      node.textContent = t;
     }
   }
 
@@ -10157,15 +10184,22 @@
       var isNearest = !passedHere && bus.busId === nearestBusForSelected();
       var v1 = chip.children[0], v2 = chip.children[1];
       if (v1) {
-        v1.textContent = bus.plate || String(bus.busId).slice(-4);
-        paintBusBadges(v1, isNearest, busIsWatched(bus));
+        var plateNow = bus.plate || String(bus.busId).slice(-4);
+        var watchNow = busIsWatched(bus);
+        var badgeKey = plateNow + "|" + (isNearest ? "1" : "0") + "|" + (watchNow ? "1" : "0");
+        if (!v1.getAttribute || v1.getAttribute("data-badge-key") !== badgeKey) {
+          if (v1.setAttribute) v1.setAttribute("data-badge-key", badgeKey);
+          v1.textContent = plateNow;
+          paintBusBadges(v1, isNearest, watchNow);
+        }
       }
       if (v2) {
         var part;
         if (awayUpd.passed) part = "已过" + selectedLabel;
         else if (awayUpd.away === 0) part = "即将到" + selectedLabel;
         else part = "距" + selectedLabel + " " + awayUpd.away + " 站";
-        v2.textContent = part + " · 距终点 " + toEnd + " 站";
+        var line2Now = part + " · 距终点 " + toEnd + " 站";
+        if (v2.textContent !== line2Now) v2.textContent = line2Now;
       }
     }
     return true;
@@ -12389,6 +12423,14 @@
      也让首页一次多打 4 个请求，实测体验更差，已恢复默认范围。 */
 
   var detailTimer = null;
+  var detailLocateTick = 0;
+  function detailAutoMatrix() {
+    return loadMatrix({ auto: true }).then(function () {
+      /* matrix 拉完后同步 🚌 位置：和 loadMatrix 的刷新路径一致，
+         自动刷新后 🚌 也会跟着移动到正确位置。 */
+      if (state.lineView && view.name === "detail") refreshLineBuses();
+    });
+  }
 
   function stopDetailAutoRefresh() {
     if (detailTimer) clearInterval(detailTimer);
@@ -12408,16 +12450,15 @@
         return;
       }
       /* 详情页的「最近站」标识由定位算出来（nearestStation 读 state.fix）。
-         以前详情页刷新只拉数据、不重新定位，人坐着车走很远，
-         「离我最近」那站还停在刚进页时的位置。现在每轮先静默重定位，
-         位置变了就同步更新站名条 / 到站表上的最近标识。 */
-      relocate(8000).then(function (moved) {
-        return loadMatrix({ auto: true, locate: moved }).then(function () { return moved; });
-      }).then(function () {
-        /* matrix 拉完后同步 🚌 位置：和 loadMatrix 的刷新路径一致，
-           自动刷新后 🚌 也会跟着移动到正确位置。 */
-        if (state.lineView && view.name === "detail") refreshLineBuses();
-      }).catch(function () {});
+         但 5 秒就等一次 GPS 会让到站数据一直卡在定位上：先立刻用现有坐标刷 matrix，
+         定位改成每 30 秒静默做一次，位置真的变了再补刷。 */
+      if (detailLocateTick++ % 6 === 0) {
+        relocate(8000).then(function (moved) {
+          if (!moved || view.name !== "detail" || view._loadingDirection) return;
+          return detailAutoMatrix();
+        }).catch(function () {});
+      }
+      detailAutoMatrix().catch(function () {});
     }, 5000);
   }
 
@@ -12428,6 +12469,8 @@
     if (searching) return false;                    // 正在看搜索结果（候选线路或某线路）
     if (state.detail || state.station) return false;
     if (state.lineView || state.favView) return false;   // 线路页 / 站点页还没退出
+    /* 手指还在滑动/惯性滚动时暂停 5 秒一次的自动刷新，松手 0.8 秒后再补刷 */
+    if (Date.now() - lastUserScrollAt < 700) return false;
     return true;
   }
 
@@ -17369,6 +17412,9 @@
     var pill = $("tabPill");
     if (!pill) return;
     var dark = document.documentElement.getAttribute("data-mode") === "dark";
+    /* 主题没变就不重复写三条 !important 内联样式（切 tab / 拖动气泡时每次摆位都会调） */
+    if (pill._cdbusTheme === dark) return;
+    pill._cdbusTheme = dark;
     if (dark) {
       if (pill.style.setProperty) {
         pill.style.setProperty("background",
@@ -17401,6 +17447,8 @@
      内容往下滚（手指上滑看后面的内容）时底栏滑出屏幕，
      往回滚（手指下滑）时再滑回来。位移超过 8px 才切换，避免抖动。 */
   var tabbarLastY = 0;
+  var lastUserScrollAt = 0;
+  var homeScrollIdleTimer = null;
   function tuckTabbar(tuck) {
     var bar = $("tabbar");
     if (bar) bar.classList.toggle("tucked", !!tuck);
@@ -17470,6 +17518,15 @@
         tuckTabbar(false);                /* 往回滚 → 露出 */
       }
       tabbarLastY = y;
+      /* 用户正在滚动时先别重建首页列表（renderStops 会整块换 DOM，滚动中途刷新会卡一下） */
+      lastUserScrollAt = Date.now();
+      if (view.name === "home") {
+        if (homeScrollIdleTimer) clearTimeout(homeScrollIdleTimer);
+        homeScrollIdleTimer = setTimeout(function () {
+          homeScrollIdleTimer = null;
+          if (view.name === "home" && shouldAutoRefreshHome() && homeRefreshDue()) catchUpHome();
+        }, 800);
+      }
     }, { passive: true });
 
     /* 设置页 #diag 是自己的滚动容器（overflow-y:auto），window scroll 收不到，
@@ -23887,15 +23944,19 @@
         pullBar.style.opacity = "0";
         return;
       }
+      if (!moving && !refreshing) {
+        /* 没在下拉也没在刷新：只把提示条收起。
+           普通滚动时每帧量 #homeBar 的 rect 再写样式会白白触发重排，拖慢跟手度。 */
+        pullBar.style.opacity = "0";
+        return;
+      }
       /* 每一帧现量：页头高度会变（城市按钮 1 秒 reveal 后 #homeTop 恢复高度，
          #homeBar 被顶下来），用 beginPull 时缓存的 baseTop 会把提示条钉在
          去哪儿栏上不动（用户反馈：等城市切换按钮出来，刷新动画卡住）。 */
-      if (view.name === "home") {
-        var hbNow = $("homeBar");
-        if (hbNow && hbNow.getBoundingClientRect) {
-          var brNow = hbNow.getBoundingClientRect();
-          if (brNow && isFinite(brNow.bottom) && brNow.bottom > 0) baseTop = brNow.bottom;
-        }
+      var hbNow = $("homeBar");
+      if (hbNow && hbNow.getBoundingClientRect) {
+        var brNow = hbNow.getBoundingClientRect();
+        if (brNow && isFinite(brNow.bottom) && brNow.bottom > 0) baseTop = brNow.bottom;
       }
       pullBar.style.setProperty("--pull-hint-y", (baseTop + 8) + "px");
       if (refreshing) return;      /* 刷新中的状态由 endPull 接管，别被跟手帧覆盖 */
@@ -24076,21 +24137,24 @@
       if (dist < 0) {
         /* 向上划：吸顶区必须拦住（不让页面/列表被带起来），列表区不动它 */
         if (inSticky && vertical && !pulling && ev.preventDefault) ev.preventDefault();
-        if (pulling) { pulling = false; dist = 0; }
-        updateBar();
+        if (!pulling) return;
+        pulling = false; dist = 0; updateBar();
         return;
       }
       if (dist > 12 && vertical) {
         pulling = true;
         /* 进入下拉态后要阻止页面跟着滚，否则内容会一起动 */
         if (ev.preventDefault) ev.preventDefault();
+        updateBar();
       } else if (!vertical && pulling) {
         /* 已经被判成下拉了又变成横划：撤销，交回滚动 */
         pulling = false;
         updateBar();
         return;
+      } else if (pulling) {
+        updateBar();
       }
-      updateBar();
+      /* 既不在下拉态也不在刷新：普通滚动不排 rAF、不写样式，手势交给浏览器原生滚动 */
     }
     /* 刷新动画：圆环转起来 + 文字「正在刷新…」+ 内容停在下方一点。
        刷完（或 8 秒兜底超时）收起。 */

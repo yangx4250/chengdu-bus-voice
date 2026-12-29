@@ -5359,7 +5359,8 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
   if (!/relocate\(8000\)/.test(timerFn)) {
     fail.push('详情页 30 秒刷新没有重新定位，最近站不会跟随');
   }
-  if (!/refreshLineBuses\(\)/.test(timerFn) && !/renderLineBuses\(\)/.test(timerFn)) {
+  const autoMatrixFn = (noComment.match(/function detailAutoMatrix\(\) \{[\s\S]{0,500}?\n  \}/) || [''])[0];
+  if (!/refreshLineBuses\(\)/.test(timerFn + autoMatrixFn) && !/renderLineBuses\(\)/.test(timerFn + autoMatrixFn)) {
     fail.push('位置变化后没有重画最近站标识 / 🚌');
   }
   /* 站名条：现在在滚动区最上面（吸顶区只到「在途」那一行），不再固定 */
