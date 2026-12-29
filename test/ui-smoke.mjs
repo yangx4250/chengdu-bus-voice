@@ -2844,7 +2844,8 @@ console.log('✓ 收藏进详情通过：芯片显示「已过收藏站 · 距�
       }
       /* v1.0.46：车牌行从到站表里挪到了吸顶区 #dbusinfo（不随页面滚动），
          到站表本身只剩站行。 */
-      const busInfoText = textOf(document.getElementById('dbusinfo'));
+      const busInfoText = textOf(document.getElementById('dbusinfo')) +
+        textOf(document.getElementById('dbusInfoText'));
       if (!/车牌/.test(busInfoText)) {
         stage5b.push('吸顶区没有车牌行：' + busInfoText.slice(0, 80));
       }
