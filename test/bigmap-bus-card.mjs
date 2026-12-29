@@ -33,6 +33,8 @@ assert.ok(/notifyDetailMapBusSelected/.test(mainJava) && /cdBusDetailMapBusSelec
 assert.ok(/id="dmapBusStation"/.test(html) && /id="dmapBusAlight"/.test(html) && /id="dmapBusBoard"/.test(html) && /id="dmapBusAlightBtn"/.test(html),'车辆卡要按图改成候车站 + 选择下车站 + 上下车提醒');
 assert.ok(/\.dmap-bus-card \{[^}]*border-radius: 24px 24px 0 0;/.test(html) && /\.dbc-actions \{[^}]*display: flex;/.test(html),'车辆卡要改成圆角白卡和底部两个操作按钮');
 assert.ok(/function lineMapUpdateCardButtons\(\)/.test(html) && /openElderStationPicker\("alight"\)/.test(html) && /watchStationByOrder\(st\.order\)/.test(html),'卡片按钮要能打开下车站选择、上下车提醒');
+assert.ok(/classList\.contains\("elder-station-picker"\)\) return true;/.test(html) && /lineMapOverlayOpen\(\)[\s\S]{0,800}elder-station-picker/.test(html),'站点选择面板打开时要隐藏原生地图');
+assert.ok(/elder-station-picker"\);\s*\/\* 立刻隐藏原生地图/.test(html) && /选择面板关闭后恢复原生大地图/.test(html),'站点选择开关要同步隐藏/恢复原生地图');
 assert.ok(/dotIconPassed/.test(java) && /busIconLeftDim/.test(java) && /dimBitmap/.test(java) && /ptOrders/.test(java),'原生地图过站站点变灰、其他车辆半透明');
 assert.ok(/id="dmapStNames"/.test(html) && /function lineMapRenderStationNames/.test(html),'大地图要给每个站点加站名层');
 assert.ok(/stationLabelIcon/.test(java) && /stationLabelBitmap/.test(java) && /ptNames/.test(java),'原生大地图也要给每个站点画站名');

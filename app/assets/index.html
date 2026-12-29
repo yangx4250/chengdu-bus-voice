@@ -13587,12 +13587,20 @@
     lineMapNativeVisible = false;
   }
   function lineMapOverlayOpen() {
-    if (!document.querySelector) return false;
+    if (document.querySelector) {
+      try {
+        if (document.querySelector(
+          ".guidemodal:not(.hidden), .sheet:not(.hidden), .msheet:not(.hidden), " +
+          "#optSheet:not(.hidden), #cityPicker:not(.hidden), #updModal:not(.hidden)")) return true;
+      } catch (e) {}
+    }
+    /* 站点选择面板是网页层；原生 MapView 在 WebView 上层，打开时必须先隐藏原生地图，
+       否则会把选择面板盖住（截图里地图盖在「在哪里下车」上面）。 */
     try {
-      return !!document.querySelector(
-        ".guidemodal:not(.hidden), .sheet:not(.hidden), .msheet:not(.hidden), " +
-        "#optSheet:not(.hidden), #cityPicker:not(.hidden), #updModal:not(.hidden)");
-    } catch (e) { return false; }
+      if (document.body && document.body.classList &&
+          document.body.classList.contains("elder-station-picker")) return true;
+    } catch (e) {}
+    return false;
   }
   function lineMapCheckOverlay() {
     if (!lineMapNativeAvailable()) return;
@@ -15983,6 +15991,8 @@
   function closeElderStationPicker() {
     elderStationPickerOpen = false;
     if (document.body && document.body.classList) document.body.classList.remove("elder-station-picker");
+    /* 选择面板关闭后恢复原生大地图 */
+    try { if (typeof lineMapCheckOverlay === "function") lineMapCheckOverlay(); } catch (e) {}
     try {
       if (typeof detailMapBigOpen !== "undefined" && detailMapBigOpen &&
           typeof renderDmapBusCard === "function") renderDmapBusCard();
@@ -16054,6 +16064,8 @@
     });
     elderStationPickerOpen = true;
     if (document.body && document.body.classList) document.body.classList.add("elder-station-picker");
+    /* 立刻隐藏原生地图，让站点选择面板显示在最上层 */
+    try { if (typeof lineMapCheckOverlay === "function") lineMapCheckOverlay(); } catch (e) {}
     /* 打开换站面板自动滚到当前上车站 */
     var scrollCurrent = function () {
       if (!currentBtn) return;
