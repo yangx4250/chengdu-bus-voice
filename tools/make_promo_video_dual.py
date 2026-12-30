@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """新宣传片模板：深色氛围背景 + 深/浅色成对手机界面展示（1080x1920，无音轨）。
 
-使用 tools/promo-assets/showcase/ 里已裁掉状态栏(90px)和底部导航条(64px)的 19 张界面截图。
+使用 tools/promo-assets/showcase/ 里已裁掉状态栏(90px)和底部导航条(64px)的 22 张界面截图。
 用法：
   python3 tools/make_promo_video_dual.py [输出 mp4]
   python3 tools/make_promo_video_dual.py --still 6.0 /tmp/frame.jpg
@@ -151,11 +151,11 @@ def moving_bg(t):
 ALL_FILES = [
     "01-dark-line-picker.jpg", "02-dark-settings.jpg", "03-dark-route.jpg",
     "04-dark-city-picker.jpg", "04b-light-city-picker.jpg", "05-light-line-picker.jpg",
-    "06-light-route.jpg", "07-light-settings.jpg", "08-light-home.jpg",
+    "06-light-route.jpg", "07-light-settings.jpg", "08-light-home.jpg", "08b-dark-home.jpg",
     "09-light-detail.jpg", "10-light-map.jpg", "11-dark-map.jpg",
     "12-dark-detail.jpg", "13-dark-elder-home.jpg", "14-dark-elder-detail.jpg",
     "15-dark-timetable.jpg", "16-light-timetable.jpg", "17-light-elder-home.jpg",
-    "18-light-elder-detail.jpg",
+    "18-light-elder-detail.jpg", "19-dark-metro-detail.jpg", "19b-light-metro-detail.jpg",
 ]
 
 def make_mosaic_bg():
@@ -195,87 +195,106 @@ GROUPS = [
     {
         "kicker": "实时到站", "title": "附近站点，一眼看清",
         "sub": "到站时间 · 距离排序 · 收藏线路",
-        "cards": [("08-light-home.jpg", "light", "浅色")],
-        "caption": "首页 · 附近站点与到站时间",
+        "cards": [("08-light-home.jpg", "light", "浅色"), ("08b-dark-home.jpg", "dark", "深色")],
+        "caption": "首页 · 浅色 / 深色",
+        "points": ['附近站点按距离排序，到站分钟一眼看清', '收藏常坐线路，常用站点一键直达'],
         "caption2": "距离排序 · 收藏线路 · 实时刷新",
-        "dur": 2.5,
+        "dur": 6.0,
     },
     {
         "kicker": "线路详情", "title": "站名条上，车在哪一站",
         "sub": "到站分钟 · 车辆位置 · 换向",
         "cards": [("09-light-detail.jpg", "light", "浅色"), ("12-dark-detail.jpg", "dark", "深色")],
         "caption": "线路详情 · 浅色 / 深色",
+        "points": ['站名条实时刷新，车辆在哪一站一目了然', '到站时间、距离、换向和线路地图同屏查看'],
         "caption2": "同一界面 · 双主题适配",
-        "dur": 2.6,
+        "dur": 6.0,
     },
     {
         "kicker": "公交 + 轨道", "title": "线路选择，一屏切换",
         "sub": "轨道公交线路 · 城市出行",
         "cards": [("05-light-line-picker.jpg", "light", "浅色"), ("01-dark-line-picker.jpg", "dark", "深色")],
         "caption": "轨道公交 · 浅色 / 深色",
+        "points": ['公交、轨道线路统一入口，快捷找到要坐的车', '线路方向、起终点和站点信息清楚列出'],
         "caption2": "公交、轨道，一个 App 就够了",
-        "dur": 2.6,
+        "dur": 6.0,
+    },
+    {
+        "kicker": "地铁详情", "title": "地铁到站，一屏看清",
+        "sub": "线路站点 · 到站时间 · 首末班",
+        "cards": [("19b-light-metro-detail.jpg", "light", "浅色"), ("19-dark-metro-detail.jpg", "dark", "深色")],
+        "caption": "地铁详情 · 浅色 / 深色",
+        "points": ['线路站点、首末班时间和到站信息集中展示', '第一辆、第二辆还有几分钟，打开就能看到'],
+        "caption2": "到站信息 · 线路站点 · 换乘信息",
+        "dur": 6.0,
     },
     {
         "kicker": "线路地图", "title": "高德矢量地图，缩放丝滑",
         "sub": "车辆位置 · 站点名称 · 路线全貌",
         "cards": [("10-light-map.jpg", "light", "浅色"), ("11-dark-map.jpg", "dark", "深色")],
         "caption": "线路地图 · 浅色 / 深色",
+        "points": ['高德 3D 矢量地图，拖动缩放旋转都顺滑', '线路、站点、车辆位置和站名标签同步显示'],
         "caption2": "3D 矢量底图 · 拖动缩放跟手",
-        "dur": 2.6,
+        "dur": 6.0,
     },
     {
         "kicker": "发车时刻", "title": "下一班，什么时候发车",
         "sub": "首末班 · 发车时刻表 · 运营状态",
         "cards": [("16-light-timetable.jpg", "light", "浅色"), ("15-dark-timetable.jpg", "dark", "深色")],
         "caption": "发车时刻表 · 浅色 / 深色",
+        "points": ['首末班、发车时刻与运营状态一眼掌握', '出门前先看下一班，深浅模式都清晰'],
         "caption2": "每一班发车时间，都列清楚",
-        "dur": 2.6,
+        "dur": 6.0,
     },
     {
         "kicker": "去哪儿规划", "title": "换乘路线，一屏算明白",
         "sub": "公交换乘 · 步行导航 · 收藏方案",
         "cards": [("06-light-route.jpg", "light", "浅色"), ("03-dark-route.jpg", "dark", "深色")],
         "caption": "去哪儿 · 浅色 / 深色",
+        "points": ['输入起终点，公交换乘与步行方案一屏算明白', '方案可收藏，常用路线下次直接使用'],
         "caption2": "起点终点一填，方案就出来",
-        "dur": 2.6,
+        "dur": 6.0,
     },
     {
         "kicker": "全国城市", "title": "城市切换，快速定位",
         "sub": "按省查找 · 定位当前城市 · 覆盖全国",
         "cards": [("04b-light-city-picker.jpg", "light", "浅色"), ("04-dark-city-picker.jpg", "dark", "深色")],
         "caption": "城市切换 · 浅色 / 深色",
+        "points": ['按省查找全国城市，支持定位当前城市', '切换城市后附近站点、线路自动跟着更新'],
         "caption2": "全国城市分级查找，定位一键切换",
-        "dur": 2.6,
+        "dur": 6.0,
     },
     {
         "kicker": "主题与设置", "title": "深色浅色，随心切换",
         "sub": "跟随系统 · 字体大小 · 常用设置",
         "cards": [("07-light-settings.jpg", "light", "浅色"), ("02-dark-settings.jpg", "dark", "深色")],
         "caption": "设置 · 浅色 / 深色",
+        "points": ['深色、浅色跟随系统，也可以手动切换', '老人模式、字体、定位刷新和播报开关集中设置'],
         "caption2": "夜间出行也舒服",
-        "dur": 2.6,
+        "dur": 6.0,
     },
     {
         "kicker": "老人模式", "title": "大字卡片，爸妈也会用",
         "sub": "大字号 · 常用站点 · 一屏直达",
         "cards": [("17-light-elder-home.jpg", "light", "浅色"), ("13-dark-elder-home.jpg", "dark", "深色")],
         "caption": "老人模式首页 · 浅色 / 深色",
+        "points": ['大字卡片、超大字号，常用线路一屏直达', '附近站点状态看得清，操作更简单'],
         "caption2": "大字站点卡片，常用线路不用找",
-        "dur": 2.6,
+        "dur": 6.0,
     },
     {
         "kicker": "语音优先", "title": "到哪了，读给你听",
         "sub": "到站播报 · 换站 · 上下车提醒",
         "cards": [("18-light-elder-detail.jpg", "light", "浅色"), ("14-dark-elder-detail.jpg", "dark", "深色")],
         "caption": "老人模式详情 · 浅色 / 深色",
+        "points": ['到站语音播报、换站、上下车提醒一应俱全', '大字按钮和清晰信息，让爸妈出行更安心'],
         "caption2": "语音报站 · 上下车提醒",
-        "dur": 2.6,
+        "dur": 6.0,
     },
 ]
 
-INTRO_DUR = 3.0
-OUTRO_DUR = 2.8
+INTRO_DUR = 4.5
+OUTRO_DUR = 4.0
 GROUP_STARTS = []
 _t = INTRO_DUR
 for g in GROUPS:
@@ -347,7 +366,10 @@ def scene_intro(t, ov):
         draw_text(d, (x + w / 2, y + 19), text, F(28, "Medium"), (182, 216, 250), pa, anchor="mt")
     a = ease_out((t - 2.15) / 0.5)
     if a > 0:
-        draw_text(d, (W / 2, 1640), "19 张真实界面 · 深色 / 浅色 双主题", F(30, "Regular"), MUTED, a, anchor="mt")
+        draw_text(d, (W / 2, 1636), "22 张真实界面 · 深色 / 浅色 双主题", F(30, "Regular"), MUTED, a, anchor="mt")
+    a = ease_out((t - 2.65) / 0.5)
+    if a > 0:
+        draw_text(d, (W / 2, 1690), "11 个功能场景，逐一仔细看", F(28, "Regular"), MUTED, a, anchor="mt")
 
 def scene_outro(t, ov):
     d = ImageDraw.Draw(ov)
@@ -365,6 +387,9 @@ def scene_outro(t, ov):
                             fill=(16, 32, 54, int(210 * a)),
                             outline=(84, 145, 210, int(200 * a)), width=2)
         draw_text(d, (W / 2, 1217), "深色 · 浅色 · 老人模式", F(29, "Medium"), (175, 207, 240), a, anchor="mt")
+    a = ease_out((t - 1.65) / 0.5)
+    if a > 0:
+        draw_text(d, (W / 2, 1304), "11 个功能场景 · 22 张真实界面", F(27, "Regular"), (105, 134, 166), a, anchor="mt")
 
 # ---------- 主场景 ----------
 def scene_header(g, idx, lt, gt, alpha, ov):
@@ -426,21 +451,28 @@ def draw_group(g, idx, lt, gt, alpha, ov):
             label_y = (430 if i == 0 else 392) + int(22 * (1 - ease_out((lt + 0.10) / 0.5)))
             draw_mode_label(ov, cx, label_y, mode, label, card_alpha)
             paste_alpha(ov, card, (x, y), card_alpha)
-    # 底部说明
+    # 底部说明 + 两行详细功能点
     ca = ease_out((lt - 0.05) / 0.45) * alpha
     if ca > 0:
-        draw_text(d, (80, 1520), g["caption"], F(46, "Bold"), WHITE, ca)
-        draw_text(d, (82, 1592), g["caption2"], F(30, "Regular"), TEXT2, ca)
+        draw_text(d, (80, 1464), g["caption"], F(46, "Bold"), WHITE, ca)
+        # 两行介绍依次淡入，留足阅读时间
+        for j, text in enumerate(g.get("points", [])):
+            pa = ease_out((lt - 0.45 - j * 0.55) / 0.45) * alpha
+            if pa <= 0:
+                continue
+            y = 1536 + j * 48 + int(10 * (1 - ease_out((lt - 0.45 - j * 0.55) / 0.45)))
+            d.ellipse((82, y + 14, 94, y + 26), fill=(88, 168, 255, int(240 * pa)))
+            draw_text(d, (112, y), text, F(30, "Regular"), TEXT2, pa)
         # 底部进度条
         bar_alpha = alpha
-        x0, x1, y = 80, 1000, 1708
+        x0, x1, y = 80, 1000, 1694
         d.rounded_rectangle((x0, y, x1, y + 6), radius=3, fill=(42, 64, 92, int(220 * bar_alpha)))
         prog = clamp01((gt - INTRO_DUR) / (OUTRO_START - INTRO_DUR))
         fill_w = int((x1 - x0) * prog)
         if fill_w > 6:
             d.rounded_rectangle((x0, y, x0 + fill_w, y + 6), radius=3, fill=(88, 168, 255, int(245 * bar_alpha)))
-        draw_text(d, (80, 1802), "公交来了 · 实时到站", F(27, "Medium"), MUTED, bar_alpha)
-        draw_text(d, (1000, 1802), "双主题 · 老人模式", F(26, "Regular"), MUTED, bar_alpha, anchor="rt")
+        draw_text(d, (80, 1790), "公交来了 · 实时到站", F(27, "Medium"), MUTED, bar_alpha)
+        draw_text(d, (1000, 1790), "双主题 · 老人模式", F(26, "Regular"), MUTED, bar_alpha, anchor="rt")
 
 def alpha_window(t, start, end, fade_in=0.18, fade_out=0.18):
     if t < start or t > end:
