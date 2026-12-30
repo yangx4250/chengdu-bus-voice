@@ -13555,9 +13555,48 @@
     return { points: [], pending: true };
   }
 
-  /* 车辆行驶方向：按车辆当前站序取「上一站 → 本站」的到达方向，到站/停站时方向保持不动，
-     不会在站点附近因为道路几何细微抖动而翻向；图源车头朝左，向右走时需要水平镜像。 */
-  function lineMapBusHeading(lat, lng, seq, order) {
+  function lineMapHeadingVector(dx, dy) {
+    if (!dx && !dy) return { deg: 0, flip: false };
+    var th = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (dx > 0.000001) return { deg: th, flip: true };
+    var deg = th - 180;
+    if (deg < -180) deg += 360; else if (deg > 180) deg -= 360;
+    return { deg: deg, flip: false };
+  }
+
+  /* 车辆行驶方向：有道路几何时按线路局部切线，没有时才退回站点顺序的直线方向。
+     掌上公交首站到第二站的直线可能是斜的，直接按站点算车标会斜着（C7 首站）。 */
+  function lineMapBusHeading(lat, lng, seq, order, path) {
+    var cos = Math.cos(lat * Math.PI / 180) || 1;
+    if (path && path.length >= 2) {
+      var bestD = 1e18, bestI = -1;
+      for (var pi = 0; pi + 1 < path.length; pi++) {
+        var pa = path[pi], pb = path[pi + 1];
+        var px = (lng - pa.lng) * cos, py = lat - pa.lat;
+        var vx = (pb.lng - pa.lng) * cos, vy = pb.lat - pa.lat;
+        var l2 = vx * vx + vy * vy;
+        var t = l2 > 0 ? (px * vx + py * vy) / l2 : 0;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        var ex = px - vx * t, ey = py - vy * t;
+        var d2 = ex * ex + ey * ey;
+        if (d2 < bestD) { bestD = d2; bestI = pi; }
+      }
+      if (bestI >= 0) {
+        var dx = (path[bestI + 1].lng - path[bestI].lng) * cos;
+        var dy = -(path[bestI + 1].lat - path[bestI].lat);
+        var dirSign = 1;
+        if (seq && seq.length >= 2) {
+          var fs = seq[0], ls = seq[seq.length - 1];
+          var p0 = path[0], p1 = path[path.length - 1];
+          var sameD = Math.pow((p0.lng - fs.lng) * cos, 2) + Math.pow(p0.lat - fs.lat, 2)
+            + Math.pow((p1.lng - ls.lng) * cos, 2) + Math.pow(p1.lat - ls.lat, 2);
+          var revD = Math.pow((p0.lng - ls.lng) * cos, 2) + Math.pow(p0.lat - ls.lat, 2)
+            + Math.pow((p1.lng - fs.lng) * cos, 2) + Math.pow(p1.lat - fs.lat, 2);
+          if (revD < sameD) dirSign = -1;
+        }
+        if (dx || dy) return lineMapHeadingVector(dx * dirSign, dy * dirSign);
+      }
+    }
     if (!seq || seq.length < 2) return { deg: 0, flip: false };
     var idx = -1, want = Number(order);
     if (isFinite(want)) {
@@ -13568,7 +13607,7 @@
     if (idx < 0) {
       var nd = 1e9;
       for (var oi2 = 0; oi2 < seq.length; oi2++) {
-        var ddx = (Number(seq[oi2].lng) - lng) * Math.cos(lat * Math.PI / 180);
+        var ddx = (Number(seq[oi2].lng) - lng) * cos;
         var ddy = -(Number(seq[oi2].lat) - lat);
         var dd0 = ddx * ddx + ddy * ddy;
         if (dd0 < nd) { nd = dd0; idx = oi2; }
@@ -13579,15 +13618,10 @@
     if (idx > 0) { a = seq[idx - 1]; b = seq[idx]; }
     else { a = seq[0]; b = seq[1]; }
     if (!a || !b) return { deg: 0, flip: false };
-    var cos = Math.cos(lat * Math.PI / 180) || 1;
     var bestDx = (Number(b.lng) - Number(a.lng)) * cos;
     var bestDy = -(Number(b.lat) - Number(a.lat));
     if (!bestDx && !bestDy) return { deg: 0, flip: false };
-    var th = Math.atan2(bestDy, bestDx) * 180 / Math.PI;
-    if (bestDx > 0.000001) return { deg: th, flip: true };
-    var deg = th - 180;
-    if (deg < -180) deg += 360; else if (deg > 180) deg -= 360;
-    return { deg: deg, flip: false };
+    return lineMapHeadingVector(bestDx, bestDy);
   }
 
   /* 路况按站间路程切分，不随缩放改变。先把站点投影到道路折线，再按 TPC 切点。 */
@@ -13693,7 +13727,7 @@
       if (!g) return;
       var id = String(b.busId || b.plate || "");
       /* 掌上公交 order 是车所在站、moveTo 才是正开往的站；车头方向跟着 moveTo 走 */
-      var busDir = lineMapBusHeading(g.lat, g.lng, stations, b.moveTo || b.order);
+      var busDir = lineMapBusHeading(g.lat, g.lng, stations, b.moveTo || b.order, pathInfo.points);
       buses.push({ lat: g.lat, lng: g.lng, plate: b.plate || "", busId: id,
         on: !!(selBusId && id === selBusId), order: Number(b.order) || 0,
         deg: busDir.deg, flip: busDir.flip });
