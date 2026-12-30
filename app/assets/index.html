@@ -2647,6 +2647,14 @@
   .dmap-page { position: fixed; inset: 0; z-index: 58; display: block;
     background: #e9eff6; }
   .dmap-page.hidden { display: none !important; }
+  /* 大地图使用高德原生矢量底图（铺在 WebView 下方）：只把地图区域透明化，
+     标题栏、快捷按钮、车辆信息卡仍在 WebView 上层，不会被地图盖住。 */
+  html.dmap-native, html.dmap-native body { background: transparent !important; }
+  html.dmap-native .dmap-page, html.dmap-native .dmap-big-wrap,
+  html.dmap-native #dmap { background: transparent !important; box-shadow: none !important; }
+  html.dmap-native #dmapTiles, html.dmap-native #dmapSvg,
+  html.dmap-native #dmapStNames, html.dmap-native #dmapMarks { display: none !important; }
+  html.dmap-native body.dmap-big-open #detail { visibility: hidden !important; }
   .dmap-page-head { position: absolute; top: 0; left: 0; right: 0; z-index: 6;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
     align-items: center; gap: 8px;
@@ -13457,11 +13465,28 @@
   var dmapHomeNext = null;
   var LINE_MAP_BUS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/></svg>';
 
+  var lineMapNativeBackdropOn = false;
+  /* 原生高德地图铺在 WebView 下面；切到全屏大地图时让 WebView 变透明，露出矢量底图。 */
+  function lineMapSetNativeBackdrop(on) {
+    on = Boolean(on) && !!(bridge && typeof bridge.detailMapBackdrop === "function");
+    if (lineMapNativeBackdropOn === on) return;
+    lineMapNativeBackdropOn = on;
+    try {
+      if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.toggle("dmap-native", on);
+      }
+    } catch (e) {}
+    try {
+      if (bridge && typeof bridge.detailMapBackdrop === "function") bridge.detailMapBackdrop(on);
+    } catch (e) {}
+  }
   function lineMapNativeAvailable() {
-    /* 大地图也已改为页面内高德瓦片地图：原生 MapView 在 WebView 上层，
-       会把顶部标题栏和底部信息卡盖住，无法实现「全屏地图 + 卡片浮层」。
-       页面内瓦片地图支持拖动/双指缩放，且可铺满整页垫在卡片/标题栏下面。 */
-    return false;
+    /* 大地图用高德原生矢量地图（MapView 在 WebView 底层，页面透明露出地图）；
+       小地图继续用页面内高德瓦片全貌预览，方便点击进大地图。 */
+    return detailMapBigOpen && !lineMapNativeDisabled && !!(bridge &&
+      typeof bridge.detailMapRect === "function" &&
+      typeof bridge.detailMapUpdate === "function" &&
+      typeof bridge.detailMapBackdrop === "function");
   }
   function lineMapValidCoord(lat, lng) {
     return isFinite(lat) && isFinite(lng) && !(lat === 0 && lng === 0) &&
@@ -13792,6 +13817,7 @@
         /* 原生高德地图 7 秒还没加载出来：切回页面内高德瓦片兜底，别留空白 */
         lineMapNativeDisabled = true;
         hideLineMapNative();
+        lineMapSetNativeBackdrop(false);
         renderLineMap();
       }, 7000);
     }
@@ -13809,18 +13835,39 @@
     if (!r || !sr || !(r.width > 0) || !(r.height > 0)) return null;
     var top = Math.max(r.top, sr.top), bottom = Math.min(r.bottom, sr.bottom);
     var mapTop = r.top, mapH = r.height;
-    if (detailMapBigOpen) {
-      /* 地图层铺满全页，但原生 MapView 在 WebView 上层：可见区避开顶部标题栏与底部浮层卡片，
-         否则原生地图会把网页层的标题/卡片盖住。 */
+    if (detailMapBigOpen && lineMapNativeAvailable()) {
+      /* 原生地图铺满整屏，在 WebView 下面；标题栏、车辆卡和右侧快捷按钮
+         仍由 WebView 绘制并响应点击。触控代理只在中间地图区域转发手势。 */
+      var touchTop = Math.max(r.top, sr.top);
+      var touchBottom = Math.min(r.bottom, sr.bottom);
       var headEl = document.querySelector ? document.querySelector("#dmapPage .dmap-page-head") : null;
       var busCard = $("dmapBusCard");
       if (headEl && headEl.getBoundingClientRect) {
         var hr = headEl.getBoundingClientRect();
-        if (hr.bottom > top && hr.bottom < bottom) top = hr.bottom;
+        if (hr.bottom > touchTop && hr.bottom < touchBottom) touchTop = hr.bottom;
       }
       if (busCard && !busCard.classList.contains("hidden") && busCard.getBoundingClientRect) {
         var cr = busCard.getBoundingClientRect();
-        if (cr.top > top && cr.top < bottom) bottom = cr.top;
+        if (cr.top > touchTop && cr.top < touchBottom) touchBottom = cr.top;
+      }
+      var quick = $("dmapQuick");
+      var qr = quick && quick.getBoundingClientRect ? quick.getBoundingClientRect() : null;
+      return { x: r.left, y: r.top, w: r.width, h: r.height,
+        mapTop: r.top, mapH: r.height, interactive: true, fullscreen: true,
+        touchLeft: r.left, touchTop: touchTop, touchRight: r.left + r.width, touchBottom: touchBottom,
+        quickLeft: qr ? qr.left : 0, quickTop: qr ? qr.top : 0,
+        quickRight: qr ? qr.right : 0, quickBottom: qr ? qr.bottom : 0 };
+    }
+    if (detailMapBigOpen) {
+      var headEl2 = document.querySelector ? document.querySelector("#dmapPage .dmap-page-head") : null;
+      var busCard2 = $("dmapBusCard");
+      if (headEl2 && headEl2.getBoundingClientRect) {
+        var hr2 = headEl2.getBoundingClientRect();
+        if (hr2.bottom > top && hr2.bottom < bottom) top = hr2.bottom;
+      }
+      if (busCard2 && !busCard2.classList.contains("hidden") && busCard2.getBoundingClientRect) {
+        var cr2 = busCard2.getBoundingClientRect();
+        if (cr2.top > top && cr2.top < bottom) bottom = cr2.top;
       }
       mapTop = top;
       mapH = bottom - top;
@@ -13843,8 +13890,7 @@
           "#optSheet:not(.hidden), #cityPicker:not(.hidden), #updModal:not(.hidden)")) return true;
       } catch (e) {}
     }
-    /* 站点选择面板是网页层；原生 MapView 在 WebView 上层，打开时必须先隐藏原生地图，
-       否则会把选择面板盖住（截图里地图盖在「在哪里下车」上面）。 */
+    /* 站点选择面板等网页浮层打开时，触控层让给网页；地图本身仍在下面显示。 */
     try {
       if (document.body && document.body.classList &&
           document.body.classList.contains("elder-station-picker")) return true;
@@ -13852,32 +13898,20 @@
     return false;
   }
   function lineMapCheckOverlay() {
-    if (!lineMapNativeAvailable()) return;
-    if (lineMapOverlayOpen()) {
-      if (lineMapNativeVisible) {
-        hideLineMapNative();
-        lineMapPausedByOverlay = true;
-      }
-    } else if (lineMapPausedByOverlay) {
-      lineMapPausedByOverlay = false;
-      syncLineMapNativeRect();
-    }
+    if (!lineMapNativeAvailable()) { lineMapPausedByOverlay = false; return; }
+    var blocked = lineMapOverlayOpen();
+    if (blocked === lineMapPausedByOverlay) return;
+    lineMapPausedByOverlay = blocked;
+    syncLineMapNativeRect();
   }
   function syncLineMapNativeRect() {
     if (!lineMapNativeAvailable()) return;
-    if (lineMapOverlayOpen()) {
-      if (lineMapNativeVisible) {
-        hideLineMapNative();
-        lineMapPausedByOverlay = true;
-      }
-      return;
-    }
     var rect = lineMapVisibleRect();
     if (!rect) { hideLineMapNative(); return; }
+    rect.interactive = !lineMapOverlayOpen();
     try {
       bridge.detailMapRect(JSON.stringify(rect));
       lineMapNativeVisible = true;
-      lineMapPausedByOverlay = false;
     } catch (e) {}
   }
   function scheduleLineMapNativeRect() {
@@ -13941,12 +13975,18 @@
     var quickZoomIn = $("dmapQuickZoomIn");
     if (quickZoomIn) quickZoomIn.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (lineMapNativeAvailable() && bridge && typeof bridge.detailMapZoom === "function") {
+        try { bridge.detailMapZoom(1); return; } catch (e) {}
+      }
       var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
       if (st) lineMapZoomBy(st, 1);
     };
     var quickZoomOut = $("dmapQuickZoomOut");
     if (quickZoomOut) quickZoomOut.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (lineMapNativeAvailable() && bridge && typeof bridge.detailMapZoom === "function") {
+        try { bridge.detailMapZoom(-1); return; } catch (e) {}
+      }
       var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
       if (st) lineMapZoomBy(st, -1);
     };
@@ -14259,6 +14299,7 @@
     dmapHomeParent = null;
     dmapHomeNext = null;
     hideLineMapNative();
+    lineMapSetNativeBackdrop(false);
     if (lineMapState) {
       lineMapState.lineKey = "";
       lineMapState.selectedKey = "";
@@ -14284,6 +14325,12 @@
       if (!fix || !isFinite(Number(fix.lat)) || !isFinite(Number(fix.lng))) return false;
       var g = lineMapGcj(Number(fix.lat), Number(fix.lng));
       if (!g) return false;
+      if (lineMapNativeAvailable() && bridge && typeof bridge.detailMapFocusPoint === "function") {
+        try {
+          bridge.detailMapFocusPoint(JSON.stringify({ lat: g.lat, lng: g.lng, zoom: 16 }));
+          return true;
+        } catch (e) {}
+      }
       var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
       if (!st) return false;
       st.center = { lat: g.lat, lng: g.lng };
@@ -14316,12 +14363,18 @@
     if (lineMapNativeDisabled) return;
     lineMapNativeReady = true;
     if (lineMapNativeTimer) { clearTimeout(lineMapNativeTimer); lineMapNativeTimer = null; }
+    if (detailMapBigOpen && lineMapNativeAvailable()) {
+      lineMapSetNativeBackdrop(true);
+      syncLineMapNativeRect();
+      renderLineMap();
+    }
   };
   window.cdBusDetailMapFailed = function () {
     lineMapNativeDisabled = true;
     lineMapNativeReady = false;
     if (lineMapNativeTimer) { clearTimeout(lineMapNativeTimer); lineMapNativeTimer = null; }
     hideLineMapNative();
+    lineMapSetNativeBackdrop(false);
     renderLineMap();
   };
 
@@ -14895,6 +14948,7 @@
     var card = $("dmapCard");
     if (card) card.classList.add("hidden");
     hideLineMapNative();
+    lineMapSetNativeBackdrop(false);
     if (lineMapState) {
       lineMapState.lineKey = "";
       lineMapState.selectedKey = "";
@@ -14914,12 +14968,14 @@
         !state.lineView || !state.lineView.stations || !state.lineView.stations.length) {
       card.classList.add("hidden");
       hideLineMapNative();
+      lineMapSetNativeBackdrop(false);
       return;
     }
     var payload = lineMapBuildPayload();
     if (!payload) {
       card.classList.add("hidden");
       hideLineMapNative();
+      lineMapSetNativeBackdrop(false);
       return;
     }
     card.classList.remove("hidden");
@@ -14927,14 +14983,20 @@
     if (lineMapNativeAvailable()) {
       bindLineMapScroll();
       card.classList.add("native-map");
-      /* 原生地图只覆盖可见地图区；页面内瓦片地图继续铺满全页垫在下面，
-         让顶部标题栏和底部圆角卡片周围仍能看到地图背景。 */
-      var stBg = lineMapEnsure();
-      if (stBg) lineMapRenderPayload(stBg, payload, opts);
+      /* 原生地图还没加载完成时先用瓦片预览垫底，避免切过去一片空白；
+         加载回调到了再透明 WebView 露出原生矢量底图。 */
+      if (lineMapNativeReady) {
+        lineMapSetNativeBackdrop(true);
+      } else {
+        lineMapSetNativeBackdrop(false);
+        var stBg = lineMapEnsure();
+        if (stBg) lineMapRenderPayload(stBg, payload, opts);
+      }
       syncLineMapNativeRect();
       lineMapNativeUpdate(payload, opts);
       return;
     }
+    lineMapSetNativeBackdrop(false);
     card.classList.remove("native-map");
     var st = lineMapEnsure();
     if (!st) return;

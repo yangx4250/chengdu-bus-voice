@@ -54,6 +54,7 @@ public final class MainActivity extends Activity {
 
     private WebView web;
     private DetailMap detailMap;
+    private boolean detailMapBackdropOn = false;
     /** Android 13+ 预测性返回手势回调（API 33 起替代 onBackPressed）。 */
     private OnBackInvokedCallback backCallback;
     private View splashView;   /* 原生启动覆盖层：盖住 WebView 加载空白，页面就绪后淡出 */
@@ -534,6 +535,18 @@ public final class MainActivity extends Activity {
     void hideDetailMap() { if (detailMap != null) detailMap.hide(); }
     void focusDetailMapVehicle() { if (detailMap != null) detailMap.focusVehicle(); }
     void focusDetailMapPoint(String json) { if (detailMap != null) detailMap.focusPoint(json); }
+    void zoomDetailMap(int delta) { if (detailMap != null) detailMap.zoomBy(delta); }
+    /** 大地图用高德原生矢量底图铺在 WebView 下面时，WebView 必须透明才能露出地图。 */
+    void setDetailMapBackdrop(final boolean on) {
+        detailMapBackdropOn = on;
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (web != null) {
+                    web.setBackgroundColor(on ? Color.TRANSPARENT : barColor(isLightModeSaved()));
+                }
+            }
+        });
+    }
     void notifyDetailMapLoaded() {
         if (web == null) return;
         web.post(new Runnable() {
@@ -751,7 +764,8 @@ public final class MainActivity extends Activity {
                     android.view.Window w = getWindow();
                     w.setStatusBarColor(bg);
                     w.setNavigationBarColor(bg);
-                    if (web != null) web.setBackgroundColor(bg);
+                    if (web != null) web.setBackgroundColor(
+                            detailMapBackdropOn ? Color.TRANSPARENT : bg);
 
                     if (Build.VERSION.SDK_INT >= 30) {
                         WindowInsetsController c = w.getInsetsController();

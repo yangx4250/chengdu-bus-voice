@@ -656,6 +656,14 @@ public final class BusBridge {
     public void detailMapFocusPoint(String json) {
         try { activity.focusDetailMapPoint(json); } catch (Throwable e) { Log.w(TAG, "detailMapFocusPoint", e); }
     }
+    @JavascriptInterface
+    public void detailMapBackdrop(boolean on) {
+        try { activity.setDetailMapBackdrop(on); } catch (Throwable e) { Log.w(TAG, "detailMapBackdrop", e); }
+    }
+    @JavascriptInterface
+    public void detailMapZoom(int delta) {
+        try { activity.zoomDetailMap(delta); } catch (Throwable e) { Log.w(TAG, "detailMapZoom", e); }
+    }
 
     /** 按钮震动反馈（全局按钮点击由页面统一调用）。 */
     @JavascriptInterface

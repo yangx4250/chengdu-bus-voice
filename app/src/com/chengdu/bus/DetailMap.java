@@ -12,6 +12,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -69,11 +70,24 @@ final class DetailMap {
     private FrameLayout host;
     private MapView mapView;
     private View clickCatcher;
+    private View touchProxy;
     private AMap map;
     private boolean created = false;
     private boolean failed = false;
     private boolean paused = false;
     private float density = 1f;
+    private boolean touchActive = false;
+    private boolean touchInteractive = false;
+    private int mapOriginX = 0;
+    private int mapOriginY = 0;
+    private int touchLeftPx = 0;
+    private int touchTopPx = 0;
+    private int touchRightPx = 0;
+    private int touchBottomPx = 0;
+    private int quickLeftPx = 0;
+    private int quickTopPx = 0;
+    private int quickRightPx = 0;
+    private int quickBottomPx = 0;
 
     private String lastLineKey = "";
     private String lastSelectedKey = "";
@@ -129,6 +143,21 @@ final class DetailMap {
         activity.runOnUiThread(new Runnable() {
             @Override public void run() {
                 if (host != null) host.setVisibility(View.GONE);
+                if (touchProxy != null) touchProxy.setVisibility(View.GONE);
+                touchActive = false;
+                touchInteractive = false;
+            }
+        });
+    }
+
+    void zoomBy(final int delta) {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (map == null || mapView == null || delta == 0) return;
+                try {
+                    if (delta > 0) map.animateCamera(CameraUpdateFactory.zoomIn());
+                    else map.animateCamera(CameraUpdateFactory.zoomOut());
+                } catch (Throwable ignored) {}
             }
         });
     }
@@ -198,6 +227,12 @@ final class DetailMap {
             map = null;
         }
         host = null;
+        if (touchProxy != null && touchProxy.getParent() == root) {
+            try { root.removeView(touchProxy); } catch (Throwable ignored) {}
+        }
+        touchProxy = null;
+        touchActive = false;
+        touchInteractive = false;
         created = false;
     }
 
@@ -281,7 +316,18 @@ final class DetailMap {
             });
             host.addView(clickCatcher, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            root.addView(host, new FrameLayout.LayoutParams(0, 0));
+            /* 原生地图放在 WebView 下面：大地图页只让 WebView 地图区域透明，
+               标题栏、快捷按钮和车辆信息卡仍由网页浮在地图上方。 */
+            root.addView(host, 0, new FrameLayout.LayoutParams(0, 0));
+            touchProxy = new View(activity) {
+                @Override public boolean onTouchEvent(MotionEvent ev) {
+                    return handleTouchProxy(ev);
+                }
+            };
+            touchProxy.setBackgroundColor(Color.TRANSPARENT);
+            touchProxy.setVisibility(View.GONE);
+            root.addView(touchProxy, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             makeIcons();
         } catch (Throwable e) {
             Log.w(TAG, "高德地图初始化失败", e);
@@ -290,11 +336,43 @@ final class DetailMap {
             try {
                 if (host != null && root != null) root.removeView(host);
             } catch (Throwable ignored) {}
+            try {
+                if (touchProxy != null && root != null) root.removeView(touchProxy);
+            } catch (Throwable ignored) {}
             host = null;
+            touchProxy = null;
             mapView = null;
             map = null;
             activity.notifyDetailMapFailed();
         }
+    }
+
+    /** 透明触控层：地图区域内的手势转发给下层 MapView，其余区域交回 WebView。 */
+    private boolean handleTouchProxy(MotionEvent ev) {
+        if (ev == null) return false;
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            touchActive = false;
+            if (!touchInteractive || mapView == null) return false;
+            float x = ev.getX(), y = ev.getY();
+            if (x < touchLeftPx || x > touchRightPx ||
+                    y < touchTopPx || y > touchBottomPx) return false;
+            if (quickRightPx > quickLeftPx && quickBottomPx > quickTopPx &&
+                    x >= quickLeftPx && x <= quickRightPx &&
+                    y >= quickTopPx && y <= quickBottomPx) return false;
+            touchActive = true;
+        }
+        if (!touchActive || mapView == null) return false;
+        try {
+            MotionEvent copy = MotionEvent.obtain(ev);
+            copy.offsetLocation(-mapOriginX, -mapOriginY);
+            mapView.dispatchTouchEvent(copy);
+            copy.recycle();
+        } catch (Throwable ignored) {}
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            touchActive = false;
+        }
+        return true;
     }
 
     private void applyRect(String json) {
@@ -310,6 +388,7 @@ final class DetailMap {
             double mapTop = o.optDouble("mapTop", y);
             double mapH = o.optDouble("mapH", h);
             boolean interactive = o.optBoolean("interactive", false);
+            boolean fullscreen = o.optBoolean("fullscreen", false);
             int xPx = Math.round((float) (x * density));
             int yPx = Math.round((float) (y * density));
             int wPx = Math.round((float) (w * density));
@@ -318,6 +397,9 @@ final class DetailMap {
             int childTop = Math.round((float) ((mapTop - y) * density));
             if (wPx <= 0 || hPx <= 0 || mapHPx <= 0) {
                 host.setVisibility(View.GONE);
+                if (touchProxy != null) touchProxy.setVisibility(View.GONE);
+                touchActive = false;
+                touchInteractive = false;
                 return;
             }
             FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(wPx, hPx);
@@ -328,8 +410,24 @@ final class DetailMap {
             mlp.leftMargin = 0;
             mlp.topMargin = childTop;
             mapView.setLayoutParams(mlp);
+            mapOriginX = xPx;
+            mapOriginY = yPx + childTop;
+            touchLeftPx = Math.round((float) (o.optDouble("touchLeft", x) * density));
+            touchTopPx = Math.round((float) (o.optDouble("touchTop", mapTop) * density));
+            touchRightPx = Math.round((float) (o.optDouble("touchRight", x + w) * density));
+            touchBottomPx = Math.round((float) (o.optDouble("touchBottom", mapTop + mapH) * density));
+            quickLeftPx = Math.round((float) (o.optDouble("quickLeft", 0) * density));
+            quickTopPx = Math.round((float) (o.optDouble("quickTop", 0) * density));
+            quickRightPx = Math.round((float) (o.optDouble("quickRight", 0) * density));
+            quickBottomPx = Math.round((float) (o.optDouble("quickBottom", 0) * density));
+            touchInteractive = interactive;
+            if (!interactive) touchActive = false;
+            if (touchProxy != null) {
+                touchProxy.setVisibility(interactive ? View.VISIBLE : View.GONE);
+            }
             host.setVisibility(View.VISIBLE);
             host.invalidateOutline();
+            try { host.setClipToOutline(!fullscreen); } catch (Throwable ignored) {}
             if (map != null) {
                 UiSettings ui = map.getUiSettings();
                 if (ui != null) {
@@ -337,9 +435,7 @@ final class DetailMap {
                     ui.setZoomGesturesEnabled(interactive);
                 }
             }
-            if (clickCatcher != null) {
-                clickCatcher.setVisibility(interactive ? View.GONE : View.VISIBLE);
-            }
+            if (clickCatcher != null) clickCatcher.setVisibility(View.GONE);
             if (paused) {
                 try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
             }

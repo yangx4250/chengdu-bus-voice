@@ -5,6 +5,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
 const java = fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8');
 const bridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge.java', import.meta.url), 'utf8');
+const mainJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8');
 const build = fs.readFileSync(new URL('../build-apk.sh', import.meta.url), 'utf8');
 
 /* 结构：地图在普通详情页滚动区、导航行之后；站点页/老人页不显示 */
@@ -25,7 +26,12 @@ assert.ok(/clickCatcher/.test(java) && /setScrollGesturesEnabled\(interactive\)/
 assert.ok(/notifyDetailMapTapped/.test(java) && /cdBusDetailMapTapped/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8')), '点击小地图要回调前端打开大地图');
 assert.ok(/focusPoint/.test(java) && /detailMapFocusPoint/.test(bridge), '进入大地图要能自动聚焦最近站点');
 assert.ok(/function lineMapFocusNearestStation/.test(html) && /detailMapFocusPoint/.test(html), '前端打开大地图后要调用最近站点聚焦');
-assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,420}return false;/.test(html), '大地图改用页面内瓦片地图铺满全页，原生地图不再盖住标题/卡片');
+assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,700}return detailMapBigOpen && !lineMapNativeDisabled/.test(html), '大地图使用高德原生矢量底图，小地图保留瓦片预览');
+assert.ok(/html\.dmap-native body\.dmap-big-open #detail \{ visibility: hidden !important; \}/.test(html), '原生大地图模式下隐藏底层详情页，避免透出页面文字');
+assert.ok(/html\.dmap-native #dmapTiles, html\.dmap-native #dmapSvg,[\s\S]{0,180}display: none !important;/.test(html), '原生大地图模式下隐藏网页瓦片/自绘图层');
+assert.ok(/root\.addView\(host, 0,/.test(java) && /touchProxy/.test(java) && /dispatchTouchEvent\(copy\)/.test(java), '原生地图铺在 WebView 下方，并用透明触控层转发地图手势');
+assert.ok(/detailMapBackdrop/.test(bridge) && /detailMapBackdrop/.test(html) && /setDetailMapBackdrop/.test(mainJava), '大地图需要切换 WebView 透明以露出原生矢量底图');
+assert.ok(/detailMapZoom/.test(bridge) && /detailMapZoom/.test(html) && /zoomBy\(/.test(java), '快捷放大缩小按钮要能控制原生地图');
 assert.ok(/touch-action:\s*pan-y/.test(html) && /body\.dmap-big-open #dmap \{ touch-action: none; \}/.test(html), '小地图滑动应让页面滚动，大地图才接管手势');
 assert.ok(/if \(!detailMapBigOpen\) \{[\s\S]{0,300}st\._mapTouch\.moved = true;[\s\S]{0,300}return;\s*\}/.test(html), '小地图 touchmove 只记录滑动，不阻止页面滚动');
 assert.ok(/_suppressMapClick\) \{ st\._suppressMapClick = false; return; \}/.test(html), '滑动后补发的 click 不能跳转大地图');
