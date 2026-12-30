@@ -282,6 +282,7 @@ final class DetailMap {
 
             mapView = new MapView(activity);
             mapView.onCreate(new Bundle());
+            applyMapBackdrop(mapView);
             map = mapView.getMap();
             if (map == null) throw new IllegalStateException("高德地图未初始化");
             UiSettings ui = map.getUiSettings();
@@ -328,6 +329,9 @@ final class DetailMap {
             });
             host.addView(mapView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            /* 高德 SDK 内部视图默认底色是灰的（RGB 222,215,214），瓦片还没加载完时
+               会露出一块块灰色方格。改成高德底图的主底色米白，加载间隙就和地图融为一体。 */
+            applyMapBackdrop(mapView);
             /* 小地图模式盖一层透明点击层：地图自身手势关掉，点一下交给网页打开大地图页 */
             clickCatcher = new View(activity);
             clickCatcher.setBackgroundColor(Color.TRANSPARENT);
@@ -369,6 +373,21 @@ final class DetailMap {
             map = null;
             activity.notifyDetailMapFailed();
         }
+    }
+
+    /** 把高德 MapView 及其内部渲染视图的底色统一成底图米白色，避免加载中露出灰色方格。 */
+    private void applyMapBackdrop(View v) {
+        if (v == null) return;
+        int land = 0xFFFCF9F0;
+        try {
+            v.setBackgroundColor(land);
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    applyMapBackdrop(g.getChildAt(i));
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     /** 透明触控层：地图区域内的手势转发给下层 MapView，其余区域交回 WebView。 */
