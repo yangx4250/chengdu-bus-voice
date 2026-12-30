@@ -1864,9 +1864,29 @@ public final class BusBridge {
             case "timetable": {
                 if (mg) return mgClientFor(args).timetable(args.optString("lineId"));
                 String lineId = args.optString("lineId");
-                JSONObject tt = clientFor(args).timetable(lineId);
+                JSONObject tt;
+                try {
+                    tt = clientFor(args).timetable(lineId);
+                } catch (Exception e) {
+                    /* 车来了根本没收录 C7 这类定制线路（搜索/详情都会失败）：
+                       直接用掌上公交补时刻表，别把异常抛给页面。 */
+                    Log.w(TAG, "车来了时刻表查询失败，尝试掌上公交：" + e.getMessage());
+                    tt = new JSONObject().put("lineId", lineId).put("segments", new JSONArray());
+                }
                 JSONArray segs = tt.optJSONArray("segments");
-                if (segs != null && segs.length() > 0) return tt;
+                int segCount = segs == null ? 0 : segs.length();
+                int timeCount = 0;
+                if (segs != null) {
+                    for (int si = 0; si < segs.length(); si++) {
+                        JSONObject sg = segs.optJSONObject(si);
+                        if (sg == null) continue;
+                        JSONArray ts = sg.optJSONArray("times");
+                        if (ts != null) timeCount += ts.length();
+                    }
+                }
+                /* 只有 1~2 个零散历史班次（C7 只有「前日实际 18:29」）也算没有发车预测，
+                   用掌上公交的完整计划/历史推算班次替换。 */
+                if (timeCount >= 5) return tt;
                 /* 车来了当天/昨日历史时刻表都没有：若这条线在掌上公交有同线路，
                    再用掌上公交的「计划时刻 / 历史推算班次」补一次。
                    时刻表是发车计划，不要求掌上公交此刻有实时车辆（fallbackMatchFor

@@ -66,10 +66,15 @@ assert.ok(/mg\.searchLines\(keyword, 5000\)/.test(bridge),
 assert.ok(/mg\.hasRealtime\(cand\.lineId, cand\.detail\)/.test(bridge),
   '回退前没有确认掌上公交有实时数据');
 assert.ok(/private MgMatch findTimetableMgLine\(/.test(bridge), '缺少时刻表专用回退匹配');
-assert.ok(/case "timetable": \{[\s\S]{0,800}?MgMatch match = findTimetableMgLine\(args, lineId\);/.test(bridge),
+assert.ok(/case "timetable": \{[\s\S]{0,1800}?MgMatch match = findTimetableMgLine\(args, lineId\);/.test(bridge),
   '车来了没有发车预测时没有用掌上公交补时刻表（且不要求实时数据）');
 assert.ok(/private static boolean timetableDirMatches\(/.test(bridge) && /dirBonus = dirOk \? 10000 : 0/.test(bridge),
   '时刻表回退必须按首末站校验方向，避免匹配到反方向班次');
+assert.ok(/if \(timeCount >= 5\) return tt;/.test(bridge),
+  '车来了只有 1~2 个零散历史班次时也要用掌上公交完整时刻表替换');
+assert.ok(/车来了时刻表查询失败，尝试掌上公交/.test(bridge),
+  '车来了查不到该线路（C7）时不能直接抛异常，要继续走掌上公交');
+
 
 assert.ok(/suffix\.equals\(candSuffix\)/.test(bridge), '没有拦截同名不同括号分支');
 assert.ok(/optInt\("state", 0\) < 0/.test(bridge) && /optBoolean\("sfNotOpen", false\)/.test(bridge),
