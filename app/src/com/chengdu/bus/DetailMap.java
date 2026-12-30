@@ -358,6 +358,7 @@ final class DetailMap {
             String selectedKey = o.optString("selectedKey", "");
             JSONArray stations = o.optJSONArray("stations");
             JSONArray buses = o.optJSONArray("buses");
+            JSONArray roads = o.optJSONArray("roads");
             JSONObject selected = o.optJSONObject("selected");
             JSONObject nearest = o.optJSONObject("nearest");
             JSONObject fix = o.optJSONObject("fix");
@@ -423,6 +424,52 @@ final class DetailMap {
             LatLng selBusPoint = selBusObj != null
                     ? new LatLng(selBusObj.optDouble("lat", 0), selBusObj.optDouble("lng", 0)) : null;
             int selBusOrder = selBusObj != null ? selBusObj.optInt("order", -1) : -1;
+            /* 按站序把道路几何切成逐站区间，再按 roads[i] 的 TVL 上路况色：
+               1 畅通绿 / 2 缓行橙 / 3 拥堵红 / 4 非常拥堵深红；已驶过段保持灰。 */
+            if (roads != null && roads.length() > 0 && pts.size() >= 2 && pathPts.size() >= 2) {
+                int[] spanFrom = new int[pts.size() - 1];
+                int[] spanTo = new int[pts.size() - 1];
+                java.util.Arrays.fill(spanFrom, -1);
+                java.util.Arrays.fill(spanTo, -1);
+                for (int si = 0; si + 1 < pts.size(); si++) {
+                    LatLng a0 = pts.get(si), b0 = pts.get(si + 1);
+                    int ai = -1, bi = -1;
+                    double ad = 1e18, bd = 1e18;
+                    for (int rpi = 0; rpi < pathPts.size(); rpi++) {
+                        LatLng rp = pathPts.get(rpi);
+                        double da = sqDist(rp, a0), db = sqDist(rp, b0);
+                        if (da < ad) { ad = da; ai = rpi; }
+                        if (db < bd) { bd = db; bi = rpi; }
+                    }
+                    if (ai >= 0 && bi > ai && ad < 400 && bd < 400) {
+                        spanFrom[si] = ai; spanTo[si] = bi;
+                    }
+                }
+                for (int si = 0; si + 1 < pts.size(); si++) {
+                    if (spanFrom[si] < 0) continue;
+                    JSONArray pieces = roads.optJSONArray(si);
+                    if (pieces == null || pieces.length() == 0) continue;
+                    int worst = 0;
+                    for (int pi = 0; pi < pieces.length(); pi++) {
+                        JSONObject pp = pieces.optJSONObject(pi);
+                        if (pp == null) continue;
+                        int tvl = pp.optInt("TVL", 0);
+                        if (tvl > worst) worst = tvl;
+                    }
+                    if (worst <= 0) continue;
+                    int color = worst == 1 ? 0xFF2EA46E : worst == 2 ? 0xFFF0A020
+                            : worst == 3 ? 0xFFE04B3A : 0xFF9B1C2C;
+                    int ord = ptOrders.get(si);
+                    if (selBusPoint != null && selBusOrder > 0 && ord > 0 && ord < selBusOrder) {
+                        color = 0xFF9AA7B5;
+                    }
+                    List<LatLng> seg = new ArrayList<>(pathPts.subList(spanFrom[si], spanTo[si] + 1));
+                    if (seg.size() >= 2) {
+                        map.addPolyline(new PolylineOptions().addAll(seg)
+                                .width(dp(5)).color(color).zIndex(3));
+                    }
+                }
+            }
             if (linePts.size() >= 2) {
                 /* 选中车辆已驶过的线路段（从起点到车辆最近点）画灰，未驶过段保持绿色 */
                 int splitIdx = -1;
@@ -790,6 +837,12 @@ final class DetailMap {
     }
 
     private float dp(float v) { return v * density; }
+
+    private static double sqDist(LatLng a, LatLng b) {
+        double dx = a.longitude - b.longitude;
+        double dy = a.latitude - b.latitude;
+        return dx * dx + dy * dy;
+    }
 
     private static boolean valid(double lat, double lng) {
         return !Double.isNaN(lat) && !Double.isNaN(lng) &&

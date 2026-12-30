@@ -450,6 +450,58 @@ public final class MyGolbsClient {
         return out;
     }
 
+    /**
+     * 掌上公交路况：CMD=104 的 speedlist（站间速度/颜色）与 dislist（站间距离）。
+     * 转成和车来了 roads 完全一致的格式：roads[i] = 第 i 站到第 i+1 站的分段数组，
+     * 每段 {TPC, TVL, mile}。TVL 1 畅通（green）/ 2 缓行（orange）/ 3 拥堵（red）/ 4 非常拥堵。
+     * 掌上公交 speedlist 长度 = 站数 - 1，顺序对应 1→2、2→3…，
+     * 与站名条逐站连线和大地图线路着色一一对应。
+     */
+    public JSONArray roads(String lineId) throws Exception {
+        JSONArray out = new JSONArray();
+        String name = lineId;
+        int dir = 0;
+        int bar = lineId == null ? -1 : lineId.indexOf('|');
+        if (bar > 0) {
+            name = lineId.substring(0, bar);
+            try { dir = Integer.parseInt(lineId.substring(bar + 1)); } catch (Exception ignored) {}
+        }
+        JSONObject p = base("104");
+        p.put("LINENAME", name);
+        p.put("DIRECTION", String.valueOf(dir == 1 ? 2 : 1));
+        p.put("STATIONORDER", "1");
+        JSONObject data;
+        try { data = cmd(p); } catch (Exception e) { return out; }
+        JSONArray speeds = data.optJSONArray("speedlist");
+        JSONArray dists = data.optJSONArray("dislist");
+        if (speeds == null || speeds.length() == 0) return out;
+        for (int i = 0; i < speeds.length(); i++) {
+            JSONObject sp = speeds.optJSONObject(i);
+            String co = sp == null ? "" : sp.optString("co", "");
+            int tvl;
+            if ("red".equalsIgnoreCase(co)) tvl = 3;
+            else if ("orange".equalsIgnoreCase(co)) tvl = 2;
+            else if ("green".equalsIgnoreCase(co)) tvl = 1;
+            else tvl = 0;
+            double mile = 0;
+            if (dists != null && i < dists.length()) {
+                JSONObject dd = dists.optJSONObject(i);
+                if (dd != null) {
+                    try { mile = dd.optDouble("d", 0) / 1000.0; } catch (Exception ignored) {}
+                }
+            }
+            JSONObject piece = new JSONObject();
+            piece.put("TPC", 1);
+            piece.put("TVL", tvl);
+            piece.put("mile", mile);
+            piece.put("specialType", 0);
+            JSONArray seg = new JSONArray();
+            seg.put(piece);
+            out.put(seg);
+        }
+        return out;
+    }
+
     /** CMD=207：首站发车时刻表。需要先用 CMD=103 拿 routeId。 */
     public JSONObject timetable(String lineId) throws Exception {
         String name = lineId;
@@ -826,6 +878,7 @@ public final class MyGolbsClient {
                     .put("loop", st.optBoolean("loop", false))
                     .put("loopLen", st.optInt("loopLen", 0)));
         }
+        JSONArray roadsOut = roads(lineId);
         JSONObject lineOut = new JSONObject();
         lineOut.put("lineId", detail.optString("lineId"));
         lineOut.put("name", detail.optString("name"));
@@ -843,6 +896,7 @@ public final class MyGolbsClient {
 
         JSONObject out = new JSONObject();
         out.put("line", lineOut);
+        out.put("roads", roadsOut);
         out.put("stations", stationsOut);
         out.put("buses", busesOut);
         out.put("queriedFrom", queriedFrom);

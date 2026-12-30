@@ -13650,7 +13650,7 @@
     }
     var lineKey = String(lv.lineId || "") + "|" + String(lv.routeDirId || "") + "|" + stations.length;
     return { stations: stations, buses: buses, selected: selected, nearest: nearest, fix: fix,
-      path: pathInfo.points, pathPending: pathInfo.pending,
+      path: pathInfo.points, pathPending: pathInfo.pending, roads: lv.roads || [],
       lineKey: lineKey, selectedKey: selectedKey };
   }
 
@@ -13670,6 +13670,7 @@
       }),
       path: (payload.path || []).map(function (p) { return { lat: p.lat, lng: p.lng }; }),
       pathPending: !!payload.pathPending,
+      roads: payload.roads || [],
       selected: simple(payload.selected),
       nearest: simple(payload.nearest),
       fix: payload.fix ? { lat: payload.fix.lat, lng: payload.fix.lng } : null
@@ -14229,7 +14230,7 @@
       el: el, cardEl: $("dmapCard"), tilesEl: $("dmapTiles"), svgEl: $("dmapSvg"),
       namesEl: $("dmapStNames"), marksEl: $("dmapMarks"),
       width: 0, height: 0, zoom: 15, center: null,
-      stations: [], buses: [], selected: null, nearest: null, fix: null,
+      stations: [], buses: [], selected: null, nearest: null, fix: null, roads: [],
       lineKey: "", selectedKey: "", tileKey: "", tileLeft: { x: 0, y: 0 }, tileEls: {},
       bound: false, drag: null, pinch: null
     };
@@ -14610,10 +14611,60 @@
     function polylineOf(arr) {
       return arr.map(function (o) { return o.x.toFixed(1) + "," + o.y.toFixed(1); }).join(" ");
     }
+    function trafficColor(tvl) {
+      return tvl === 1 ? "#2ea46e" : tvl === 2 ? "#f0a020"
+        : tvl === 3 ? "#e04b3a" : tvl === 4 ? "#9b1c2c" : "#18a058";
+    }
+    /* 按站序把道路几何切成逐站区间，给每段按 roads[i] 的 TVL 上路况色；
+       车驶过的区间保持灰，未驶过的用 1绿/2橙/3红/4深红（与站名条一致）。 */
+    var trafficSpans = [];
+    if (st.roads && st.roads.length && pts.length >= 2 && routePts.length >= 2) {
+      var spanBounds = [];
+      for (var si = 0; si + 1 < pts.length; si++) {
+        var a0 = pts[si], b0 = pts[si + 1];
+        var ai = -1, bi = -1, ad = 1e18, bd = 1e18;
+        for (var rpi = 0; rpi < routePts.length; rpi++) {
+          var rp = routePts[rpi];
+          var da = (rp.x - a0.x) * (rp.x - a0.x) + (rp.y - a0.y) * (rp.y - a0.y);
+          var db = (rp.x - b0.x) * (rp.x - b0.x) + (rp.y - b0.y) * (rp.y - b0.y);
+          if (da < ad) { ad = da; ai = rpi; }
+          if (db < bd) { bd = db; bi = rpi; }
+        }
+        if (ai >= 0 && bi > ai && ad < 400 && bd < 400) spanBounds.push({ from: ai, to: bi, idx: si });
+      }
+      var tvlColors = {};
+      if (typeof roadTrafficPieces === "function") {
+        for (var tidx = 0; tidx + 1 < pts.length; tidx++) {
+          var pc = roadTrafficPieces({ roads: st.roads }, tidx);
+          if (pc && pc.length) {
+            var worst = 0;
+            for (var pi2 = 0; pi2 < pc.length; pi2++) {
+              if (pc[pi2].tvl > worst) worst = pc[pi2].tvl;
+            }
+            if (worst > 0) tvlColors[Number(pts[tidx].p.order)] = worst;
+          }
+        }
+      }
+      for (var sb = 0; sb < spanBounds.length; sb++) {
+        var bound = spanBounds[sb];
+        var tvl = tvlColors[Number(pts[bound.idx].p.order)] || 0;
+        if (!tvl) continue;
+        var arr = routePts.slice(bound.from, bound.to + 1);
+        if (arr.length < 2) continue;
+        var passedSpan = selOrder !== null && isFinite(selOrder) &&
+          Number(pts[bound.idx].p.order) < selOrder;
+        trafficSpans.push({ pts: arr, color: passedSpan ? "#9aa7b5" : trafficColor(tvl) });
+      }
+    }
     if (routePts.length >= 2) {
       var linePts = polylineOf(routePts);
       svg += '<polyline points="' + linePts + '" fill="none" stroke="#ffffff" stroke-opacity=".92" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
-      if (routeSplit) {
+      if (trafficSpans.length) {
+        trafficSpans.forEach(function (sp) {
+          svg += '<polyline points="' + polylineOf(sp.pts) + '" fill="none" stroke="' + sp.color +
+            '" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
+        });
+      } else if (routeSplit) {
         if (routeSplit.passed.length >= 2) {
           svg += '<polyline points="' + polylineOf(routeSplit.passed) + '" fill="none" stroke="#9aa7b5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
         }
@@ -14748,6 +14799,7 @@
     st.fix = payload.fix || null;
     st.path = payload.path || [];
     st.pathPending = !!payload.pathPending;
+    st.roads = payload.roads || [];
     var el = st.el;
     var w = el.clientWidth || (el.getBoundingClientRect && el.getBoundingClientRect().width) || 340;
     var h = el.clientHeight || 220;
