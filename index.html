@@ -163,6 +163,20 @@ section { padding: 46px 0; }
 #preview .shots { display: flex; gap: 16px; overflow-x: auto; padding: 4px 4px 20px;
   scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
   scrollbar-width: thin; }
+/* 明显的左右滑动提示：胶囊 + 动态箭头 */
+.swipe-hint { display: flex; align-items: center; justify-content: center; gap: 12px;
+  width: max-content; max-width: 100%; margin: 0 auto 16px; padding: 10px 22px;
+  border-radius: 999px; color: #fff; font-size: 13px; font-weight: 750; letter-spacing: .5px;
+  background: linear-gradient(160deg, #5c9be0, #3c7cc4);
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: 0 6px 18px rgba(52,110,178,.28), inset 0 1px 0 rgba(255,255,255,.38);
+  white-space: nowrap; }
+.swipe-hint .swipe-arrow { display: inline-block; font-size: 18px; font-weight: 800; line-height: 1; }
+.swipe-hint .swipe-arrow.left { animation: swipeLeft 1.5s ease-in-out infinite; }
+.swipe-hint .swipe-arrow.right { animation: swipeRight 1.5s ease-in-out infinite; }
+@keyframes swipeLeft { 0%, 100% { transform: translateX(0); opacity: .65; } 50% { transform: translateX(-5px); opacity: 1; } }
+@keyframes swipeRight { 0%, 100% { transform: translateX(0); opacity: .65; } 50% { transform: translateX(5px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .swipe-hint .swipe-arrow { animation: none; } }
 .shot { flex: 0 0 auto; width: 236px; margin: 0; scroll-snap-align: center;
   border-radius: 26px; overflow: hidden;
   background: var(--glass); border: 1px solid var(--line);
@@ -171,7 +185,7 @@ section { padding: 46px 0; }
 .shot figcaption { text-align: center; font-size: 12px; color: var(--ink-soft); padding: 9px 6px 11px; letter-spacing: .5px; }
 @media (min-width: 820px) { .shot { width: 258px; } }
 /* 深/浅模式成对卡片：同一页面左右对照 */
-.shot.pair { width: clamp(310px, 86vw, 430px); padding: 10px 10px 0; }
+.shot.pair { width: clamp(250px, 74vw, 430px); padding: 10px 10px 0; }
 @media (min-width: 820px) { .shot.pair { width: 470px; } }
 .shot.pair .pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .shot.pair .pane { position: relative; border-radius: 19px; overflow: hidden;
@@ -320,6 +334,11 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
       <div class="eyebrow">PREVIEW</div>
       <h2>实机界面预览</h2>
       <p>同一页面左右对照浅色与深色，左右滑动查看 11 个场景。</p>
+    </div>
+    <div class="swipe-hint" aria-hidden="true">
+      <span class="swipe-arrow left">←</span>
+      <span>左右滑动，查看 11 组浅色 / 深色界面</span>
+      <span class="swipe-arrow right">→</span>
     </div>
     <div class="shots">
       <figure class="shot pair reveal">
