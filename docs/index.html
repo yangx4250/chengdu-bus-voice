@@ -99,7 +99,7 @@ h1 .soft { color: var(--accent); }
 /* 手机演示：直接用真机截图（普通模式首页 ↔ 线路详情） */
 .phone {
   position: relative; width: min(300px, 100%); margin: auto;
-  aspect-ratio: 560 / 1182; border-radius: 42px;
+  aspect-ratio: 560 / 1165; border-radius: 42px;
   background: #0d1520; padding: 0; overflow: hidden;
   box-shadow: 0 24px 60px rgba(52,110,178,.26), 0 0 0 1px rgba(20,40,64,.35),
     inset 0 1px 1px rgba(255,255,255,.18);
@@ -118,7 +118,20 @@ h1 .soft { color: var(--accent); }
   cursor: pointer; display: none; }
 .phone.show-ld .back-hot { display: block; }
 .phone .back-hot:active { background: rgba(28,98,168,.12); }
-.hint { text-align: center; font-size: 11px; color: var(--muted); margin-top: 14px; }
+/* 首屏手机演示的浅色/深色切换（纯 CSS，不改脚本哈希） */
+.mode-radio { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.phone .view img.mode-dark { display: none; }
+#heroDark:checked ~ .phone .view img.mode-light { display: none; }
+#heroDark:checked ~ .phone .view img.mode-dark { display: block; }
+.mode-switch { display: flex; width: max-content; margin: 13px auto 0; padding: 4px; gap: 2px;
+  border-radius: 999px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--glass-shadow); }
+.mode-switch label { padding: 6px 17px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  color: var(--ink-soft); cursor: pointer; transition: background .18s ease, color .18s ease; }
+#heroLight:checked ~ .mode-switch label[for="heroLight"],
+#heroDark:checked ~ .mode-switch label[for="heroDark"] {
+  background: linear-gradient(160deg, #5c9be0, #3c7cc4); color: #fff;
+  box-shadow: 0 2px 7px rgba(52,110,178,.28), inset 0 1px 0 rgba(255,255,255,.35); }
+.hint { text-align: center; font-size: 11px; color: var(--muted); margin-top: 10px; }
 section { padding: 46px 0; }
 .sect-head { text-align: center; margin-bottom: 30px; }
 .sect-head h2 { font-size: clamp(22px, 4vw, 30px); margin: 6px 0 8px; letter-spacing: 1px; }
@@ -157,6 +170,19 @@ section { padding: 46px 0; }
 .shot img { display: block; width: 100%; height: auto; }
 .shot figcaption { text-align: center; font-size: 12px; color: var(--ink-soft); padding: 9px 6px 11px; letter-spacing: .5px; }
 @media (min-width: 820px) { .shot { width: 258px; } }
+/* 深/浅模式成对卡片：同一页面左右对照 */
+.shot.pair { width: clamp(310px, 86vw, 430px); padding: 10px 10px 0; }
+@media (min-width: 820px) { .shot.pair { width: 470px; } }
+.shot.pair .pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.shot.pair .pane { position: relative; border-radius: 19px; overflow: hidden;
+  background: #0d1520; border: 1px solid rgba(120,175,225,.32);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 4px 12px rgba(20,50,90,.14); }
+.shot.pair .pane img { display: block; width: 100%; height: auto; }
+.shot.pair .badge { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; line-height: 1.6; letter-spacing: .5px; }
+.shot.pair .badge.light { background: rgba(240,248,255,.94); color: #165a9e; border: 1px solid rgba(166,204,240,.95); }
+.shot.pair .badge.dark { background: rgba(12,24,42,.9); color: #c9e3ff; border: 1px solid rgba(112,160,220,.8); }
+.shot.pair figcaption { padding: 11px 6px 13px; }
 /* FAQ */
 .faq { max-width: 720px; margin: auto; }
 .qa { border-radius: 18px; padding: 16px 20px; margin-bottom: 12px; background: var(--panel);
@@ -217,16 +243,24 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
     </div>
 
     <div id="back">
+      <input class="mode-radio" type="radio" name="heroMode" id="heroLight" checked>
+      <input class="mode-radio" type="radio" name="heroMode" id="heroDark">
       <div class="phone" id="phone">
         <button class="view home" id="demo-home" type="button" aria-label="查看线路详情">
-          <img src="./shots/home.jpg" alt="公交来了普通模式首页：附近站点与实时到站" loading="lazy">
+          <img class="mode-light" src="./shots/home-light.jpg" alt="公交来了浅色模式首页：附近站点与实时到站" loading="lazy">
+          <img class="mode-dark" src="./shots/home-dark.jpg" alt="公交来了深色模式首页：附近站点与实时到站" loading="lazy">
         </button>
         <div class="view detail">
-          <img src="./shots/detail.jpg" alt="公交来了普通模式线路详情：站点到站时间与车辆" loading="lazy">
+          <img class="mode-light" src="./shots/detail-light.jpg" alt="公交来了浅色模式线路详情：站点到站时间与车辆" loading="lazy">
+          <img class="mode-dark" src="./shots/detail-dark.jpg" alt="公交来了深色模式线路详情：站点到站时间与车辆" loading="lazy">
           <button class="back-hot" id="demo-back" type="button" aria-label="返回首页"></button>
         </div>
       </div>
-      <p class="hint">点首页体验线路详情，点左上角 ← 返回</p>
+      <div class="mode-switch" role="group" aria-label="切换浅色或深色模式">
+        <label for="heroLight">浅色</label>
+        <label for="heroDark">深色</label>
+      </div>
+      <p class="hint">点首页体验线路详情，点左上角 ← 返回；可切换浅色 / 深色</p>
     </div>
   </div>
 
@@ -285,17 +319,86 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
     <div class="sect-head reveal">
       <div class="eyebrow">PREVIEW</div>
       <h2>实机界面预览</h2>
-      <p>液态玻璃界面，左右滑动看看每个页面。</p>
+      <p>同一页面左右对照浅色与深色，左右滑动查看 11 个场景。</p>
     </div>
     <div class="shots">
-      <figure class="shot reveal"><img src="./shots/home.jpg" alt="首页附近站点实时到站" loading="lazy"><figcaption>首页 · 附近站点</figcaption></figure>
-      <figure class="shot reveal"><img src="./shots/detail.jpg" alt="线路详情与车辆到站" loading="lazy"><figcaption>线路详情</figcaption></figure>
-      <figure class="shot reveal"><img src="./shots/map.jpg" alt="线路地图与车辆位置" loading="lazy"><figcaption>线路地图 · 车辆位置</figcaption></figure>
-      <figure class="shot reveal"><img src="./shots/route.jpg" alt="去哪儿公交地铁换乘规划" loading="lazy"><figcaption>去哪儿 · 换乘规划</figcaption></figure>
-      <figure class="shot reveal"><img src="./shots/metro.jpg" alt="地铁线路图与站点" loading="lazy"><figcaption>地铁线路图</figcaption></figure>
-      <figure class="shot reveal"><img src="./shots/elder.jpg" alt="老人模式大字附近站点" loading="lazy"><figcaption>老人模式 · 首页</figcaption></figure>
-      <figure class="shot reveal"><img src="./shots/elder-detail.jpg" alt="老人模式线路详情" loading="lazy"><figcaption>老人模式 · 详情</figcaption></figure>
-      <figure class="shot reveal"><img src="./shots/settings.jpg" alt="设置页分组" loading="lazy"><figcaption>设置</figcaption></figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/home-light.jpg" alt="公交来了首页：附近站点与到站时间（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/home-dark.jpg" alt="公交来了首页：附近站点与到站时间（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>首页 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/detail-light.jpg" alt="公交来了线路详情：站名条与车辆位置（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/detail-dark.jpg" alt="公交来了线路详情：站名条与车辆位置（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>线路详情 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/lines-light.jpg" alt="公交来了轨道公交线路选择（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/lines-dark.jpg" alt="公交来了轨道公交线路选择（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>轨道公交 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/metro-detail-light.jpg" alt="公交来了地铁详情：首末班与到站信息（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/metro-detail-dark.jpg" alt="公交来了地铁详情：首末班与到站信息（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>地铁详情 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/map-light.jpg" alt="公交来了线路地图：车辆位置与站点（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/map-dark.jpg" alt="公交来了线路地图：车辆位置与站点（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>线路地图 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/timetable-light.jpg" alt="公交来了发车时刻表（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/timetable-dark.jpg" alt="公交来了发车时刻表（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>发车时刻表 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/route-light.jpg" alt="公交来了去哪儿换乘规划（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/route-dark.jpg" alt="公交来了去哪儿换乘规划（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>去哪儿 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/city-light.jpg" alt="公交来了全国城市切换（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/city-dark.jpg" alt="公交来了全国城市切换（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>城市切换 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/settings-light.jpg" alt="公交来了设置页分组（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/settings-dark.jpg" alt="公交来了设置页分组（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>设置 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/elder-light.jpg" alt="公交来了老人模式首页大字卡片（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/elder-dark.jpg" alt="公交来了老人模式首页大字卡片（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>老人模式首页 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
+          <div class="pane"><img src="./shots/elder-detail-light.jpg" alt="公交来了老人模式线路详情（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/elder-detail-dark.jpg" alt="公交来了老人模式线路详情（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>老人模式详情 · 浅色 / 深色</figcaption>
+      </figure>
     </div>
   </section>
 
