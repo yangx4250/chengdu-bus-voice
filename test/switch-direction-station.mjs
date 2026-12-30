@@ -32,8 +32,8 @@ assert.ok(/if \(auto && view\._loadingDirection\) return;/.test(html),
   '换向/加载期间自动刷新应直接跳过');
 assert.ok(/if \(reqEpoch !== detailMatrixEpoch\) return;/.test(html),
   'loadMatrix 返回后必须校验请求纪元，丢弃过期矩阵');
-assert.ok(/loadMatrix\(prefetched \? \{ data: prefetched, _epoch: switchEpoch \} : \{ _epoch: switchEpoch \}\)/.test(sw),
-  '换向触发的 loadMatrix 必须带 switchEpoch');
+assert.ok(/loadMatrix\(prefetched\s*\? \{ data: prefetched, scrollStations: true, _epoch: switchEpoch \}\s*: \{ scrollStations: true, _epoch: switchEpoch \}\)/.test(sw),
+  '换向触发的 loadMatrix 必须带 switchEpoch，并让站名条滚到保留的那一站');
 assert.ok(/if \(view\._loadingDirection\) return;/.test(html),
   '详情页自动刷新定时器在换向期间应跳过');
 console.log('PASS 换向站点同步：state.station 跟方向走、order 撞车有校验、矩阵覆盖全线路、换向不被自动刷新覆盖');

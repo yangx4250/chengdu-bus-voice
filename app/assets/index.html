@@ -9820,7 +9820,11 @@
       if (switchEpoch !== detailMatrixEpoch) return;
       if (prefetched && st && prefetched.queriedTo != null &&
           Number(st.order) > Number(prefetched.queriedTo)) prefetched = null;
-      await loadMatrix(prefetched ? { data: prefetched, _epoch: switchEpoch } : { _epoch: switchEpoch });
+      /* 换向后保留换向前查看的那一站，并且站名条自动滚到这一站：
+         scrollStations:true 会让 renderLineStations 按 state.station 居中。 */
+      await loadMatrix(prefetched
+        ? { data: prefetched, scrollStations: true, _epoch: switchEpoch }
+        : { scrollStations: true, _epoch: switchEpoch });
       /* loadMatrix 只更新 chips 上的 🚌（busesOnly 路径依赖已有车标），
          换向后的第一批车辆数据要在这里主动挂一次，否则要等 5 秒下一轮刷新。 */
       refreshLineBuses();
