@@ -463,8 +463,8 @@ public final class MyGolbsClient {
         int dir = 0;
         int bar = lineId == null ? -1 : lineId.indexOf('|');
         if (bar > 0) {
-            name = lineId.substring(0, bar);
             try { dir = Integer.parseInt(lineId.substring(bar + 1)); } catch (Exception ignored) {}
+            name = lineId.substring(0, bar);
         }
         JSONObject p = base("104");
         p.put("LINENAME", name);

@@ -16,4 +16,8 @@ assert.ok(/roads: lv\.roads \|\| \[\]/.test(html) && /st\.roads = payload\.roads
 assert.ok(/trafficSpans/.test(html) && /trafficColor/.test(html),'页面内大地图没有按路况着色');
 assert.ok(/JSONArray roads = o\.optJSONArray\("roads"\)/.test(map) && /0xFF2EA46E/.test(map)
   && /0xFFF0A020/.test(map) && /0xFFE04B3A/.test(map),'原生高德大地图没有按路况着色');
+assert.ok(/dir = parseInt\(name\.slice\(bar \+ 1\), 10\) \|\| 0;\s*\n\s*name = name\.slice\(0, bar\);/.test(js),
+  'Node 路况方向解析不能先截断 name 再取方向');
+assert.ok(/try \{ dir = Integer\.parseInt\(lineId\.substring\(bar \+ 1\)\); \} catch \(Exception ignored\) \{\}\s*\n\s*name = lineId\.substring\(0, bar\);/.test(java),
+  'Java 路况方向解析不能先截断 name 再取方向');
 console.log('PASS 掌上公交路况：CMD104 speedlist/dislist → roads，大地图与站名条同源着色');
