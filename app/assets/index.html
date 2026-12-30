@@ -2018,6 +2018,40 @@
        - 左右：给 #dtop 的负边距留出抵消空间，内容不会被切掉；
        - 上：顶部留出和首页一致的呼吸位（返回按钮不贴状态栏）。 */
     padding: var(--pad) var(--pad) 0; }
+  /* 首页进详情页的过渡层：数据回来前盖住空白详情页，避免闪出「正在算…」那一页 */
+  .detail-loading { position: fixed; inset: 0; z-index: 75; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); opacity: 1; transition: opacity .22s ease, transform .22s ease; }
+  .detail-loading.hidden { display: none !important; }
+  .detail-loading.dt-in { animation: detailLoadingIn .18s ease-out both; }
+  .detail-loading.dt-leave { opacity: 0; transform: scale(.985); pointer-events: none; }
+  .dl-box { width: min(320px, calc(100vw - 56px)); box-sizing: border-box; padding: 24px 20px 20px;
+    border-radius: 26px; background: var(--glass-surface); border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow); text-align: center; }
+  .dl-kicker { font-size: var(--fs-sm); color: var(--muted); margin-bottom: 10px; }
+  .dl-line { display: inline-flex; max-width: 100%; align-items: center; justify-content: center;
+    padding: 6px 16px; border-radius: 999px; background: rgba(88,156,224,.16); color: var(--accent);
+    font-size: var(--fs-xl); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; text-align: center; }
+  .dl-station { margin-top: 10px; font-size: var(--fs); font-weight: 600; color: var(--text);
+    white-space: normal; overflow-wrap: anywhere; min-height: 1.4em; }
+  .dl-track { position: relative; width: 210px; max-width: 100%; height: 28px; margin: 20px auto 8px; }
+  .dl-track::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 4px;
+    border-radius: 2px; background: linear-gradient(90deg, var(--accent), rgba(88,156,224,.22)); }
+  .dl-stop { position: absolute; top: 9px; width: 12px; height: 12px; box-sizing: border-box;
+    border-radius: 50%; background: var(--bg); border: 3px solid var(--accent); }
+  .dl-stop.s1 { left: 0; } .dl-stop.s2 { right: 0; }
+  .dl-bus { position: absolute; left: 2px; top: 2px; width: 44px; height: 18px;
+    background: url("nav-icons/bus.png") center / contain no-repeat;
+    animation: dlBusMove 1.15s ease-in-out infinite alternate; will-change: transform; }
+  html[data-mode="dark"] .dl-bus { background-image: url("nav-icons/bus-white.png"); }
+  @keyframes detailLoadingIn { from { opacity: 0; transform: scale(1.012); } to { opacity: 1; transform: scale(1); } }
+  @keyframes dlBusMove { from { transform: translateX(0); } to { transform: translateX(162px); } }
+  @keyframes detailPageIn { from { opacity: 0; transform: translate3d(14px, 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  #detail.detail-page-in { animation: detailPageIn .26s cubic-bezier(.22,.61,.36,1); }
+  @media (prefers-reduced-motion: reduce) {
+    .detail-loading, .detail-loading.dt-in, #detail.detail-page-in { animation: none; transition: none; }
+    .dl-bus { animation: none; }
+  }
   /* 吸顶区固定死：flex:0 0 auto 不参与压缩，#dscroll 才是唯一滚动区。
      translateZ(0) 单独提一个合成层，滚动时不会再跟下面的列表互相牵连。 */
   #dtop { flex: 0 0 auto; position: relative; z-index: 20; background: var(--bg);
@@ -4732,6 +4766,19 @@
   </div>
 </div>
 
+<div id="detailTransition" class="detail-loading hidden" aria-hidden="true">
+  <div class="dl-box">
+    <div class="dl-kicker">正在打开线路详情</div>
+    <div class="dl-line" id="dtLine">公交线路</div>
+    <div class="dl-station" id="dtStation">正在加载站点…</div>
+    <div class="dl-track" aria-hidden="true">
+      <span class="dl-stop s1"></span>
+      <span class="dl-stop s2"></span>
+      <span class="dl-bus"></span>
+    </div>
+  </div>
+</div>
+
 <div id="dmapPage" class="dmap-page hidden" aria-label="线路大地图">
   <div class="dmap-page-head">
     <button id="dmapPageBack" type="button">← 返回</button>
@@ -7185,6 +7232,9 @@
 
   function showView(name, opts) {
     if (VIEWS.indexOf(name) < 0) name = "home";
+    if (name !== "detail" && typeof cancelDetailTransition === "function") {
+      cancelDetailTransition();
+    }
     /* 离开「去哪儿」去平级主页面（公交 / 轨道）时才清空这一页的输入/候选/
        已选地点/方案（用户要求「退出去哪儿就清空」）。
        进子页（详情/搜索/设置）再返回属于「从哪来回哪去」，保留路线状态。 */
@@ -9580,7 +9630,59 @@
     }).catch(function () {});
   }
 
+  var detailTransSeq = 0;
+  var detailTransStartAt = 0;
+  var detailTransTimer = 0;
+  function startDetailTransition(opts) {
+    var layer = $("detailTransition");
+    if (!layer) return 0;
+    detailTransSeq++;
+    detailTransStartAt = Date.now();
+    var line = $("dtLine"), station = $("dtStation");
+    if (line) line.textContent = (opts && opts.lineName) ? luName(opts.lineName) : "公交线路";
+    if (station) station.textContent = (opts && opts.stationName) || "正在加载站点…";
+    layer.classList.remove("hidden", "dt-in", "dt-leave");
+    void layer.offsetWidth;
+    layer.classList.add("dt-in");
+    return detailTransSeq;
+  }
+  function endDetailTransition(seq) {
+    if (!seq || seq !== detailTransSeq) return;
+    var layer = $("detailTransition");
+    if (!layer) return;
+    var wait = Math.max(0, 240 - (Date.now() - detailTransStartAt));
+    if (detailTransTimer) clearTimeout(detailTransTimer);
+    detailTransTimer = setTimeout(function () {
+      detailTransTimer = 0;
+      if (seq !== detailTransSeq) return;
+      var det = $("detail");
+      if (det) {
+        det.classList.remove("detail-page-in");
+        void det.offsetWidth;
+        det.classList.add("detail-page-in");
+        setTimeout(function () { det.classList.remove("detail-page-in"); }, 320);
+      }
+      layer.classList.add("dt-leave");
+      setTimeout(function () {
+        if (seq !== detailTransSeq) return;
+        layer.classList.add("hidden");
+        layer.classList.remove("dt-in", "dt-leave");
+      }, 240);
+    }, wait);
+  }
+  function cancelDetailTransition() {
+    if (detailTransTimer) { clearTimeout(detailTransTimer); detailTransTimer = 0; }
+    detailTransSeq++;
+    var layer = $("detailTransition");
+    if (layer) {
+      layer.classList.add("hidden");
+      layer.classList.remove("dt-in", "dt-leave");
+    }
+  }
+
   async function openDetail(opts) {
+    var transSeq = (view.name !== "detail" && !(opts && opts.restore))
+      ? startDetailTransition(opts) : 0;
     /* 只有从「同站其它」点进另一条线时才记住当前详情，返回好回到原页。
        不能用「当前在不在详情页」判断 —— 同页重新载入（切方向、测试重进）
        也会命中，导致返回栈越压越深、回不到首页。
@@ -9647,6 +9749,8 @@
     $("dsub").textContent = "正在算这辆车到沿途各站的时间…";
     $("dbuses").innerHTML = "";
     $("ddirs").innerHTML = "";
+    var dbi = $("dbusinfo"); if (dbi) dbi.style.display = "none";
+    var dot = $("dothers"); if (dot) { dot.innerHTML = ""; dot.className = "chips hidden"; }
     if (typeof updateSwitchDirButton === "function") updateSwitchDirButton();
     var detEl = $("detail");
     if (detEl) detEl.classList.remove("station-mode");
@@ -9674,11 +9778,16 @@
     startDetailAutoRefresh();
     startLineBusTimer();
     /* scrollStations: true → 首次渲染时站名条要对准当前站（无当前站退回最近站） */
-    await Promise.all([loadMatrix({ scrollStations: true }), loadDetailDirections()]);
-    /* 合并页进来看一次全线在途车辆，把 🚌 挂到站名芯片上（之后每 30 秒刷） */
-    refreshLineBuses();
-    loadStationOthers();
-    refreshStationStatus();     /* 车来了的「上一班 N 分钟前过站」 */
+    try {
+      await Promise.all([loadMatrix({ scrollStations: true }), loadDetailDirections()]);
+      if (view.name !== "detail") return;
+      /* 合并页进来看一次全线在途车辆，把 🚌 挂到站名芯片上（之后每 30 秒刷） */
+      refreshLineBuses();
+      loadStationOthers();
+      refreshStationStatus();     /* 车来了的「上一班 N 分钟前过站」 */
+    } finally {
+      if (transSeq) endDetailTransition(transSeq);
+    }
     /* 进详情页不出声 —— 不管从哪进来（首页车辆、站名芯片、收藏卡、
        搜索、同站其它）。要听就点左下角 🔊 悬浮按钮手动播。
        opts.announce 仍然接收（调用方还在传），但这里不再使用。 */
