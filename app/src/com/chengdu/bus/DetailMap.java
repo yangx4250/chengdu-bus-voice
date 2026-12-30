@@ -390,6 +390,15 @@ final class DetailMap {
             }
             base.setBackgroundColor(land);
         } catch (Throwable ignored) {}
+        try {
+            /* 高德 2D SDK 在 onDraw 里用 canvas.drawColor(静态字段 aH) 清屏，
+               默认值 RGB(222,215,214) 就是缩放时露出的灰色底。改掉它才真正生效；
+               proguard 已 -keep com.amap.api.**，字段名不会被混淆。 */
+            Class<?> delegate = Class.forName("com.amap.api.mapcore2d.b");
+            java.lang.reflect.Field field = delegate.getDeclaredField("aH");
+            field.setAccessible(true);
+            field.setInt(null, land);
+        } catch (Throwable ignored) {}
     }
 
     /** 透明触控层：地图区域内的手势转发给下层 MapView，其余区域交回 WebView。 */

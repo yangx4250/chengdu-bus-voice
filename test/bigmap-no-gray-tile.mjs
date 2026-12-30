@@ -10,4 +10,6 @@ assert.ok(/for \(int depth = 0; depth < 2/.test(fn) && /setBackgroundColor\(land
   '只能沿 child 0 找到最底层地图渲染视图并改底色');
 assert.ok(!/for \(int i = 0; i < g\.getChildCount\(\); i\+\+\)/.test(fn),
   '不能递归给所有图层染色，否则会把底图盖住');
-console.log('PASS 大地图底色：只改最底层地图视图为米白，上层透明图层不受影响');
+assert.ok(/com\.amap\.api\.mapcore2d\.b/.test(fn) && /getDeclaredField\("aH"\)/.test(fn),
+  '必须改高德 onDraw 清屏用的 aH 静态色，否则瓦片未加载仍会露出灰色');
+console.log('PASS 大地图底色：底层视图背景与 onDraw 清屏色都改为底图米白，不再露灰色');
