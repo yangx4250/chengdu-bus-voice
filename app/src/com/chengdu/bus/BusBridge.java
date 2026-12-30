@@ -424,6 +424,79 @@ public final class BusBridge {
     }
 
     /**
+     * 时刻表专用回退：车来了没有发车预测时，按站名相似度在掌上公交找同一条线，
+     * 不要求掌上公交此刻有实时车辆（发车时刻表本身是历史推算/计划班次）。
+     * 匹配逻辑与 findFallbackMgLine 一致，只是去掉 hasRealtime 过滤；
+     * 有实时缓存时优先复用，避免每次点时刻表都重扫目录。
+     */
+    private MgMatch findTimetableMgLine(JSONObject args, String lineId) {
+        String cityId = cityIdOf(args);
+        if (fallbackCityFor(cityId).isEmpty() || lineId == null || lineId.isEmpty()) return null;
+        MyGolbsClient mg = fallbackClientFor(args);
+        if (mg == null) return null;
+        String key = fallbackKey(cityId, lineId);
+        String mapped = fallbackLines.get(key);
+        if (mapped != null && !mapped.isEmpty()) return new MgMatch(mapped, null);
+        JSONObject cd;
+        try { cd = clientFor(args).lineDetail(lineId); } catch (Exception e) { return null; }
+        try {
+            MgMatch match = findFallbackMgLine(mg, cd);
+            if (match != null) return match;
+            /* 没有实时数据也接受同线路（只用于时刻表），按站名 LCS 打分选最像的一条 */
+            String name = cd.optString("name", "");
+            String base = fallbackBaseKey(name);
+            if (base.isEmpty()) return null;
+            JSONArray cs = cd.optJSONArray("stations");
+            if (cs == null || cs.length() == 0) return null;
+            List<String> clNames = new ArrayList<>();
+            for (int i = 0; i < cs.length(); i++) {
+                JSONObject st = cs.optJSONObject(i);
+                clNames.add(st == null ? "" : st.optString("name", ""));
+            }
+            String keyword = fallbackSearchKey(name);
+            if (keyword.isEmpty()) keyword = name;
+            JSONArray candidates = mg.searchLines(keyword, 5000);
+            if (candidates.length() == 0) {
+                String upper = keyword.toUpperCase(Locale.ROOT);
+                if (!upper.equals(keyword)) candidates = mg.searchLines(upper, 5000);
+            }
+            String strict = fallbackStrictKey(name);
+            String suffix = fallbackSuffix(name);
+            MgCandidate best = null;
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < candidates.length(); i++) {
+                JSONObject cand = candidates.optJSONObject(i);
+                if (cand == null) continue;
+                String candName = cand.optString("name", "");
+                if (!fallbackBaseKey(candName).equals(base)) continue;
+                String candLineId = cand.optString("lineId", "");
+                if (candLineId.isEmpty() || !seen.add(candLineId)) continue;
+                boolean isStrict = fallbackStrictKey(candName).equals(strict);
+                String candSuffix = fallbackSuffix(candName);
+                if (!isStrict && !suffix.isEmpty() && !candSuffix.isEmpty() && !suffix.equals(candSuffix)) continue;
+                JSONObject md;
+                try { md = mg.lineDetail(candLineId); } catch (Exception e) { continue; }
+                JSONArray ms = md.optJSONArray("stations");
+                if (ms == null || ms.length() == 0) continue;
+                List<String> mgNames = new ArrayList<>();
+                for (int j = 0; j < ms.length(); j++) {
+                    JSONObject st = ms.optJSONObject(j);
+                    mgNames.add(st == null ? "" : st.optString("name", ""));
+                }
+                int score = lcsLength(clNames, mgNames);
+                int need = (int) Math.ceil(clNames.size() * 0.6);
+                if (score < need) continue;
+                MgCandidate c = new MgCandidate(candLineId, md, score * 100 + (isStrict ? 50 : 0));
+                if (best == null || c.score > best.score) best = c;
+            }
+            return best == null ? null : new MgMatch(best.lineId, best.detail);
+        } catch (Exception e) {
+            Log.w(TAG, "掌上公交时刻表回退匹配失败：" + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * 车来了明确无实时的线路：把详情换成掌上公交站表（实时到站也来自掌上公交），
      * lineId 和显示名保持车来了原值，页面/收藏/上车提醒无需感知数据源切换。
      */
@@ -1772,8 +1845,10 @@ public final class BusBridge {
                 JSONArray segs = tt.optJSONArray("segments");
                 if (segs != null && segs.length() > 0) return tt;
                 /* 车来了当天/昨日历史时刻表都没有：若这条线在掌上公交有同线路，
-                   再用掌上公交的「计划时刻 / 历史推算班次」补一次。 */
-                MgMatch match = fallbackMatchFor(args, lineId, null);
+                   再用掌上公交的「计划时刻 / 历史推算班次」补一次。
+                   时刻表是发车计划，不要求掌上公交此刻有实时车辆（fallbackMatchFor
+                   只认 hasReal=1 的线路，会漏掉 C7 这种有历史推算班次的线路）。 */
+                MgMatch match = findTimetableMgLine(args, lineId);
                 if (match != null) {
                     try {
                         MyGolbsClient fmg = fallbackClientFor(args);

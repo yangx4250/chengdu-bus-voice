@@ -65,6 +65,9 @@ assert.ok(/mg\.searchLines\(keyword, 5000\)/.test(bridge),
   '回退映射没有取全量候选（大目录会被截断）');
 assert.ok(/mg\.hasRealtime\(cand\.lineId, cand\.detail\)/.test(bridge),
   '回退前没有确认掌上公交有实时数据');
+assert.ok(/private MgMatch findTimetableMgLine\(/.test(bridge), '缺少时刻表专用回退匹配');
+assert.ok(/case "timetable": \{[\s\S]{0,800}?MgMatch match = findTimetableMgLine\(args, lineId\);/.test(bridge),
+  '车来了没有发车预测时没有用掌上公交补时刻表（且不要求实时数据）');
 assert.ok(/suffix\.equals\(candSuffix\)/.test(bridge), '没有拦截同名不同括号分支');
 assert.ok(/optInt\("state", 0\) < 0/.test(bridge) && /optBoolean\("sfNotOpen", false\)/.test(bridge),
   '车来了无实时判断没有使用 state/sfNotOpen');
