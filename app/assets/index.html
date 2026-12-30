@@ -13462,6 +13462,7 @@
   var lineMapControlsBound = false;
   var lineMapScrollBound = false;
   var lineMapRectPending = false;
+  var lineMapNativeRectSig = "";
   var lineMapOverlayTimer = null;
   var lineMapPausedByOverlay = false;
   var lineMapPathCache = {};
@@ -13890,6 +13891,7 @@
       try { bridge.detailMapHide(); } catch (e) {}
     }
     lineMapNativeVisible = false;
+    lineMapNativeRectSig = "";
   }
   function lineMapOverlayOpen() {
     if (document.querySelector) {
@@ -13918,9 +13920,12 @@
     var rect = lineMapVisibleRect();
     if (!rect) { hideLineMapNative(); return; }
     rect.interactive = !lineMapOverlayOpen();
+    var sig = JSON.stringify(rect);
+    if (sig === lineMapNativeRectSig && lineMapNativeVisible) return;
     try {
-      bridge.detailMapRect(JSON.stringify(rect));
+      bridge.detailMapRect(sig);
       lineMapNativeVisible = true;
+      lineMapNativeRectSig = sig;
     } catch (e) {}
   }
   function scheduleLineMapNativeRect() {

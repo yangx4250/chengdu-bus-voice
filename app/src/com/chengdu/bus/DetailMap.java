@@ -78,6 +78,10 @@ final class DetailMap {
     private float density = 1f;
     private boolean touchActive = false;
     private boolean touchInteractive = false;
+    private boolean cameraMoving = false;
+    private boolean pendingApplyScheduled = false;
+    private String pendingData = null;
+    private String lastRectSig = "";
     private int mapOriginX = 0;
     private int mapOriginY = 0;
     private int touchLeftPx = 0;
@@ -115,6 +119,7 @@ final class DetailMap {
     private final Map<String, BitmapDescriptor> stationLabelCache = new HashMap<>();
     private final List<Marker> stationLabelMarkers = new ArrayList<>();
     private static final float STATION_LABEL_MIN_ZOOM = 11f;
+    private int stationLabelsShown = -1;
 
     DetailMap(MainActivity activity, FrameLayout root) {
         this.activity = activity;
@@ -135,7 +140,13 @@ final class DetailMap {
     void setData(final String json) {
         if (json == null) return;
         activity.runOnUiThread(new Runnable() {
-            @Override public void run() { applyData(json); }
+            @Override public void run() {
+                if (touchActive || cameraMoving) {
+                    pendingData = json;
+                    return;
+                }
+                applyData(json);
+            }
         });
     }
 
@@ -146,6 +157,8 @@ final class DetailMap {
                 if (touchProxy != null) touchProxy.setVisibility(View.GONE);
                 touchActive = false;
                 touchInteractive = false;
+                lastRectSig = "";
+                pendingData = null;
             }
         });
     }
@@ -155,8 +168,15 @@ final class DetailMap {
             @Override public void run() {
                 if (map == null || mapView == null || delta == 0) return;
                 try {
-                    if (delta > 0) map.animateCamera(CameraUpdateFactory.zoomIn());
-                    else map.animateCamera(CameraUpdateFactory.zoomOut());
+                    map.stopAnimation();
+                    float min = map.getMinZoomLevel();
+                    float max = map.getMaxZoomLevel();
+                    CameraPosition cp = map.getCameraPosition();
+                    float z = (cp != null ? cp.zoom : 15f) + delta;
+                    if (z < min) z = min;
+                    if (z > max) z = max;
+                    /* 快捷缩放要立即响应：moveCamera 直接改相机，不做动画 */
+                    map.moveCamera(CameraUpdateFactory.zoomTo(z));
                 } catch (Throwable ignored) {}
             }
         });
@@ -233,6 +253,7 @@ final class DetailMap {
         touchProxy = null;
         touchActive = false;
         touchInteractive = false;
+        pendingData = null;
         created = false;
     }
 
@@ -296,10 +317,13 @@ final class DetailMap {
             });
             map.setOnCameraChangeListener(new AMap.OnCameraChangeListener() {
                 @Override public void onCameraChange(CameraPosition position) {
+                    cameraMoving = true;
                     updateStationLabelsVisibility(position != null ? position.zoom : 0f);
                 }
                 @Override public void onCameraChangeFinish(CameraPosition position) {
+                    cameraMoving = false;
                     updateStationLabelsVisibility(position != null ? position.zoom : 0f);
+                    schedulePendingDataApply();
                 }
             });
             host.addView(mapView, new FrameLayout.LayoutParams(
@@ -371,8 +395,24 @@ final class DetailMap {
         } catch (Throwable ignored) {}
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             touchActive = false;
+            schedulePendingDataApply();
         }
         return true;
+    }
+
+    /** 缩放/拖动结束后再刷新图层，避免刷新与手势抢 UI 线程造成卡顿。 */
+    private void schedulePendingDataApply() {
+        if (pendingData == null || pendingApplyScheduled || mapView == null) return;
+        pendingApplyScheduled = true;
+        mapView.postDelayed(new Runnable() {
+            @Override public void run() {
+                pendingApplyScheduled = false;
+                if (touchActive || cameraMoving || pendingData == null) return;
+                String data = pendingData;
+                pendingData = null;
+                applyData(data);
+            }
+        }, 60);
     }
 
     private void applyRect(String json) {
@@ -422,6 +462,17 @@ final class DetailMap {
             quickBottomPx = Math.round((float) (o.optDouble("quickBottom", 0) * density));
             touchInteractive = interactive;
             if (!interactive) touchActive = false;
+            String rectSig = xPx + "," + yPx + "," + wPx + "," + hPx + "," + mapHPx + ","
+                    + childTop + "," + touchLeftPx + "," + touchTopPx + "," + touchRightPx + ","
+                    + touchBottomPx + "," + quickLeftPx + "," + quickTopPx + "," + quickRightPx
+                    + "," + quickBottomPx + "," + (interactive ? 1 : 0) + "," + (fullscreen ? 1 : 0);
+            if (rectSig.equals(lastRectSig) && host.getVisibility() == View.VISIBLE) {
+                if (paused) {
+                    try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
+                }
+                return;
+            }
+            lastRectSig = rectSig;
             if (touchProxy != null) {
                 touchProxy.setVisibility(interactive ? View.VISIBLE : View.GONE);
             }
@@ -448,6 +499,10 @@ final class DetailMap {
         if (failed) return;
         ensureViews();
         if (failed || map == null) return;
+        if (touchActive || cameraMoving) {
+            pendingData = json;
+            return;
+        }
         try {
             JSONObject o = new JSONObject(json);
             String lineKey = o.optString("lineKey", "");
@@ -460,6 +515,7 @@ final class DetailMap {
             JSONObject fix = o.optJSONObject("fix");
 
             map.clear();
+            stationLabelsShown = -1;
             stationLabelMarkers.clear();
             routeBounds = null;
             firstPoint = null;
@@ -770,6 +826,9 @@ final class DetailMap {
     /** 缩小时隐藏全部站名，放大到一定级别后才显示。 */
     private void updateStationLabelsVisibility(float zoom) {
         boolean show = zoom >= STATION_LABEL_MIN_ZOOM;
+        int state = show ? 1 : 0;
+        if (stationLabelsShown == state) return;
+        stationLabelsShown = state;
         for (int i = 0; i < stationLabelMarkers.size(); i++) {
             Marker m = stationLabelMarkers.get(i);
             if (m == null) continue;
