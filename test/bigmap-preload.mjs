@@ -12,7 +12,7 @@ assert.ok(/if \(failed \|\| liveRect\) return;/.test(java), '正在使用地图�
 assert.ok(/MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT/.test(preloadFn) && /host\.setVisibility\(View\.VISIBLE\)/.test(preloadFn),
   '预热时宿主需铺满屏幕并可见（在 WebView 不透明背景下方绘制）');
 assert.ok(/if \(token != preloadToken \|\| liveRect\)/.test(java), '用户真正打开地图后要取消预热后续切缩放级别');
-assert.ok(/zoom - 1f/.test(preloadFn) && /zoom - 2f/.test(preloadFn), '预热应顺带加载相邻缩放级别瓦片');
+assert.ok(/baseZoom - 1f/.test(preloadFn) && /baseZoom - 2f/.test(preloadFn), '预热应顺带加载相邻缩放级别瓦片');
 assert.ok(/6500/.test(preloadFn) && /host\.setVisibility\(View\.GONE\)/.test(preloadFn), '预热完成后要隐藏宿主，避免后台常驻绘制');
 assert.ok(/preloadToken\+\+/.test(java), '真正显示地图时要让预热定时任务失效');
 

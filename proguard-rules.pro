@@ -55,7 +55,11 @@
 
 # ---- 7. 高德搜索/规划 SDK（内部反射，必须整体保留）----
 -keep class com.amap.api.** { *; }
+-keep class com.amap.apis.** { *; }
+-keep class com.autonavi.** { *; }
 -dontwarn com.amap.api.**
+-dontwarn com.amap.apis.**
+-dontwarn com.autonavi.**
 -keep class com.chengdu.bus.AmapBridge { *; }
 
 # ---- 8. 详情页原生高德地图 ----

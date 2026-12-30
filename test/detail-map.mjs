@@ -18,7 +18,9 @@ assert.ok(/#detail\.station-mode #dmapCard \{ display: none !important; \}/.test
 assert.ok(/#dmap \{[\s\S]{0,300}touch-action: none/.test(html), '地图区域要接住自己的手势，不带动页面滚动');
 
 /* 原生高德地图：2D MapView + key + 桥接 + 生命周期 */
-assert.ok(/import com\.amap\.api\.maps2d\.MapView;/.test(java), 'DetailMap 应使用高德 2D MapView');
+assert.ok(/import com\.amap\.api\.maps\.MapView;/.test(java), 'DetailMap 应使用高德 3D 矢量 MapView');
+assert.ok(/MapsInitializer\.updatePrivacyShow/.test(java) && /MapsInitializer\.updatePrivacyAgree/.test(java), '3D 地图 SDK 需先完成隐私合规声明');
+assert.ok(/setRotateGesturesEnabled\(false\)/.test(java) && /setTiltGesturesEnabled\(false\)/.test(java), '3D 矢量地图要锁成 2D 视角，禁用旋转/俯仰');
 assert.ok(/new MapView\(activity\)/.test(java) && /MapsInitializer\.setProtocol\(MapsInitializer\.HTTPS\)/.test(java), '原生地图应按 HTTPS 初始化');
 assert.ok(/addPolyline/.test(java) && /addMarker/.test(java) && /newLatLngBounds/.test(java), '原生地图要画线路、站点/车辆标记并适配全览');
 assert.ok(/optJSONArray\("path"\)/.test(java) && /pathPending/.test(java), '原生地图要优先用道路几何，等待几何时不画站点直线');
@@ -43,7 +45,8 @@ assert.ok(/focusVehicleOnUi/.test(java) && /detailMapFocusVehicle/.test(bridge),
 assert.ok(/@JavascriptInterface\s+public void detailMapRect/.test(bridge) && /detailMapUpdate/.test(bridge) && /detailMapHide/.test(bridge), 'BusBridge 要暴露地图矩形/数据/隐藏桥接');
 assert.ok(/detailMapRect\(String json\)[\s\S]{0,200}setRect/.test(java) || /void setRect\(/.test(java), '原生地图要接收页面传的可见矩形');
 assert.ok(/void onResume\(\)/.test(java) && /void onPause\(\)/.test(java) && /void onDestroy\(\)/.test(java), 'MapView 生命周期要齐全');
-assert.ok(/map2d-6\.0\.0\.jar/.test(build), '构建脚本要带高德 2D 地图 SDK');
+assert.ok(/3dmap-10\.0\.600\.jar/.test(build), '构建脚本要带高德 3D 矢量地图 SDK');
+assert.ok(/arm64-v8a/.test(build) && /libAMapSDK_MAP/.test(build) === false && /lib\/arm64-v8a/.test(build), '构建脚本要打包 3D SDK 的 arm64-v8a 原生库');
 assert.ok(/assets\/ap2d\.data/.test(java) === false && /PYMAP/.test(build), '构建时要解出高德地图 SDK 自带 assets');
 
 /* 兜底：没有原生桥时用高德瓦片在页面内绘制线路/站点/车辆 */

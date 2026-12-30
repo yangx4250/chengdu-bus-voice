@@ -42,13 +42,30 @@ rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex"
 
 echo "== 1/5 编译 Java (javac)"
-# 高德 SDK：搜索/规划 jar + 2D 地图 SDK（纯 Java，无 so）。
-if [ ! -f "$ROOT/sdk/amap/map2d-6.0.0.jar" ]; then
-  echo "!! 缺少 sdk/amap/map2d-6.0.0.jar（高德 2D 地图 SDK，Maven com.amap.api:map2d:6.0.0）"; exit 1
+# 高德 SDK：搜索/规划 jar + 3D 矢量地图 SDK（含 arm64-v8a 原生库）。
+MAP3D_JAR="$ROOT/sdk/amap/3dmap-10.0.600.jar"
+if [ ! -f "$MAP3D_JAR" ]; then
+  echo "!! 缺少 sdk/amap/3dmap-10.0.600.jar（高德 3D 地图 SDK，Maven com.amap.api:3dmap:10.0.600）"; exit 1
 fi
+# search 与 3dmap 重复两个 com.amap.apis 工具类（API 完全一致），R8 不允许重复 program class，
+# 生成一份去掉重复类的 3dmap 副本供 javac/R8 使用；assets 和 so 仍从原 jar 取。
+python3 - "$MAP3D_JAR" "$OUT/3dmap-r8.jar" <<'PY3D'
+import sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+skip = {
+    'com/amap/apis/utils/core/api/AMapUtilCoreApi.class',
+    'com/amap/apis/utils/core/api/NetProxy.class',
+}
+with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:
+    for item in zin.infolist():
+        if item.filename in skip or item.filename.endswith('/'):
+            continue
+        if not item.filename.endswith('.class'):
+            continue
+        zout.writestr(item, zin.read(item.filename))
+PY3D
 AMAP_CP=""
-# search jar 已内含所需 core 类，不能同时加 core jar（类重复会让 R8 失败）
-for j in "$ROOT/sdk/amap/search-9.7.1.jar" "$ROOT/sdk/amap/map2d-6.0.0.jar"; do
+for j in "$ROOT/sdk/amap/search-9.7.1.jar" "$OUT/3dmap-r8.jar"; do
   [ -f "$j" ] && AMAP_CP="$AMAP_CP:$j"
 done
 [ -n "$AMAP_CP" ] && echo "   高德SDK: ${AMAP_CP#:}"
@@ -83,7 +100,7 @@ R8JAR=$(find_r8) || {
 if [ -n "$R8JAR" ]; then R8_CMD=(java -cp "$R8JAR" com.android.tools.r8.R8); else R8_CMD=(r8); fi
 # SDK jar 也作为程序输入一起转 dex（R8 会裁剪未用类），并用 -keep 保留高德反射类。
 AMAP_INPUTS=""
-for j in "$ROOT/sdk/amap/search-9.7.1.jar" "$ROOT/sdk/amap/map2d-6.0.0.jar"; do
+for j in "$ROOT/sdk/amap/search-9.7.1.jar" "$OUT/3dmap-r8.jar"; do
   [ -f "$j" ] && AMAP_INPUTS="$AMAP_INPUTS $j"
 done
 if ! "${R8_CMD[@]}" --release --lib "$SDK" --min-api 24 \
@@ -124,13 +141,13 @@ cleanup_key() {
 }
 trap cleanup_key EXIT
 
-# 高德 2D 地图 SDK 自带 assets（ap2d.data / 缩放按钮图标等）必须放在 assets 根目录。
+# 高德 3D 地图 SDK 自带 assets（地图样式、字体纹理等）必须放在 assets 根目录。
 # 不污染 app/assets：复制到 build/assets 后再叠加。
 ASSETS_OUT="$OUT/assets"
 rm -rf "$ASSETS_OUT"
 cp -r "$APP/assets" "$ASSETS_OUT"
-if [ -f "$ROOT/sdk/amap/map2d-6.0.0.jar" ]; then
-  python3 - "$ROOT/sdk/amap/map2d-6.0.0.jar" "$ASSETS_OUT" <<'PYMAP'
+if [ -f "$MAP3D_JAR" ]; then
+  python3 - "$MAP3D_JAR" "$ASSETS_OUT" <<'PYMAP'
 import sys, zipfile, os
 jar, dest = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(jar) as z:
@@ -143,6 +160,21 @@ with zipfile.ZipFile(jar) as z:
 PYMAP
 fi
 
+# 3D 矢量地图原生库：只带 arm64-v8a，失败时页面仍可回退到网页瓦片地图。
+LIBS_OUT="$OUT/libs"
+rm -rf "$LIBS_OUT"
+python3 - "$MAP3D_JAR" "$LIBS_OUT" <<'PYSO'
+import sys, zipfile, os
+jar, dest = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(jar) as z:
+    for name in z.namelist():
+        if name.startswith('lib/arm64-v8a/') and name.endswith('.so'):
+            target = os.path.join(dest, name)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, 'wb') as f:
+                f.write(z.read(name))
+PYSO
+
 aapt package -f \
   -M "$APP/AndroidManifest.xml" \
   -S "$APP/res" \
@@ -154,14 +186,20 @@ aapt package -f \
 echo "== 4/5 塞入 classes.dex"
 cp "$OUT/dex/classes.dex" "$OUT/classes.dex"
 # 不用 zip 命令（部分环境没装），直接用 Python 的 zipfile 重写一遍
-python3 - "$OUT/base.apk" "$OUT/classes.dex" <<'PYZIP'
-import sys, zipfile, shutil
-apk, dex = sys.argv[1], sys.argv[2]
+python3 - "$OUT/base.apk" "$OUT/classes.dex" "$OUT/libs" <<'PYZIP'
+import sys, zipfile, shutil, os
+apk, dex, libs = sys.argv[1], sys.argv[2], sys.argv[3]
 tmp = apk + ".tmp"
 with zipfile.ZipFile(apk) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
     for item in zin.infolist():
         zout.writestr(item, zin.read(item.filename))
     zout.write(dex, "classes.dex")
+    if os.path.isdir(libs):
+        for root, _, files in os.walk(libs):
+            for f in files:
+                path = os.path.join(root, f)
+                arc = os.path.relpath(path, libs).replace(os.sep, "/")
+                zout.write(path, arc)
 shutil.move(tmp, apk)
 PYZIP
 

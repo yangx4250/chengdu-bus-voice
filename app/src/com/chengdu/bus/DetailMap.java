@@ -18,19 +18,19 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
-import com.amap.api.maps2d.AMap;
-import com.amap.api.maps2d.CameraUpdateFactory;
-import com.amap.api.maps2d.MapView;
-import com.amap.api.maps2d.MapsInitializer;
-import com.amap.api.maps2d.UiSettings;
-import com.amap.api.maps2d.model.BitmapDescriptor;
-import com.amap.api.maps2d.model.BitmapDescriptorFactory;
-import com.amap.api.maps2d.model.CameraPosition;
-import com.amap.api.maps2d.model.LatLng;
-import com.amap.api.maps2d.model.LatLngBounds;
-import com.amap.api.maps2d.model.Marker;
-import com.amap.api.maps2d.model.MarkerOptions;
-import com.amap.api.maps2d.model.PolylineOptions;
+import com.amap.api.maps.AMap;
+import com.amap.api.maps.CameraUpdateFactory;
+import com.amap.api.maps.MapView;
+import com.amap.api.maps.MapsInitializer;
+import com.amap.api.maps.UiSettings;
+import com.amap.api.maps.model.BitmapDescriptor;
+import com.amap.api.maps.model.BitmapDescriptorFactory;
+import com.amap.api.maps.model.CameraPosition;
+import com.amap.api.maps.model.LatLng;
+import com.amap.api.maps.model.LatLngBounds;
+import com.amap.api.maps.model.Marker;
+import com.amap.api.maps.model.MarkerOptions;
+import com.amap.api.maps.model.PolylineOptions;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -349,6 +349,8 @@ final class DetailMap {
         created = true;
         try {
             try { MapsInitializer.setProtocol(MapsInitializer.HTTPS); } catch (Throwable ignored) {}
+            try { MapsInitializer.updatePrivacyShow(activity, true, true); } catch (Throwable ignored) {}
+            try { MapsInitializer.updatePrivacyAgree(activity, true); } catch (Throwable ignored) {}
             try { MapsInitializer.initialize(activity); } catch (Throwable ignored) {}
 
             host = new FrameLayout(activity);
@@ -369,6 +371,8 @@ final class DetailMap {
 
             mapView = new MapView(activity);
             mapView.onCreate(new Bundle());
+            /* MapView 是 Activity 已 resume 后才懒创建的，3D GL 渲染线程需要这里先 resume 一次 */
+            try { mapView.onResume(); } catch (Throwable ignored) {}
             applyMapBackdrop(mapView);
             map = mapView.getMap();
             if (map == null) throw new IllegalStateException("高德地图未初始化");
@@ -380,6 +384,8 @@ final class DetailMap {
                 ui.setMyLocationButtonEnabled(false);
                 ui.setScrollGesturesEnabled(true);
                 ui.setZoomGesturesEnabled(true);
+                ui.setRotateGesturesEnabled(false);
+                ui.setTiltGesturesEnabled(false);
             }
             map.setMapType(AMap.MAP_TYPE_NORMAL);
             map.setOnMapLoadedListener(new AMap.OnMapLoadedListener() {
@@ -462,30 +468,20 @@ final class DetailMap {
         }
     }
 
-    /** 把高德最底层地图渲染视图的底色改成底图米白色，避免加载中露出灰色方格。
-     *  只能改最底层：上面的瓦片/标记图层原本是透明的，染色会把底图整片盖住。 */
+    /** 3D 矢量地图在 GL 层自己绘制底色，这里只给宿主兜个米白底，避免初始化瞬间闪黑。 */
     private void applyMapBackdrop(View mapView) {
         if (mapView == null) return;
-        int land = 0xFFFCF9F0;
+        try { mapView.setBackgroundColor(0xFFFCF9F0); } catch (Throwable ignored) {}
+        View first = null;
         try {
-            View base = mapView;
-            /* MapView -> MapOverlayViewGroup -> 最底层地图渲染视图（child 0） */
-            for (int depth = 0; depth < 2 && base instanceof android.view.ViewGroup; depth++) {
-                android.view.ViewGroup vg = (android.view.ViewGroup) base;
-                if (vg.getChildCount() <= 0) break;
-                base = vg.getChildAt(0);
+            if (mapView instanceof android.view.ViewGroup) {
+                android.view.ViewGroup vg = (android.view.ViewGroup) mapView;
+                if (vg.getChildCount() > 0) first = vg.getChildAt(0);
             }
-            base.setBackgroundColor(land);
         } catch (Throwable ignored) {}
-        try {
-            /* 高德 2D SDK 在 onDraw 里用 canvas.drawColor(静态字段 aH) 清屏，
-               默认值 RGB(222,215,214) 就是缩放时露出的灰色底。改掉它才真正生效；
-               proguard 已 -keep com.amap.api.**，字段名不会被混淆。 */
-            Class<?> delegate = Class.forName("com.amap.api.mapcore2d.b");
-            java.lang.reflect.Field field = delegate.getDeclaredField("aH");
-            field.setAccessible(true);
-            field.setInt(null, land);
-        } catch (Throwable ignored) {}
+        if (first != null) {
+            try { first.setBackgroundColor(0xFFFCF9F0); } catch (Throwable ignored) {}
+        }
     }
 
     /** 透明触控层：地图区域内的手势转发给下层 MapView，其余区域交回 WebView。 */
@@ -605,6 +601,8 @@ final class DetailMap {
                 if (ui != null) {
                     ui.setScrollGesturesEnabled(interactive);
                     ui.setZoomGesturesEnabled(interactive);
+                    ui.setRotateGesturesEnabled(false);
+                    ui.setTiltGesturesEnabled(false);
                 }
             }
             if (clickCatcher != null) clickCatcher.setVisibility(View.GONE);
