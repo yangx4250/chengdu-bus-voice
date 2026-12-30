@@ -13590,6 +13590,74 @@
     return { deg: deg, flip: false };
   }
 
+  /* 路况按站间路程切分，不随缩放改变。先把站点投影到道路折线，再按 TPC 切点。 */
+  function lineMapTrafficSpans(stations, path, roads, pathPending) {
+    if (!roads || !roads.length || stations.length < 2) return [];
+    var hasPath = path.length >= 2;
+    if (!hasPath && pathPending) return [];
+    var route = hasPath ? path : stations;
+    var scale = Math.cos(route[0].lat * Math.PI / 180);
+    var lengths = [0], edges = [];
+    for (var i = 1; i < route.length; i++) {
+      var a = route[i - 1], b = route[i];
+      var dx = (b.lng - a.lng) * scale, dy = b.lat - a.lat;
+      var len2 = dx * dx + dy * dy;
+      edges.push({ dx: dx, dy: dy, len2: len2, len: Math.sqrt(len2) });
+      lengths.push(lengths[i - 1] + edges[i - 1].len);
+    }
+    function at(i, t) {
+      var a = route[i], b = route[i + 1];
+      return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
+    }
+    var minEdge = 0, minT = 0;
+    var snaps = stations.map(function (st, index) {
+      if (!hasPath) return index < edges.length ? { edge: index, t: 0, d: lengths[index] }
+        : { edge: index - 1, t: 1, d: lengths[index] };
+      var best = null, bestErr = Infinity;
+      for (var i = minEdge; i < edges.length; i++) {
+        var e = edges[i], p = route[i];
+        if (!e.len2) continue;
+        var x = (st.lng - p.lng) * scale, y = st.lat - p.lat;
+        var t = Math.max(i === minEdge ? minT : 0, Math.min(1, (x * e.dx + y * e.dy) / e.len2));
+        var err = Math.pow(x - e.dx * t, 2) + Math.pow(y - e.dy * t, 2);
+        if (err < bestErr) { bestErr = err; best = { edge: i, t: t, d: lengths[i] + t * e.len }; }
+      }
+      /* 不把离道路太远或匹配失败的站点染到其它路段，保留底线即可。 */
+      if (!best || bestErr > Math.pow(100 / 111320, 2)) return null;
+      minEdge = best.edge; minT = best.t;
+      return best;
+    });
+    function cut(from, to, startEdge) {
+      var i = startEdge, points = [];
+      while (i + 1 < edges.length && lengths[i + 1] <= from) i++;
+      if (edges[i].len) points.push(at(i, (from - lengths[i]) / edges[i].len));
+      while (i + 1 < edges.length && lengths[i + 1] < to) points.push(route[++i]);
+      if (edges[i].len) points.push(at(i, (to - lengths[i]) / edges[i].len));
+      return points;
+    }
+    var spans = [];
+    for (var j = 0; j + 1 < stations.length; j++) {
+      var first = snaps[j], last = snaps[j + 1];
+      var order = Number(stations[j].order), nextOrder = Number(stations[j + 1].order);
+      var index = stations[j].roadIndex === undefined ? order - 1 : stations[j].roadIndex;
+      var nextIndex = stations[j + 1].roadIndex === undefined ? nextOrder - 1 : stations[j + 1].roadIndex;
+      if (!first || !last || last.d - first.d < 1e-10 || nextIndex !== index + 1) continue;
+      var pieces = roadTrafficPieces({ roads: roads }, index);
+      if (!pieces) continue;
+      var sum = pieces.reduce(function (a, b) { return a + b.tpc; }, 0), weight = 0;
+      if (!isFinite(sum) || !sum) continue;
+      pieces.forEach(function (piece) {
+        var from = first.d + (last.d - first.d) * weight / sum;
+        weight += piece.tpc;
+        var to = first.d + (last.d - first.d) * weight / sum;
+        if (!piece.tvl || to - from < 1e-10) return;
+        var points = cut(from, to, first.edge);
+        if (points.length >= 2) spans.push({ tvl: piece.tvl, points: points });
+      });
+    }
+    return spans;
+  }
+
   function lineMapBuildPayload() {
     var lv = state.lineView;
     if (!lv || !lv.stations || !lv.stations.length) return null;
@@ -13597,12 +13665,12 @@
       return Number(a.order) - Number(b.order);
     });
     var stations = [], byOrder = {};
-    raw.forEach(function (st) {
+    raw.forEach(function (st, roadIndex) {
       var lat = Number(st.lat), lng = Number(st.lng);
       var g = lineMapGcj(lat, lng);
       if (!g) return;
       var p = { lat: g.lat, lng: g.lng, name: st.name || "", order: Number(st.order),
-        suspended: !!st.suspended, wgsLat: lat, wgsLng: lng };
+        suspended: !!st.suspended, wgsLat: lat, wgsLng: lng, roadIndex: roadIndex };
       stations.push(p);
       byOrder[p.order] = p;
     });
@@ -13624,7 +13692,8 @@
       }
       if (!g) return;
       var id = String(b.busId || b.plate || "");
-      var busDir = lineMapBusHeading(g.lat, g.lng, stations, b.order);
+      /* 掌上公交 order 是车所在站、moveTo 才是正开往的站；车头方向跟着 moveTo 走 */
+      var busDir = lineMapBusHeading(g.lat, g.lng, stations, b.moveTo || b.order);
       buses.push({ lat: g.lat, lng: g.lng, plate: b.plate || "", busId: id,
         on: !!(selBusId && id === selBusId), order: Number(b.order) || 0,
         deg: busDir.deg, flip: busDir.flip });
@@ -13670,7 +13739,7 @@
       }),
       path: (payload.path || []).map(function (p) { return { lat: p.lat, lng: p.lng }; }),
       pathPending: !!payload.pathPending,
-      roads: payload.roads || [],
+      trafficSpans: lineMapTrafficSpans(payload.stations, payload.path || [], payload.roads, payload.pathPending),
       selected: simple(payload.selected),
       nearest: simple(payload.nearest),
       fix: payload.fix ? { lat: payload.fix.lat, lng: payload.fix.lng } : null
@@ -14230,7 +14299,7 @@
       el: el, cardEl: $("dmapCard"), tilesEl: $("dmapTiles"), svgEl: $("dmapSvg"),
       namesEl: $("dmapStNames"), marksEl: $("dmapMarks"),
       width: 0, height: 0, zoom: 15, center: null,
-      stations: [], buses: [], selected: null, nearest: null, fix: null, roads: [],
+      stations: [], buses: [], selected: null, nearest: null, fix: null, trafficSpans: [],
       lineKey: "", selectedKey: "", tileKey: "", tileLeft: { x: 0, y: 0 }, tileEls: {},
       bound: false, drag: null, pinch: null
     };
@@ -14615,53 +14684,13 @@
       return tvl === 1 ? "#2ea46e" : tvl === 2 ? "#f0a020"
         : tvl === 3 ? "#e04b3a" : tvl === 4 ? "#9b1c2c" : "#18a058";
     }
-    /* 按站序把道路几何切成逐站区间，给每段按 roads[i] 的 TVL 上路况色；
-       车驶过的区间保持灰，未驶过的用 1绿/2橙/3红/4深红（与站名条一致）。 */
-    var trafficSpans = [];
-    if (st.roads && st.roads.length && pts.length >= 2 && routePts.length >= 2) {
-      var spanBounds = [];
-      for (var si = 0; si + 1 < pts.length; si++) {
-        var a0 = pts[si], b0 = pts[si + 1];
-        var ai = -1, bi = -1, ad = 1e18, bd = 1e18;
-        for (var rpi = 0; rpi < routePts.length; rpi++) {
-          var rp = routePts[rpi];
-          var da = (rp.x - a0.x) * (rp.x - a0.x) + (rp.y - a0.y) * (rp.y - a0.y);
-          var db = (rp.x - b0.x) * (rp.x - b0.x) + (rp.y - b0.y) * (rp.y - b0.y);
-          if (da < ad) { ad = da; ai = rpi; }
-          if (db < bd) { bd = db; bi = rpi; }
-        }
-        if (ai >= 0 && bi > ai && ad < 400 && bd < 400) spanBounds.push({ from: ai, to: bi, idx: si });
-      }
-      var tvlColors = {};
-      if (typeof roadTrafficPieces === "function") {
-        for (var tidx = 0; tidx + 1 < pts.length; tidx++) {
-          var pc = roadTrafficPieces({ roads: st.roads }, tidx);
-          if (pc && pc.length) {
-            var worst = 0;
-            for (var pi2 = 0; pi2 < pc.length; pi2++) {
-              if (pc[pi2].tvl > worst) worst = pc[pi2].tvl;
-            }
-            if (worst > 0) tvlColors[Number(pts[tidx].p.order)] = worst;
-          }
-        }
-      }
-      for (var sb = 0; sb < spanBounds.length; sb++) {
-        var bound = spanBounds[sb];
-        var tvl = tvlColors[Number(pts[bound.idx].p.order)] || 0;
-        if (!tvl) continue;
-        var arr = routePts.slice(bound.from, bound.to + 1);
-        if (arr.length < 2) continue;
-        var passedSpan = selOrder !== null && isFinite(selOrder) &&
-          Number(pts[bound.idx].p.order) < selOrder;
-        trafficSpans.push({ pts: arr, color: passedSpan ? "#9aa7b5" : trafficColor(tvl) });
-      }
-    }
     if (routePts.length >= 2) {
       var linePts = polylineOf(routePts);
       svg += '<polyline points="' + linePts + '" fill="none" stroke="#ffffff" stroke-opacity=".92" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
-      if (trafficSpans.length) {
-        trafficSpans.forEach(function (sp) {
-          svg += '<polyline points="' + polylineOf(sp.pts) + '" fill="none" stroke="' + sp.color +
+      if (detailMapBigOpen && st.trafficSpans.length) {
+        svg += '<polyline points="' + linePts + '" fill="none" stroke="#9aa7b5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
+        st.trafficSpans.forEach(function (sp) {
+          svg += '<polyline points="' + polylineOf(sp.points.map(screen)) + '" fill="none" stroke="' + trafficColor(sp.tvl) +
             '" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
         });
       } else if (routeSplit) {
@@ -14799,7 +14828,8 @@
     st.fix = payload.fix || null;
     st.path = payload.path || [];
     st.pathPending = !!payload.pathPending;
-    st.roads = payload.roads || [];
+    st.trafficSpans = detailMapBigOpen
+      ? lineMapTrafficSpans(st.stations, st.path, payload.roads, st.pathPending) : [];
     var el = st.el;
     var w = el.clientWidth || (el.getBoundingClientRect && el.getBoundingClientRect().width) || 340;
     var h = el.clientHeight || 220;

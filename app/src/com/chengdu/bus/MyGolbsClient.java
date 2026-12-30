@@ -663,6 +663,8 @@ public final class MyGolbsClient {
            按车牌建索引，给下面的预测补上「车当前在第几站」。 */
         java.util.HashMap<String, Integer> busOrder = new java.util.HashMap<>();
         java.util.HashMap<String, Double> busDist = new java.util.HashMap<>();
+        java.util.HashMap<String, Double> busLat = new java.util.HashMap<>();
+        java.util.HashMap<String, Double> busLng = new java.util.HashMap<>();
         JSONArray positions = data.optJSONArray("list");
         if (positions != null) {
             for (int i = 0; i < positions.length(); i++) {
@@ -672,6 +674,13 @@ public final class MyGolbsClient {
                 if (plate.isEmpty()) continue;
                 busOrder.put(plate, b.optInt("index", 0));
                 busDist.put(plate, b.optDouble("busToStationNiheDistance", -1));
+                /* bus_lat / bus_lng 是 GCJ-02，类内约定对外统一输出 WGS84 */
+                double blat = b.optDouble("bus_lat", 0), blng = b.optDouble("bus_lng", 0);
+                if (blat != 0 && blng != 0) {
+                    double[] wgs = Geo.gcjToWgs(blat, blng);
+                    busLat.put(plate, wgs[0]);
+                    busLng.put(plate, wgs[1]);
+                }
             }
         }
 
@@ -708,6 +717,10 @@ public final class MyGolbsClient {
                    「车正开往的站」。单独给 moveTo，前端画 🚌 用它，
                    卡片上的「当前在第 N 站」仍读 order，两边都不偏。 */
                 item.put("moveTo", curOrder + 1);
+                if (busLat.containsKey(plate)) {
+                    item.put("lat", busLat.get(plate));
+                    item.put("lng", busLng.get(plate));
+                }
                 item.put("stationsAway", Math.max(0, order - curOrder));
                 /* 到本站的米数：上游常给 0 或缺失。这里三级兜底：
                    ① busToStationDistance；② 若本站就是车的下一站，用车辆列表里
@@ -813,6 +826,10 @@ public final class MyGolbsClient {
                     meta.put("plate", bus.optString("plate"));
                     meta.put("order", bus.optInt("order"));
                     meta.put("moveTo", bus.optInt("moveTo", bus.optInt("order") + 1));
+                    if (bus.has("lat") && bus.has("lng")) {
+                        meta.put("lat", bus.optDouble("lat", 0));
+                        meta.put("lng", bus.optDouble("lng", 0));
+                    }
                     buses.put(key, meta);
                     times.put(key, new java.util.TreeMap<Integer, JSONObject>());
                 }

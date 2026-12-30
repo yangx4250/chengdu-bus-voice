@@ -119,7 +119,7 @@ assert.ok(/\.dmap-bus \{[^}]*border-radius: 50%;[\s\S]{0,300}background: linear-
 assert.ok(/\.dmap-bus\.bigmap \{[^}]*width: 44px; height: 15px;[\s\S]{0,200}background: url\("nav-icons\/bus-map\.png"\) center \/ contain no-repeat;/.test(html), '大地图车标要用彩色公交图片并缩小到 44×15');
 assert.ok(/\.dmap-bus\.bigmap svg \{ display: none; \}/.test(html), '大地图车标不再显示旧的白底公交 SVG');
 assert.ok(/function lineMapBusHeading\(lat, lng, seq, order\)/.test(html), '要有车辆行驶方向计算');
-assert.ok(/lineMapBusHeading\(g\.lat, g\.lng, stations, b\.order\)/.test(html), '车标方向按车辆当前站序取到达方向，到站不翻向');
+assert.ok(/lineMapBusHeading\(g\.lat, g\.lng, stations, b\.moveTo \|\| b\.order\)/.test(html), '车标方向按车辆当前站序（掌上公交用 moveTo）取到达方向，到站不翻向');
 assert.ok(/deg: busDir\.deg, flip: busDir\.flip/.test(html), '车辆数据要带方向角和镜像标记');
 assert.ok(/flip \? " scaleX\(-1\)" : ""/.test(html), '大地图向右行驶时车头镜像朝右');
 const javaBus = java;
@@ -205,6 +205,36 @@ w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: 
   stBig.zoom = 11;
   w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });
   assert.notEqual(d.getElementById('dmapStNames').style.display, 'none', '放大到 11 级就显示站名');
+}
+/* 真实 SVG：有车辆选中、站点不落在折线顶点、只部分路段有数据。 */
+{
+  const stations = [
+    { lat: 30.65, lng: 104.06, order: 1 },
+    { lat: 30.65, lng: 104.065, order: 2 },
+    { lat: 30.65, lng: 104.07, order: 3 },
+  ];
+  const path = [stations[0], stations[2]];
+  const roads = [[{ TPC: 25, TVL: 2 }, { TPC: 75, TVL: 3 }], []];
+  w.cdBusLineMapRenderTest({ ...payload, stations, path, roads }, { fit: true });
+  const lines = [...d.querySelectorAll('#dmapSvg polyline')];
+  const byColor = (color) => lines.find(x => x.getAttribute('stroke') === color);
+  const orange = byColor('#f0a020');
+  const red = byColor('#e04b3a');
+  assert.ok(orange && red, '站点落在道路折线边上时，仍应按 TPC 保留橙、红两段');
+  assert.ok(byColor('#9aa7b5'), '缺路况的区间应保留连续的灰色底线');
+  const x = (el) => el.getAttribute('points').split(' ').map(p => +p.split(',')[0]);
+  const [a, b] = x(orange);
+  const [c, e] = x(red);
+  assert.equal(b, c, '相邻颜色应在同一切点衔接');
+  assert.ok(Math.abs((b - a) / (e - a) - .25) < .01, '颜色分界遵循实际路径长度比例');
+
+  w.cdBusLineMapRenderTest({ ...payload, stations: [stations[0], stations[2]], path: [],
+    roads, pathPending: false }, { fit: false });
+  assert.equal(d.querySelectorAll('#dmapSvg [stroke="#e04b3a"]').length, 0, '缺少中间站坐标时不能把前一段路况涂满两站');
+  w.cdBusLineMapRenderTest({ ...payload, stations, path: [], roads: [[], [{ TVL: 4 }]],
+    pathPending: false }, { fit: false });
+  assert.equal(d.querySelectorAll('#dmapSvg [stroke="#9b1c2c"]').length, 1, '几何失败时，仍可在站点连线上显示当前方向路况');
+  assert.equal(d.querySelectorAll('#dmapSvg [stroke="#e04b3a"]').length, 0, '刷新或换向后不保留上一份路况');
 }
 /* 大地图模式下车辆位置按钮聚焦车辆 */
 w.cdBusLineMapRenderTest({ ...payload, path: road, pathPending: false }, { fit: false });

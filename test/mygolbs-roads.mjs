@@ -11,10 +11,10 @@ assert.ok(/speedlist/.test(java) && /dislist/.test(java) && /"red".equalsIgnoreC
 assert.ok(/out\.put\("roads", roadsOut\)/.test(java),'Java 掌上公交 matrix 没有输出 roads');
 assert.ok(/async roads\(lineId\)/.test(js) && /speedlist/.test(js) && /roads,/.test(js),
   'Node 掌上公交没有解析并输出 roads');
-assert.ok(/roads: lv\.roads \|\| \[\]/.test(html) && /st\.roads = payload\.roads \|\| \[\]/.test(html)
-  && /roads: payload\.roads \|\| \[\]/.test(html),'大地图 payload 没有带路况');
+assert.ok(/roads: lv\.roads \|\| \[\]/.test(html) && /st\.trafficSpans = detailMapBigOpen/.test(html)
+  && /trafficSpans: lineMapTrafficSpans/.test(html),'大地图 payload 没有带路况');
 assert.ok(/trafficSpans/.test(html) && /trafficColor/.test(html),'页面内大地图没有按路况着色');
-assert.ok(/JSONArray roads = o\.optJSONArray\("roads"\)/.test(map) && /0xFF2EA46E/.test(map)
+assert.ok(/JSONArray trafficSpans = o\.optJSONArray\("trafficSpans"\)/.test(map) && /0xFF2EA46E/.test(map)
   && /0xFFF0A020/.test(map) && /0xFFE04B3A/.test(map),'原生高德大地图没有按路况着色');
 assert.ok(/dir = parseInt\(name\.slice\(bar \+ 1\), 10\) \|\| 0;\s*\n\s*name = name\.slice\(0, bar\);/.test(js),
   'Node 路况方向解析不能先截断 name 再取方向');
