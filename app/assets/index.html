@@ -1256,6 +1256,15 @@
   .bus .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .bus .line-name { font-size: 19px; font-weight: 700; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  /* 首页站点卡站名旁的公交站牌标志：长站名仍可省略，图标和星标不压扁 */
+  .bus .stophead .line-name { display: flex; align-items: center; gap: 6px; }
+  .bus .stophead .line-name .stop-signic { flex: 0 0 auto; height: 1.32em; width: auto;
+    display: block; object-fit: contain; opacity: .88; }
+  .bus .stophead .line-name .stopname { min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .bus .stophead .line-name .stopstar { flex: 0 0 auto; }
+  html[data-mode="dark"] .bus .line-name .stop-signic {
+    filter: brightness(0) invert(1); opacity: .92; }
   .bus .toward { color: var(--muted); font-size: 13px; }
   /* 搜索结果页的卡：只显示线路名，方向/首末班进线路页再看 */
   .bus .pickhead { display: block; }
@@ -7076,8 +7085,10 @@
          这种情况就不显示米数（显示「-1 米」是错的）。 */
       var distTxt = (typeof group.distance === "number" && group.distance > 0)
         ? group.distance + " 米" : "";
-      card.innerHTML = '<div class="head"><span class="line-name">' + group.name +
-        ' <span class="stopstar">' + (stopFav ? "★" : "☆") + '</span></span>' +
+      card.innerHTML = '<div class="head stophead"><span class="line-name">' +
+        '<img class="stop-signic" src="nav-icons/bus-stop.png" alt="" aria-hidden="true">' +
+        '<span class="stopname">' + group.name + '</span>' +
+        '<span class="stopstar">' + (stopFav ? "★" : "☆") + '</span></span>' +
         '<div class="stopmeta">' + distTxt + '</div></div>';
 
       /* 三列网格：一条线路一格，站点卡里把这个站的所有线路都列出来。
