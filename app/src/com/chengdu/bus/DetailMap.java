@@ -82,6 +82,8 @@ final class DetailMap {
     private boolean pendingApplyScheduled = false;
     private String pendingData = null;
     private String lastRectSig = "";
+    private boolean liveRect = false;
+    private int preloadToken = 0;
     private int mapOriginX = 0;
     private int mapOriginY = 0;
     private int touchLeftPx = 0;
@@ -159,8 +161,93 @@ final class DetailMap {
                 touchInteractive = false;
                 lastRectSig = "";
                 pendingData = null;
+                liveRect = false;
+                preloadToken++;
             }
         });
+    }
+
+    /** App 启动后趁用户还在首页，把当前定位附近的地图瓦片先在后台加载好。
+     *  宿主放在 WebView 下面，WebView 此时是不透明的，用户看不到；等打开
+     *  大地图时瓦片已经在高德缓存里，切过去更快。 */
+    void preload(final String json) {
+        if (json == null) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { preloadOnUi(json); }
+        });
+    }
+
+    private void preloadOnUi(String json) {
+        if (failed || liveRect) return;
+        double lat, lng;
+        float zoom = 17f;
+        try {
+            JSONObject o = new JSONObject(json);
+            lat = o.optDouble("lat", 0);
+            lng = o.optDouble("lng", 0);
+            zoom = (float) o.optDouble("zoom", 17);
+            if (!valid(lat, lng)) return;
+            if (zoom < 10f) zoom = 10f;
+            if (zoom > 19f) zoom = 19f;
+        } catch (Throwable e) {
+            return;
+        }
+        ensureViews();
+        if (failed || host == null || mapView == null || map == null) return;
+        final int token = ++preloadToken;
+        final float baseZoom = zoom;
+        try {
+            /* 铺满整屏放在不透明 WebView 后面，MapView 才会真正绘制并请求瓦片 */
+            host.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            mapView.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            host.setVisibility(View.VISIBLE);
+            if (clickCatcher != null) clickCatcher.setVisibility(View.GONE);
+            if (touchProxy != null) touchProxy.setVisibility(View.GONE);
+            touchInteractive = false;
+            touchActive = false;
+            mapOriginX = 0;
+            mapOriginY = 0;
+            if (paused) {
+                try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
+            }
+            final LatLng target = new LatLng(lat, lng);
+            applyPreloadCamera(token, target, baseZoom, 0);
+            /* 顺带预取相邻缩放级别，用户打开后缩放也不用等瓦片 */
+            mapView.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (token == preloadToken && !liveRect) applyPreloadCamera(token, target, Math.max(10f, baseZoom - 1f), 0);
+                }
+            }, 1600);
+            mapView.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (token == preloadToken && !liveRect) applyPreloadCamera(token, target, Math.max(10f, baseZoom - 2f), 0);
+                }
+            }, 3200);
+            mapView.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (token != preloadToken || liveRect) return;
+                    if (host != null) host.setVisibility(View.GONE);
+                }
+            }, 6500);
+        } catch (Throwable ignored) {}
+    }
+
+    private void applyPreloadCamera(final int token, final LatLng target, final float zoom, final int attempt) {
+        if (mapView == null || map == null) return;
+        mapView.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (token != preloadToken || liveRect || mapView == null || map == null) return;
+                try {
+                    if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
+                        if (attempt < 30) applyPreloadCamera(token, target, zoom, attempt + 1);
+                        return;
+                    }
+                    map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, zoom));
+                } catch (Throwable ignored) {}
+            }
+        }, attempt == 0 ? 60 : 100);
     }
 
     void zoomBy(final int delta) {
@@ -470,6 +557,8 @@ final class DetailMap {
                 if (touchProxy != null) touchProxy.setVisibility(View.GONE);
                 touchActive = false;
                 touchInteractive = false;
+                liveRect = false;
+                preloadToken++;
                 return;
             }
             FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(wPx, hPx);
@@ -491,6 +580,8 @@ final class DetailMap {
             quickRightPx = Math.round((float) (o.optDouble("quickRight", 0) * density));
             quickBottomPx = Math.round((float) (o.optDouble("quickBottom", 0) * density));
             touchInteractive = interactive;
+            liveRect = true;
+            preloadToken++;   /* 正真要用地图了，取消还没跑完的后台预热步骤 */
             if (!interactive) touchActive = false;
             String rectSig = xPx + "," + yPx + "," + wPx + "," + hPx + "," + mapHPx + ","
                     + childTop + "," + touchLeftPx + "," + touchTopPx + "," + touchRightPx + ","

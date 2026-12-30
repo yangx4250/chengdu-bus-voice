@@ -664,6 +664,10 @@ public final class BusBridge {
     public void detailMapZoom(int delta) {
         try { activity.zoomDetailMap(delta); } catch (Throwable e) { Log.w(TAG, "detailMapZoom", e); }
     }
+    @JavascriptInterface
+    public void detailMapPreload(String json) {
+        try { activity.preloadDetailMap(json); } catch (Throwable e) { Log.w(TAG, "detailMapPreload", e); }
+    }
 
     /** 按钮震动反馈（全局按钮点击由页面统一调用）。 */
     @JavascriptInterface

@@ -536,6 +536,7 @@ public final class MainActivity extends Activity {
     void focusDetailMapVehicle() { if (detailMap != null) detailMap.focusVehicle(); }
     void focusDetailMapPoint(String json) { if (detailMap != null) detailMap.focusPoint(json); }
     void zoomDetailMap(int delta) { if (detailMap != null) detailMap.zoomBy(delta); }
+    void preloadDetailMap(String json) { if (detailMap != null) detailMap.preload(json); }
     /** 大地图用高德原生矢量底图铺在 WebView 下面时，WebView 必须透明才能露出地图。 */
     void setDetailMapBackdrop(final boolean on) {
         detailMapBackdropOn = on;
