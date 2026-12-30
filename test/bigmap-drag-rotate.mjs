@@ -6,9 +6,15 @@ const main = fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.ja
 
 /* 划拉地图：原生手势移动阈值通过后通知 JS，卡片收一半、按钮跟着沉 */
 assert.ok(/touchSlop/.test(java) && /ACTION_MOVE/.test(java) && /notifyDrag\(true\)/.test(java), '拖动超过阈值要通知前端');
-assert.ok(/notifyDrag\(false\)/.test(java) && /activity\.notifyDetailMapDragging\(dragging\)/.test(java), '松手/取消要通知前端复位');
+const touchFn = (java.match(/private boolean handleTouchProxy\(MotionEvent ev\) \{[\s\S]*?\n    \}/) || [''])[0];
+assert.ok(/notifyDrag\(true\)/.test(touchFn) && !/notifyDrag\(false\)/.test(touchFn), '松手/取消不能自动复原卡片');
+assert.ok(/notifyDrag\(false\)/.test(java) && /activity\.notifyDetailMapDragging\(dragging\)/.test(java), '关闭地图时要通知前端清掉拖动状态');
 assert.ok(/void notifyDetailMapDragging\(final boolean dragging\)/.test(main) && /cdBusDetailMapDragging/.test(main), '主 Activity 要把拖动状态传给网页');
 assert.ok(/window\.cdBusDetailMapDragging = function \(on\)/.test(html) && /classList\.toggle\("dmap-dragging", !!on\)/.test(html), '网页要接收拖动状态');
+assert.ok(/function restoreDmapCard\(\)/.test(html) && /function bindDmapCardRestore\(\)/.test(html), '卡片需要一个单独的复原函数');
+assert.ok(/card\.addEventListener\("click"[\s\S]{0,600}restoreDmapCard\(\);/.test(html), '点击收起的卡片要复原');
+assert.ok(/card\.addEventListener\("touchmove"[\s\S]{0,600}startY - y > 16[\s\S]{0,300}restoreDmapCard\(\);/.test(html), '向上拖动卡片要复原');
+assert.ok(/bindDmapCardRestore\(\);/.test(html), '打开大地图时要绑定卡片复原交互');
 assert.ok(/body\.dmap-big-open\.dmap-dragging \.dmap-bus-card \{ transform: translateY\(50%\); \}/.test(html), '拖动时车辆卡向下收起一半');
 assert.ok(/body\.dmap-big-open\.dmap-dragging \.dmap-quick \{ transform: translateY\(var\(--dmap-card-half, 0px\)\); \}/.test(html), '拖动时右侧四个按钮跟卡片一起下沉');
 assert.ok(/\.dmap-bus-card \{[^}]*transition: transform \.24s/.test(html) && /\.dmap-quick \{[^}]*transition: transform \.24s/.test(html), '卡片和按钮要有下沉动画');

@@ -597,6 +597,18 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (detailMap != null) detailMap.onLowMemory();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (detailMap != null) detailMap.onTrimMemory(level);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         VISIBLE = true;

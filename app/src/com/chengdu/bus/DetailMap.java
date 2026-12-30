@@ -344,12 +344,38 @@ final class DetailMap {
         }
     }
 
+    void onLowMemory() {
+        try { if (mapView != null) mapView.onLowMemory(); } catch (Throwable ignored) {}
+        clearStationLabelCache(false);
+    }
+
+    void onTrimMemory(final int level) {
+        try { if (mapView != null) mapView.onLowMemory(); } catch (Throwable ignored) {}
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
+            clearStationLabelCache(false);
+            try { if (map != null) map.removecache(); } catch (Throwable ignored) {}
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            activity.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (liveRect) return;
+                    preloadToken++;
+                    if (mapView != null && !paused) {
+                        try { mapView.onPause(); paused = true; } catch (Throwable ignored) {}
+                    }
+                    if (host != null) host.setVisibility(View.GONE);
+                }
+            });
+        }
+    }
+
     void onDestroy() {
         if (mapView != null) {
             try { mapView.onDestroy(); } catch (Throwable ignored) {}
             mapView = null;
             map = null;
         }
+        clearStationLabelCache(true);
         host = null;
         if (touchProxy != null && touchProxy.getParent() == root) {
             try { root.removeView(touchProxy); } catch (Throwable ignored) {}
@@ -514,7 +540,9 @@ final class DetailMap {
         if (action == MotionEvent.ACTION_DOWN) {
             touchActive = false;
             touchMoved = false;
-            notifyDrag(false);
+            /* 重置本次手势的标记但不再把已经收起的卡片复原；
+               卡片只在用户点它或向上拖它时由网页复原 */
+            dragNotified = false;
             if (!touchInteractive || mapView == null) return false;
             float x = ev.getX(), y = ev.getY();
             if (x < touchLeftPx || x > touchRightPx ||
@@ -544,7 +572,7 @@ final class DetailMap {
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             touchActive = false;
             touchMoved = false;
-            notifyDrag(false);
+            /* 松手后保持收起状态，不通知前端复原 */
             schedulePendingDataApply();
         }
         return true;
@@ -673,6 +701,10 @@ final class DetailMap {
             JSONObject fix = o.optJSONObject("fix");
 
             map.clear();
+            if (!lineKey.equals(lastLineKey)) {
+                /* 切线路释放上一条线的站名位图（旧 marker 已被 map.clear 移除） */
+                clearStationLabelCache(true);
+            }
             stationLabelsShown = -1;
             stationLabelMarkers.clear();
             routeBounds = null;
@@ -992,6 +1024,18 @@ final class DetailMap {
             if (m == null) continue;
             try { m.setVisible(show); } catch (Throwable ignored) {}
         }
+    }
+
+    private void clearStationLabelCache(boolean recycle) {
+        try {
+            if (recycle) {
+                for (BitmapDescriptor d : stationLabelCache.values()) {
+                    if (d == null) continue;
+                    try { d.recycle(); } catch (Throwable ignored) {}
+                }
+            }
+        } catch (Throwable ignored) {}
+        try { stationLabelCache.clear(); } catch (Throwable ignored) {}
     }
 
     private BitmapDescriptor stationLabelIcon(String name, boolean passed) {

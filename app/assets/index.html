@@ -2041,10 +2041,14 @@
   .dl-stop.s1 { left: 0; } .dl-stop.s2 { right: 0; }
   .dl-bus { position: absolute; left: 2px; top: 2px; width: 44px; height: 18px;
     background: url("nav-icons/bus.png") center / contain no-repeat;
+    transform: scaleX(-1);
     animation: dlBusMove 1.15s ease-in-out infinite alternate; will-change: transform; }
   html[data-mode="dark"] .dl-bus { background-image: url("nav-icons/bus-white.png"); }
   @keyframes detailLoadingIn { from { opacity: 0; transform: scale(1.012); } to { opacity: 1; transform: scale(1); } }
-  @keyframes dlBusMove { from { transform: translateX(0); } to { transform: translateX(162px); } }
+  @keyframes dlBusMove {
+    from { transform: translateX(0) scaleX(-1); }
+    to { transform: translateX(162px) scaleX(-1); }
+  }
   @keyframes detailPageIn { from { opacity: 0; transform: translate3d(14px, 0, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); } }
   #detail.detail-page-in { animation: detailPageIn .26s cubic-bezier(.22,.61,.36,1); }
@@ -9890,6 +9894,16 @@
     if (h && h.promise) return h.promise;
     var p = rpc("matrix", { lineId: lineId, fromOrder: 1, window: 80 }).then(function (data) {
       dirMatrixCache[k] = { at: Date.now(), data: data, promise: null };
+      try {
+        var mk = Object.keys(dirMatrixCache);
+        if (mk.length > 8) {
+          mk.sort(function (a, b) {
+            return ((dirMatrixCache[a] && dirMatrixCache[a].at) || 0) -
+              ((dirMatrixCache[b] && dirMatrixCache[b].at) || 0);
+          });
+          while (mk.length > 8) delete dirMatrixCache[mk.shift()];
+        }
+      } catch (e2) {}
       return data;
     }).catch(function () {
       if (dirMatrixCache[k] && dirMatrixCache[k].promise === p) delete dirMatrixCache[k];
@@ -13720,6 +13734,17 @@
     }
     return out;
   }
+  function lineMapPathCacheTrim() {
+    try {
+      var keys = Object.keys(lineMapPathCache);
+      if (keys.length <= 6) return;
+      keys.sort(function (a, b) {
+        return ((lineMapPathCache[a] && lineMapPathCache[a].at) || 0) -
+          ((lineMapPathCache[b] && lineMapPathCache[b].at) || 0);
+      });
+      while (keys.length > 6) delete lineMapPathCache[keys.shift()];
+    } catch (e) {}
+  }
   function lineMapGetPath(lv) {
     var key = lineMapPathKey(lv);
     if (Object.prototype.hasOwnProperty.call(lineMapPathCache, key)) {
@@ -13736,20 +13761,22 @@
         startSn: lv.startSn || "",
         endSn: lv.endSn || ""
       }).then(function (res) {
-        lineMapPathLoading[key] = false;
+        delete lineMapPathLoading[key];
         lineMapPathCache[key] = { points: lineMapNormalizePath(res), at: Date.now() };
+        lineMapPathCacheTrim();
         if (view.name === "detail" && state.lineView && lineMapPathKey(state.lineView) === key) {
           renderLineMap();
         }
       }).catch(function () {
-        lineMapPathLoading[key] = false;
+        delete lineMapPathLoading[key];
         lineMapPathCache[key] = { points: [], at: Date.now(), failed: true };
+        lineMapPathCacheTrim();
         if (view.name === "detail" && state.lineView && lineMapPathKey(state.lineView) === key) {
           renderLineMap();
         }
       });
     } catch (e) {
-      lineMapPathLoading[key] = false;
+      delete lineMapPathLoading[key];
     }
     return { points: [], pending: true };
   }
@@ -14441,6 +14468,7 @@
     if (lineMapState) lineMapState.tileKey = "";
     /* 进入大地图：自动选离我最近的车辆（包括已过站的），并显示底部车辆信息卡 */
     lineMapSelectNearestBus(true);
+    bindDmapCardRestore();
     renderDmapBusCard();
     renderLineMap();
     scheduleLineMapNativeRect();
@@ -14547,6 +14575,42 @@
   }
 
   /* 原生高德 MapView 的回调（MainActivity 调过来） */
+  function restoreDmapCard() {
+    if (!document.body || !document.body.classList) return;
+    if (!document.body.classList.contains("dmap-dragging")) return;
+    document.body.classList.remove("dmap-dragging");
+  }
+  function bindDmapCardRestore() {
+    var card = $("dmapBusCard");
+    if (!card || card.__dmapRestoreBound) return;
+    card.__dmapRestoreBound = true;
+    /* 卡片收起后不会因为松手自动复原：点一下卡片或向上拖动卡片才复原 */
+    card.addEventListener("click", function (ev) {
+      if (!document.body || !document.body.classList ||
+          !document.body.classList.contains("dmap-dragging")) return;
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      restoreDmapCard();
+    }, true);
+    var startY = null;
+    card.addEventListener("touchstart", function (ev) {
+      if (!document.body || !document.body.classList ||
+          !document.body.classList.contains("dmap-dragging")) { startY = null; return; }
+      startY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : null;
+    }, { passive: true });
+    card.addEventListener("touchmove", function (ev) {
+      if (startY == null || !document.body || !document.body.classList ||
+          !document.body.classList.contains("dmap-dragging")) return;
+      var y = ev.touches && ev.touches[0] ? ev.touches[0].clientY : startY;
+      if (startY - y > 16) {
+        if (ev.cancelable && ev.preventDefault) ev.preventDefault();
+        startY = null;
+        restoreDmapCard();
+      }
+    }, { passive: false });
+    card.addEventListener("touchend", function () { startY = null; }, { passive: true });
+    card.addEventListener("touchcancel", function () { startY = null; }, { passive: true });
+  }
   window.cdBusDetailMapDragging = function (on) {
     if (!detailMapBigOpen) return;
     if (!document.body || !document.body.classList) return;
