@@ -375,18 +375,20 @@ final class DetailMap {
         }
     }
 
-    /** 把高德 MapView 及其内部渲染视图的底色统一成底图米白色，避免加载中露出灰色方格。 */
-    private void applyMapBackdrop(View v) {
-        if (v == null) return;
+    /** 把高德最底层地图渲染视图的底色改成底图米白色，避免加载中露出灰色方格。
+     *  只能改最底层：上面的瓦片/标记图层原本是透明的，染色会把底图整片盖住。 */
+    private void applyMapBackdrop(View mapView) {
+        if (mapView == null) return;
         int land = 0xFFFCF9F0;
         try {
-            v.setBackgroundColor(land);
-            if (v instanceof android.view.ViewGroup) {
-                android.view.ViewGroup g = (android.view.ViewGroup) v;
-                for (int i = 0; i < g.getChildCount(); i++) {
-                    applyMapBackdrop(g.getChildAt(i));
-                }
+            View base = mapView;
+            /* MapView -> MapOverlayViewGroup -> 最底层地图渲染视图（child 0） */
+            for (int depth = 0; depth < 2 && base instanceof android.view.ViewGroup; depth++) {
+                android.view.ViewGroup vg = (android.view.ViewGroup) base;
+                if (vg.getChildCount() <= 0) break;
+                base = vg.getChildAt(0);
             }
+            base.setBackgroundColor(land);
         } catch (Throwable ignored) {}
     }
 
