@@ -12,8 +12,13 @@ assert.ok(/\.bus \.stophead \.line-name \.stop-signic \{[^}]*height: 1\.32em/.te
   '站牌标志高度要跟随站名字号');
 assert.ok(/\.bus \.stophead \.line-name \.stopname \{[^}]*text-overflow: ellipsis/.test(html),
   '长站名仍要省略，不能把星标挤掉');
-assert.ok(/html\[data-mode="dark"\] \.bus \.line-name \.stop-signic \{[^}]*brightness\(0\) invert\(1\)/.test(html),
-  '深色模式站牌标志要反白');
+assert.ok(/html\[data-mode="dark"\] \.bus \.line-name \.stop-signic \{[^}]*content: url\("nav-icons\/bus-stop-white\.png"\)/.test(html),
+  '深色模式站牌标志要换白色图片（WebView filter 不稳定）');
+const wbuf = fs.readFileSync(new URL('../app/assets/nav-icons/bus-stop-white.png', import.meta.url));
+assert.equal(wbuf.toString('hex', 0, 8), '89504e470d0a1a0a', '白色站牌标志应为 PNG');
+assert.equal(wbuf[25], 6, '白色站牌标志应为透明 RGBA');
+assert.equal(wbuf.readUInt32BE(16), w, '白色站牌宽度与深色版一致');
+assert.equal(wbuf.readUInt32BE(20), h, '白色站牌高度与深色版一致');
 assert.ok(/class="head stophead"><span class="line-name">' \+\s*'<img class="stop-signic" src="nav-icons\/bus-stop\.png"/.test(html),
   '首页站点卡标题里要渲染站牌标志');
 assert.ok(/<span class="stopname">' \+ group\.name \+ '<\/span>/.test(html),

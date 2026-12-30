@@ -1263,8 +1263,9 @@
   .bus .stophead .line-name .stopname { min-width: 0; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
   .bus .stophead .line-name .stopstar { flex: 0 0 auto; }
+  /* WebView 对 img 的 filter: invert 不稳定，深色模式直接换白色图片 */
   html[data-mode="dark"] .bus .line-name .stop-signic {
-    filter: brightness(0) invert(1); opacity: .92; }
+    content: url("nav-icons/bus-stop-white.png"); opacity: .92; }
   .bus .toward { color: var(--muted); font-size: 13px; }
   /* 搜索结果页的卡：只显示线路名，方向/首末班进线路页再看 */
   .bus .pickhead { display: block; }
