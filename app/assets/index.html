@@ -16467,6 +16467,14 @@
       applyFontScale(restore);
       try { localStorage.setItem(FONT_KEY, String(restore)); localStorage.removeItem(ELDER_FONT_KEY); } catch (e) {}
     }
+    /* 开启老人模式后，从设置返回直接回首页：不管设置是从首页、去哪儿还是轨道页打开的。
+       重置返回栈，并清掉原先的路线规划状态，回到老人首页后不再露出旧页面。 */
+    if (on && view.name === "diag") {
+      if (viewStack[0] && viewStack[0] !== "home" && typeof resetRouteState === "function") {
+        try { resetRouteState(); } catch (e) {}
+      }
+      viewStack = ["home", "diag"];
+    }
     applyElderMode();
   }
 
