@@ -335,7 +335,7 @@ def scene_intro(t, ov):
     d = ImageDraw.Draw(ov)
     a = ease_out((t - 0.25) / 0.55)
     if a > 0:
-        draw_text(d, (W / 2, 250), "四川公交 · 实时到站", F(36, "Medium"), CYAN, a, spacing=4, anchor="mt")
+        draw_text(d, (W / 2, 250), "全国公交 · 实时到站", F(36, "Medium"), CYAN, a, spacing=4, anchor="mt")
     draw_icon(ov, 650, 300, ease_out((t - 0.05) / 0.45))
     a = ease_out((t - 0.75) / 0.55)
     if a > 0:
