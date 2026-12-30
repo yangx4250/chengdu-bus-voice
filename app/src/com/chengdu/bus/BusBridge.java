@@ -423,6 +423,20 @@ public final class BusBridge {
         return null;
     }
 
+    /** 时刻表方向校验：掌上公交候选的首末站必须和车来了这一方向一致。 */
+    private static boolean timetableDirMatches(JSONObject cl, JSONObject mgDetail, MyGolbsClient mg, String mgLineId) {
+        if (cl == null) return true;
+        JSONObject md = mgDetail;
+        if (md == null && mg != null && mgLineId != null && !mgLineId.isEmpty()) {
+            try { md = mg.lineDetail(mgLineId); } catch (Exception ignored) { return false; }
+        }
+        if (md == null) return false;
+        String cs = cl.optString("startSn", ""), ce = cl.optString("endSn", "");
+        String ms = md.optString("startSn", ""), me = md.optString("endSn", "");
+        if (cs.isEmpty() || ce.isEmpty() || ms.isEmpty() || me.isEmpty()) return true;
+        return cs.equals(ms) && ce.equals(me);
+    }
+
     /**
      * 时刻表专用回退：车来了没有发车预测时，按站名相似度在掌上公交找同一条线，
      * 不要求掌上公交此刻有实时车辆（发车时刻表本身是历史推算/计划班次）。
@@ -440,8 +454,12 @@ public final class BusBridge {
         JSONObject cd;
         try { cd = clientFor(args).lineDetail(lineId); } catch (Exception e) { return null; }
         try {
-            MgMatch match = findFallbackMgLine(mg, cd);
-            if (match != null) return match;
+            /* 实时映射缓存的方向可能与当前查看方向相反，时刻表必须按方向区分：
+               只有起终点都和车来了这一方向一致时才复用，否则重新按方向匹配。 */
+            MgMatch cachedMatch = findFallbackMgLine(mg, cd);
+            if (cachedMatch != null && timetableDirMatches(cd, cachedMatch.detail, mg, cachedMatch.lineId)) {
+                return cachedMatch;
+            }
             /* 没有实时数据也接受同线路（只用于时刻表），按站名 LCS 打分选最像的一条 */
             String name = cd.optString("name", "");
             String base = fallbackBaseKey(name);
@@ -486,7 +504,12 @@ public final class BusBridge {
                 int score = lcsLength(clNames, mgNames);
                 int need = (int) Math.ceil(clNames.size() * 0.6);
                 if (score < need) continue;
-                MgCandidate c = new MgCandidate(candLineId, md, score * 100 + (isStrict ? 50 : 0));
+                /* 同号线路上下行的站表高度相似（C7 两方向 LCS 都是 19/19），
+                   仅靠站名 LCS 会选错方向：起终点一致的候选加 10000 分，
+                   保证时刻表不会显示反方向的班次。 */
+                boolean dirOk = timetableDirMatches(cd, md, null, "");
+                int dirBonus = dirOk ? 10000 : 0;
+                MgCandidate c = new MgCandidate(candLineId, md, dirBonus + score * 100 + (isStrict ? 50 : 0));
                 if (best == null || c.score > best.score) best = c;
             }
             return best == null ? null : new MgMatch(best.lineId, best.detail);

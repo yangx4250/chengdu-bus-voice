@@ -68,6 +68,9 @@ assert.ok(/mg\.hasRealtime\(cand\.lineId, cand\.detail\)/.test(bridge),
 assert.ok(/private MgMatch findTimetableMgLine\(/.test(bridge), '缺少时刻表专用回退匹配');
 assert.ok(/case "timetable": \{[\s\S]{0,800}?MgMatch match = findTimetableMgLine\(args, lineId\);/.test(bridge),
   '车来了没有发车预测时没有用掌上公交补时刻表（且不要求实时数据）');
+assert.ok(/private static boolean timetableDirMatches\(/.test(bridge) && /dirBonus = dirOk \? 10000 : 0/.test(bridge),
+  '时刻表回退必须按首末站校验方向，避免匹配到反方向班次');
+
 assert.ok(/suffix\.equals\(candSuffix\)/.test(bridge), '没有拦截同名不同括号分支');
 assert.ok(/optInt\("state", 0\) < 0/.test(bridge) && /optBoolean\("sfNotOpen", false\)/.test(bridge),
   '车来了无实时判断没有使用 state/sfNotOpen');
