@@ -1419,6 +1419,8 @@
   .sline-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
   .gname.schip {
     flex: 0 0 auto;
+    max-width: 58%;
+    box-sizing: border-box;
     background: rgba(88, 156, 224, .16);
     color: var(--accent);
     border-radius: 999px;
@@ -1426,7 +1428,14 @@
     font-weight: 700;
     font-size: var(--fs-sm);
     line-height: 1.3;
-    white-space: nowrap;
+    /* 长线路号（W24（W32）（邮政公交）路）自动换行并居中，不把方向挤出屏幕 */
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .sline-top { overflow: hidden; }
   .sarrow { flex: 0 0 auto; color: var(--fg-soft); font-size: var(--fs-sm); }
