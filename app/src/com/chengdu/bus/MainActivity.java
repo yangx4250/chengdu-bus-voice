@@ -608,15 +608,42 @@ public final class MainActivity extends Activity {
         if (detailMap != null) detailMap.onTrimMemory(level);
     }
 
+    private int resumeProbeSeq = 0;
+    private boolean resumeProbeOk = false;
+
     @Override
     protected void onResume() {
         super.onResume();
         VISIBLE = true;
         if (detailMap != null) detailMap.onResume();
+        if (web != null) {
+            try { web.onResume(); web.invalidate(); } catch (Throwable ignored) {}
+        }
         applySystemBar(isLightModeSaved());
         notifySystemTheme();
         // 从后台回到前台：让页面立刻刷新一次当前页面（不管停在哪一页）
         notifyResume();
+        probeWebAlive();
+    }
+
+    /** WebView 渲染进程在后台被系统回收时页面会整块透明只剩原生地图；
+        这里探活：回到前台 2.5 秒还没响应就重建 Activity 恢复界面。 */
+    private void probeWebAlive() {
+        final WebView w = web;
+        if (w == null) return;
+        final int seq = ++resumeProbeSeq;
+        resumeProbeOk = false;
+        w.evaluateJavascript("(function(){ return document.visibilityState + ':' + (window.cdBusResume ? 1 : 0); })()",
+                new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String value) { resumeProbeOk = true; }
+                });
+        w.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (seq != resumeProbeSeq || resumeProbeOk || !VISIBLE || web != w) return;
+                Log.w("CdBus", "WebView 无响应，重建界面");
+                recreate();
+            }
+        }, 2500);
     }
 
     /**
@@ -638,7 +665,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         VISIBLE = false;
+        resumeProbeSeq++;
         if (detailMap != null) detailMap.onPause();
+        if (web != null) {
+            try { web.onPause(); } catch (Throwable ignored) {}
+        }
         super.onPause();
     }
 

@@ -88,6 +88,7 @@ final class DetailMap {
     private String pendingData = null;
     private String lastRectSig = "";
     private boolean liveRect = false;
+    private boolean hiddenForBackground = false;
     private int preloadToken = 0;
     private int mapOriginX = 0;
     private int mapOriginY = 0;
@@ -173,6 +174,7 @@ final class DetailMap {
                 lastRectSig = "";
                 pendingData = null;
                 liveRect = false;
+                hiddenForBackground = false;
                 preloadToken++;
             }
         });
@@ -332,6 +334,16 @@ final class DetailMap {
     }
 
     void onResume() {
+        /* 退后台时把正在显示的大地图宿主也藏起来释放 GL surface；
+           回前台先恢复宿主可见，再恢复渲染线程 */
+        if (hiddenForBackground && liveRect) {
+            hiddenForBackground = false;
+            try {
+                if (host != null) host.setVisibility(View.VISIBLE);
+                if (touchProxy != null) touchProxy.setVisibility(touchInteractive ? View.VISIBLE : View.GONE);
+                if (mapView != null) { mapView.requestLayout(); mapView.invalidate(); }
+            } catch (Throwable ignored) {}
+        }
         /* 后台预热的隐藏地图保持暂停，只有真正在显示大地图时才恢复渲染 */
         if (mapView != null && paused && liveRect) {
             try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
@@ -341,6 +353,14 @@ final class DetailMap {
     void onPause() {
         if (mapView != null && !paused) {
             try { mapView.onPause(); paused = true; } catch (Throwable ignored) {}
+        }
+        /* 大地图打开时退后台也隐藏宿主并释放 GL surface，降低内存峰值防 WebView 被系统杀 */
+        if (liveRect && host != null) {
+            hiddenForBackground = true;
+            try { host.setVisibility(View.GONE); } catch (Throwable ignored) {}
+            if (touchProxy != null) {
+                try { touchProxy.setVisibility(View.GONE); } catch (Throwable ignored) {}
+            }
         }
     }
 
@@ -358,12 +378,13 @@ final class DetailMap {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             activity.runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (liveRect) return;
                     preloadToken++;
+                    if (liveRect) hiddenForBackground = true;
                     if (mapView != null && !paused) {
                         try { mapView.onPause(); paused = true; } catch (Throwable ignored) {}
                     }
                     if (host != null) host.setVisibility(View.GONE);
+                    if (touchProxy != null) touchProxy.setVisibility(View.GONE);
                 }
             });
         }
@@ -661,6 +682,7 @@ final class DetailMap {
                 touchProxy.setVisibility(interactive ? View.VISIBLE : View.GONE);
             }
             host.setVisibility(View.VISIBLE);
+            hiddenForBackground = false;
             host.invalidateOutline();
             try { host.setClipToOutline(!fullscreen); } catch (Throwable ignored) {}
             if (map != null) {

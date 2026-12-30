@@ -12316,6 +12316,19 @@
     var page = view.name;
 
     if (page === "detail") {
+      if (detailMapBigOpen) {
+        /* 回前台重新顶起大地图：避免系统回收 WebView 图层后只剩原生地图、卡片和按钮不见 */
+        try {
+          if (document.body && document.body.classList) document.body.classList.add("dmap-big-open");
+          var dmp = $("dmapPage");
+          if (dmp) dmp.classList.remove("hidden");
+          bindDmapCardRestore();
+          renderDmapBusCard();
+          renderLineMap();
+          scheduleLineMapNativeRect();
+          if (typeof lineMapSetNativeBackdrop === "function") lineMapSetNativeBackdrop(true);
+        } catch (e) {}
+      }
       refreshLineBuses();                      // 车辆位置 + 站名芯片上的 🚌
       loadMatrix({ auto: true }).catch(function () {});
       if (state.detail && state.station) refresh(false).catch(function () {});
