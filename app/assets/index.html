@@ -2721,7 +2721,8 @@
   }
   #dmapPage #dmapPageBack { opacity: .7; }
   .dmap-quick { position: absolute; right: 12px; bottom: calc(var(--dmap-card-h, 0px) + 14px);
-    z-index: 6; display: flex; flex-direction: column; gap: 10px; }
+    z-index: 6; display: flex; flex-direction: column; gap: 10px;
+    transition: transform .24s cubic-bezier(.22,.61,.36,1); will-change: transform; }
   .dmap-quick-btn { width: 48px; height: 48px; padding: 0; border-radius: 16px;
     display: flex; align-items: center; justify-content: center;
     border: 1px solid var(--glass-border); background: var(--glass-surface);
@@ -2741,7 +2742,14 @@
     height: auto; min-height: 33.333vh; min-height: 33.333dvh;
     max-height: 48vh; max-height: 48dvh; box-sizing: border-box; overflow-y: auto; padding: 0;
     background: var(--bg2); border-top: 0; border-radius: 0;
-    box-shadow: 0 -10px 30px rgba(20,50,90,.18); color: var(--text); }
+    box-shadow: 0 -10px 30px rgba(20,50,90,.18); color: var(--text);
+    transition: transform .24s cubic-bezier(.22,.61,.36,1); will-change: transform; }
+  /* 划拉地图时：底部车辆卡向下收起一半，右侧四个按钮跟着卡片一起下沉 */
+  body.dmap-big-open.dmap-dragging .dmap-bus-card { transform: translateY(50%); }
+  body.dmap-big-open.dmap-dragging .dmap-quick { transform: translateY(var(--dmap-card-half, 0px)); }
+  @media (prefers-reduced-motion: reduce) {
+    .dmap-quick, .dmap-bus-card { transition: none; }
+  }
   .dmap-bus-card.hidden { display: none !important; }
   .dbc-head { display: flex; align-items: center; gap: 12px; padding: 15px var(--pad) 11px; }
   .dbc-avatar { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
@@ -7303,6 +7311,10 @@
     }
     view.name = name;
     view.open = name !== "home";
+    if (name === "home" && typeof scheduleMapPreload === "function") {
+      var pfHome = state.fix || loadLastFix();
+      if (pfHome) scheduleMapPreload(pfHome, true);
+    }
     if (typeof elderStationPickerOpen !== "undefined") elderStationPickerOpen = false;
     if (document.body && document.body.classList) {
       document.body.classList.toggle("elder-station-picker", false);
@@ -12412,6 +12424,7 @@
       geoDistanceMeters(before.lat, before.lng, fix.lat, fix.lng) >= 50;
     state.fix = fix;
     saveLastFix(fix);
+    if (typeof scheduleMapPreload === "function") scheduleMapPreload(fix);
     /* 定位条只显示「已定位」四个字：provider / 精度 / 耗时这些调试信息不再摆到界面上 */
     setLocbar(fix.stale ? "缓存位置" : "已定位");
     return moved;
@@ -13629,7 +13642,7 @@
      打开大地图时直接用缓存。地图宿主在 WebView 下面，首页看不到。 */
   function preloadDetailMap(fix, force) {
     if (!bridge || typeof bridge.detailMapPreload !== "function") return;
-    if (lineMapNativeDisabled || detailMapBigOpen || view.name === "detail") return;
+    if (lineMapNativeDisabled || detailMapBigOpen) return;
     var lat = fix && Number(fix.lat), lng = fix && Number(fix.lng);
     if (!lineMapValidCoord(lat, lng)) return;
     var g = lineMapGcj(lat, lng);
@@ -13643,7 +13656,7 @@
   }
   function scheduleMapPreload(fix, force) {
     if (!bridge || typeof bridge.detailMapPreload !== "function") return;
-    if (lineMapNativeDisabled || detailMapBigOpen || view.name === "detail") return;
+    if (lineMapNativeDisabled || detailMapBigOpen) return;
     var lat = fix && Number(fix.lat), lng = fix && Number(fix.lng);
     if (!lineMapValidCoord(lat, lng)) return;
     var g = lineMapGcj(lat, lng);
@@ -13657,7 +13670,7 @@
       mapPreloadTimer = null;
       mapPreloadPendingKey = "";
       preloadDetailMap(fix, force);
-    }, force ? 300 : 1100);
+    }, force ? 120 : 500);
   }
   window.cdBusPreloadDetailMap = preloadDetailMap;
   function lineMapProject(lat, lng, z) {
@@ -14348,7 +14361,9 @@
       card.classList.remove("hidden");
       try {
         if (document.documentElement && document.documentElement.style) {
-          document.documentElement.style.setProperty("--dmap-card-h", (card.offsetHeight || 0) + "px");
+          var cardH = card.offsetHeight || 0;
+          document.documentElement.style.setProperty("--dmap-card-h", cardH + "px");
+          document.documentElement.style.setProperty("--dmap-card-half", Math.round(cardH / 2) + "px");
         }
       } catch (e) {}
       try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
@@ -14394,7 +14409,9 @@
     card.classList.remove("hidden");
     try {
       if (document.documentElement && document.documentElement.style) {
-        document.documentElement.style.setProperty("--dmap-card-h", (card.offsetHeight || 0) + "px");
+        var cardH = card.offsetHeight || 0;
+        document.documentElement.style.setProperty("--dmap-card-h", cardH + "px");
+        document.documentElement.style.setProperty("--dmap-card-half", Math.round(cardH / 2) + "px");
       }
     } catch (e) {}
     try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
@@ -14414,7 +14431,10 @@
       alightLine = null;
       try { localStorage.removeItem(ALIGHT_KEY); } catch (e) {}
     }
-    if (document.body && document.body.classList) document.body.classList.add("dmap-big-open");
+    if (document.body && document.body.classList) {
+      document.body.classList.add("dmap-big-open");
+      document.body.classList.remove("dmap-dragging");
+    }
     page.classList.remove("hidden");
     var title = $("dmapPageTitle");
     if (title) title.textContent = (state.lineView.name || "线路") + " · 线路地图";
@@ -14451,7 +14471,10 @@
   function closeDetailMapPage(silent) {
     if (!detailMapBigOpen) return false;
     detailMapBigOpen = false;
-    if (document.body && document.body.classList) document.body.classList.remove("dmap-big-open");
+    if (document.body && document.body.classList) {
+      document.body.classList.remove("dmap-big-open");
+      document.body.classList.remove("dmap-dragging");
+    }
     var page = $("dmapPage");
     if (page) page.classList.add("hidden");
     var busCard = $("dmapBusCard");
@@ -14524,6 +14547,11 @@
   }
 
   /* 原生高德 MapView 的回调（MainActivity 调过来） */
+  window.cdBusDetailMapDragging = function (on) {
+    if (!detailMapBigOpen) return;
+    if (!document.body || !document.body.classList) return;
+    document.body.classList.toggle("dmap-dragging", !!on);
+  };
   window.cdBusDetailMapLoaded = function () {
     if (lineMapNativeDisabled) return;
     lineMapNativeReady = true;
@@ -15145,6 +15173,12 @@
     }
     card.classList.remove("hidden");
     if (detailMapBigOpen) renderDmapBusCard();
+    if (!detailMapBigOpen && view.name === "detail" && state.lineView) {
+      /* 在详情页看小地图时就把线路附近的地图在后台准备好，点进大地图直接出图 */
+      var preNear = nearestStation(state.lineView.stations || []) || state.station;
+      var preG = preNear ? lineMapGcj(preNear.lat, preNear.lng) : null;
+      if (preG) scheduleMapPreload(preG);
+    }
     if (lineMapNativeAvailable()) {
       bindLineMapScroll();
       card.classList.add("native-map");

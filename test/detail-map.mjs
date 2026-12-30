@@ -20,7 +20,7 @@ assert.ok(/#dmap \{[\s\S]{0,300}touch-action: none/.test(html), '地图区域要
 /* 原生高德地图：2D MapView + key + 桥接 + 生命周期 */
 assert.ok(/import com\.amap\.api\.maps\.MapView;/.test(java), 'DetailMap 应使用高德 3D 矢量 MapView');
 assert.ok(/MapsInitializer\.updatePrivacyShow/.test(java) && /MapsInitializer\.updatePrivacyAgree/.test(java), '3D 地图 SDK 需先完成隐私合规声明');
-assert.ok(/setRotateGesturesEnabled\(false\)/.test(java) && /setTiltGesturesEnabled\(false\)/.test(java), '3D 矢量地图要锁成 2D 视角，禁用旋转/俯仰');
+assert.ok(/setRotateGesturesEnabled\(true\)/.test(java) && /setTiltGesturesEnabled\(true\)/.test(java), '3D 矢量地图要开放旋转和仰视');
 assert.ok(/new MapView\(activity\)/.test(java) && /MapsInitializer\.setProtocol\(MapsInitializer\.HTTPS\)/.test(java), '原生地图应按 HTTPS 初始化');
 assert.ok(/addPolyline/.test(java) && /addMarker/.test(java) && /newLatLngBounds/.test(java), '原生地图要画线路、站点/车辆标记并适配全览');
 assert.ok(/optJSONArray\("path"\)/.test(java) && /pathPending/.test(java), '原生地图要优先用道路几何，等待几何时不画站点直线');

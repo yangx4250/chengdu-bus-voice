@@ -78,6 +78,11 @@ final class DetailMap {
     private float density = 1f;
     private boolean touchActive = false;
     private boolean touchInteractive = false;
+    private boolean touchMoved = false;
+    private boolean dragNotified = false;
+    private float touchDownX = 0f;
+    private float touchDownY = 0f;
+    private float touchSlop = 12f;
     private boolean cameraMoving = false;
     private boolean pendingApplyScheduled = false;
     private String pendingData = null;
@@ -129,6 +134,7 @@ final class DetailMap {
         try {
             density = activity.getResources().getDisplayMetrics().density;
             if (density <= 0) density = 1f;
+            touchSlop = Math.max(8f, density * 5f);
         } catch (Throwable ignored) {}
     }
 
@@ -155,10 +161,15 @@ final class DetailMap {
     void hide() {
         activity.runOnUiThread(new Runnable() {
             @Override public void run() {
+                if (mapView != null && !paused) {
+                    try { mapView.onPause(); paused = true; } catch (Throwable ignored) {}
+                }
                 if (host != null) host.setVisibility(View.GONE);
                 if (touchProxy != null) touchProxy.setVisibility(View.GONE);
                 touchActive = false;
                 touchInteractive = false;
+                touchMoved = false;
+                notifyDrag(false);
                 lastRectSig = "";
                 pendingData = null;
                 liveRect = false;
@@ -219,18 +230,22 @@ final class DetailMap {
                 @Override public void run() {
                     if (token == preloadToken && !liveRect) applyPreloadCamera(token, target, Math.max(10f, baseZoom - 1f), 0);
                 }
-            }, 1600);
+            }, 700);
             mapView.postDelayed(new Runnable() {
                 @Override public void run() {
                     if (token == preloadToken && !liveRect) applyPreloadCamera(token, target, Math.max(10f, baseZoom - 2f), 0);
                 }
-            }, 3200);
+            }, 1400);
             mapView.postDelayed(new Runnable() {
                 @Override public void run() {
                     if (token != preloadToken || liveRect) return;
-                    if (host != null) host.setVisibility(View.GONE);
+                    /* 不隐藏宿主、不销毁 GL surface：暂停渲染线程保留已下载矢量瓦片，
+                       打开大地图时 onResume 立即出图；WebView 不透明，用户也看不到。 */
+                    if (mapView != null && !paused) {
+                        try { mapView.onPause(); paused = true; } catch (Throwable ignored) {}
+                    }
                 }
-            }, 6500);
+            }, 2800);
         } catch (Throwable ignored) {}
     }
 
@@ -309,14 +324,16 @@ final class DetailMap {
                 float z = pendingFocusZoom;
                 pendingFocus = null;
                 try {
-                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, z));
+                    /* 3D 矢量地图有后台预热，直接落位比动画更快出图 */
+                    map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, z));
                 } catch (Throwable ignored) {}
             }
         });
     }
 
     void onResume() {
-        if (mapView != null && paused) {
+        /* 后台预热的隐藏地图保持暂停，只有真正在显示大地图时才恢复渲染 */
+        if (mapView != null && paused && liveRect) {
             try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
         }
     }
@@ -384,8 +401,8 @@ final class DetailMap {
                 ui.setMyLocationButtonEnabled(false);
                 ui.setScrollGesturesEnabled(true);
                 ui.setZoomGesturesEnabled(true);
-                ui.setRotateGesturesEnabled(false);
-                ui.setTiltGesturesEnabled(false);
+                ui.setRotateGesturesEnabled(true);
+                ui.setTiltGesturesEnabled(true);
             }
             map.setMapType(AMap.MAP_TYPE_NORMAL);
             map.setOnMapLoadedListener(new AMap.OnMapLoadedListener() {
@@ -484,12 +501,20 @@ final class DetailMap {
         }
     }
 
+    private void notifyDrag(boolean dragging) {
+        if (dragNotified == dragging) return;
+        dragNotified = dragging;
+        try { activity.notifyDetailMapDragging(dragging); } catch (Throwable ignored) {}
+    }
+
     /** 透明触控层：地图区域内的手势转发给下层 MapView，其余区域交回 WebView。 */
     private boolean handleTouchProxy(MotionEvent ev) {
         if (ev == null) return false;
         int action = ev.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             touchActive = false;
+            touchMoved = false;
+            notifyDrag(false);
             if (!touchInteractive || mapView == null) return false;
             float x = ev.getX(), y = ev.getY();
             if (x < touchLeftPx || x > touchRightPx ||
@@ -497,9 +522,19 @@ final class DetailMap {
             if (quickRightPx > quickLeftPx && quickBottomPx > quickTopPx &&
                     x >= quickLeftPx && x <= quickRightPx &&
                     y >= quickTopPx && y <= quickBottomPx) return false;
+            touchDownX = x;
+            touchDownY = y;
             touchActive = true;
         }
         if (!touchActive || mapView == null) return false;
+        if (action == MotionEvent.ACTION_MOVE && !touchMoved) {
+            float dx = ev.getX() - touchDownX;
+            float dy = ev.getY() - touchDownY;
+            if (dx * dx + dy * dy >= touchSlop * touchSlop) {
+                touchMoved = true;
+                notifyDrag(true);
+            }
+        }
         try {
             MotionEvent copy = MotionEvent.obtain(ev);
             copy.offsetLocation(-mapOriginX, -mapOriginY);
@@ -508,6 +543,8 @@ final class DetailMap {
         } catch (Throwable ignored) {}
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             touchActive = false;
+            touchMoved = false;
+            notifyDrag(false);
             schedulePendingDataApply();
         }
         return true;
@@ -553,6 +590,8 @@ final class DetailMap {
                 if (touchProxy != null) touchProxy.setVisibility(View.GONE);
                 touchActive = false;
                 touchInteractive = false;
+                touchMoved = false;
+                notifyDrag(false);
                 liveRect = false;
                 preloadToken++;
                 return;
@@ -601,8 +640,8 @@ final class DetailMap {
                 if (ui != null) {
                     ui.setScrollGesturesEnabled(interactive);
                     ui.setZoomGesturesEnabled(interactive);
-                    ui.setRotateGesturesEnabled(false);
-                    ui.setTiltGesturesEnabled(false);
+                    ui.setRotateGesturesEnabled(interactive);
+                    ui.setTiltGesturesEnabled(interactive);
                 }
             }
             if (clickCatcher != null) clickCatcher.setVisibility(View.GONE);

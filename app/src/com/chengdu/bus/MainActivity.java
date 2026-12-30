@@ -585,6 +585,16 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    void notifyDetailMapDragging(final boolean dragging) {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web != null) web.evaluateJavascript(
+                        "window.cdBusDetailMapDragging && window.cdBusDetailMapDragging(" +
+                                (dragging ? "true" : "false") + ")", null);
+            }
+        });
+    }
 
     @Override
     protected void onResume() {

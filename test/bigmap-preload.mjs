@@ -13,12 +13,14 @@ assert.ok(/MATCH_PARENT, ViewGroup\.LayoutParams\.MATCH_PARENT/.test(preloadFn) 
   '预热时宿主需铺满屏幕并可见（在 WebView 不透明背景下方绘制）');
 assert.ok(/if \(token != preloadToken \|\| liveRect\)/.test(java), '用户真正打开地图后要取消预热后续切缩放级别');
 assert.ok(/baseZoom - 1f/.test(preloadFn) && /baseZoom - 2f/.test(preloadFn), '预热应顺带加载相邻缩放级别瓦片');
-assert.ok(/6500/.test(preloadFn) && /host\.setVisibility\(View\.GONE\)/.test(preloadFn), '预热完成后要隐藏宿主，避免后台常驻绘制');
+assert.ok(/700\)/.test(preloadFn) && /1400\)/.test(preloadFn), '相邻缩放级别预热间隔要短');
+assert.ok(/2800\)/.test(preloadFn) && /mapView\.onPause\(\)/.test(preloadFn) && !/host\.setVisibility\(View\.GONE\)/.test(preloadFn), '预热完成后保留 GL surface 并暂停渲染，打开时无需重建');
 assert.ok(/preloadToken\+\+/.test(java), '真正显示地图时要让预热定时任务失效');
 
 assert.ok(/function preloadDetailMap\(fix, force\)/.test(html) && /bridge\.detailMapPreload/.test(html), '网页缺少后台预热调用');
 assert.ok(/function scheduleMapPreload\(fix, force\)/.test(html), '网页缺少预热调度');
-assert.ok(/if \(lineMapNativeDisabled \|\| detailMapBigOpen \|\| view\.name === "detail"\) return;/.test(html), '详情/大地图打开时不能背景预热');
+assert.ok(/if \(lineMapNativeDisabled \|\| detailMapBigOpen\) return;/.test(html), '大地图打开时不能背景预热');
+assert.ok(/scheduleMapPreload\(preG\)/.test(html), '详情页小地图渲染时就要预热线路附近地图');
 assert.ok(/scheduleMapPreload\(state\.fix \|\| loadLastFix\(\)\)/.test(html), '首页刷新后要安排预热');
 assert.ok(/scheduleMapPreload\(state\.fix \|\| loadLastFix\(\), true\)/.test(html), '回前台要重新预热');
 assert.ok(/var savedFix0 = loadLastFix\(\);\s*\n\s*if \(savedFix0\) scheduleMapPreload\(savedFix0\);/.test(html), '启动时先用上次位置预热');
