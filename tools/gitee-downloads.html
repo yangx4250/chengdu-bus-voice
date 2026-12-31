@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>公交来了 · Gitee 下载统计</title>
+<style>
+  :root { color-scheme: dark; --bg:#0e1116; --card:#161b23; --line:#273141; --text:#edf2f8; --muted:#8995a7; --blue:#67b7ff; --green:#48d597; --orange:#f0b56a; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 16px 42px; background:radial-gradient(900px 420px at 15% -10%,#1b3550 0,transparent 62%),var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; }
+  h1 { margin:0; font-size:22px; letter-spacing:.5px; }
+  .sub { margin-top:6px; color:var(--muted); font-size:13px; line-height:1.65; }
+  .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:20px; }
+  button, a.btn { appearance:none; border:1px solid #4677a7; border-radius:12px; padding:10px 15px; background:#1a3048; color:#dceeff; font:inherit; font-weight:700; cursor:pointer; text-decoration:none; }
+  button:hover, a.btn:hover { background:#214263; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #status { color:var(--muted); font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:18px; }
+  .card { min-width:0; padding:17px; background:rgba(22,27,35,.92); border:1px solid var(--line); border-radius:16px; }
+  .label { color:var(--muted); font-size:12px; }
+  .value { margin-top:6px; font-size:30px; font-weight:750; font-variant-numeric:tabular-nums; }
+  .gitee .value { color:var(--green); }
+  .release .value { color:var(--blue); }
+  .latest .value { color:var(--orange); font-size:23px; line-height:1.25; word-break:break-all; }
+  .scope .value { color:#d7c5ff; font-size:23px; line-height:1.25; }
+  .panel { margin-top:14px; padding:17px; background:rgba(22,27,35,.92); border:1px solid var(--line); border-radius:16px; }
+  .panel-title { font-size:14px; font-weight:700; }
+  .hint { margin:6px 0 0; color:var(--muted); font-size:12px; line-height:1.7; }
+  table { width:100%; border-collapse:collapse; margin-top:14px; font-size:13px; }
+  th, td { padding:11px 8px; text-align:left; border-bottom:1px solid #232b38; vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; }
+  .tag { color:#cfe8ff; font-weight:700; }
+  .date { color:var(--muted); font-size:12px; }
+  .state { display:inline-block; margin-left:6px; padding:2px 6px; border-radius:999px; color:#b8c5d7; background:#252e3c; font-size:10px; }
+  .empty, .error { padding:24px 4px 8px; color:var(--muted); text-align:center; }
+  .error { color:#ff8c8c; }
+  .foot { margin-top:16px; color:#677387; font-size:11px; line-height:1.7; }
+  @media (max-width:700px) { body{padding:18px 12px 30px} .grid{grid-template-columns:repeat(2,minmax(0,1fr))} .panel{overflow-x:auto} table{min-width:560px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>公交来了 · Gitee 下载统计</h1>
+  <div class="sub">展示下载页触发的 Gitee 下载去重计数，以及 Gitee Releases 列表。Gitee 没有公开逐附件下载次数接口，因此不伪造按版本下载量。</div>
+
+  <div class="toolbar">
+    <button id="refresh" type="button">刷新数据</button>
+    <a class="btn" href="https://gitee.com/yangxiao436426/chengdu-bus-voice/releases" target="_blank" rel="noopener noreferrer">打开 Gitee Releases</a>
+    <span id="status">等待读取…</span>
+  </div>
+
+  <div class="grid">
+    <div class="card gitee"><div class="label">下载页发起点击（旧口径）</div><div class="value" id="giteeTotal">—</div></div>
+    <div class="card release"><div class="label">下载页去重点击（当前）</div><div class="value" id="giteeUnique">—</div></div>
+    <div class="card latest"><div class="label">Release 数量</div><div class="value" id="releaseTotal">—</div></div>
+    <div class="card scope"><div class="label">最新版本</div><div class="value" id="latestTag">—</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Gitee Releases</div>
+    <div class="hint" id="note">正在读取 Gitee Release 列表…</div>
+    <table>
+      <thead><tr><th>版本</th><th>发布时间</th><th>APK 附件</th><th>状态</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4" class="empty">正在读取 Gitee…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="foot">
+    下载点击来源：当前官网写入 <code>gitee-start-unique-total</code>（同一浏览器每日去重），<code>gitee-start-total</code> 为旧口径、已停止增长，仅作历史参考。两者只统计官网下载页点击，不代表下载完成或安装台数；直接在 Gitee 下载、App 内更新、GitHub 下载不计入。Gitee 公开 API 不返回附件级下载次数，因此下方只列 Release 版本，没有按版本下载量。
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var COUNTER = "https://abacus.jasoncameron.dev/get/cdbus-file-d6a83b68ea-download/gitee-start-total";
+  var UNIQUE_COUNTER = "https://abacus.jasoncameron.dev/get/cdbus-file-d6a83b68ea-download/gitee-start-unique-total";
+  var RELEASES = "https://gitee.com/api/v5/repos/yangxiao436426/chengdu-bus-voice/releases?page=1&per_page=100";
+  var refresh = document.getElementById("refresh");
+  var status = document.getElementById("status");
+  var rows = document.getElementById("rows");
+  var loading = false;
+
+  function text(el, value) { if (el) el.textContent = String(value); }
+  function fmt(n) { return Number(n || 0).toLocaleString("zh-CN"); }
+  function date(s) {
+    var d = new Date(s || 0);
+    if (!s || isNaN(d.getTime())) return "—";
+    return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+  }
+  async function loadCounter(url) {
+    try {
+      var response = await fetch(url + "?_=" + Date.now(), { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (response.status === 404) return 0;
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var data = await response.json();
+      if (!data || typeof data.value !== "number" || !isFinite(data.value) || data.value < 0) throw new Error("计数异常");
+      return data.value;
+    } catch (e) { return null; }
+  }
+  async function loadReleases() {
+    var response = await fetch(RELEASES, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!response.ok) throw new Error("Gitee HTTP " + response.status);
+    var data = await response.json();
+    if (!Array.isArray(data)) throw new Error("Gitee 返回格式异常");
+    return data.filter(function (r) { return r && !r.draft; });
+  }
+  function renderReleases(list) {
+    text(document.getElementById("releaseTotal"), fmt(list.length));
+    text(document.getElementById("latestTag"), list.length ? (list[0].tag_name || list[0].name || "—") : "—");
+    rows.innerHTML = "";
+    if (!list.length) {
+      rows.innerHTML = '<tr><td colspan="4" class="empty">没有找到公开 Release</td></tr>';
+      return;
+    }
+    list.slice().sort(function (a, b) { return new Date(b.created_at || 0) - new Date(a.created_at || 0); }).forEach(function (release) {
+      var assets = release.assets || [];
+      var apk = assets.some(function (a) { return /\.apk$/i.test(String(a.name || a.browser_download_url || "")); });
+      var tr = document.createElement("tr");
+      tr.innerHTML = '<td><span class="tag"></span></td><td class="date"></td><td></td><td><span class="state"></span></td>';
+      tr.querySelector(".tag").textContent = release.tag_name || release.name || "未命名";
+      tr.querySelector(".date").textContent = date(release.created_at);
+      tr.querySelector("td:nth-child(3)").textContent = apk ? "有" : "无";
+      var st = tr.querySelector(".state");
+      st.textContent = release.prerelease ? "预发布" : "正式";
+      rows.appendChild(tr);
+    });
+  }
+  async function load() {
+    if (loading) return;
+    loading = true; refresh.disabled = true; text(status, "正在读取 Gitee…");
+    var pair = await Promise.all([loadCounter(COUNTER), loadCounter(UNIQUE_COUNTER)]);
+    var total = pair[0], unique = pair[1];
+    text(document.getElementById("giteeTotal"), total === null ? "—" : fmt(total));
+    text(document.getElementById("giteeUnique"), unique === null ? "—" : fmt(unique));
+    try {
+      var list = await loadReleases();
+      renderReleases(list);
+      text(document.getElementById("note"), "Gitee 公开 API 只提供 Release 与附件清单，不返回每个附件下载次数；下方只展示版本列表。");
+      text(status, "更新于 " + new Date().toLocaleString("zh-CN") + ((total === null || unique === null) ? "（部分计数读取失败）" : ""));
+    } catch (e) {
+      rows.innerHTML = '<tr><td colspan="4" class="error"></td></tr>';
+      rows.querySelector(".error").textContent = "读取失败：" + (e.message || e);
+      text(status, "读取失败");
+    } finally { loading = false; refresh.disabled = false; }
+  }
+  refresh.addEventListener("click", load);
+  load();
+}());
+</script>
+</body>
+</html>
