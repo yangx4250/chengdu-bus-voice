@@ -209,7 +209,14 @@ public final class NavActivity extends Activity {
         guideBar = new LinearLayout(this);
         guideBar.setOrientation(LinearLayout.HORIZONTAL);
         guideBar.setGravity(Gravity.CENTER_VERTICAL);
-        guideBar.setBackgroundColor(0xEE12233A);
+        /* 深色液态玻璃（对齐主 UI --glass-dark）：155° 三段深蓝灰渐变 + 斜光 + 描边 */
+        android.graphics.drawable.GradientDrawable gbg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xD12B4057, 0xC2162435, 0xD1203348});   /* rgba(43,64,87,.82)→rgba(22,36,53,.76)→rgba(32,51,72,.86) */
+        gbg.setCornerRadius(dp(16));
+        gbg.setStroke(dp(1), 0x3890BDDD);   /* rgba(144,187,221,.22) 玻璃描边 */
+        guideBar.setBackground(gbg);
+        guideBar.setElevation(dp(5));
         guideBar.setPadding(dp(16), dp(12), dp(16), dp(12));
         guideBar.setVisibility(View.GONE);
         guideBigArrow = new TextView(this);
@@ -232,8 +239,10 @@ public final class NavActivity extends Activity {
         gbox.addView(guideSubText);
         guideBar.addView(gbox, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        top.addView(guideBar, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams gblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        gblp.setMargins(dp(2), 0, dp(2), 0);
+        top.addView(guideBar, gblp);
 
         /* 左下角：播报开关 */
         speakBtn = new TextView(this);
@@ -586,7 +595,7 @@ public final class NavActivity extends Activity {
             if (hudMode != 2) {
                 hudMode = 2;
                 FrameLayout.LayoutParams qlp = (FrameLayout.LayoutParams) quickColTag.getLayoutParams();
-                qlp.bottomMargin = dp(96) + navBarH();
+                qlp.bottomMargin = dp(84) + navBarH();
                 quickColTag.setLayoutParams(qlp);
                 resetHudView(quickColTag, View.VISIBLE);
                 fadeOutHud(backView, 0, true);
@@ -643,7 +652,7 @@ public final class NavActivity extends Activity {
             if (hudMode != 1) {
                 hudMode = 1;
                 FrameLayout.LayoutParams qlp = (FrameLayout.LayoutParams) quickColTag.getLayoutParams();
-                qlp.bottomMargin = dp(100) + navBarH();
+                qlp.bottomMargin = dp(88) + navBarH();
                 quickColTag.setLayoutParams(qlp);
                 resetHudView(quickColTag, View.VISIBLE);
                 /* 回规划态：先取消还挂着的淡出动画并重置透明度，
