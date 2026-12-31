@@ -23355,8 +23355,23 @@
       target.needLookup = true;
       return target;
     }
-    if (dest && dest.name) return { name: dest.name, lat: dest.lat, lng: dest.lng,
-      coordType: dest.coordType || "gcj02", searchOnly: !navCoordValid(dest), query: cityName() + " " + dest.name };
+    if (dest && dest.name) {
+      /* 终点就是一个站台时，用方案里「下车方向」的站台坐标（arrival_stop），
+         不要用站点搜索的通用坐标——站名搜索只给其中一个方向的站台点，
+         另一方向能差一百多米（P36 龙溪村委会两个方向 wgsLat 差 0.0008）。
+         之前下车步行方案终点落在反方向站台就是这个原因。 */
+      var prevTransit = null;
+      for (var p = i - 1; p >= 0; p--) {
+        if (segs[p] && segs[p].mode !== "walk") { prevTransit = segs[p]; break; }
+      }
+      if (prevTransit && routeStopKey(prevTransit.to || "") === routeStopKey(dest.name) &&
+          navCoordValid({ lat: prevTransit.toLat, lng: prevTransit.toLng })) {
+        return { name: dest.name, lat: Number(prevTransit.toLat), lng: Number(prevTransit.toLng),
+          coordType: prevTransit.toCoordType || "gcj02" };
+      }
+      return { name: dest.name, lat: dest.lat, lng: dest.lng,
+        coordType: dest.coordType || "gcj02", searchOnly: !navCoordValid(dest), query: cityName() + " " + dest.name };
+    }
     return null;
   }
 

@@ -10,6 +10,14 @@ const metro={mode:'metro',name:'地铁6号线',from:'望丛祠'};t=c.walkNavTarg
 c.getDetail=async()=>{throw Error('网络失败')};await c.openWalkNavigation({needLookup:true,lineId:'missing',name:'未知站',mode:'bus'});assert.equal(picked.at(-1).searchOnly,true);assert.equal(picked.at(-1).query,'成都 未知站 公交站');
 const direct={mode:'bus',from:'上车站',fromLat:30.65,fromLng:104.05,fromCoordType:'gcj02'};t=c.walkNavTarget({segments:[walk,direct]},walk,{},{});assert.equal(t.needLookup,undefined);assert.equal(t.coordType,'gcj02');
 t=c.walkNavTarget({segments:[walk]},walk,{name:'成都武侯祠博物馆',lat:30.64,lng:104.04},{});assert.equal(t.coordType,'gcj02');
+// 终点是站台：最后一步步行要用方案里下车方向的站台坐标（transit 的 toLat/toLng），不是站点搜索的通用坐标
+const busDir={mode:'bus',from:'A',to:'龙溪村委会',toLat:30.864976,toLng:103.760506,toCoordType:'gcj02'};
+const lastWalk={mode:'walk'};
+t=c.walkNavTarget({segments:[walk,busDir,lastWalk]},lastWalk,{name:'龙溪村委会',lat:30.864216,lng:103.759756,coordType:'gcj02'},{});
+assert.equal(t.lat,30.864976);assert.equal(t.lng,103.760506);
+// 下车站名与终点不一致（普通目的地）时不套用
+t=c.walkNavTarget({segments:[walk,busDir,lastWalk]},lastWalk,{name:'武侯祠',lat:30.64,lng:104.04,coordType:'gcj02'},{});
+assert.equal(t.lat,30.64);
 assert.equal(c.navCoordValid({lat:null,lng:104}),false);assert.equal(c.navCoordValid({lat:0,lng:0}),false);assert.equal(c.navCoordValid({lat:104,lng:30}),false);
 // 应用内导航：不再调第三方地图；缺坐标目标走应用内搜索，有坐标直接进入导航页。
 Object.assign(c,{navPickTarget:{searchOnly:true,name:'未知站',query:'成都 未知站 公交站'},state:{fix:{lat:30.6,lng:104}}});vm.runInContext(fn('navToStation'),c);c.navToStation('amap');assert.equal(picked.at(-1).searchOnly,true);assert.equal(picked.at(-1).query,'成都 未知站 公交站');
