@@ -72,6 +72,7 @@ public final class NavActivity extends Activity {
     private int offRouteCount = 0;
     private boolean cameraTransitionRunning = false;
     private boolean arrivedAnnounced = false;
+    private long lastRerouteAt = 0L;
     private Speech speech;
     private boolean voiceEnabled = true;
     private boolean guiding = false;
@@ -804,6 +805,7 @@ public final class NavActivity extends Activity {
     private double smoothLat = 0, smoothLng = 0;   /* 平滑后的显示位置 */
     private static final float NAV_ZOOM = 19f;      /* 高德跟随视角放大级别：路线几乎占满屏宽 */
     private static final long ANIM_MS = 900;       /* 两个定位点之间的插值动画时长 */
+    private android.animation.ValueAnimator posAnim;
 
     /** 开始连续定位：GPS/网络双源，1 秒最小间隔。 */
     private void startContinuousLocation() {
@@ -859,9 +861,13 @@ public final class NavActivity extends Activity {
             offRouteCount++;
             if (offRouteCount >= 3) {
                 offRouteCount = 0;
-                speak("您已偏离路线，正在重新规划");
-                load();
-                return;
+                long now = System.currentTimeMillis();
+                if (now - lastRerouteAt > 10000L) {
+                    lastRerouteAt = now;
+                    speak("您已偏离路线，正在重新规划");
+                    load();
+                    return;
+                }
             }
         } else offRouteCount = 0;
         if (destLat != 0 && !arrivedAnnounced && geoMeters(la, ln, destLat, destLng) < 15) {
@@ -913,8 +919,11 @@ public final class NavActivity extends Activity {
 
     /** 蓝点位置补间动画：ValueAnimator 在旧/新坐标间线性插值 */
     private void animateTo(final double tLat, final double tLng) {
+        /* 上一次动画还在跑就先取消：长时间导航不再堆积动画对象（闪退根因之一） */
+        if (posAnim != null) { try { posAnim.cancel(); } catch (Throwable ignored) {} }
         final double fLat = smoothLat, fLng = smoothLng;
         android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        posAnim = anim;
         anim.setDuration(ANIM_MS);
         anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
@@ -1053,7 +1062,9 @@ public final class NavActivity extends Activity {
     }
 
     /** 定位图标：手机朝向蓝色光幕 + 蓝点 + 白色方向三角，整体随 heading 旋转 */
+    private android.graphics.Bitmap meBitmapCache;
     private android.graphics.Bitmap meBitmap() {
+        if (meBitmapCache != null) return meBitmapCache;
         int size = dp(116);
         float r = size / 2f;
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(
@@ -1089,6 +1100,7 @@ public final class NavActivity extends Activity {
         tri.lineTo(r + dp(3.5f), r + dp(5)); /* 右下 */
         tri.close();
         c.drawPath(tri, p);
+        meBitmapCache = b;
         return b;
     }
 
@@ -1141,6 +1153,8 @@ public final class NavActivity extends Activity {
             if (sensorManager != null) sensorManager.unregisterListener(orientationListener);
         } catch (Throwable ignored) {}
         stopContinuousLocation();
+        if (posAnim != null) { try { posAnim.cancel(); } catch (Throwable ignored) {} }
+        if (meBitmapCache != null) { try { meBitmapCache.recycle(); } catch (Throwable ignored) {} meBitmapCache = null; }
         ui.removeCallbacks(statsTicker);
         pool.shutdownNow();
         if (speech != null) speech.shutdown();
