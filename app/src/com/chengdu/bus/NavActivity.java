@@ -373,9 +373,11 @@ public final class NavActivity extends Activity {
             map.setOnCameraChangeListener(new AMap.OnCameraChangeListener() {
                 @Override public void onCameraChange(CameraPosition position) {}
                 @Override public void onCameraChangeFinish(CameraPosition position) {
-                    if (guiding && position != null
-                            && Math.abs(position.zoom - NAV_ZOOM) > 0.8f && !cameraTransitionRunning) {
-                        /* 用户捏合/双击后 1.2 秒自动弹回跟随缩放（高德同款） */
+                    if (!guiding || position == null || cameraTransitionRunning) return;
+                    float ahead = routeAheadBearing();
+                    float bDiff = ahead >= 0 ? Math.abs(((position.bearing - ahead) % 360f + 540f) % 360f - 180f) : 0f;
+                    if (Math.abs(position.zoom - NAV_ZOOM) > 0.8f || bDiff > 8f) {
+                        /* 用户捏合/旋转后 1.2 秒自动弹回跟随缩放和路线朝向（高德同款） */
                         ui.removeCallbacks(zoomSnapBack);
                         ui.postDelayed(zoomSnapBack, 1200);
                     }
@@ -860,6 +862,17 @@ public final class NavActivity extends Activity {
         paintGuide();
         /* 平滑动画：从当前显示位置插值到新位置，蓝点像高德一样"滑"过去 */
         if (smoothLat == 0) { smoothLat = la; smoothLng = ln; }
+        /* 转弯检测：当前段前方方位角变化超过 30° → 镜头平滑转到新方向（路线保持朝上） */
+        float ahead = routeAheadBearing();
+        if (ahead >= 0) {
+            float cur = map != null && map.getCameraPosition() != null
+                    ? map.getCameraPosition().bearing : 0f;
+            float bDiff = Math.abs(((ahead - cur) % 360f + 540f) % 360f - 180f);
+            if (bDiff > 30f) {
+                try { map.animateCamera(CameraUpdateFactory.changeBearing(ahead), 800, null); }
+                catch (Throwable ignored) {}
+            }
+        }
         animateTo(la, ln);
         if (meMarker != null) {
             try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
@@ -874,14 +887,18 @@ public final class NavActivity extends Activity {
     private CameraUpdate navFollowCamera(double la, double ln) {
         try {
             CameraPosition cp = map.getCameraPosition();
-            /* 跟随态锁定缩放：用户捏合 3 秒后自动弹回（高德同款），平时不允许变小 */
             float zoom = NAV_ZOOM;
+            /* 路线固定朝上：镜头方位角锁死为路线前方方位（高德导航同款）。
+               传感器 headingDeg 只转蓝点/指南针，不转地图。 */
+            float bearing = routeAheadBearing();
+            float cur = cp != null ? cp.bearing : 0f;
+            if (bearing < 0) bearing = cur;
             android.graphics.Point target = map.getProjection().toScreenLocation(new LatLng(la, ln));
             int h = mapView.getHeight();
             android.graphics.Point center = new android.graphics.Point(target.x, target.y - Math.round(h * 0.22f));
             LatLng camCenter = map.getProjection().fromScreenLocation(center);
-            return CameraUpdateFactory.newCameraPosition(new CameraPosition.Builder(cp)
-                    .target(camCenter).zoom(zoom).build());
+            return CameraUpdateFactory.newCameraPosition(new CameraPosition.Builder()
+                    .target(camCenter).zoom(zoom).tilt(cp != null ? cp.tilt : 35f).bearing(bearing).build());
         } catch (Throwable e) {
             return CameraUpdateFactory.newLatLngZoom(new LatLng(la, ln), NAV_ZOOM);
         }
