@@ -28,6 +28,26 @@
   .bars .b{position:relative}
   .xaxis{display:flex;gap:6px;margin-top:6px}
   .xaxis i{flex:1 1 0;min-width:0;text-align:center;font-size:9px;color:#5f6b7d;font-style:normal;overflow:hidden;white-space:nowrap}
+  /* GitHub Release 下载统计 */
+  .card.gh .ghgrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin-top:8px; }
+  .card.gh .ghitem { background:#0f1620; border:1px solid #222c3a; border-radius:8px;
+    padding:7px 4px; text-align:center; min-width:0; }
+  .card.gh .ghv { font-size:18px; font-weight:650; color:#f2f6fc; font-variant-numeric:tabular-nums;
+    white-space:nowrap; }
+  .card.gh .ghl { font-size:10px; color:#6f7c90; margin-top:2px; white-space:nowrap; }
+  .card.gh .ghnote { margin-top:7px; font-size:10px; line-height:1.5; color:#6f7c90; }
+  .card.gh details { margin-top:8px; border-top:1px solid #232b38; padding-top:7px; }
+  .card.gh summary { cursor:pointer; font-size:11px; color:#8fa3ba; }
+  .card.gh .ghscroll { max-height:230px; overflow:auto; margin-top:7px; }
+  .card.gh table.ghtable { width:100%; border-collapse:collapse; font-size:10.5px; }
+  .card.gh .ghtable th, .card.gh .ghtable td { padding:5px 3px; border-bottom:1px solid #222b38;
+    text-align:left; white-space:nowrap; }
+  .card.gh .ghtable th { color:#6f7c90; font-weight:500; }
+  .card.gh .ghtable td.num, .card.gh .ghtable th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .card.gh .ghrowtag { color:#cfe6ff; }
+  .card.gh .ghrowdate { color:#6f7c90; font-size:9.5px; }
+  .card.gh .ghempty { color:#6f7c90; text-align:center; padding:14px 0; }
+  @media (max-width:520px) { .card.gh .ghgrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .foot{margin-top:18px;display:flex;justify-content:space-between;font-size:11px;color:#5f6b7d}
   .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#48d597;margin-right:6px;
     animation:pulse 1.8s ease-in-out infinite}
@@ -62,16 +82,35 @@
 <div class="sub" id="stamp">正在读取…</div>
 
 <div class="grid">
-  <div class="card hi"><div class="k">在线（当前 10 分钟）</div><div class="v" id="online">—<small>人</small></div></div>
+  <div class="card hi"><div class="k">在线（最近 10 分钟）</div><div class="v" id="online">—<small>人</small></div></div>
   <div class="card"><div class="k">累计激活设备（估算）</div><div class="v" id="uniq">—<small>台</small></div></div>
-  <div class="card"><div class="k">今日活跃</div><div class="v" id="today">—<small>台</small></div></div>
-  <div class="card"><div class="k">今日打开</div><div class="v" id="topen">—<small>次</small></div></div>
+  <div class="card"><div class="k">今日活跃设备</div><div class="v" id="today">—<small>台</small></div></div>
+  <div class="card"><div class="k">今日打开（会话）</div><div class="v" id="topen">—<small>次</small></div></div>
   <div class="card wide"><div class="k">最近 7 天活跃设备</div>
     <div class="bars" id="bars"></div><div class="xaxis" id="xaxis"></div></div>
-  <div class="card wide"><div class="k">累计打开次数</div><div class="v" id="opens">—<small>次</small></div></div>
-  <div class="card wide"><div class="k">下载页发起下载次数（Gitee）</div>
+  <div class="card wide"><div class="k">累计打开次数（会话）</div><div class="v" id="opens">—<small>次</small></div></div>
+  <div class="card wide"><div class="k">下载页下载点击（Gitee，去重）</div>
     <div class="dl" id="giteedl">读取中…</div>
-    <div class="note">从统计上线后累计，只记下载页发起的 Gitee APK 下载。含重复下载，不代表下载完成或安装台数；直接在 Gitee 下载、App 内更新不计入。</div></div>
+    <div class="note">同一浏览器同一天只记一次；只记官网下载页点击发起的 Gitee APK 下载，不代表下载完成或安装台数；直接在 Gitee 下载、App 内更新不计入。新口径从本次上线后累计。</div></div>
+  <div class="card wide gh">
+    <div class="k">GitHub 下载（Release 资源）</div>
+    <div class="ghgrid">
+      <div class="ghitem"><div class="ghv" id="ghApk">—</div><div class="ghl">APK 下载</div></div>
+      <div class="ghitem"><div class="ghv" id="ghIpa">—</div><div class="ghl">IPA 下载</div></div>
+      <div class="ghitem"><div class="ghv" id="ghAll">—</div><div class="ghl">全部资源</div></div>
+      <div class="ghitem"><div class="ghv" id="ghRel">—</div><div class="ghl">Release 数</div></div>
+    </div>
+    <div class="ghnote" id="ghNote">正在读取 GitHub Release 下载计数…</div>
+    <details>
+      <summary>按版本明细</summary>
+      <div class="ghscroll">
+        <table class="ghtable">
+          <thead><tr><th>版本</th><th>发布时间</th><th class="num">APK</th><th class="num">IPA</th><th class="num">合计</th></tr></thead>
+          <tbody id="ghRows"><tr><td colspan="5" class="ghempty">正在读取…</td></tr></tbody>
+        </table>
+      </div>
+    </details>
+  </div>
 </div>
 
 <div class="gate" id="gate">
@@ -87,7 +126,7 @@
 
 <div class="foot"><span><span class="dot"></span><span id="status">实时</span></span><span id="hint"></span></div>
 
-<div class="note">在线 = 当前 10 分钟桶内打过点的设备（每设备每桶只记一次）。此文件仅在本机展示，读取在线计数服务，并非离线数据库。首次激活设备数为估算；查询失败显示“—”，不会当作新设备重复累加。新基线从本次恢复后开始。</div>
+<div class="note">在线 = 最近 10 分钟内有前台心跳或打开的设备（每设备每桶只记一次，前台每 2 分钟心跳）；今日活跃 = 北京时间当天登记过的设备；打开次数按 30 分钟会话去重（30 分钟内重复切回不重复计），会话与去重下载计数均从本次上线后累计。累计激活设备为按设备指纹去重的估算值；公开匿名计数适合看趋势，不是精确台账。</div>
 
 <script>
 /* 前端密码门：djb2 哈希比对，密码不明文写在页面里。
@@ -137,12 +176,14 @@
 (function () {
   var NS = "cdbus-file-d6a83b68ea";
   var CB = "https://abacus.jasoncameron.dev/get/" + NS + "/";
-  var DOWNLOAD_COUNTER = "https://abacus.jasoncameron.dev/get/cdbus-file-d6a83b68ea-download/gitee-start-total";
+  var DOWNLOAD_COUNTER = "https://abacus.jasoncameron.dev/get/cdbus-file-d6a83b68ea-download/gitee-start-unique-total";
 
   var HOLD = 10 * 60 * 1000;           // 7 天图和下载量缓存 10 分钟
 
   function pad(n){ return n < 10 ? "0" + n : "" + n; }
-  function ds(d){ return "" + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()); }
+  function bjDay(ms){ var d = new Date((ms == null ? Date.now() : ms) + 8*3600000);
+    return "" + d.getUTCFullYear() + pad(d.getUTCMonth()+1) + pad(d.getUTCDate()); }
+  function ds(d){ return bjDay(d && d.getTime ? d.getTime() : Date.now()); }
   function liveKey(){ return "live-" + Math.floor(Date.now() / 600000); }
 
   /* 计数接口单条要 13～30 秒，必须先用缓存立即出数，再后台刷新。
@@ -191,10 +232,11 @@
   }
 
   function daysInfo() {
-    var now = new Date(), list = [];
+    var list = [];
     for (var i = 6; i >= 0; i--) {
-      var d = new Date(now.getTime() - i * 86400000);
-      list.push({ label: (d.getMonth()+1) + "/" + d.getDate(), key: "dev-" + ds(d), today: i === 0 });
+      var ms = Date.now() - i * 86400000;
+      var d = new Date(ms + 8 * 3600000);
+      list.push({ label: (d.getUTCMonth()+1) + "/" + d.getUTCDate(), key: "dev-" + bjDay(ms), today: i === 0 });
     }
     return list;
   }
@@ -237,30 +279,146 @@
     });
   }
 
+
+  var GH_API = "https://api.github.com/repos/yangx4250/chengdu-bus-voice/releases";
+  var GH_CACHE = "cdbus-file-d6a83b68ea_gh_releases";
+  var ghInflight = null;
+  function ghKind(name) {
+    var n = String(name || "").toLowerCase();
+    if (/\.apk$/.test(n)) return "apk";
+    if (/\.ipa$/.test(n)) return "ipa";
+    return "other";
+  }
+  function normalizeGithubRelease(rel) {
+    var sums = { apk: 0, ipa: 0, other: 0 };
+    (rel && rel.assets || []).forEach(function (asset) {
+      sums[ghKind(asset.name)] += Number(asset.download_count) || 0;
+    });
+    return {
+      tag: (rel && (rel.tag_name || rel.name)) || "",
+      date: (rel && (rel.published_at || rel.created_at)) || "",
+      pre: !!(rel && rel.prerelease),
+      apk: sums.apk, ipa: sums.ipa, other: sums.other
+    };
+  }
+  function fetchGithubReleases() {
+    var out = [], page = 1;
+    function next() {
+      var url = GH_API + "?per_page=100&page=" + page;
+      return fetch(url, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("GitHub HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (list) {
+          if (!Array.isArray(list)) throw new Error("GitHub 返回格式异常");
+          list.forEach(function (rel) {
+            if (!rel || rel.draft) return;
+            out.push(normalizeGithubRelease(rel));
+          });
+          if (list.length === 100 && page < 20) { page++; return next(); }
+          out.sort(function (a, b) {
+            return new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime();
+          });
+          return out;
+        });
+    }
+    return next();
+  }
+  function loadGithubStats() {
+    try {
+      var raw = localStorage.getItem(GH_CACHE);
+      if (raw) {
+        var cache = JSON.parse(raw);
+        if (cache && cache.v && Date.now() - cache.t < HOLD) {
+          return Promise.resolve({ state: "ok", rows: cache.v, cached: true });
+        }
+      }
+    } catch (e) {}
+    if (ghInflight) return ghInflight;
+    ghInflight = fetchGithubReleases().then(function (rows) {
+      try { localStorage.setItem(GH_CACHE, JSON.stringify({ t: Date.now(), v: rows })); } catch (e) {}
+      return { state: "ok", rows: rows };
+    }).catch(function () {
+      return { state: "error", rows: [] };
+    }).then(function (res) { ghInflight = null; return res; });
+    return ghInflight;
+  }
+  function fmtCompactDate(s) {
+    if (!s) return "—";
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return "—";
+    return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+  }
+  function renderGithubStats(res) {
+    var rows = (res && res.rows) || [];
+    var apk = 0, ipa = 0, all = 0;
+    rows.forEach(function (r) {
+      apk += r.apk || 0; ipa += r.ipa || 0; all += (r.apk || 0) + (r.ipa || 0) + (r.other || 0);
+    });
+    document.getElementById("ghApk").textContent = res && res.state === "ok" ? apk : "—";
+    document.getElementById("ghIpa").textContent = res && res.state === "ok" ? ipa : "—";
+    document.getElementById("ghAll").textContent = res && res.state === "ok" ? all : "—";
+    document.getElementById("ghRel").textContent = res && res.state === "ok" ? rows.length : "—";
+    var note = document.getElementById("ghNote");
+    if (res && res.state === "ok") {
+      note.textContent = "GitHub Release 资源下载次数" + (res.cached ? "（缓存，10 分钟内不重复请求）" : "（每 10 分钟更新）") +
+        " · 不含 Gitee、官网点击或 App 内更新 · 不代表安装台数。";
+    } else {
+      note.textContent = "GitHub 计数读取失败，稍后自动重试。";
+    }
+    var tbody = document.getElementById("ghRows");
+    if (!tbody) return;
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="ghempty">' + (res && res.state === "ok" ? "没有找到公开 Release" : "读取失败，稍后重试") + '</td></tr>';
+      return;
+    }
+    tbody.innerHTML = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var tdTag = document.createElement("td");
+      tdTag.className = "ghrowtag";
+      tdTag.textContent = r.tag || "未命名";
+      var tdDate = document.createElement("td");
+      tdDate.className = "ghrowdate";
+      tdDate.textContent = fmtCompactDate(r.date);
+      var tdApk = document.createElement("td"); tdApk.className = "num"; tdApk.textContent = String(r.apk || 0);
+      var tdIpa = document.createElement("td"); tdIpa.className = "num"; tdIpa.textContent = String(r.ipa || 0);
+      var tdAll = document.createElement("td"); tdAll.className = "num"; tdAll.textContent = String((r.apk || 0) + (r.ipa || 0) + (r.other || 0));
+      [tdTag, tdDate, tdApk, tdIpa, tdAll].forEach(function (td) { tr.appendChild(td); });
+      tbody.appendChild(tr);
+    });
+  }
+
   /* 首屏：只等 5 个关键计数器（并发约 13 秒），先出数字；
      7 天图和下载量随后补上，不再让整页干等最慢的请求。 */
+  var hasPaint = false;
   function paintMain(online, uniq, dv, op, all, live) {
+    hasPaint = true;
     function num(v) { return v === null || v === undefined ? "—" : v; }
     document.getElementById("online").innerHTML = num(online) + "<small>台</small>";
     document.getElementById("uniq").innerHTML = num(uniq) + "<small>台</small>";
     document.getElementById("today").innerHTML = num(dv) + "<small>台</small>";
     document.getElementById("topen").innerHTML = num(op) + "<small>次</small>";
     document.getElementById("opens").innerHTML = num(all) + "<small>次</small>";
+    var anyNull = [online, uniq, dv, op, all].some(function (v) { return v === null || v === undefined; });
     if (live) {
       var t = new Date();
       document.getElementById("stamp").textContent =
         "更新 " + pad(t.getHours()) + ":" + pad(t.getMinutes()) + ":" + pad(t.getSeconds());
-      document.getElementById("status").textContent =
-        [online, uniq, dv, op, all].some(function (v) { return v === null || v === undefined; }) ? "部分读取失败" : "实时";
+      document.getElementById("status").textContent = anyNull ? "部分读取失败" : "实时";
       document.getElementById("hint").textContent = "每 30 秒刷新";
+    } else if (hasPaint) {
+      document.getElementById("status").textContent = anyNull ? "部分读取失败" : "缓存（刷新失败）";
+      document.getElementById("hint").textContent = "每 30 秒重试";
     }
   }
 
   function render() {
     /* 未解锁时不拉数据（密码门阶段） */
     if (window.__cdBusStatsLocked && window.__cdBusStatsLocked()) return;
-    var today = ds(new Date());
-    var kLive = liveKey(), kUniq = "uniq", kDev = "dev-" + today, kDay = "day-" + today, kOpen = "open";
+    var today = bjDay();
+    var kLive = liveKey(), kUniq = "uniq", kDev = "dev-" + today, kDay = "day-session-" + today, kOpen = "open-session";
 
     /* 第一步：有缓存就立刻画出来（可能是几分钟前的值），页面不再干等。 */
     var c = [readCount(kLive), readCount(kUniq), readCount(kDev), readCount(kDay), readCount(kOpen)];
@@ -281,8 +439,8 @@
       counter(liveKey()),
       counter("uniq"),
       counter("dev-" + today),
-      counter("day-" + today),
-      counter("open")
+      counter("day-session-" + today),
+      counter("open-session")
     ]).then(function (r) {
       /* 网络失败的项保留缓存值，不让页面从有数字退回“—”。 */
       var online = r[0] !== null ? r[0] : readCount(kLive);
@@ -290,7 +448,8 @@
       var dv = r[2] !== null ? r[2] : readCount(kDev);
       var op = r[3] !== null ? r[3] : readCount(kDay);
       var all = r[4] !== null ? r[4] : readCount(kOpen);
-      paintMain(online, uniq, dv, op, all, true);
+      var fresh = r.every(function (v) { return v !== null; });
+      paintMain(online, uniq, dv, op, all, fresh);
 
       /* 次要数据：7 天图 + 下载量，缓存 10 分钟，不挡首屏。 */
       renderSecondary();
@@ -324,6 +483,7 @@
         dlEl.textContent = "下载页计数读取失败" + (downloads && downloads.message ? "（" + downloads.message + "）" : "") + "，稍后重试";
       }
     });
+    loadGithubStats().then(renderGithubStats);
   }
 
   window.__cdBusStatsRender = render;
