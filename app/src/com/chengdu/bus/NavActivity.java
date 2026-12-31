@@ -439,10 +439,35 @@ public final class NavActivity extends Activity {
         if (path.size() >= 2) {
             map.addPolyline(new PolylineOptions().addAll(path)
                     .width(dp(13)).color(0xE6FFFFFF).zIndex(2));
-            map.addPolyline(new PolylineOptions().addAll(path)
-                    .width(dp(9)).color(0xFF00B4FF).zIndex(3));
-            map.addPolyline(new PolylineOptions().addAll(path)
-                    .width(dp(3)).color(0x990078FF).zIndex(4));
+            int splitIdx = -1;
+            if (guiding && hasMyLoc) {
+                /* 已走段变灰：找离当前位置最近的路线顶点做切分点 */
+                double best = Double.MAX_VALUE;
+                for (int i = 0; i < path.size(); i++) {
+                    LatLng pt = path.get(i);
+                    double d = geoMeters(myLat, myLng, pt.latitude, pt.longitude);
+                    if (d < best) { best = d; splitIdx = i; }
+                }
+            }
+            if (splitIdx > 0 && splitIdx < path.size() - 1) {
+                List<LatLng> walked = new ArrayList<>(path.subList(0, splitIdx + 1));
+                List<LatLng> remain = new ArrayList<>(path.subList(splitIdx, path.size()));
+                if (walked.size() >= 2) {
+                    map.addPolyline(new PolylineOptions().addAll(walked)
+                            .width(dp(9)).color(0xFF9AA7B5).zIndex(3));
+                }
+                if (remain.size() >= 2) {
+                    map.addPolyline(new PolylineOptions().addAll(remain)
+                            .width(dp(9)).color(0xFF00B4FF).zIndex(3));
+                    map.addPolyline(new PolylineOptions().addAll(remain)
+                            .width(dp(3)).color(0x990078FF).zIndex(4));
+                }
+            } else {
+                map.addPolyline(new PolylineOptions().addAll(path)
+                        .width(dp(9)).color(0xFF00B4FF).zIndex(3));
+                map.addPolyline(new PolylineOptions().addAll(path)
+                        .width(dp(3)).color(0x990078FF).zIndex(4));
+            }
         }
         meMarker = null;
         if (hasMyLoc) {
