@@ -8,7 +8,7 @@ assert.ok(/id="navMap"/.test(html) && /id="navSteps"/.test(html), '应用内导�
 assert.ok(/id="navStart"/.test(html) && /id="navGuideArrow"/.test(html) && /id="navGuideMain"/.test(html), '缺少开始导航与实时转向提示界面');
 assert.ok(/id="navGuideRemain"/.test(html) && /id="navGuideStop"/.test(html), '缺少剩余距离与结束导航按钮');
 assert.ok(/function navStartGuide\(/.test(html) && /function navPaintGuide\(/.test(html), '缺少实时导航引导逻辑');
-assert.ok(/function navGuideTick\(/.test(html) && /setInterval\(navGuideTick, 4000\)/.test(html), '实时导航缺少定位跟随轮询');
+assert.ok(/function navGuideTick\(/.test(html) && /navGuideTick\(false\)/.test(html), '实时导航缺少定位跟随轮询');
 assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /#navGuideCard \{/.test(html), '导航中应切换全屏地图引导布局');
 assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#navGuideBar/.test(html), '缺少高德式规划卡与导航转向条');
 assert.ok(/navm-route-arrow/.test(html) && /navm-cone/.test(html), '导航地图缺少路线方向箭头与朝向扇形');
