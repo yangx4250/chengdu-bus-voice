@@ -14694,7 +14694,11 @@
     if (!page) return;
     target = target || {};
     var dest = null, destPoint = null;
-    if (target.lat !== undefined && navCoordValid(target.lat, target.lng)) {
+    /* navCoordValid 接收的是点对象 {lat,lng}，不是 (lat,lng) 两个参数 ——
+       以前按两参调用永远返回 false，方向专属坐标全被丢弃，
+       退回按站名搜索（固定那一个点），两个方向自然又同坐标了；
+       第三方地图跳转用的是 navValidCoord(lat,lng) 两参版，所以那边是正常的。 */
+    if (target.lat !== undefined && navCoordValid(target)) {
       dest = { name: target.name || "目的地", lat: Number(target.lat), lng: Number(target.lng),
         coordType: target.coordType || "wgs84" };
       destPoint = navGcjPoint(dest.lat, dest.lng, dest.coordType);
