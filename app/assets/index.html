@@ -14575,28 +14575,58 @@
       navShowHint(st.routeError);
     });
   }
+  /* 目的地按名字解析：先查「站点搜索」(rpc stations)，命中公交站就用站台坐标；
+     站点搜不到才退回 POI 名字搜索——按名字搜 POI 会落到村委会/小区门口，
+     离站台几百米。站名查询要把城市前缀和「公交站/地铁站」后缀剥掉。 */
+  function navStationKey(raw) {
+    var k = String(raw == null ? "" : raw).trim();
+    var cn = (typeof cityName === "function" ? cityName() : "");
+    if (cn && k.indexOf(cn) === 0) k = k.slice(cn.length).trim();
+    k = k.replace(/\s*(公交站|地铁站)$/, "").trim();
+    return k;
+  }
+  function navStationPointByName(raw) {
+    var q = navStationKey(raw);
+    if (!q) return Promise.resolve(null);
+    return rpc("stations", { key: q }).then(function (arr) {
+      var want = routeStopKey(q);
+      var hit = null;
+      (arr || []).forEach(function (s) {
+        if (hit || !s || !navValidCoord(s.lat, s.lng)) return;
+        if (routeStopKey(s.name) === want) hit = s;
+      });
+      if (!hit) return null;
+      var g = wgs84ToGcj02(Number(hit.lat), Number(hit.lng)) ||
+        { lat: Number(hit.lat), lng: Number(hit.lng) };
+      return { name: hit.name || q, lat: g.lat, lng: g.lng, coordType: "gcj02" };
+    }).catch(function () { return null; });
+  }
   function navResolveDestination(st, input) {
     var key = String(input || (st.target && (st.target.query || st.target.name)) || "").trim();
     if (!key) { navShowHint("先输入目的地"); return; }
     navShowHint("正在搜索目的地…");
-    rpc("pois", { key: key }).then(function (arr) {
+    navStationPointByName(key).then(function (stnHit) {
       if (!navPageOpen) return;
-      var hit = null;
-      (arr || []).forEach(function (p) {
-        if (!hit && navValidCoord(p.lat, p.lng)) hit = p;
-      });
-      if (!hit && typeof searchPoisFuzzy === "function") {
-        return searchPoisFuzzy(key).then(function (full) {
-          (full || []).forEach(function (p) { if (!hit && navValidCoord(p.lat, p.lng)) hit = p; });
-          return hit;
+      if (stnHit) return stnHit;
+      return rpc("pois", { key: key }).then(function (arr) {
+        if (!navPageOpen) return;
+        var hit = null;
+        (arr || []).forEach(function (p) {
+          if (!hit && navValidCoord(p.lat, p.lng)) hit = p;
         });
-      }
-      return hit;
+        if (!hit && typeof searchPoisFuzzy === "function") {
+          return searchPoisFuzzy(key).then(function (full) {
+            (full || []).forEach(function (p) { if (!hit && navValidCoord(p.lat, p.lng)) hit = p; });
+            return hit;
+          });
+        }
+        return hit;
+      });
     }).then(function (hit) {
       if (!navPageOpen || !navPageOpen) return;
       if (!hit) { navShowHint("没有找到「" + key + "」的可导航位置"); return; }
-      st.dest = { name: hit.name || key, lat: Number(hit.lat), lng: Number(hit.lng), coordType: "gcj02" };
-      st.destPoint = navGcjPoint(hit.lat, hit.lng, "gcj02");
+      st.dest = { name: hit.name || key, lat: Number(hit.lat), lng: Number(hit.lng), coordType: hit.coordType || "gcj02" };
+      st.destPoint = navGcjPoint(hit.lat, hit.lng, st.dest.coordType);
       st.resolved = true;
       var dn = $("navDestName"); if (dn) dn.textContent = st.dest.name;
       if (!st.origin) st.origin = navOriginPoint();
@@ -22995,18 +23025,43 @@
     setStatus("起始地：" + poi.name + "，再确认目的地后点规划");
   }
 
+  /* 站点搜索结果 → 候选地点（站台坐标是 WGS84，转成 GCJ-02 跟 POI 同一把尺）。
+     搜「龙溪村委会」按名字搜 POI 得到的是「龙溪村村民委员会」村委会地址，
+     离站台 400 米；站点搜索直接给站台坐标，所以站台候选要排前面。 */
+  function stationToPoiCandidate(st) {
+    if (!st || !navValidCoord(st.lat, st.lng)) return null;
+    var g = wgs84ToGcj02(Number(st.lat), Number(st.lng)) || { lat: Number(st.lat), lng: Number(st.lng) };
+    return { name: st.name, address: "公交站", lat: g.lat, lng: g.lng, stationId: st.stationId };
+  }
+  function mergeStationCandidates(stations, pois) {
+    var out = [];
+    var seen = {};
+    (stations || []).forEach(function (st) {
+      var c = stationToPoiCandidate(st);
+      if (!c || seen[c.name]) return;
+      seen[c.name] = true;
+      out.push(c);
+    });
+    (pois || []).forEach(function (p) {
+      if (!p || !p.name) return;
+      if (seen[p.name]) return;
+      out.push(p);
+    });
+    return out;
+  }
   async function searchDestination() {
     var key = $("destInput") ? String($("destInput").value || "").trim() : "";
     if (!key) { setStatus("先输入目的地", true); return; }
     var seq = ++poiSugSeq;
     var alive = function () { return seq === poiSugSeq; };
     var quick = await rpc("pois", { key: key }).catch(function () { return []; });
+    var stns = await rpc("stations", { key: key }).catch(function () { return []; });
     if (!alive()) return;
-    routeState.pois = quick || [];
+    routeState.pois = mergeStationCandidates(stns, quick || []);
     renderPoiCandidates(key, routeState.pois, "dest");
     var full = await searchPoisFuzzy(key).catch(function () { return []; });
     if (!alive() || (full || []).length <= (quick || []).length) return;
-    routeState.pois = full;
+    routeState.pois = mergeStationCandidates(stns, full);
     renderPoiCandidates(key, routeState.pois, "dest");
   }
 
@@ -23069,14 +23124,28 @@
     /* 目的地变了（或还没选过）：按文字搜 POI，取最相关的一个直接规划 */
     if (!routeState.dest || routeState.dest.name !== destTxt) {
       setStatus("正在搜索「" + destTxt + "」…");
-      var pois = await searchPoisFuzzy(destTxt).catch(function () { return []; });
-      if (!pois || !pois.length) {
-        setStatus("没找到「" + destTxt + "」，换个关键词", true);
-        return;
+      /* 先按「站点」精确匹配（站台坐标）；没有站名完全对上再搜 POI。
+         按名字搜 POI 搜到的是村委会/小区，离站台几百米。 */
+      var hitStn = null;
+      var stns = await rpc("stations", { key: destTxt }).catch(function () { return []; });
+      (stns || []).forEach(function (st) {
+        if (hitStn || !st) return;
+        if (routeStopKey(st.name) === routeStopKey(destTxt) && navValidCoord(st.lat, st.lng)) hitStn = stationToPoiCandidate(st);
+      });
+      if (hitStn) {
+        routeState.dest = hitStn;
+        routeState.pois = [hitStn];
+        if ($("destInput")) $("destInput").value = hitStn.name;
+      } else {
+        var pois = await searchPoisFuzzy(destTxt).catch(function () { return []; });
+        if (!pois || !pois.length) {
+          setStatus("没找到「" + destTxt + "」，换个关键词", true);
+          return;
+        }
+        routeState.dest = pois[0];
+        routeState.pois = pois;
+        if ($("destInput")) $("destInput").value = pois[0].name;
       }
-      routeState.dest = pois[0];
-      routeState.pois = pois;
-      if ($("destInput")) $("destInput").value = pois[0].name;
     }
 
     /* 起始地：已经在候选里点选过、且输入框文字没被改 → 直接用那个 POI；
