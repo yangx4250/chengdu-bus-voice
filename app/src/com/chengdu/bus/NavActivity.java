@@ -369,6 +369,19 @@ public final class NavActivity extends Activity {
             android.content.SharedPreferences sp = getSharedPreferences("cdbus.nav.cleanup", MODE_PRIVATE);
             sp.edit().putBoolean("requested", true).apply();
         } catch (Throwable ignored) {}
+        if (map != null) {
+            map.setOnCameraChangeListener(new AMap.OnCameraChangeListener() {
+                @Override public void onCameraChange(CameraPosition position) {}
+                @Override public void onCameraChangeFinish(CameraPosition position) {
+                    if (guiding && position != null
+                            && Math.abs(position.zoom - NAV_ZOOM) > 0.8f && !cameraTransitionRunning) {
+                        /* 用户捏合/双击后 1.2 秒自动弹回跟随缩放（高德同款） */
+                        ui.removeCallbacks(zoomSnapBack);
+                        ui.postDelayed(zoomSnapBack, 1200);
+                    }
+                }
+            });
+        }
         destNameText = destCard;
         topCard = destCard;
         bottomCard = bottom;
@@ -476,7 +489,8 @@ public final class NavActivity extends Activity {
                     .icon(BitmapDescriptorFactory.fromBitmap(meBitmap()))
                     .anchor(0.5f, 0.5f).title("我的位置").zIndex(8));
             if (meMarker != null) {
-                try { meMarker.setRotateAngle(headingDeg); } catch (Throwable ignored) {}
+                /* 高德 Marker.setRotateAngle 逆时针为正：传感器顺时针方位要取负 */
+                try { meMarker.setRotateAngle(-headingDeg); } catch (Throwable ignored) {}
             }
         }
         updateCompass();
@@ -704,7 +718,7 @@ public final class NavActivity extends Activity {
                 ui.postDelayed(new Runnable() {
                     @Override public void run() {
                         if (!guiding || isFinishing() || map == null) return;
-                        try { map.moveCamera(navFollowCamera(myLat, myLng)); } catch (Throwable ignored) {}
+                        try { map.animateCamera(navFollowCamera(myLat, myLng), 600, null); } catch (Throwable ignored) {}
                     }
                 }, 750);
             }
@@ -754,6 +768,13 @@ public final class NavActivity extends Activity {
         try { map.animateCamera(CameraUpdateFactory.changeBearing(0f), 600, null); } catch (Throwable ignored) {}
         try { map.animateCamera(CameraUpdateFactory.changeTilt(0f), 600, null); } catch (Throwable ignored) {}
     }
+
+    private final Runnable zoomSnapBack = new Runnable() {
+        @Override public void run() {
+            if (!guiding || isFinishing() || map == null || cameraTransitionRunning) return;
+            try { map.animateCamera(navFollowCamera(myLat, myLng), 500, null); } catch (Throwable ignored) {}
+        }
+    };
 
     private final Runnable statsTicker = new Runnable() {
         @Override public void run() {
@@ -853,7 +874,8 @@ public final class NavActivity extends Activity {
     private CameraUpdate navFollowCamera(double la, double ln) {
         try {
             CameraPosition cp = map.getCameraPosition();
-            float zoom = cp != null && cp.zoom >= NAV_ZOOM - 0.5f ? cp.zoom : NAV_ZOOM;
+            /* 跟随态锁定缩放：用户捏合 3 秒后自动弹回（高德同款），平时不允许变小 */
+            float zoom = NAV_ZOOM;
             android.graphics.Point target = map.getProjection().toScreenLocation(new LatLng(la, ln));
             int h = mapView.getHeight();
             android.graphics.Point center = new android.graphics.Point(target.x, target.y - Math.round(h * 0.22f));
@@ -879,7 +901,7 @@ public final class NavActivity extends Activity {
                 if (meMarker != null) {
                     try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
                 }
-                if (guiding && map != null) {
+                if (guiding && map != null && !cameraTransitionRunning) {
                     try { map.moveCamera(navFollowCamera(la, ln)); } catch (Throwable ignored) {}
                 }
             }
@@ -1002,7 +1024,7 @@ public final class NavActivity extends Activity {
 
     private void refreshMeMarker() {
         if (meMarker == null || isFinishing()) return;
-        try { meMarker.setRotateAngle(headingDeg); }
+        try { meMarker.setRotateAngle(-headingDeg); }
         catch (Throwable ignored) {}
     }
 
