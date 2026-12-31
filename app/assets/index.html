@@ -2798,6 +2798,41 @@
     background: var(--card); border-top: 1px solid var(--line);
     padding: 12px var(--pad) calc(14px + env(safe-area-inset-bottom, 0px));
     box-shadow: 0 -8px 24px rgba(20,50,90,.14); }
+  #navGuide { display: none; }
+  body.nav-guiding #navPageTop { position: absolute; top: 0; left: 0; right: 0; z-index: 9;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 84px;
+    background: linear-gradient(180deg, rgba(18,54,96,.92) 0%, rgba(18,54,96,.70) 66%, transparent 100%);
+    pointer-events: none; }
+  body.nav-guiding #navPageTop #navBack, body.nav-guiding #navPageTop #navSummary { pointer-events: auto; }
+  body.nav-guiding #navTitle { color: #fff; }
+  body.nav-guiding #navBack { background: rgba(255,255,255,.92); color: #14304d; border-color: rgba(255,255,255,.7); }
+  body.nav-guiding #navSummary { display: none; }
+  body.nav-guiding #navSheet { display: none; }
+  body.nav-guiding #navGuide { display: block; position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 54px);
+    z-index: 10; padding: 0 var(--pad); pointer-events: none; }
+  #navGuideArrow { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px;
+    margin: 0 auto 6px; border-radius: 18px; background: rgba(255,255,255,.94); color: #1769d8;
+    font-size: 32px; font-weight: 900; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  #navGuideMain { color: #fff; text-align: center; font-size: calc(var(--fs-xl) * 1.22); font-weight: 800;
+    line-height: 1.3; text-shadow: 0 2px 6px rgba(0,0,0,.32); white-space: normal; overflow-wrap: anywhere; }
+  #navGuideSub { color: rgba(255,255,255,.92); text-align: center; font-size: var(--fs); margin-top: 5px;
+    text-shadow: 0 1px 4px rgba(0,0,0,.30); }
+  #navGuideBottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; padding: 0 var(--pad) calc(14px + env(safe-area-inset-bottom, 0px));
+    pointer-events: none; }
+  #navGuideCard { display: none; padding: 10px 16px; border-radius: 20px; background: rgba(255,255,255,.94);
+    color: #122e4b; box-shadow: 0 8px 24px rgba(10,35,65,.24); align-items: center; gap: 10px; }
+  body.nav-guiding #navGuideCard { display: flex; }
+  #navGuideRemain { font-size: calc(var(--fs-xl) * 1.12); font-weight: 800; line-height: 1.2; color: #1769d8; white-space: nowrap; }
+  #navGuideMeta { font-size: var(--fs); color: #3c5673; line-height: 1.35; }
+  #navGuideStop { margin-left: auto; flex: 0 0 auto; padding: 7px 12px; border-radius: 999px;
+    background: #fff1f0; border: 1px solid #f3b5b2; color: #b3261e; font-size: var(--fs-sm); font-weight: 700; }
+  #navGuideArrive { display: none; }
+  body.nav-guiding #navMapCtrl { bottom: 110px; }
+  html[data-mode="dark"] #navGuideArrow { background: #1c3149; color: #8bc2ff; }
+  html[data-mode="dark"] #navGuideCard { background: rgba(24,38,56,.95); color: #eaf2ff; }
+  html[data-mode="dark"] #navGuideRemain { color: #8bc2ff; }
+  html[data-mode="dark"] #navGuideMeta { color: #b5c9df; }
+  html[data-mode="dark"] #navGuideStop { background: #392124; color: #ffb2b4; border-color: #6a3a3d; }
   #navStepTitle { font-size: var(--fs); font-weight: 700; color: var(--text); margin-bottom: 6px; }
   #navSteps { display: flex; flex-direction: column; gap: 6px; }
   .navstep { border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; background: var(--card2); }
@@ -5106,11 +5141,26 @@
       <button id="navZoomIn" type="button" aria-label="放大地图">＋</button>
       <button id="navLocate" type="button" aria-label="回到我的位置">◎</button>
     </div>
+    <div id="navGuide" aria-live="polite">
+      <div id="navGuideArrow">↑</div>
+      <div id="navGuideMain">沿路步行</div>
+      <div id="navGuideSub"></div>
+    </div>
+    <div id="navGuideBottom">
+      <div id="navGuideCard">
+        <div id="navGuideRemain">—</div>
+        <div id="navGuideMeta"></div>
+        <button id="navGuideStop" type="button">结束导航</button>
+      </div>
+    </div>
   </div>
   <div id="navSheet">
     <div id="navStepTitle">步行路线</div>
     <div id="navHint">正在规划步行路线…</div>
     <div id="navSteps"></div>
+    <div id="navStartWrap" style="margin-top:10px">
+      <button id="navStart" type="button" style="width:100%;min-height:46px;border-radius:999px;background:var(--accent);color:#fff;border-color:var(--accent);font-size:var(--fs);font-weight:700">开始导航</button>
+    </div>
   </div>
 </div>
 
@@ -13834,6 +13884,10 @@
   var navState = null;
   var navSeq = 0;
   var navMapBound = false;
+  var navGuideTimer = null;
+  var navGuideSpeaking = -1;
+  var navGuideBusy = false;
+  var navGuideLastStep = -1;
 
   function navValidCoord(lat, lng) {
     lat = Number(lat); lng = Number(lng);
@@ -13856,9 +13910,16 @@
   function navClose() {
     navPageOpen = false;
     navSeq++;
+    if (navGuideTimer) { clearInterval(navGuideTimer); navGuideTimer = null; }
+    navGuideBusy = false;
+    navGuideLastStep = -1;
+    navGuideSpeaking = -1;
     var page = $("navPage");
     if (page) page.classList.add("hidden");
-    if (document.body && document.body.classList) document.body.classList.remove("nav-page-open");
+    if (document.body && document.body.classList) {
+      document.body.classList.remove("nav-page-open");
+      document.body.classList.remove("nav-guiding");
+    }
   }
   function navShowHint(text) {
     var hint = $("navHint"), steps = $("navSteps");
@@ -13880,16 +13941,161 @@
     if (!st.resolved) return "目的地";
     return st.dest.name || (navCoordValid(st.resolved) ? "目的地" : "目的地");
   }
+  function navStepArrow(step) {
+    var txt = String((step && (step.instruction || step.action || step.orientation)) || "");
+    if (/左转|向左|左前方/.test(txt)) return "↰";
+    if (/右转|向右|右前方/.test(txt)) return "↱";
+    if (/到达|终点|目的/.test(txt)) return "◎";
+    if (/直行|沿|向前/.test(txt)) return "↑";
+    return "↑";
+  }
+  function navPathDistances(path) {
+    var acc = [0];
+    for (var i = 1; i < (path || []).length; i++) {
+      acc.push(acc[i - 1] + geoDistanceMeters(path[i - 1].lat, path[i - 1].lng, path[i].lat, path[i].lng));
+    }
+    return acc;
+  }
+  function navStepRanges(st) {
+    var steps = (st.route && st.route.steps) || [];
+    var ranges = [], acc = 0;
+    steps.forEach(function (step) {
+      var d = Number(step.distance) || 0;
+      ranges.push({ start: acc, end: acc + d });
+      acc += d;
+    });
+    return { ranges: ranges, total: acc };
+  }
+  function navProgressAt(st, p) {
+    var path = (st.route && st.route.path) || [];
+    if (!path.length || !p) return { remaining: st.route ? st.route.distance : 0, step: 0, arrived: false };
+    var bestI = 0, bestD = Infinity;
+    for (var i = 0; i < path.length; i++) {
+      var d = geoDistanceMeters(p.lat, p.lng, path[i].lat, path[i].lng);
+      if (d < bestD) { bestD = d; bestI = i; }
+    }
+    var acc = navPathDistances(path);
+    var total = acc[acc.length - 1] || 0;
+    var remaining = Math.max(0, total - acc[bestI]);
+    var sr = navStepRanges(st);
+    var stepIdx = 0;
+    for (var si = 0; si < sr.ranges.length; si++) {
+      if (acc[bestI] >= sr.ranges[si].start) stepIdx = si;
+      else break;
+    }
+    return { remaining: remaining, step: stepIdx, arrived: Boolean(st.destPoint && geoDistanceMeters(p.lat, p.lng, st.destPoint.lat, st.destPoint.lng) <= 18), nearest: bestI, pathDist: acc[bestI], total: total };
+  }
+  function navPaintGuide(st) {
+    if (!st) return;
+    var prog = navProgressAt(st, st.me || st.origin);
+    var steps = (st.route && st.route.steps) || [];
+    var step = steps[prog.step] || null;
+    var arrow = $("navGuideArrow"), main = $("navGuideMain"), sub = $("navGuideSub");
+    var remain = $("navGuideRemain"), meta = $("navGuideMeta");
+    if (prog.arrived) {
+      if (arrow) arrow.textContent = "◎";
+      if (main) main.textContent = "已到达目的地";
+      if (sub) sub.textContent = "";
+    } else if (step) {
+      if (arrow) arrow.textContent = navStepArrow(step);
+      if (main) main.textContent = String(step.instruction || step.road || "沿路步行");
+      if (sub) sub.textContent = Number(step.distance) > 0
+        ? "再走 " + navFmtDist(step.distance) + " · 约 " + navFmtDur(step.duration)
+        : "";
+    } else {
+      if (arrow) arrow.textContent = "↑";
+      if (main) main.textContent = "沿路步行";
+      if (sub) sub.textContent = "";
+    }
+    if (remain) remain.textContent = "剩余 " + navFmtDist(prog.remaining);
+    if (meta) meta.textContent = "到达 " + ((st.dest && st.dest.name) || "目的地") +
+      " · 约 " + navFmtDur(prog.remaining ? Math.max(60, prog.remaining / 1.25) : 0);
+    if (!st.guiding) return;
+    if (prog.arrived) {
+      if (navGuideLastStep !== -2) {
+        navGuideLastStep = -2;
+        try { speak("已到达目的地 " + ((st.dest && st.dest.name) || ""), true); } catch (e) {}
+        if (navGuideTimer) { clearInterval(navGuideTimer); navGuideTimer = null; }
+      }
+    } else if (prog.step !== navGuideLastStep) {
+      navGuideLastStep = prog.step;
+      if (step) {
+        var msg = String(step.instruction || step.road || "沿路步行");
+        try { speak(msg, true); } catch (e) {}
+      }
+    }
+  }
+  function navStopGuide() {
+    if (navGuideTimer) { clearInterval(navGuideTimer); navGuideTimer = null; }
+    navGuideBusy = false;
+    navGuideLastStep = -1;
+    if (navState) navState.guiding = false;
+    if (document.body && document.body.classList) {
+      document.body.classList.remove("nav-guiding");
+    }
+    var btn = $("navStart");
+    if (btn) btn.textContent = "开始导航";
+  }
+  function navGuideTick() {
+    var st = navState;
+    if (!st || !st.guiding || navGuideBusy) return;
+    navGuideBusy = true;
+    if (typeof relocate === "function") {
+      Promise.resolve(relocate(2500)).catch(function () {}).then(function () {
+        navGuideBusy = false;
+        if (!st.guiding || navState !== st) return;
+        var o = navOriginPoint();
+        if (o) {
+          st.me = o; st.origin = o;
+          st.center = o; st.zoom = Math.max(st.zoom || 15, 16); st.tileKey = "";
+          navRenderMap(st);
+        }
+        navPaintGuide(st);
+      });
+    } else {
+      navGuideBusy = false;
+      var o2 = navOriginPoint();
+      if (o2) { st.me = o2; st.origin = o2; }
+      navPaintGuide(st);
+    }
+  }
+  function navStartGuide() {
+    var st = navState;
+    if (!st) return;
+    if (!st.route || !st.route.steps || !st.route.steps.length) {
+      navShowHint("请先规划步行路线");
+      return;
+    }
+    navStopGuide();
+    st.guiding = true;
+    navGuideLastStep = -1;
+    if (document.body && document.body.classList) document.body.classList.add("nav-guiding");
+    var btn = $("navStart");
+    if (btn) btn.textContent = "导航中…";
+    var o = navOriginPoint();
+    if (o) { st.me = o; st.origin = o; st.center = o; st.zoom = 17; st.tileKey = ""; }
+    navRenderMap(st);
+    navPaintGuide(st);
+    try {
+      speak("开始导航，全程" + navFmtDist(st.route.distance) + "，预计" + navFmtDur(st.route.duration), true);
+    } catch (e) {}
+    navGuideTimer = setInterval(navGuideTick, 4000);
+    /* 定位刚打开时先刷新一次当前位置 */
+    setTimeout(navGuideTick, 800);
+  }
   function navRenderSteps(st) {
     var box = $("navSteps"), hint = $("navHint"), title = $("navStepTitle");
     if (!box) return;
     var steps = (st.route && st.route.steps) || [];
     box.innerHTML = "";
+    var startBtn = $("navStart");
     if (!steps.length) {
       if (hint) { hint.textContent = st.routeError || "没有步行路线"; hint.classList.remove("hidden"); }
+      if (startBtn) { startBtn.disabled = true; startBtn.style.display = "none"; }
       return;
     }
     if (hint) hint.classList.add("hidden");
+    if (startBtn) { startBtn.disabled = false; startBtn.style.display = ""; startBtn.textContent = st.guiding ? "导航中…" : "开始导航"; }
     if (title) title.textContent = "步行路线 · " + steps.length + " 步";
     steps.forEach(function (step, idx) {
       var d = document.createElement("div");
@@ -14094,6 +14300,7 @@
       navRenderSteps(st);
       if (stats) stats.textContent = navFmtDist(st.route.distance) + " · 约 " + navFmtDur(st.route.duration);
       navRenderMap(st);
+      navPaintGuide(st);
     }).catch(function (e) {
       if (seq !== st.seq || !navPageOpen) return;
       st.routeError = (e && e.message) || "步行路线规划失败";
@@ -14155,9 +14362,10 @@
     page.classList.toggle("searchMode", !destPoint);
     if (document.body && document.body.classList) document.body.classList.add("nav-page-open");
     navSeq++;
+    navStopGuide();
     navState = { target: target, dest: dest, destPoint: destPoint, origin: origin, me: me,
       route: null, routeError: "", zoom: 15, center: origin || destPoint || { lat: 30.66, lng: 104.06 },
-      tilesEl: null, svgEl: null, marksEl: null, tileKey: "", seq: navSeq, resolved: !!destPoint };
+      tilesEl: null, svgEl: null, marksEl: null, tileKey: "", seq: navSeq, resolved: !!destPoint, guiding: false };
     var title = $("navTitle");
     if (title) title.textContent = "步行导航";
     var dn = $("navDestName");
@@ -14715,6 +14923,10 @@
       var o = navOriginPoint();
       if (o) { st.me = o; if (st.resolved || st.destPoint) { st.center = o; st.zoom = 16; st.tileKey = ""; navRenderMap(st); } }
     };
+    var start = $("navStart");
+    if (start) start.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); navStartGuide(); };
+    var stop = $("navGuideStop");
+    if (stop) stop.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); navStopGuide(); };
     var input = $("navDestInput");
     if (input) input.onkeydown = function (ev) {
       if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {

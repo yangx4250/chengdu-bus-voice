@@ -5,6 +5,12 @@ const javaAmap = fs.readFileSync(new URL('../app/src/com/chengdu/bus/AmapBridge.
 const javaBridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge.java', import.meta.url), 'utf8');
 assert.ok(/id="navPage"/.test(html), '缺少应用内导航页');
 assert.ok(/id="navMap"/.test(html) && /id="navSteps"/.test(html), '应用内导航页缺少地图或步骤区');
+assert.ok(/id="navStart"/.test(html) && /id="navGuideArrow"/.test(html) && /id="navGuideMain"/.test(html), '缺少开始导航与实时转向提示界面');
+assert.ok(/id="navGuideRemain"/.test(html) && /id="navGuideStop"/.test(html), '缺少剩余距离与结束导航按钮');
+assert.ok(/function navStartGuide\(/.test(html) && /function navPaintGuide\(/.test(html), '缺少实时导航引导逻辑');
+assert.ok(/function navGuideTick\(/.test(html) && /setInterval\(navGuideTick, 4000\)/.test(html), '实时导航缺少定位跟随轮询');
+assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /body\.nav-guiding #navGuideCard/.test(html), '导航中应切换全屏地图引导布局');
+assert.ok(/speak\(msg, true\)/.test(html), '导航引导应语音播报当前步骤');
 assert.ok(/function openInAppNavigation\(/.test(html) && /function closeInAppNavigation\(/.test(html), '缺少应用内导航开关');
 assert.ok(/#navDestInput \{[^}]*display:\s*block/.test(html), '导航页目的地输入框必须常显，不能因搜索模式被隐藏');
 assert.ok(!/#navPage\.searchMode #navDestInput \{[^}]*display:\s*none/.test(html), '搜索模式不能隐藏目的地输入框');
