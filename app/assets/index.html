@@ -2928,12 +2928,12 @@
   .navstep.cur .navstep-i { font-weight: 700; color: var(--accent-soft); }
   /* 导航态：隐藏起终点卡与步骤面板，显示高德式深色转向条与底部信息条 */
   #navGuide { display: none; }
-  #navPageTop #navTopBar, #navPageTop #navSummary {
+  /* 返回按钮只保留自己的胶囊，下面不再垫大气泡 */
+  #navPageTop #navTopBar { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0; }
+  #navPageTop #navSummary { margin: 0 12px; padding: 12px 14px;
     background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
     border: 1px solid rgba(200,229,255,.76); border-radius: 16px;
     box-shadow: 0 4px 15px rgba(49,107,167,.14); }
-  #navPageTop #navTopBar { margin: 10px 12px 8px; padding: 10px 14px; }
-  #navPageTop #navSummary { margin: 0 12px; padding: 12px 14px; }
   /* 临时：地图调试期间先隐藏所有卡片（目的地卡/开始导航卡/引导条/底部卡），
      只留地图 + 快捷按钮 + 返回；地图确认正常后删除下面两条恢复卡片。 */
   body.nav-page-open #navSummary, body.nav-page-open #navSheet,
@@ -14343,12 +14343,21 @@
       var a = path[prog.nearest || 0], b = path[Math.min(path.length - 1, (prog.nearest || 0) + 2)];
       deg = Math.atan2(b.lng - a.lng, b.lat - a.lat) * 180 / Math.PI;
     }
+    /* 终点标记对准路线末端：AMap 步行路线终点会吸附到道路边，
+       若直接用 POI 坐标，终标记会和蓝线末端差几十米（显示成定位错）。 */
+    var destMark = st.destPoint;
+    if (path && path.length) {
+      var lp = path[path.length - 1];
+      if (lp && isFinite(lp.lat) && isFinite(lp.lng)) {
+        destMark = { lat: Number(lp.lat), lng: Number(lp.lng) };
+      }
+    }
     var data = {
       navMode: true,
       navKey: String(st.seq) + "|" + path.length + "|" + (st.guiding ? "g" : "p") + "|" + (prog.nearest || 0),
       path: pathLL,
       origin: st.origin,
-      dest: st.destPoint,
+      dest: destMark,
       me: st.me ? { lat: st.me.lat, lng: st.me.lng, deg: deg } : null,
       follow: Boolean(st.guiding),
       zoom: st.zoom || 17
