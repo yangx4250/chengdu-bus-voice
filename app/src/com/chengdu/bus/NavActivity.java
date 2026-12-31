@@ -521,6 +521,9 @@ public final class NavActivity extends Activity {
                 fadeOutHud(compassView, 0, true);
                 fadeOutHud(topCard, 0, true);
                 fadeOutHud(bottomCard, 0, true);
+                resetHudView(speakBtn, View.VISIBLE);
+                resetHudView(navBottom, View.VISIBLE);
+                resetHudView(guideBar, View.VISIBLE);
                 fadeInHud(speakBtn, 260);
                 fadeInHud(navBottom, 260);
                 fadeInHud(guideBar, 160);
@@ -568,13 +571,15 @@ public final class NavActivity extends Activity {
         } else {
             if (hudMode != 1) {
                 hudMode = 1;
-                backView.setVisibility(View.VISIBLE);
-                compassView.setVisibility(View.VISIBLE);
-                topCard.setVisibility(View.VISIBLE);
-                speakBtn.setVisibility(View.GONE);
-                navBottom.setVisibility(View.GONE);
-                guideBar.setVisibility(View.GONE);
-                bottomCard.setVisibility(View.VISIBLE);
+                /* 回规划态：先取消还挂着的淡出动画并重置透明度，
+                   否则导航态淡出把 alpha 打到 0，按钮"存在但看不见" */
+                resetHudView(backView, View.VISIBLE);
+                resetHudView(compassView, View.VISIBLE);
+                resetHudView(topCard, View.VISIBLE);
+                resetHudView(bottomCard, View.VISIBLE);
+                resetHudView(speakBtn, View.GONE);
+                resetHudView(navBottom, View.GONE);
+                resetHudView(guideBar, View.GONE);
             }
             int min = Math.max(1, Math.round(dur / 60f));
             bottomTimeText.setText(min + " 分钟  " + (dist >= 1000 ? (dist / 1000f) + " 公里" : dist + " 米"));
@@ -671,6 +676,15 @@ public final class NavActivity extends Activity {
         startGuideCameraTransition();
         /* 导航态统计每秒刷新（已用时跳动），位置由连续定位回调驱动 */
         ui.postDelayed(statsTicker, 1000);
+    }
+
+    /** 取消控件上挂着的属性动画并重置透明度/位移/可见性 */
+    private void resetHudView(View v, int visibility) {
+        if (v == null) return;
+        v.animate().cancel();
+        v.setAlpha(1f);
+        v.setTranslationY(0f);
+        v.setVisibility(visibility);
     }
 
     /** HUD 卡片淡入：从下方 24dp 滑入 + 透明度渐变（高德导航开场同款） */
