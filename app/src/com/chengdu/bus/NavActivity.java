@@ -97,7 +97,6 @@ public final class NavActivity extends Activity {
     private boolean headingInit = false;
     private long lastMeRefreshAt = 0L;
     private Marker meMarker;
-    private android.widget.ImageView compassView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -191,25 +190,6 @@ public final class NavActivity extends Activity {
         });
         top.addView(back, backLp);
 
-        compassView = new android.widget.ImageView(this);
-        compassView.setImageBitmap(compassBitmap());
-        /* 无背景：只显示菱形指针本身 */
-        compassView.setBackground(null);
-        compassView.setPadding(0, 0, 0, 0);
-        FrameLayout.LayoutParams compassLp = new FrameLayout.LayoutParams(dp(52), dp(52));
-        compassLp.gravity = Gravity.TOP | Gravity.RIGHT;
-        compassLp.topMargin = statusBarH() + dp(14);
-        compassLp.rightMargin = dp(14);
-        compassView.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                /* 点指南针：地图回正北，手机朝向仍由传感器驱动 */
-                if (map != null) map.moveCamera(CameraUpdateFactory.changeBearing(0f));
-                headingDeg = 0f;
-                updateCompass();
-                refreshMeMarker();
-            }
-        });
-        root.addView(compassView, compassLp);
 
         TextView destCard = new TextView(this);
         destCard.setText("目的地  " + destLabel);
@@ -309,8 +289,14 @@ public final class NavActivity extends Activity {
         startBtn.setTextSize(16);
         startBtn.setTypeface(null, android.graphics.Typeface.BOLD);
         startBtn.setTextColor(Color.WHITE);
-        startBtn.setBackgroundColor(0xFF1677FF);
-        startBtn.setPadding(dp(20), dp(12), dp(20), dp(12));
+        /* 玻璃系强调按钮：主 UI 强调蓝渐变 + 16dp 圆角 */
+        android.graphics.drawable.GradientDrawable sbg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF3D93FF, 0xFF1677FF});
+        sbg.setCornerRadius(dp(16));
+        startBtn.setBackground(sbg);
+        startBtn.setElevation(dp(5));
+        startBtn.setPadding(dp(22), dp(13), dp(22), dp(13));
         startBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (guiding) stopGuide(); else startGuide();
@@ -515,7 +501,6 @@ public final class NavActivity extends Activity {
                 try { meMarker.setRotateAngle(-headingDeg); } catch (Throwable ignored) {}
             }
         }
-        updateCompass();
         if (destLat != 0 && destLng != 0) {
             map.addMarker(new MarkerOptions().position(new LatLng(destLat, destLng))
                     .icon(BitmapDescriptorFactory.fromBitmap(endBitmap()))
@@ -553,8 +538,7 @@ public final class NavActivity extends Activity {
             if (hudMode != 2) {
                 hudMode = 2;
                 fadeOutHud(backView, 0, true);
-                fadeOutHud(compassView, 0, true);
-                fadeOutHud(topCard, 0, true);
+                    fadeOutHud(topCard, 0, true);
                 fadeOutHud(bottomCard, 0, true);
                 resetHudView(speakBtn, View.VISIBLE);
                 resetHudView(navBottom, View.VISIBLE);
@@ -609,7 +593,6 @@ public final class NavActivity extends Activity {
                 /* 回规划态：先取消还挂着的淡出动画并重置透明度，
                    否则导航态淡出把 alpha 打到 0，按钮"存在但看不见" */
                 resetHudView(backView, View.VISIBLE);
-                resetHudView(compassView, View.VISIBLE);
                 resetHudView(topCard, View.VISIBLE);
                 resetHudView(bottomCard, View.VISIBLE);
                 resetHudView(speakBtn, View.GONE);
@@ -620,7 +603,6 @@ public final class NavActivity extends Activity {
             bottomTimeText.setText(min + " 分钟  " + (dist >= 1000 ? (dist / 1000f) + " 公里" : dist + " 米"));
             bottomMetaText.setText("预计 " + arrive + " 到达 · " + destLabel);
             startBtn.setText("开始导航");
-            startBtn.setBackgroundColor(0xFF1677FF);
             startBtn.setTextColor(Color.WHITE);
         }
     }
@@ -1104,42 +1086,7 @@ public final class NavActivity extends Activity {
         float mapBearing = (map != null && map.getCameraPosition() != null
                 ? map.getCameraPosition().bearing : 0f);
         headingDeg = (filtered - mapBearing + 360f) % 360f;
-        updateCompass();
         refreshMeMarker();
-    }
-
-    /** 指南针图标：上半橙色、下半深蓝的菱形指针（图二样式），指向朝上 */
-    private android.graphics.Bitmap compassBitmap() {
-        int size = dp(36);
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(
-                size, size, android.graphics.Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas c = new android.graphics.Canvas(b);
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(android.graphics.Paint.Style.FILL);
-        float cx = size / 2f;
-        float top = dp(3), mid = size / 2f, bot = size - dp(3), half = dp(6.5f);
-        /* 上半（指北针）：橙 */
-        p.setColor(0xFFF28C28);
-        android.graphics.Path north = new android.graphics.Path();
-        north.moveTo(cx, top); north.lineTo(cx + half, mid); north.lineTo(cx - half, mid);
-        north.close(); c.drawPath(north, p);
-        /* 下半：深蓝 */
-        p.setColor(0xFF14335C);
-        android.graphics.Path south = new android.graphics.Path();
-        south.moveTo(cx - half, mid); south.lineTo(cx + half, mid); south.lineTo(cx, bot);
-        south.close(); c.drawPath(south, p);
-        /* 细描边 */
-        p.setStyle(android.graphics.Paint.Style.STROKE);
-        p.setStrokeWidth(dp(1.2f));
-        p.setColor(0xFF14335C);
-        c.drawPath(north, p); c.drawPath(south, p);
-        return b;
-    }
-
-    private void updateCompass() {
-        if (compassView != null) {
-            try { compassView.setRotation(headingDeg); } catch (Throwable ignored) {}
-        }
     }
 
     private void refreshMeMarker() {
