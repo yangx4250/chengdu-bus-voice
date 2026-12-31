@@ -671,7 +671,8 @@ final class DetailMap {
                     + childTop + "," + touchLeftPx + "," + touchTopPx + "," + touchRightPx + ","
                     + touchBottomPx + "," + quickLeftPx + "," + quickTopPx + "," + quickRightPx
                     + "," + quickBottomPx + "," + (interactive ? 1 : 0) + "," + (fullscreen ? 1 : 0);
-            if (rectSig.equals(lastRectSig) && host.getVisibility() == View.VISIBLE) {
+            if (rectSig.equals(lastRectSig) && host.getVisibility() == View.VISIBLE
+                    && !o.optBoolean("navMode", false)) {
                 if (paused) {
                     try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
                 }

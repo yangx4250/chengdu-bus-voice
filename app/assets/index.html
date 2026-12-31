@@ -2755,6 +2755,23 @@
   body.nav-page-open.nav-native-map #navPage { background: transparent !important; }
   body.nav-page-open.nav-native-map #navMapWrap { background: transparent !important; }
   body.nav-page-open.nav-native-map #navMap { background: transparent !important; }
+  /* 原生 MapView 在 WebView 下面：必须隐藏主页面，避免透明导航页透出线路详情页 */
+  body.nav-page-open.nav-native-map #home,
+  body.nav-page-open.nav-native-map #detail,
+  body.nav-page-open.nav-native-map #searchPage,
+  body.nav-page-open.nav-native-map #pick,
+  body.nav-page-open.nav-native-map #metro,
+  body.nav-page-open.nav-native-map #metroPick,
+  body.nav-page-open.nav-native-map #diag,
+  body.nav-page-open.nav-native-map #route,
+  body.nav-page-open.nav-native-map #dmapBigWrap,
+  body.nav-page-open.nav-native-map #tabbar,
+  body.nav-page-open.nav-native-map #fabRide,
+  body.nav-page-open.nav-native-map #elderRideFab,
+  body.nav-page-open.nav-native-map #fabSpeak,
+  body.nav-page-open.nav-native-map #optSheet,
+  body.nav-page-open.nav-native-map #rideSheet,
+  body.nav-page-open.nav-native-map #dnavpick { visibility: hidden !important; }
   body.nav-page-open.nav-native-map #navMap .navm-tiles,
   body.nav-page-open.nav-native-map #navMap .navm-svg,
   body.nav-page-open.nav-native-map #navMap .navm-marks { display: none !important; }
@@ -14184,13 +14201,30 @@
     var r = el.getBoundingClientRect();
     if (r.width < 10 || r.height < 10) return false;
     var dpr = window.devicePixelRatio || 1;
+    var topEl = $("navPageTop"), sheetEl = $("navSheet"), guideTop = $("navGuide"), guideBottom = $("navGuideBottom");
+    var ctrlEl = $("navMapCtrl");
+    var tr = function (el) {
+      if (!el || el.classList.contains("hidden")) return null;
+      var b = el.getBoundingClientRect();
+      if (b.width < 1 || b.height < 1) return null;
+      return { left: b.left / dpr, top: b.top / dpr, right: b.right / dpr, bottom: b.bottom / dpr };
+    };
+    var topBox = st.guiding ? tr(guideTop) : tr(topEl);
+    var botBox = st.guiding ? tr(guideBottom) : tr(sheetEl);
+    var touchTop = r.top / dpr, touchBottom = r.bottom / dpr;
+    if (topBox) touchTop = Math.max(touchTop, topBox.bottom);
+    if (botBox) touchBottom = Math.min(touchBottom, botBox.top);
+    var ctrlBox = tr(ctrlEl);
     var rect = {
       x: r.left / dpr, y: r.top / dpr, w: r.width / dpr, h: r.height / dpr,
       mapTop: r.top / dpr, mapH: r.height / dpr,
-      touchLeft: r.left / dpr, touchTop: r.top / dpr,
-      touchRight: r.right / dpr, touchBottom: r.bottom / dpr,
+      touchLeft: r.left / dpr, touchTop: touchTop,
+      touchRight: r.right / dpr, touchBottom: touchBottom,
       interactive: true, fullscreen: true,
-      quickLeft: 9999, quickTop: 9999, quickRight: 9999, quickBottom: 9999
+      quickLeft: ctrlBox ? ctrlBox.left : 9999,
+      quickTop: ctrlBox ? ctrlBox.top : 9999,
+      quickRight: ctrlBox ? ctrlBox.right : 9999,
+      quickBottom: ctrlBox ? ctrlBox.bottom : 9999
     };
     document.body.classList.add("nav-native-map");
     try { if (bridge && typeof bridge.detailMapBackdrop === "function") bridge.detailMapBackdrop(true); } catch (e) {}
