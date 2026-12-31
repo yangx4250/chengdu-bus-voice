@@ -4989,7 +4989,7 @@
       <button id="searchBack" type="button" aria-label="返回">←</button>
       <section id="searchPageCard" class="card" style="position:relative">
         <div class="row searchrow">
-          <input id="line" placeholder="搜索成都公交线路或车站" autocomplete="off">
+          <input id="line" placeholder="搜索线路、车站、地点" autocomplete="off">
           <button id="go" class="searchgo" title="查询" aria-label="查询">
             <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99a1 1 0 0 0 1.41-1.41l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/>
@@ -12715,8 +12715,23 @@
     ]);
     var candidates = both[0];
     var stations = both[1];
+    /* 线路和站名都没有 → 当作地点搜：POI 搜到就带着地名进「去哪儿」规划，
+       车来了同款（搜「武侯祠」直接出方案）。 */
     if (!candidates.length && !stations.length) {
-      throw new Error("没有查到「" + key + "」相关的线路或站点，换个关键词试试");
+      var pois = await searchPoisFuzzy(key).catch(function () { return []; });
+      var hit = null;
+      (pois || []).forEach(function (p) { if (!hit && navCoordValid(p)) hit = p; });
+      if (!hit && (pois || []).length) hit = pois[0];
+      if (hit) {
+        routeState.dest = hit;
+        if ($("rtitle")) $("rtitle").textContent = "去哪儿 · " + (hit.name || key);
+        if ($("destInput")) $("destInput").value = hit.name || key;
+        $("line").value = hit.name || key;
+        showView("route");
+        await planRoute();
+        return;
+      }
+      throw new Error("没有查到「" + key + "」相关的线路、站点或地点，换个关键词试试");
     }
 
     var nameSet = {};
@@ -16990,7 +17005,7 @@
         desc: "右上角齿轮进设置：使用说明、当前城市、字体大小、浅色模式、后台诊断、关于。",
         demo: "公交来了　　⚙" },
       { icon: "🔍", name: "搜索",
-        desc: "输线路号（如 16）或站名，回车即可。只输数字会把 16、P36、T36 都列出来；中文词会多轮补全，搜「夜间」能把 夜间1~10、夜间定制、机场夜间专线一起列出来。",
+        desc: "输线路号（如 16）、站名或地点名，回车即可。地点会直接进「去哪儿」出方案。只输数字会把 16、P36、T36 都列出来；中文词会多轮补全，搜「夜间」能把 夜间1~10、夜间定制、机场夜间专线一起列出来。",
         demo: "［线路号］　🔍" },
       { icon: "▦", name: "站点卡片",
         desc: "每站一张卡，格子里只列线路名，一屏就能看全这一站所有线路，点格子进详情。站点列表和排序跟车来了 App 一致。同名站各自成卡——多个「招呼站」互不合并，离得远的不会串到最近那张卡上。",
