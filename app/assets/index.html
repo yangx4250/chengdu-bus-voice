@@ -3028,8 +3028,18 @@
     color: var(--text); font-size: 22px; line-height: 1;
   }
   #searchPageCard .row { flex-wrap: nowrap; align-items: center; gap: 8px; }
-  #searchPageCard input { flex: 1 1 0; min-width: 0; padding: 9px 12px 9px 48px; }
+  #searchPageCard input { flex: 1 1 0; min-width: 0; padding: 9px 12px 9px 48px;
+    transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease,
+      background .2s ease; }
   #searchPageCard .searchgo { flex: 0 0 46px; width: 46px; }
+  /* 蓝色焦点气泡用独立高亮态驱动，随搜索栏一起展开/收起 */
+  #searchPageCard input.search-input-lit {
+    background: linear-gradient(160deg, #ffffff, rgba(240,248,255,.98) 55%, #ffffff);
+    border-color: #498ed0;
+    box-shadow: 0 4px 15px rgba(49, 107, 167, .16),
+      inset 0 0 0 1px rgba(73, 142, 208, .66), inset 0 1px 0 rgba(255, 255, 255, .82);
+    color: #1f2b3a;
+  }
   #searchPageBody {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch; padding: 2px 0 calc(18px + env(safe-area-inset-bottom, 0px));
@@ -3222,7 +3232,8 @@
   html[data-mode="dark"] .navrow .navbtn.stationwatch.on { color: #8ee2b9; border-color: #53a982; }
   html[data-mode="dark"] .navrow .navbtn.alightbtn.on { color: #ffb2b4; border-color: #d07b82; }
   html[data-mode="dark"] #line:focus,
-  html[data-mode="dark"] .searchrow input:focus {
+  html[data-mode="dark"] .searchrow input:focus,
+  html[data-mode="dark"] #searchPageCard input.search-input-lit {
     background: var(--glass-dark-head);
     color: var(--text);
     border-color: #75b8ee;
@@ -22657,6 +22668,7 @@
     if (input) {
       input.style.transition = "";
       input.style.paddingLeft = "";
+      input.classList.remove("search-input-lit");
     }
     if (bg) {
       bg.style.transition = "";
@@ -22755,8 +22767,9 @@
         bg.style.opacity = "1";
       }
       if (input) {
-        input.style.transition = "padding-left .28s " + ease;
+        input.style.transition = "padding-left .28s " + ease + ", border-color .26s ease .04s, box-shadow .26s ease .04s, background .26s ease .04s";
         input.style.paddingLeft = "48px";
+        input.classList.add("search-input-lit");
       }
       if (back) {
         back.style.transition = "opacity .16s ease .10s";
@@ -22770,11 +22783,11 @@
     });
     searchAnimTimer = setTimeout(function () {
       if (seq !== searchAnimSeq) return;
-      resetSearchPageMotion();
       var homeAfter = $("home");
       if (homeAfter && view.name === "search") homeAfter.classList.add("hidden");
+      resetSearchPageMotion();
+      focusSearchInputSoon(0);
     }, 380);
-    focusSearchInputSoon(380);
   }
 
   function playSearchCloseTransition(done) {
@@ -22805,8 +22818,10 @@
     }
     var input = $("line");
     if (input) {
-      input.style.transition = "padding-left .26s cubic-bezier(.2,.86,.24,1)";
+      input.style.transition = "padding-left .26s cubic-bezier(.2,.86,.24,1), border-color .22s ease, box-shadow .22s ease, background .22s ease";
       input.style.paddingLeft = "12px";
+      input.classList.remove("search-input-lit");
+      try { input.blur(); } catch (e) {}
     }
     var entry = $("searchEntry");
     var to = entry && entry.getBoundingClientRect ? entry.getBoundingClientRect() : null;

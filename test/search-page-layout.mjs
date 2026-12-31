@@ -21,6 +21,8 @@ assert.ok(/#searchEntry \{[\s\S]*?border-radius:\s*999px/.test(html), '首页搜
 assert.ok(/function playSearchOpenTransition\(/.test(html) && /function playSearchCloseTransition\(/.test(html), '搜索页应有展开与收起连续动画');
 assert.ok(/bar\.style\.transition = "left .32s "/.test(html), '搜索栏展开应使用 left/width 连续过渡');
 assert.ok(/id="searchPageBg"/.test(html) && /bg\.style\.opacity = "0"/.test(html), '搜索页应有可淡入淡出的背景层');
+assert.ok(/input\.classList\.add\("search-input-lit"\)/.test(html) && /input\.classList\.remove\("search-input-lit"\)/.test(html), '蓝色焦点气泡应由独立高亮类随搜索栏同步显隐');
+assert.ok(/html\[data-mode="dark"\][^}]*#searchPageCard input\.search-input-lit/.test(html), '深色模式应有对应的搜索框高亮态');
 assert.ok(html.includes('if (name === "search" && $("searchHint")) updateSearchPageHint();'), '进入搜索页应刷新搜索提示');
 assert.ok(/#searchPageBar \.searchrow \{[^}]*flex-wrap:\s*nowrap/.test(html), '独立搜索页搜索行不得换行');
 assert.ok(html.includes('if (name === "home" && prevView === "search" && $("line")) $("line").value = "";'), '返回首页时清空搜索词');
