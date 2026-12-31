@@ -22664,7 +22664,8 @@
   var searchClosing = false;
 
   function resetSearchPageMotion() {
-    var bar = $("searchPageBar"), body = $("searchPageBody"), back = $("searchBack"), page = $("searchPage"), input = $("line"), bg = $("searchPageBg");
+    var bar = $("searchPageBar"), body = $("searchPageBody"), back = $("searchBack"), page = $("searchPage"), input = $("line"), bg = $("searchPageBg"), homeBar = $("homeBar");
+    if (homeBar) homeBar.style.visibility = "";
     if (input) {
       input.style.transition = "";
       input.style.paddingLeft = "";
@@ -22724,6 +22725,8 @@
     /* 动画期间让首页留在下面，搜索页背景从透明淡入，形成连续过渡 */
     var homeEl = $("home");
     if (homeEl) homeEl.classList.remove("hidden");
+    var homeBarOpen = $("homeBar");
+    if (homeBarOpen) homeBarOpen.style.visibility = "hidden";
     var bg = $("searchPageBg");
     if (bg) {
       bg.style.transition = "none";
@@ -22798,30 +22801,34 @@
     searchClosing = true;
     var seq = ++searchAnimSeq;
     clearTimeout(searchAnimTimer);
-    /* 首页先露出来，搜索页背景变透明，搜索栏本体收回到入口位置 */
+    /* 收起顺序：内容先淡出 → 搜索栏整体缩回入口（背景此时仍不透明，首页不会提前透出）
+       → 最后 160ms 背景淡出、首页显现，入口按钮在落位后再显示，避免两套搜索框重影 */
     var homeEl = $("home");
-    if (homeEl) homeEl.classList.remove("hidden");
+    var homeBar = $("homeBar");
+    if (homeBar) homeBar.style.visibility = "hidden";
     if (page) page.classList.add("search-page-closing");
-    var bg = $("searchPageBg");
-    if (bg) {
-      bg.style.transition = "opacity .22s ease";
-      bg.style.opacity = "0";
-    }
     if (body) {
-      body.style.transition = "opacity .16s ease";
+      body.style.transition = "opacity .12s ease";
       body.style.opacity = "0";
-      body.style.transform = "translateY(8px)";
+      body.style.transform = "translateY(6px)";
     }
     if (back) {
-      back.style.transition = "opacity .12s ease";
+      back.style.transition = "opacity .10s ease";
       back.style.opacity = "0";
+    }
+    var bg = $("searchPageBg");
+    if (bg) {
+      bg.style.transition = "none";
+      bg.style.opacity = "1";
     }
     var input = $("line");
     if (input) {
-      input.style.transition = "padding-left .26s cubic-bezier(.2,.86,.24,1), border-color .22s ease, box-shadow .22s ease, background .22s ease";
+      input.style.transition = "padding-left .26s cubic-bezier(.2,.86,.24,1), border-color .16s ease .10s, box-shadow .16s ease .10s, background .16s ease .10s";
       input.style.paddingLeft = "12px";
-      input.classList.remove("search-input-lit");
       try { input.blur(); } catch (e) {}
+      setTimeout(function () {
+        if (seq === searchAnimSeq) input.classList.remove("search-input-lit");
+      }, 110);
     }
     var entry = $("searchEntry");
     var to = entry && entry.getBoundingClientRect ? entry.getBoundingClientRect() : null;
@@ -22845,11 +22852,21 @@
       bar.style.width = to.width + "px";
       bar.style.height = to.height + "px";
     });
+    /* 等搜索栏完全落位后再淡出背景并露出首页，避免宽搜索栏底下提前透出内容 */
+    setTimeout(function () {
+      if (seq !== searchAnimSeq) return;
+      if (homeEl) homeEl.classList.remove("hidden");
+      var bgNow = $("searchPageBg");
+      if (bgNow) {
+        bgNow.style.transition = "opacity .16s ease";
+        bgNow.style.opacity = "0";
+      }
+    }, 250);
     searchAnimTimer = setTimeout(function () {
       if (seq !== searchAnimSeq) return;
       resetSearchPageMotion();
       done();
-    }, 300);
+    }, 430);
   }
 
   function openSearchPage() {
