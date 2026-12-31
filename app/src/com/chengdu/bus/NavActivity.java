@@ -90,7 +90,8 @@ public final class NavActivity extends Activity {
     private float[] accelValues = new float[3], magValues = new float[3];
     private boolean accelReady = false, magReady = false;
     private float headingDeg = 0f;
-    private float lastMeHeading = -999f;
+    private float lastMeHeading = 0f;
+    private boolean headingInit = false;
     private long lastMeRefreshAt = 0L;
     private Marker meMarker;
     private android.widget.ImageView compassView;
@@ -370,6 +371,7 @@ public final class NavActivity extends Activity {
         bottomCard = bottom;
         speech = new Speech(this);
         startOrientationSensor();
+        startContinuousLocation();
         load();
     }
 
@@ -655,70 +657,135 @@ public final class NavActivity extends Activity {
         lastLocLat = myLat; lastLocLng = myLng;
         lastSpokenStep = -1;
         offRouteCount = 0;
+        arrivedAnnounced = false;
         if (route != null) speak("开始导航，全程" + route.optInt("distance", 0) + "米");
         paintGuide();
         drawMap();
-        ui.postDelayed(ticker, 1500);
+        gpsBearing = -1f;   /* 新一轮导航重新采信运动航向 */
+        /* 导航态统计每秒刷新（已用时跳动），位置由连续定位回调驱动 */
+        ui.postDelayed(statsTicker, 1000);
     }
 
     private void stopGuide() {
         guiding = false;
-        ui.removeCallbacks(ticker);
+        ui.removeCallbacks(statsTicker);
         if (speech != null) speech.shutdown();
         paintGuide();
         drawMap();
     }
 
-    private final Runnable ticker = new Runnable() {
+    private final Runnable statsTicker = new Runnable() {
         @Override public void run() {
             if (!guiding || isFinishing()) return;
-            pool.execute(new Runnable() {
-                @Override public void run() {
-                    double la = 0, ln = 0;
-                    try {
-                        Locator.Fix fix = Locator.current(NavActivity.this, 2500);
-                        if (fix != null) { la = fix.lat; ln = fix.lng; }
-                    } catch (Throwable ignored) {}
-                    double[] gcj2 = Geo.wgsToGcj(la, ln);
-                    final double fLa = gcj2[0], fLn = gcj2[1];
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            if (!guiding || isFinishing() || (fLa == 0 && fLn == 0)) return;
-                            if (lastLocLat != 0 && lastLocLng != 0) {
-                                double d = geoMeters(lastLocLat, lastLocLng, fLa, fLn);
-                                /* 过滤定位漂移（超过 100 米/1.5 秒不算步行） */
-                                if (d > 0.5 && d < 100) walkedMeters += d;
-                            }
-                            lastLocLat = fLa; lastLocLng = fLn;
-                            myLat = fLa; myLng = fLn; hasMyLoc = true;
-                            /* 偏航检测：离路线最近点超过 40 米连续 3 轮 → 自动重新规划 */
-                            double off = distanceToRoute(fLa, fLn);
-                            if (off > 40) {
-                                offRouteCount++;
-                                if (offRouteCount >= 3) {
-                                    offRouteCount = 0;
-                                    speak("您已偏离路线，正在重新规划");
-                                    load();
-                                    return;
-                                }
-                            } else offRouteCount = 0;
-                            /* 到达检测：距终点 15 米内播报到达并自动结束 */
-                            if (destLat != 0 && !arrivedAnnounced
-                                    && geoMeters(fLa, fLn, destLat, destLng) < 15) {
-                                arrivedAnnounced = true;
-                                speak("已到达目的地" + destLabel);
-                                stopGuide();
-                                return;
-                            }
-                            paintGuide();
-                            drawMap();
-                            ui.postDelayed(ticker, 1500);
-                        }
-                    });
-                }
-            });
+            paintGuide();
+            ui.postDelayed(statsTicker, 1000);
         }
     };
+
+    /* ---- 高德式连续定位：系统回调驱动，位置平滑插值 + GPS 航向融合 ---- */
+    private android.location.LocationManager locManager;
+    private android.location.LocationListener locListener;
+    private float gpsBearing = -1f;          /* GPS 运动航向（有速度时才可信） */
+    private double smoothLat = 0, smoothLng = 0;   /* 平滑后的显示位置 */
+    private static final long ANIM_MS = 900;       /* 两个定位点之间的插值动画时长 */
+
+    /** 开始连续定位：GPS/网络双源，1 秒最小间隔。 */
+    private void startContinuousLocation() {
+        try {
+            if (locManager == null) {
+                locManager = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+                locListener = new android.location.LocationListener() {
+                    @Override public void onLocationChanged(android.location.Location loc) {
+                        if (loc == null || isFinishing()) return;
+                        /* GPS 运动航向：速度 > 1 m/s 时采信，静止时保留罗盘 */
+                        if (loc.hasBearing() && loc.getSpeed() > 1f) {
+                            gpsBearing = loc.getBearing();
+                        }
+                        double[] g = Geo.wgsToGcj(loc.getLatitude(), loc.getLongitude());
+                        onNewLocation(g[0], g[1]);
+                    }
+                    @Override public void onProviderDisabled(String p) {}
+                    @Override public void onProviderEnabled(String p) {}
+                    @Override public void onStatusChanged(String p, int st, android.os.Bundle ex) {}
+                };
+            }
+            for (String pv : new String[]{android.location.LocationManager.GPS_PROVIDER,
+                    android.location.LocationManager.NETWORK_PROVIDER}) {
+                try {
+                    if (locManager.isProviderEnabled(pv)) {
+                        if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            locManager.requestLocationUpdates(pv, 1000L, 0.5f, locListener, Looper.getMainLooper());
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void stopContinuousLocation() {
+        try {
+            if (locManager != null && locListener != null) locManager.removeUpdates(locListener);
+        } catch (Throwable ignored) {}
+    }
+
+    /** 新定位点：计数 + 偏航/到达检测 + 平滑动画推近 */
+    private void onNewLocation(final double la, final double ln) {
+        if (isFinishing() || (la == 0 && ln == 0)) return;
+        if (lastLocLat != 0 && lastLocLng != 0) {
+            double d = geoMeters(lastLocLat, lastLocLng, la, ln);
+            if (d > 0.5 && d < 100) walkedMeters += d;
+        }
+        lastLocLat = la; lastLocLng = ln;
+        myLat = la; myLng = ln; hasMyLoc = true;
+        double off = distanceToRoute(la, ln);
+        if (off > 40) {
+            offRouteCount++;
+            if (offRouteCount >= 3) {
+                offRouteCount = 0;
+                speak("您已偏离路线，正在重新规划");
+                load();
+                return;
+            }
+        } else offRouteCount = 0;
+        if (destLat != 0 && !arrivedAnnounced && geoMeters(la, ln, destLat, destLng) < 15) {
+            arrivedAnnounced = true;
+            speak("已到达目的地" + destLabel);
+            stopGuide();
+            return;
+        }
+        paintGuide();
+        /* 平滑动画：从当前显示位置插值到新位置，蓝点像高德一样"滑"过去 */
+        if (smoothLat == 0) { smoothLat = la; smoothLng = ln; }
+        animateTo(la, ln);
+        if (meMarker != null) {
+            try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** 蓝点位置补间动画：ValueAnimator 在旧/新坐标间线性插值 */
+    private void animateTo(final double tLat, final double tLng) {
+        final double fLat = smoothLat, fLng = smoothLng;
+        android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(ANIM_MS);
+        anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                float t = (float) a.getAnimatedValue();
+                double la = fLat + (tLat - fLat) * t;
+                double ln = fLng + (tLng - fLng) * t;
+                smoothLat = la; smoothLng = ln;
+                if (meMarker != null) {
+                    try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
+                }
+                if (guiding && map != null) {
+                    try {
+                        map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(la, ln), 18f));
+                    } catch (Throwable ignored) {}
+                }
+            }
+        });
+        anim.start();
+    }
 
     /** 手机方向传感器：TYPE_ORIENTATION 优先，否则加速度计 + 磁场合成 */
     private void startOrientationSensor() {
@@ -743,7 +810,13 @@ public final class NavActivity extends Activity {
         @Override public void onSensorChanged(SensorEvent ev) {
             if (ev == null || ev.values == null) return;
             float az = -1f;
-            if (orientSensor != null && ev.sensor == orientSensor) {
+            /* 走动时（GPS 航向可用）优先用运动航向——罗盘在走路摆臂时会抖；
+           静止或 GPS 航向不可用才回退罗盘。 */
+        if (gpsBearing >= 0) {
+            applyHeading(gpsBearing);
+            return;
+        }
+        if (orientSensor != null && ev.sensor == orientSensor) {
                 az = ev.values[0];   /* 0=北, 90=东, 180=南, 270=西 */
             } else if (ev.sensor == accelSensor) {
                 accelValues = ev.values; accelReady = true;
@@ -762,19 +835,29 @@ public final class NavActivity extends Activity {
             /* 指南针和定位三角随手机朝向动：地图旋转时也补偿地图方位 */
             float mapBearing = (map != null && map.getCameraPosition() != null)
                     ? map.getCameraPosition().bearing : 0f;
-            headingDeg = (bearing - mapBearing + 360f) % 360f;
-            updateCompass();
-            long now = System.currentTimeMillis();
-            float diff = Math.abs(headingDeg - lastMeHeading);
-            if (diff > 180f) diff = 360f - diff;
-            if (diff >= 2f && now - lastMeRefreshAt >= 60L) {
-                lastMeHeading = headingDeg;
-                lastMeRefreshAt = now;
-                refreshMeMarker();
-            }
+            applyHeading(bearing);
         }
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
+
+    /** 统一航向入口：角度低通滤波（防罗盘抖动）→ 更新指南针/蓝点/镜头 */
+    private void applyHeading(float newBearing) {
+        if (!headingInit) { headingInit = true; lastMeHeading = newBearing; }
+        /* 低通滤波：小角度抖动衰减，大转向快速跟随 */
+        float delta = newBearing - lastMeHeading;
+        while (delta > 180f) delta -= 360f;
+        while (delta < -180f) delta += 360f;
+        float filtered = (Math.abs(delta) < 15f)
+                ? (lastMeHeading + delta * 0.25f)
+                : newBearing;
+        if (filtered < 0) filtered += 360f;
+        lastMeHeading = filtered;
+        float mapBearing = (map != null && map.getCameraPosition() != null)
+                ? map.getCameraPosition().bearing : 0f;
+        headingDeg = (filtered - mapBearing + 360f) % 360f;
+        updateCompass();
+        refreshMeMarker();
+    }
 
     /** 指南针图标：上半橙色、下半深蓝的菱形指针（图二样式），指向朝上 */
     private android.graphics.Bitmap compassBitmap() {
@@ -889,10 +972,12 @@ public final class NavActivity extends Activity {
         super.onResume();
         if (mapView != null) mapView.onResume();
         startOrientationSensor();
+        startContinuousLocation();
     }
     @Override protected void onPause() {
         super.onPause();
         if (mapView != null) mapView.onPause();
+        stopContinuousLocation();
         try { if (sensorManager != null) sensorManager.unregisterListener(orientationListener); }
         catch (Throwable ignored) {}
     }
@@ -900,7 +985,8 @@ public final class NavActivity extends Activity {
         try {
             if (sensorManager != null) sensorManager.unregisterListener(orientationListener);
         } catch (Throwable ignored) {}
-        ui.removeCallbacks(ticker);
+        stopContinuousLocation();
+        ui.removeCallbacks(statsTicker);
         pool.shutdownNow();
         if (speech != null) speech.shutdown();
         if (mapView != null) mapView.onDestroy();
