@@ -3,6 +3,10 @@ package com.chengdu.bus;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,6 +26,7 @@ import com.amap.api.maps.UiSettings;
 import com.amap.api.maps.model.BitmapDescriptorFactory;
 import com.amap.api.maps.model.LatLng;
 import com.amap.api.maps.model.LatLngBounds;
+import com.amap.api.maps.model.Marker;
 import com.amap.api.maps.model.MarkerOptions;
 import com.amap.api.maps.model.PolylineOptions;
 
@@ -63,6 +68,14 @@ public final class NavActivity extends Activity {
     private List<LatLng> path = new ArrayList<>();
     private double myLat, myLng;
     private boolean hasMyLoc = false;
+    private SensorManager sensorManager;
+    private Sensor orientSensor;
+    private Sensor accelSensor, magSensor;
+    private float[] accelValues = new float[3], magValues = new float[3];
+    private boolean accelReady = false, magReady = false;
+    private float headingDeg = 0f;
+    private Marker meMarker;
+    private TextView compassText;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -125,6 +138,28 @@ public final class NavActivity extends Activity {
             @Override public void onClick(View v) { finish(); }
         });
         top.addView(back, backLp);
+
+        compassText = new TextView(this);
+        compassText.setText("▲");
+        compassText.setTextSize(20);
+        compassText.setGravity(Gravity.CENTER);
+        compassText.setTextColor(0xFFE8453C);
+        compassText.setBackgroundColor(0xE6FFFFFF);
+        compassText.setPadding(dp(10), dp(8), dp(10), dp(8));
+        FrameLayout.LayoutParams compassLp = new FrameLayout.LayoutParams(dp(48), dp(48));
+        compassLp.gravity = Gravity.TOP | Gravity.RIGHT;
+        compassLp.topMargin = statusBarH() + dp(14);
+        compassLp.rightMargin = dp(14);
+        compassText.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                /* 点指南针：地图回正北，手机朝向仍由传感器驱动 */
+                if (map != null) map.moveCamera(CameraUpdateFactory.changeBearing(0f));
+                headingDeg = 0f;
+                updateCompass();
+                refreshMeMarker();
+            }
+        });
+        root.addView(compassText, compassLp);
 
         TextView destCard = new TextView(this);
         destCard.setText("目的地  " + destLabel);
@@ -203,6 +238,7 @@ public final class NavActivity extends Activity {
             sp.edit().putBoolean("requested", true).apply();
         } catch (Throwable ignored) {}
         destNameText = destCard;
+        startOrientationSensor();
         load();
     }
 
@@ -296,11 +332,13 @@ public final class NavActivity extends Activity {
             map.addPolyline(new PolylineOptions().addAll(path)
                     .width(dp(3)).color(0x990078FF).zIndex(4));
         }
+        meMarker = null;
         if (hasMyLoc) {
-            map.addMarker(new MarkerOptions().position(new LatLng(myLat, myLng))
-                    .icon(BitmapDescriptorFactory.fromBitmap(meBitmap()))
+            meMarker = map.addMarker(new MarkerOptions().position(new LatLng(myLat, myLng))
+                    .icon(BitmapDescriptorFactory.fromBitmap(meBitmap(headingDeg)))
                     .anchor(0.5f, 0.5f).title("我的位置").zIndex(8));
         }
+        updateCompass();
         if (destLat != 0 && destLng != 0) {
             map.addMarker(new MarkerOptions().position(new LatLng(destLat, destLng))
                     .icon(BitmapDescriptorFactory.fromBitmap(endBitmap()))
@@ -423,7 +461,68 @@ public final class NavActivity extends Activity {
         }
     };
 
-    private android.graphics.Bitmap meBitmap() {
+    /** 手机方向传感器：TYPE_ORIENTATION 优先，否则加速度计 + 磁场合成 */
+    private void startOrientationSensor() {
+        try {
+            sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+            if (sensorManager == null) return;
+            orientSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ORIENTATION);
+            if (orientSensor != null) {
+                sensorManager.registerListener(orientationListener, orientSensor, SensorManager.SENSOR_DELAY_UI);
+                return;
+            }
+            accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+            if (accelSensor != null && magSensor != null) {
+                sensorManager.registerListener(orientationListener, accelSensor, SensorManager.SENSOR_DELAY_UI);
+                sensorManager.registerListener(orientationListener, magSensor, SensorManager.SENSOR_DELAY_UI);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private final SensorEventListener orientationListener = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent ev) {
+            if (ev == null || ev.values == null) return;
+            float az = -1f;
+            if (orientSensor != null && ev.sensor == orientSensor) {
+                az = ev.values[0];   /* 0=北, 90=东, 180=南, 270=西 */
+            } else if (ev.sensor == accelSensor) {
+                accelValues = ev.values; accelReady = true;
+            } else if (ev.sensor == magSensor) {
+                magValues = ev.values; magReady = true;
+            }
+            if (az < 0 && accelReady && magReady) {
+                float[] r = new float[9], i = new float[9];
+                if (SensorManager.getRotationMatrix(r, i, accelValues, magValues)) {
+                    float[] ori = SensorManager.getOrientation(r, new float[3]);
+                    az = (float) Math.toDegrees(ori[0]);
+                }
+            }
+            if (az < 0) return;
+            float bearing = (az + 360f) % 360f;
+            /* 指南针和定位三角随手机朝向动：地图旋转时也补偿地图方位 */
+            float mapBearing = (map != null && map.getCameraPosition() != null)
+                    ? map.getCameraPosition().bearing : 0f;
+            headingDeg = (bearing - mapBearing + 360f) % 360f;
+            updateCompass();
+            refreshMeMarker();
+        }
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
+
+    private void updateCompass() {
+        if (compassText != null) {
+            try { compassText.setRotation(headingDeg); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void refreshMeMarker() {
+        if (meMarker == null || isFinishing()) return;
+        try { meMarker.setIcon(BitmapDescriptorFactory.fromBitmap(meBitmap(headingDeg))); }
+        catch (Throwable ignored) {}
+    }
+
+    private android.graphics.Bitmap meBitmap(float heading) {
         int s = dp(44), r = s / 2;
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c = new android.graphics.Canvas(b);
@@ -431,9 +530,13 @@ public final class NavActivity extends Activity {
         p.setColor(Color.WHITE); c.drawCircle(r, r, dp(12), p);
         p.setColor(0xFF007DFF); c.drawCircle(r, r, dp(9), p);
         p.setColor(Color.WHITE);
+        c.save();
+        c.translate(r, r);
+        c.rotate(heading);
         android.graphics.Path tri = new android.graphics.Path();
-        tri.moveTo(r, r - dp(7)); tri.lineTo(r - dp(5), r + dp(4)); tri.lineTo(r + dp(5), r + dp(4));
+        tri.moveTo(0, -dp(7)); tri.lineTo(-dp(5), dp(4)); tri.lineTo(dp(5), dp(4));
         tri.close(); c.drawPath(tri, p);
+        c.restore();
         return b;
     }
 
@@ -468,9 +571,21 @@ public final class NavActivity extends Activity {
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private static String safe(String s) { return s == null ? "" : s; }
 
-    @Override protected void onResume() { super.onResume(); if (mapView != null) mapView.onResume(); }
-    @Override protected void onPause() { super.onPause(); if (mapView != null) mapView.onPause(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if (mapView != null) mapView.onResume();
+        startOrientationSensor();
+    }
+    @Override protected void onPause() {
+        super.onPause();
+        if (mapView != null) mapView.onPause();
+        try { if (sensorManager != null) sensorManager.unregisterListener(orientationListener); }
+        catch (Throwable ignored) {}
+    }
     @Override protected void onDestroy() {
+        try {
+            if (sensorManager != null) sensorManager.unregisterListener(orientationListener);
+        } catch (Throwable ignored) {}
         ui.removeCallbacks(ticker);
         pool.shutdownNow();
         if (mapView != null) mapView.onDestroy();
