@@ -1341,6 +1341,65 @@
   html[data-mode="dark"] .plan-save-btn { background: var(--glass-dark-card); color: var(--fg); }
   html[data-mode="dark"] .plan-save-btn.saved { color: #ffce4a; }
   .plan { position: relative; padding-right: 0; }
+  /* 换乘概览卡（图二）：大字时长 + 步行距离 + 线路胶囊链 + 进站点摘要。
+     点击整卡进入详情卡（图一）。 */
+  .plan.summary { cursor: pointer; }
+  .plan.summary .planhead { margin-bottom: 4px; }
+  .plan.summary .plantime { font-size: 26px; }
+  .plan.summary .planwalk { color: var(--text); font-weight: 700; font-size: 18px; }
+  .plan.summary .planwalk .walkico { font-size: 16px; margin-right: 3px; }
+  .plan.summary .pillrow { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center;
+    margin-top: 8px; overflow: hidden; }
+  .plan.summary .pillrow .pillarrow { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+  .plan.summary .linepill { flex: 0 0 auto; max-width: 42%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700;
+    padding: 6px 14px; border-radius: 8px; line-height: 1.25; }
+  .plan.summary .linepill.bus { background: #eaf4ff; color: #1c62a8;
+    border: 1.5px solid #8fc1ee; }
+  .plan.summary .linepill.metro { background: #e8f7ef; color: #0f7a44;
+    border: 1.5px solid #7fcaa2; }
+  .plan.summary .boardat { margin-top: 8px; color: var(--muted); font-size: 13px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 详情卡（图一）：时间轴布局 */
+  .plan.detail { cursor: default; }
+  .plan.detail .planhead { margin-bottom: 2px; }
+  .plan.detail .planwalk { color: var(--text); font-weight: 700; font-size: 18px; }
+  .plan.detail .planwalk .walkico { font-size: 16px; margin-right: 3px; }
+  .plan.detail .pillrow { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center;
+    margin: 8px 0 4px; overflow: hidden; }
+  .plan.detail .pillrow .pillarrow { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+  .plan.detail .linepill { flex: 0 0 auto; max-width: 42%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700;
+    padding: 6px 14px; border-radius: 8px; line-height: 1.25; }
+  .plan.detail .linepill.bus { background: #eaf4ff; color: #1c62a8;
+    border: 1.5px solid #8fc1ee; }
+  .plan.detail .linepill.metro { background: #e8f7ef; color: #0f7a44;
+    border: 1.5px solid #7fcaa2; }
+  .plan.detail .boardat { margin: 6px 0 10px; color: var(--muted); font-size: 13px; }
+  .plan.detail .tl { display: flex; flex-direction: column; }
+  .plan.detail .tlrow { display: grid; grid-template-columns: 34px minmax(0,1fr);
+    gap: 0 10px; position: relative; padding: 3px 0; }
+  .plan.detail .tlicon { grid-column: 1; justify-self: center; width: 30px; height: 30px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; position: relative; z-index: 2;
+    background: var(--card); border: 1.5px solid var(--line); }
+  .plan.detail .tlicon.start { background: #eaf4ff; color: #1c62a8; border-color: #8fc1ee; }
+  .plan.detail .tlicon.bus { background: #eaf4ff; color: #1c62a8; border-color: #8fc1ee; }
+  .plan.detail .tlicon.metro { background: #e8f7ef; color: #0f7a44; border-color: #7fcaa2; }
+  .plan.detail .tlicon.walk { background: var(--warn-bg); color: var(--warn); border-color: rgba(232,194,95,.5); }
+  .plan.detail .tlicon.end { background: var(--accent-bg); color: var(--accent-soft); border-color: var(--accent); }
+  .plan.detail .tldots { grid-column: 1; justify-self: center; display: flex;
+    flex-direction: column; align-items: center; padding: 2px 0; }
+  .plan.detail .tldots i { width: 5px; height: 5px; border-radius: 50%;
+    background: var(--line); margin: 3px 0; }
+  .plan.detail .tlbody { grid-column: 2; min-width: 0; padding: 4px 0 2px;
+    align-self: center; }
+  .plan.detail .tlbody .tlname { font-weight: 700; font-size: 15px; color: var(--text);
+    overflow-wrap: anywhere; }
+  .plan.detail .tlbody .tlsub { color: var(--muted); font-size: 13px; margin-top: 3px;
+    overflow-wrap: anywhere; }
+  .plan.detail .tlbody .tlnav { color: #1c62a8; font-weight: 700; font-size: 13px;
+    justify-self: end; align-self: center; padding: 4px 2px; }
   #rtop { position: sticky; top: 0; z-index: 15; background: var(--bg);
     margin: 0 -14px; padding: 2px 14px 9px; border-bottom: 0; }
   #strategyRow { flex-wrap: wrap; gap: 8px; }
@@ -22571,7 +22630,10 @@
     });
   }
 
-  var routeState = { strategy: "0", pois: [], startPois: [], dest: null, start: null, savedPlans: [] };
+  var routeState = {
+    plans: [],
+    origin: null,
+    detailIdx: -1, strategy: "0", pois: [], startPois: [], dest: null, start: null, savedPlans: [] };
   var routePickedEl = null;        /* 目的地候选中被选中的那一项 */
   var routePickedStartEl = null;   /* 起始地候选中被选中的那一项 */
   /* 待选地（POI 候选浮层）是否展开。展开时自动把悬浮底栏收起来，
@@ -23058,10 +23120,11 @@
         setStatus("没有可用方案");
         return;
       }
-      box.innerHTML = "";
-      list.forEach(function (plan, idx) {
-        box.appendChild(renderPlan(plan, idx, dest, { name: fromName, lat: fromLat, lng: fromLng }));
-      });
+      routeState.plans = list;
+      routeState.origin = { name: fromName, lat: fromLat, lng: fromLng };
+      routeState.detailIdx = -1;
+      renderRouteBox();
+      /* 点概览卡 → 进入该方案详情（返回栈由 view 栈管理，这里用 box 内二级态） */
       var hasMetro = list.some(function (plan) {
         return (plan.segments || []).some(function (seg) { return seg.mode === "metro"; });
       });
@@ -23072,6 +23135,46 @@
       setStatus("规划失败", true);
     }
   }
+
+  /* 方案结果两种形态：summary（图二概览）/ detail（图一详情）。
+     点概览卡进详情，返回回概览。 */
+  function renderRouteBox() {
+    var box = $("routeBox");
+    if (!box) return;
+    var list = routeState.plans || [];
+    if (!list.length) return;
+    box.innerHTML = "";
+    if (routeState.detailIdx < 0) {
+      list.forEach(function (plan, idx) {
+        box.appendChild(renderPlanSummary(plan, idx, function (plan2, idx2) {
+          routeState.detailIdx = idx2;
+          renderRouteBox();
+          var sc = $("routeScroll");
+          if (sc) { try { sc.scrollTop = 0; } catch (e) {} }
+          setStatus("方案 " + (idx2 + 1) + " 详情 · 点返回回概览");
+        }));
+      });
+    } else {
+      var plan = list[routeState.detailIdx];
+      if (plan) box.appendChild(renderPlanDetail(plan, routeState.detailIdx,
+        routeState.dest, routeState.origin));
+      /* 详情页顶部放一个返回概览按钮 */
+      var backRow = document.createElement("div");
+      backRow.style.margin = "0 2px 10px";
+      var backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.textContent = "← 返回方案列表";
+      backBtn.style.cssText = "width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);" +
+        "background:var(--glass-surface);color:var(--text);font-size:14px;font-weight:600";
+      backBtn.onclick = function () {
+        routeState.detailIdx = -1;
+        renderRouteBox();
+      };
+      backRow.appendChild(backBtn);
+      box.insertBefore(backRow, box.firstChild);
+    }
+  }
+  window.cdBusRenderRouteBox = renderRouteBox;
 
   /**
    * 某个「步行段」该导航到哪里。
@@ -23209,26 +23312,83 @@
     return !!from && from === to;
   }
 
-  function renderPlan(plan, idx, dest, origin) {
-    var card = document.createElement("div");
-    card.className = "plan";
+  /* 线路胶囊：公交白底蓝框，地铁按线路名的绿/粉/橙等用主题绿（线路颜色上游不给，统一双样式） */
+  function linePill(seg) {
+    var pill = document.createElement("span");
+    pill.className = "linepill " + (seg.mode === "metro" ? "metro" : "bus");
+    pill.textContent = seg.name || (seg.mode === "metro" ? "轨道交通" : "公交");
+    return pill;
+  }
+  /* 概览卡/详情卡共用的「时长 + 步行 + 胶囊链 + 进站摘要」头部 */
+  function planSummaryBlock(plan, withBoard) {
+    var wrap = document.createElement("div");
     var head = document.createElement("div");
     head.className = "planhead";
     var time = document.createElement("span");
     time.className = "plantime";
     time.textContent = fmtDuration(plan.duration) || "—";
-    var meta = document.createElement("span");
-    meta.className = "planmeta";
-    meta.textContent = "方案 " + (idx + 1) + (plan.transferCount ? " · 换乘 " + plan.transferCount + " 次" : " · 直达")
-      + (plan.walkingDistance ? " · 步行 " + fmtWalk(plan.walkingDistance) : "");
     head.appendChild(time);
-    head.appendChild(meta);
+    var walk = document.createElement("span");
+    walk.className = "planwalk";
+    walk.innerHTML = '<span class="walkico">🚶</span>' + fmtWalk(plan.walkingDistance);
+    head.appendChild(walk);
     if (plan.tag) {
       var tag = document.createElement("span");
       tag.className = "plantag";
       tag.textContent = plan.tag;
       head.appendChild(tag);
     }
+    wrap.appendChild(head);
+
+    var pillrow = document.createElement("div");
+    pillrow.className = "pillrow";
+    var segList = plan.segments || [];
+    var first = true;
+    segList.forEach(function (seg) {
+      if (seg.mode === "walk") return;
+      if (!first) {
+        var ar = document.createElement("span");
+        ar.className = "pillarrow";
+        ar.textContent = "▸";
+        pillrow.appendChild(ar);
+      }
+      pillrow.appendChild(linePill(seg));
+      first = false;
+    });
+    wrap.appendChild(pillrow);
+
+    if (withBoard) {
+      /* 进站摘要：第一个乘车段的上车站 */
+      var board = "";
+      for (var i = 0; i < segList.length; i++) {
+        if (segList[i].mode !== "walk") { board = segList[i].from || ""; break; }
+      }
+      if (board) {
+        var ba = document.createElement("div");
+        ba.className = "boardat";
+        ba.textContent = "在" + board + " 进站";
+        wrap.appendChild(ba);
+      }
+    }
+    return wrap;
+  }
+
+  /* 图二：概览卡（点整卡进详情） */
+  function renderPlanSummary(plan, idx, detailCb) {
+    var card = document.createElement("div");
+    card.className = "plan summary";
+    card.appendChild(planSummaryBlock(plan, true));
+    card.onclick = function () { detailCb(plan, idx); };
+    return card;
+  }
+
+  /* 图一：详情卡（时间轴 + 收藏） */
+  function renderPlanDetail(plan, idx, dest, origin) {
+    var card = document.createElement("div");
+    card.className = "plan detail";
+    card.appendChild(planSummaryBlock(plan, true));
+
+    var head = card.querySelector(".planhead");
     if (plan && plan.duration !== undefined) {
       var saveBtn = document.createElement("button");
       saveBtn.type = "button";
@@ -23245,91 +23405,73 @@
       };
       head.appendChild(saveBtn);
     }
-    card.appendChild(head);
 
-    var segsBox = document.createElement("div");
-    segsBox.className = "segs";
+    /* 时间轴 */
+    var tl = document.createElement("div");
+    tl.className = "tl";
     var segList = plan.segments || [];
+
+    function addRow(iconCls, iconTxt, nameEl, subEl, navEl) {
+      var row = document.createElement("div");
+      row.className = "tlrow";
+      var ic = document.createElement("div");
+      ic.className = "tlicon " + iconCls;
+      ic.textContent = iconTxt;
+      row.appendChild(ic);
+      var body = document.createElement("div");
+      body.className = "tlbody";
+      var nm = document.createElement("div");
+      nm.className = "tlname";
+      nm.appendChild(nameEl);
+      body.appendChild(nm);
+      if (subEl) { var sb = document.createElement("div"); sb.className = "tlsub"; sb.appendChild(subEl); body.appendChild(sb); }
+      row.appendChild(body);
+      if (navEl) row.appendChild(navEl);
+      tl.appendChild(row);
+    }
+    function dots() {
+      var d = document.createElement("div");
+      d.className = "tldots";
+      for (var i = 0; i < 3; i++) d.appendChild(document.createElement("i"));
+      return d;
+    }
+    function span(cls, txt) { var e = document.createElement("span"); e.className = cls; e.textContent = txt; return e; }
+
+    /* 起点 */
+    addRow("start", "◎", span("", (origin && origin.name) || "我的位置") , span("", "起点"), null);
+    if (segList.length) tl.appendChild(dots());
+
     segList.forEach(function (seg, si) {
       var trInfo = intraTransferInfo(segList, si);
       if (!trInfo) trInfo = sameStopBusTransfer(segList, si);
       var isTransferRow = !!trInfo && si === trInfo.first;
-      function transferLine() {
-        var isBus = trInfo.kind === "bus";
-        var t = document.createElement("div");
-        t.className = "segreq segtransfer-row" + (isBus ? " samespot" : "");
-        var tag = document.createElement("span");
-        tag.className = "trtag";
-        tag.textContent = isBus ? "同站换乘" : "站内换乘";
-        var txt = document.createElement("span");
-        txt.className = "trtext";
-        if (isBus) {
-          txt.textContent = trInfo.station + " · 不用过马路，在同一站换乘";
-        } else {
-          var meters = trInfo.walk > 0 ? " · 换乘步行约 " + fmtWalk(trInfo.walk) : "";
-          txt.textContent = trInfo.station + meters + " · 不用出站，按站内指示牌换乘";
-        }
-        t.appendChild(tag); t.appendChild(txt);
-        return t;
-      }
-      /* 步行段本身就是换乘通道：这一行改为「站内换乘」并带上步行距离。 */
       if (isTransferRow && seg.mode === "walk") {
-        segsBox.appendChild(transferLine());
+        /* 站内/同站换乘行 */
+        var isBus = trInfo.kind === "bus";
+        var sub = span("", (isBus ? "同站换乘 · 不用过马路" : "站内换乘 · 不用出站")
+          + (trInfo.walk > 0 ? " · 步行约 " + fmtWalk(trInfo.walk) : ""));
+        addRow("walk", "🚶", span("", trInfo.station || ""), sub, null);
+        if (si < segList.length - 1) tl.appendChild(dots());
         return;
       }
-      /* 紧邻两段地铁、中间没有步行段：在地铁行前插一条提示。 */
-      if (isTransferRow && seg.mode === "metro") {
-        segsBox.appendChild(transferLine());
-      }
-      /* 紧邻两段公交同站、中间没有步行段（不用过马路）：在公交行前插一条提示。 */
-      if (isTransferRow && seg.mode === "bus") {
-        segsBox.appendChild(transferLine());
-      }
-      var row = document.createElement("div");
-      row.className = "segreq";
       if (seg.mode === "walk") {
-        var wm = document.createElement("span");
-        wm.className = "segmode walk";
-        wm.textContent = "步行";
-        var wt = document.createElement("span");
-        wt.className = "segtext";
-        wt.textContent = fmtWalk(seg.walkDistance);
-        row.appendChild(wm);
-        row.appendChild(wt);
-        /* 步行段加「导航」：和官方一样，一段一个入口。
-           第一段（去上车站）用当前位置→上车站；中间段用下车站→下一个上车站；
-           最后一段（下车后走到终点）用下车站→目的地。 */
         var navTo = walkNavTarget(plan, seg, dest, origin);
+        var navEl = null;
         if (navTo) {
-          var navBtn = document.createElement("span");
-          navBtn.className = "segwalknav";
-          var navIco = document.createElement("img");
-          navIco.className = "navico";
-          navIco.src = "nav-icons/nav.png";
-          navIco.alt = "";
-          navBtn.appendChild(navIco);
-          var navTxt = document.createElement("span");
-          navTxt.textContent = "导航";
-          navBtn.appendChild(navTxt);
-          navBtn.onclick = function (ev) {
+          navEl = span("tlnav", "步行方案");
+          navEl.onclick = function (ev) {
             if (ev && ev.stopPropagation) ev.stopPropagation();
             openWalkNavigation(navTo);
           };
-          row.appendChild(navBtn);
         }
+        addRow("walk", "🚶", span("", "步行" + fmtWalk(seg.walkDistance)
+          + (seg.duration ? "（约" + Math.max(1, Math.round(seg.duration / 60)) + "分钟）" : "")), null, navEl);
       } else {
-        var bm = document.createElement("span");
-        bm.className = "segmode " + (seg.mode === "metro" ? "metro" : "mode-bus");
-        bm.textContent = seg.mode === "metro" ? "地铁" : "公交";
-        var bn = document.createElement("span");
-        bn.className = "segtext";
+        var nm = span("", "");
         if (seg.lineId && seg.mode === "bus") {
-          bn.className = "segtext segb";
-          bn.textContent = seg.name + "（" + seg.from + " → " + seg.to + "）";
-          bn.onclick = function () {
-            /* 必须带上上车站：openDetail 只拿 lineId 时 view.fromOrder 是
-               undefined，服务端按默认 1 站算，车辆全被判「已过本站」，
-               顶栏也没有「下一班 X 分钟」。 */
+          var link = span("segtext segb", seg.name);
+          link.style.color = "#1c62a8";
+          link.onclick = function () {
             openDetail({
               lineId: seg.lineId,
               lineName: seg.name,
@@ -23337,22 +23479,46 @@
               title: seg.name + " · " + (seg.from || dest.name)
             });
           };
+          nm.appendChild(link);
         } else {
-          bn.textContent = seg.name + "（" + seg.from + " → " + seg.to + "）";
+          nm.textContent = seg.name;
         }
-        row.appendChild(bm);
-        row.appendChild(bn);
-        if (seg.viaNum > 0) {
-          var vn = document.createElement("span");
-          vn.className = "planmeta segcount";
-          vn.textContent = seg.viaNum + " 站";
-          row.appendChild(vn);
-        }
+        var subTxt = span("", "开往 " + (seg.to || "")
+          + (seg.viaNum > 0 ? " · 乘坐 " + seg.viaNum + " 站"
+             : "") + (seg.duration ? "（" + Math.max(1, Math.round(seg.duration / 60)) + "分钟）" : ""));
+        var pill = linePill(seg);
+        var body = document.createElement("div");
+        var nmRow = document.createElement("div");
+        nmRow.className = "tlname";
+        nmRow.appendChild(nm);
+        var pillRow = document.createElement("div");
+        pillRow.style.marginTop = "4px";
+        pillRow.appendChild(pill);
+        var subRow = document.createElement("div");
+        subRow.className = "tlsub";
+        subRow.style.marginTop = "4px";
+        subRow.appendChild(subTxt);
+        body.appendChild(nmRow); body.appendChild(pillRow); body.appendChild(subRow);
+        var row = document.createElement("div");
+        row.className = "tlrow";
+        var ic = document.createElement("div");
+        ic.className = "tlicon " + (seg.mode === "metro" ? "metro" : "bus");
+        ic.textContent = seg.mode === "metro" ? "🚇" : "🚌";
+        row.appendChild(ic);
+        row.appendChild(body);
+        tl.appendChild(row);
       }
-      segsBox.appendChild(row);
+      if (si < segList.length - 1) tl.appendChild(dots());
     });
-    card.appendChild(segsBox);
+    /* 终点 */
+    if (segList.length) tl.appendChild(dots());
+    addRow("end", "◎", span("", (dest && dest.name) || "目的地"), span("", "终点"), null);
+    card.appendChild(tl);
     return card;
+  }
+
+  function renderPlan(plan, idx, dest, origin) {
+    return renderPlanDetail(plan, idx, dest, origin);
   }
 
   /* ------------------------------------------------------------ 搜索实时候选
