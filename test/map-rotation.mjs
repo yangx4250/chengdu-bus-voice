@@ -18,12 +18,12 @@ assert.ok(!/uis\.setRotateGesturesEnabled\(false\)/.test(nav), '独立导航页�
 
 /* 独立导航页不再画白色方向箭头 */
 assert.ok(!/arrowBitmap/.test(nav), '独立导航页仍绘制白色箭头');
-assert.ok(!/setRotateAngle/.test(nav), '独立导航页仍给箭头做旋转');
+assert.ok(!/arrowBitmap/.test(nav), '独立导航页仍绘制白色路线箭头');
 
 /* 定位图标和指南针随手机方向转动 */
 assert.ok(/TYPE_ORIENTATION|TYPE_ACCELEROMETER/.test(nav), '缺少手机方向传感器');
-assert.ok(/compassText\.setRotation\(headingDeg\)/.test(nav), '左上角指南针未随方向旋转');
-assert.ok(/meBitmap\(float heading\)/.test(nav) && /c\.rotate\(heading\)/.test(nav), '定位图标未随手机方向旋转');
+assert.ok(/compassText\.setRotation\(headingDeg\)/.test(nav), '右上角指南针未随方向旋转');
+assert.ok(/meMarker\.setRotateAngle\(headingDeg\)/.test(nav) && /compassText\.setRotation\(headingDeg\)/.test(nav), '定位图标与指南针未共用手机方向角旋转');
 assert.ok(/LinearGradient/.test(nav) && /cone\.moveTo\(0, 0\)/.test(nav), '定位图标缺少手机朝向光幕');
 assert.ok(/changeBearing\(0f\)/.test(nav), '指南针点击未回正北');
 
