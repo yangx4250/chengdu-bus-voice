@@ -673,6 +673,22 @@
   html[data-mode="dark"] .tabbtn .tbicon.navimg { content: url("nav-icons/nav-white.png"); filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
   .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px;
     white-space: nowrap; }
+  /* 窄屏（安卓小屏机如魅族16Pro，CSS 宽 < 380px）：
+     底栏贴满屏宽、字号/间距收紧、字距去掉，四个 tab 不再挤在一起。
+     轨道交通这种三字标签允许缩到 11px；letter-spacing 在窄屏是最先爆的。 */
+  @media (max-width: 380px) {
+    #tabbar { width: calc(100vw - 8px); max-width: calc(100vw - 8px);
+      padding: 4px 3px; gap: 0; bottom: 14px; }
+    .tabbtn { padding: 7px 1px; gap: 2px; }
+    .tabbtn .tblabel { font-size: 11px; letter-spacing: 0; }
+    .tabbtn .tbicon { font-size: 18px; }
+    .tabbtn .tbicon.navimg { width: 18px; height: 18px; }
+    #tabPill { border-radius: 24px; }
+  }
+  @media (max-width: 340px) {
+    .tabbtn .tblabel { font-size: 10px; }
+    .tabbtn .tbicon { font-size: 17px; }
+  }
   /* 选中/未选中都不再画自己的底 —— 统一由 #tabPill 那块滑动玻璃表现 */
   .tabbtn.on { color: #1c62a8; }   /* 选中用清爽的蓝，和白玻璃更搭 */
   .tabbtn.on .tbicon { filter: drop-shadow(0 1px 2px rgba(40,110,180,.22)); }
