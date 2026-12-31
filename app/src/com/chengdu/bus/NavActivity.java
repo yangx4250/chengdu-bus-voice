@@ -293,11 +293,21 @@ public final class NavActivity extends Activity {
                     .width(dp(9)).color(0xFF00B4FF).zIndex(3));
             map.addPolyline(new PolylineOptions().addAll(path)
                     .width(dp(3)).color(0x990078FF).zIndex(4));
-            int step = Math.max(3, path.size() / 12);
-            for (int i = step; i < path.size() - 1; i += step) {
-                map.addMarker(new MarkerOptions().position(path.get(i))
+            /* 沿路线按每段实际方向旋转箭头，且跳过拐弯点，避免箭头横在转角上 */
+            int step = Math.max(4, path.size() / 12);
+            for (int i = step; i < path.size() - step; i += step) {
+                LatLng a = path.get(i - 2 < 0 ? 0 : i - 2);
+                LatLng b = path.get(i + 2 >= path.size() ? path.size() - 1 : i + 2);
+                double dx = (b.longitude - a.longitude) * Math.cos(Math.toRadians(path.get(i).latitude));
+                double dy = b.latitude - a.latitude;
+                /* 地图北向上：屏幕角度 = 顺时针偏离正北的角度；Marker 图标默认朝上，
+                   setRotateAngle 为顺时针角度。画布里箭头朝右(0°)，减 90° 使其朝上基准。 */
+                float deg = (float) (Math.toDegrees(Math.atan2(dx, dy)) - 90.0);
+                MarkerOptions mo = new MarkerOptions().position(path.get(i))
                         .icon(BitmapDescriptorFactory.fromBitmap(arrowBitmap()))
-                        .anchor(0.5f, 0.5f).zIndex(5));
+                        .anchor(0.5f, 0.5f).zIndex(5);
+                com.amap.api.maps.model.Marker mk = map.addMarker(mo);
+                if (mk != null) mk.setRotateAngle(deg);
             }
         }
         if (hasMyLoc) {
