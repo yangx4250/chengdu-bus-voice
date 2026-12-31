@@ -18,7 +18,9 @@ const s = html.slice(html.indexOf('  function openSearchPage()'), html.indexOf('
 assert.ok(/showView\("search"\)/.test(s) && /playSearchOpenTransition\(fromRect\)/.test(s), '点击入口应切到独立搜索页并播放铺满过渡');
 assert.ok(/function closeSearchPage\(/.test(html), '缺少搜索页关闭函数');
 assert.ok(/#searchEntry \{[\s\S]*?border-radius:\s*999px/.test(html), '首页搜索应改为可点击的搜索入口');
-assert.ok(/#searchFly \{[\s\S]*?transition:[\s\S]*?left[\s\S]*?width/.test(html), '搜索框铺满过渡应包含 left/width 动画');
+assert.ok(/function playSearchOpenTransition\(/.test(html) && /function playSearchCloseTransition\(/.test(html), '搜索页应有展开与收起连续动画');
+assert.ok(/bar\.style\.transition = "left .32s "/.test(html), '搜索栏展开应使用 left/width 连续过渡');
+assert.ok(/id="searchPageBg"/.test(html) && /bg\.style\.opacity = "0"/.test(html), '搜索页应有可淡入淡出的背景层');
 assert.ok(html.includes('if (name === "search" && $("searchHint")) updateSearchPageHint();'), '进入搜索页应刷新搜索提示');
 assert.ok(/#searchPageBar \.searchrow \{[^}]*flex-wrap:\s*nowrap/.test(html), '独立搜索页搜索行不得换行');
 assert.ok(html.includes('if (name === "home" && prevView === "search" && $("line")) $("line").value = "";'), '返回首页时清空搜索词');

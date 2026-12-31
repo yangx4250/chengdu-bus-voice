@@ -3003,12 +3003,17 @@
   #searchEntry .searchgo { display: none; }
   #searchPage {
     position: fixed; inset: 0; z-index: 55;
-    display: flex; flex-direction: column; background: var(--bg);
+    display: flex; flex-direction: column; background: transparent;
     padding: calc(12px + env(safe-area-inset-top, 0px)) var(--pad) 0;
     box-sizing: border-box; overflow: hidden;
   }
   #searchPage.hidden { display: none; }
-  #searchPageHead { flex: 0 0 auto; padding: 2px 0 8px; }
+  #searchPageBg {
+    position: absolute; inset: 0; background: var(--bg); z-index: 0;
+    opacity: 1; pointer-events: none; transition: opacity .22s ease;
+  }
+  #searchPageHead, #searchPageBody { position: relative; z-index: 1; }
+  #searchPageHead { flex: 0 0 auto; min-height: 62px; box-sizing: border-box; padding: 2px 0 8px; }
   #searchPageBar { position: relative; width: 100%; min-height: 52px; }
   #searchPageBar .searchrow { width: 100%; flex-wrap: nowrap; align-items: center; gap: 8px; }
   #searchPageCard { width: 100%; min-width: 0; height: 52px; margin: 0; padding: 0;
@@ -3033,24 +3038,15 @@
   #searchPageBody::-webkit-scrollbar { display: none; }
   #searchPageBody .searchsection-title { font-size: var(--fs-sm); color: var(--muted); margin: 4px 2px 8px; }
   #searchPageBody .empty { padding: 28px 8px; }
-  /* 搜索框展开过渡的幽灵层：从首页入口位置拉宽到全宽，不改变实际布局 */
-  #searchFly {
-    position: fixed; z-index: 70; pointer-events: none;
-    display: flex; align-items: center; padding: 0 14px;
-    border-radius: 999px; overflow: hidden; white-space: nowrap;
-    color: var(--text); font-size: var(--fs);
-    border: 1px solid var(--glass-border);
-    background: var(--glass-surface); box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
-    transform-origin: left center;
-    transition: left .24s cubic-bezier(.22,.61,.36,1), top .24s cubic-bezier(.22,.61,.36,1),
-      width .24s cubic-bezier(.22,.61,.36,1), height .24s cubic-bezier(.22,.61,.36,1),
-      border-radius .24s ease, padding .24s ease, opacity .18s ease;
-  }
-  #searchFly.hidden { display: none; }
+  /* 搜索页展开/收起时，搜索栏本体做连续位移缩放；收起时让首页透出来 */
+  #searchPage.search-page-closing { background: transparent; }
+  #searchPage.search-page-closing #searchPageHead { background: transparent; }
+
   html[data-mode="dark"] #searchPageCard input { background: var(--glass-dark); color: var(--text); }
   html[data-mode="dark"] #searchBack { background: transparent; color: var(--text); }
-  @media (prefers-reduced-motion: reduce) { #searchFly { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    #searchPageBar, #searchPageBody, #searchBack { transition: none !important; }
+  }
   /* 首页搜索框 / 放大镜按钮 / 去哪儿横条：同款浅蓝磨砂，保持与底栏一致的材质。
      输入框是替换元素，::after 噪点层对它不生效，所以只给背景、描边与模糊，
      并单独写 focus 态，避免被 input:focus 的实色背景盖掉磨砂。 */
@@ -4764,6 +4760,7 @@
 </div>
 
 <div id="searchPage" class="hidden">
+  <div id="searchPageBg" aria-hidden="true"></div>
   <div id="searchPageHead">
     <div id="searchPageBar">
       <button id="searchBack" type="button" aria-label="返回">←</button>
@@ -4785,7 +4782,6 @@
   </div>
 </div>
 
-<div id="searchFly" class="hidden" aria-hidden="true"></div>
 
 <div id="pick" class="hidden">
   <div id="ptop">
@@ -7351,6 +7347,10 @@
       resetRouteState();
     }
     var prevView = view.name;
+    if (prevView === "search" && name !== "search" && typeof resetSearchPageMotion === "function") {
+      searchAnimSeq++;
+      resetSearchPageMotion();
+    }
     if (prevView === "home" && (name === "detail" || name === "search")) {
       homeScrollMemory = Math.max(0, window.scrollY || window.pageYOffset || 0);
       homeScrollMemoryValid = true;
@@ -7375,7 +7375,7 @@
     /* 各页面共用 window 作为滚动容器。线路选择页很长，滑过之后 scrollY 会停在
        某个位置；切到地铁详情页若不归零，详情页会「跟着」停在同一滚动位置
        （用户反馈：在选择页滑动，详情页也跟着动）。切换到这两个页面时归零。 */
-    if ((name === "metro" || name === "metroPick" || name === "route" || name === "search") && name !== prevView) {
+    if ((name === "metro" || name === "metroPick" || name === "route") && name !== prevView) {
       try { window.scrollTo(0, 0); } catch (e) {}
       if (document.documentElement) document.documentElement.scrollTop = 0;
       if (document.body) document.body.scrollTop = 0;
@@ -7545,6 +7545,10 @@
     if (cityPickerOpen) { closeCityPicker(); return true; }
     /* 设置页有内部层级：先退回设置主页，再退回上一级视图 */
     if (view.name === "diag" && backFromDiag()) {
+      return true;
+    }
+    if (view.name === "search") {
+      closeSearchPage();
       return true;
     }
     if (goBack()) return true;
@@ -22644,47 +22648,192 @@
     hint.classList.toggle("hidden", hasHistory || hasText);
   }
 
-  function playSearchOpenTransition(fromRect) {
-    var fly = $("searchFly");
-    if (!fly || !fromRect || !fromRect.width) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var target = $("searchPageBar") || $("searchPageCard");
-    if (!target) return;
-    var to = target.getBoundingClientRect();
-    if (!to || !to.width) return;
-    var text = $("searchEntryText") ? String($("searchEntryText").textContent || "") : "";
-    fly.textContent = text;
-    fly.style.transition = "none";
-    fly.style.left = fromRect.left + "px";
-    fly.style.top = fromRect.top + "px";
-    fly.style.width = fromRect.width + "px";
-    fly.style.height = fromRect.height + "px";
-    fly.style.opacity = "1";
-    fly.classList.remove("hidden");
-    /* 目标：从入口右侧向左铺满整个内容宽度（与搜索页顶栏同高同位置） */
-    var viewport = window.visualViewport;
-    var fullWidth = (window.innerWidth || 360) - 2 * 14;
-    var targetLeft = 14;
-    void fly.offsetWidth;
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(function () {
-        fly.style.transition = "";
-        fly.style.left = targetLeft + "px";
-        fly.style.top = (to.top + 2) + "px";
-        fly.style.width = fullWidth + "px";
-        fly.style.height = Math.max(46, to.height - 4) + "px";
-        fly.style.borderRadius = "14px";
-        fly.style.padding = "0 18px";
-      });
+  var searchAnimSeq = 0;
+  var searchAnimTimer = 0;
+  var searchClosing = false;
+
+  function resetSearchPageMotion() {
+    var bar = $("searchPageBar"), body = $("searchPageBody"), back = $("searchBack"), page = $("searchPage"), input = $("line"), bg = $("searchPageBg");
+    if (input) {
+      input.style.transition = "";
+      input.style.paddingLeft = "";
     }
-    setTimeout(function () {
-      fly.style.opacity = "0";
-    }, 210);
-    setTimeout(function () {
-      fly.classList.add("hidden");
-      fly.style.transition = "none";
-      fly.style.opacity = "0";
-      setTimeout(function () { fly.style.transition = ""; }, 20);
+    if (bg) {
+      bg.style.transition = "";
+      bg.style.opacity = "";
+    }
+    if (bar) {
+      ["position", "left", "top", "width", "height", "zIndex", "margin",
+        "transition", "transform"].forEach(function (k) { bar.style[k] = ""; });
+    }
+    if (body) {
+      body.style.transition = "";
+      body.style.opacity = "";
+      body.style.transform = "";
+    }
+    if (back) {
+      back.style.transition = "";
+      back.style.opacity = "";
+    }
+    if (page) page.classList.remove("search-page-closing", "search-page-opening");
+    searchClosing = false;
+  }
+
+  function searchMotionReduced() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function focusSearchInputSoon(delay) {
+    var runFocus = function () {
+      if (view.name !== "search") return;
+      var input = $("line");
+      if (!input) return;
+      try { input.focus(); } catch (e) {}
+      positionLineSuggest();
+    };
+    if (!delay) { runFocus(); return; }
+    setTimeout(runFocus, delay);
+  }
+
+  function playSearchOpenTransition(fromRect) {
+    var bar = $("searchPageBar"), body = $("searchPageBody"), back = $("searchBack"), page = $("searchPage");
+    if (!bar || !fromRect || !fromRect.width || searchMotionReduced()) {
+      focusSearchInputSoon(0);
+      return;
+    }
+    var to = bar.getBoundingClientRect();
+    if (!to || !to.width) {
+      focusSearchInputSoon(0);
+      return;
+    }
+    var seq = ++searchAnimSeq;
+    clearTimeout(searchAnimTimer);
+    resetSearchPageMotion();
+    /* 动画期间让首页留在下面，搜索页背景从透明淡入，形成连续过渡 */
+    var homeEl = $("home");
+    if (homeEl) homeEl.classList.remove("hidden");
+    var bg = $("searchPageBg");
+    if (bg) {
+      bg.style.transition = "none";
+      bg.style.opacity = "0";
+    }
+    if (page) page.classList.add("search-page-opening");
+    if (body) {
+      body.style.transition = "none";
+      body.style.opacity = "0";
+      body.style.transform = "translateY(10px)";
+    }
+    if (back) {
+      back.style.transition = "none";
+      back.style.opacity = "0";
+    }
+    var input = $("line");
+    if (input) {
+      input.style.transition = "none";
+      input.style.paddingLeft = "12px";
+    }
+    bar.style.transition = "none";
+    bar.style.position = "fixed";
+    bar.style.left = fromRect.left + "px";
+    bar.style.top = fromRect.top + "px";
+    bar.style.width = fromRect.width + "px";
+    bar.style.height = fromRect.height + "px";
+    bar.style.zIndex = "71";
+    bar.style.margin = "0";
+    void bar.offsetWidth;
+    requestAnimationFrame(function () {
+      if (seq !== searchAnimSeq) return;
+      var ease = "cubic-bezier(.2,.86,.24,1)";
+      bar.style.transition = "left .32s " + ease + ", top .32s " + ease +
+        ", width .32s " + ease + ", height .32s " + ease;
+      bar.style.left = to.left + "px";
+      bar.style.top = to.top + "px";
+      bar.style.width = to.width + "px";
+      bar.style.height = to.height + "px";
+      if (bg) {
+        bg.style.transition = "opacity .26s ease .02s";
+        bg.style.opacity = "1";
+      }
+      if (input) {
+        input.style.transition = "padding-left .28s " + ease;
+        input.style.paddingLeft = "48px";
+      }
+      if (back) {
+        back.style.transition = "opacity .16s ease .10s";
+        back.style.opacity = "1";
+      }
+      if (body) {
+        body.style.transition = "opacity .24s ease .12s, transform .30s cubic-bezier(.22,.8,.28,1) .10s";
+        body.style.opacity = "1";
+        body.style.transform = "translateY(0)";
+      }
+    });
+    searchAnimTimer = setTimeout(function () {
+      if (seq !== searchAnimSeq) return;
+      resetSearchPageMotion();
+      var homeAfter = $("home");
+      if (homeAfter && view.name === "search") homeAfter.classList.add("hidden");
+    }, 380);
+    focusSearchInputSoon(380);
+  }
+
+  function playSearchCloseTransition(done) {
+    var bar = $("searchPageBar"), body = $("searchPageBody"), back = $("searchBack"), page = $("searchPage");
+    if (!bar || searchMotionReduced() || searchClosing) { done(); return; }
+    var from = bar.getBoundingClientRect();
+    if (!from || !from.width) { done(); return; }
+    searchClosing = true;
+    var seq = ++searchAnimSeq;
+    clearTimeout(searchAnimTimer);
+    /* 首页先露出来，搜索页背景变透明，搜索栏本体收回到入口位置 */
+    var homeEl = $("home");
+    if (homeEl) homeEl.classList.remove("hidden");
+    if (page) page.classList.add("search-page-closing");
+    var bg = $("searchPageBg");
+    if (bg) {
+      bg.style.transition = "opacity .22s ease";
+      bg.style.opacity = "0";
+    }
+    if (body) {
+      body.style.transition = "opacity .16s ease";
+      body.style.opacity = "0";
+      body.style.transform = "translateY(8px)";
+    }
+    if (back) {
+      back.style.transition = "opacity .12s ease";
+      back.style.opacity = "0";
+    }
+    var input = $("line");
+    if (input) {
+      input.style.transition = "padding-left .26s cubic-bezier(.2,.86,.24,1)";
+      input.style.paddingLeft = "12px";
+    }
+    var entry = $("searchEntry");
+    var to = entry && entry.getBoundingClientRect ? entry.getBoundingClientRect() : null;
+    if (!to || !to.width) { resetSearchPageMotion(); done(); return; }
+    bar.style.transition = "none";
+    bar.style.position = "fixed";
+    bar.style.left = from.left + "px";
+    bar.style.top = from.top + "px";
+    bar.style.width = from.width + "px";
+    bar.style.height = from.height + "px";
+    bar.style.zIndex = "71";
+    bar.style.margin = "0";
+    void bar.offsetWidth;
+    requestAnimationFrame(function () {
+      if (seq !== searchAnimSeq) return;
+      var ease = "cubic-bezier(.2,.86,.24,1)";
+      bar.style.transition = "left .26s " + ease + ", top .26s " + ease +
+        ", width .26s " + ease + ", height .26s " + ease;
+      bar.style.left = to.left + "px";
+      bar.style.top = to.top + "px";
+      bar.style.width = to.width + "px";
+      bar.style.height = to.height + "px";
+    });
+    searchAnimTimer = setTimeout(function () {
+      if (seq !== searchAnimSeq) return;
+      resetSearchPageMotion();
+      done();
     }, 300);
   }
 
@@ -22702,21 +22851,19 @@
     if (input) {
       input.value = "";
       input.placeholder = searchInputPlaceholder();
+      try { input.blur(); } catch (e) {}
     }
     playSearchOpenTransition(fromRect);
-    setTimeout(function () {
-      if (view.name === "search" && $("line")) {
-        try { $("line").focus(); } catch (e) {}
-        positionLineSuggest();
-      }
-    }, 180);
   }
 
   function closeSearchPage() {
     hideSuggest();
-    if (view.name === "search") {
+    if (view.name !== "search" || searchClosing) return;
+    var input = $("line");
+    if (input) { try { input.blur(); } catch (e) {} }
+    playSearchCloseTransition(function () {
       if (!goBack()) showView("home");
-    }
+    });
   }
 
   /* ------------------------------------------------------------ 交互 */
