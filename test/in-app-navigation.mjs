@@ -14,7 +14,7 @@ assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#n
 assert.ok(/navm-route-arrow/.test(html) && /navm-cone/.test(html), '导航地图缺少路线方向箭头与朝向扇形');
 assert.ok(/#navPlanSteps \{ display: none;/.test(html) && /#navHint \{ display: none;/.test(html), '规划态应隐藏文字步骤清单，只保留地图与底部开始导航卡');
 assert.ok(/navMapShow/.test(html) && /navMapUpdate/.test(html) && /applyNavData\(/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8')), '步行导航应使用原生高德 3D 矢量地图');
-assert.ok(/openNavActivity/.test(html) && /public void openNavActivity/.test(javaBridge) && fs.existsSync(new URL('../app/src/com/chengdu/bus/NavActivity.java', import.meta.url)), '导航入口应打开独立原生 3D 导航 Activity');
+assert.ok(/openNavActivity/.test(html) && /public boolean openNavActivity/.test(javaBridge) && fs.existsSync(new URL('../app/src/com/chengdu/bus/NavActivity.java', import.meta.url)), '导航入口应打开独立原生 3D 导航 Activity');
 assert.ok(/speak\(msg, true\)/.test(html), '导航引导应语音播报当前步骤');
 assert.ok(/function openInAppNavigation\(/.test(html) && /function closeInAppNavigation\(/.test(html), '缺少应用内导航开关');
 assert.ok(/#navDestInput \{[^}]*display:\s*block/.test(html), '导航页目的地输入框必须常显，不能因搜索模式被隐藏');
