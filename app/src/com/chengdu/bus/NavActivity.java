@@ -669,7 +669,8 @@ public final class NavActivity extends Activity {
         ui.postDelayed(new Runnable() {
             @Override public void run() {
                 if (!guiding || isFinishing() || map == null) { cameraTransitionRunning = false; return; }
-                /* 第一段：850ms 飞到当前位置（16 级，正北），完成后停 200ms 再落位 */
+                /* 第一段：850ms 飞到"定位图标"（蓝点居屏幕正中，16 级正北），
+                   完成后停 200ms 再围绕蓝点落位 */
                 try {
                     map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 16f), 850,
                             new AMap.CancelableCallback() {
@@ -858,14 +859,17 @@ public final class NavActivity extends Activity {
             /* 路线固定朝上：镜头方位角锁死为路线前方方位（高德导航同款）。
                传感器 headingDeg 只转蓝点/指南针，不转地图。 */
             float bearing = routeAheadBearing();
-            float cur = cp != null ? cp.bearing : 0f;
-            if (bearing < 0) bearing = cur;
-            android.graphics.Point target = map.getProjection().toScreenLocation(new LatLng(la, ln));
+            if (bearing < 0) bearing = cp != null ? cp.bearing : 0f;
+            float tilt = cp != null ? Math.max(30f, cp.tilt) : 35f;
+            /* 镜头中心 = 蓝点向南偏移固定米数（解析计算，不依赖当前投影状态，
+               动画全程围绕蓝点收拢，蓝点不会甩出屏幕）。
+               屏高 22% 对应的地面距离：zoom19 纬度方向约 0.19 米/像素 × 屏高px × 22% */
             int h = mapView.getHeight();
-            android.graphics.Point center = new android.graphics.Point(target.x, target.y - Math.round(h * 0.22f));
-            LatLng camCenter = map.getProjection().fromScreenLocation(center);
+            double meters = Math.max(12.0, h * 0.22 * 0.19);
+            double dLat = -meters / 111320.0;   /* 向南偏移 = 镜头中心在蓝点后方 */
+            LatLng camCenter = new LatLng(la + dLat, ln);
             return CameraUpdateFactory.newCameraPosition(new CameraPosition.Builder()
-                    .target(camCenter).zoom(zoom).tilt(cp != null ? cp.tilt : 35f).bearing(bearing).build());
+                    .target(camCenter).zoom(zoom).tilt(tilt).bearing(bearing).build());
         } catch (Throwable e) {
             return CameraUpdateFactory.newLatLngZoom(new LatLng(la, ln), NAV_ZOOM);
         }
