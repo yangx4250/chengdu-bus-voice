@@ -2875,11 +2875,14 @@
     padding: 5px 9px; border-radius: 9px; background: #fff; color: #233b56;
     font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(20,50,90,.25); }
   #navMapCtrl { position: absolute; right: 14px; bottom: 250px; z-index: 7; display: flex; flex-direction: column; gap: 10px; }
-  #navMapCtrl button { width: 46px; height: 46px; padding: 0; border-radius: 15px;
+  #navMapCtrl button { width: 48px; height: 48px; padding: 0; border-radius: 15px;
     border: 1px solid rgba(200,229,255,.76);
     background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
-    box-shadow: 0 4px 15px rgba(49,107,167,.14); color: #122e4b; font-size: 24px; }
-  #navLocate { font-size: 18px !important; }
+    box-shadow: 0 4px 15px rgba(49,107,167,.14); color: #122e4b;
+    display: flex; align-items: center; justify-content: center; }
+  #navMapCtrl button svg { width: 23px; height: 23px; display: block; fill: none;
+    stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #navMapCtrl button.dmap-quick-zoom { font-size: 28px; font-weight: 600; line-height: 1; }
   /* 规划态：顶部起终点卡 + 底部距离/开始导航卡 */
   #navPageTop { position: absolute; top: 0; left: 0; right: 0; z-index: 9;
     padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; pointer-events: none; }
@@ -5282,9 +5285,11 @@
   <div id="navMapWrap">
     <div id="navMap"></div>
     <div id="navMapCtrl" aria-label="地图操作">
-      <button id="navZoomOut" type="button" aria-label="缩小地图">−</button>
-      <button id="navZoomIn" type="button" aria-label="放大地图">＋</button>
-      <button id="navLocate" type="button" aria-label="回到我的位置">◎</button>
+      <button id="navZoomOut" class="dmap-quick-zoom" type="button" aria-label="缩小地图">−</button>
+      <button id="navZoomIn" class="dmap-quick-zoom" type="button" aria-label="放大地图">＋</button>
+      <button id="navLocate" type="button" aria-label="回到我的位置" title="回到我的位置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="8"/></svg>
+      </button>
     </div>
     <div id="navGuide" aria-live="polite">
       <div id="navGuideBar">
@@ -15159,7 +15164,7 @@
       trafficSpans: lineMapTrafficSpans(payload.stations, payload.path || [], payload.roads, payload.pathPending),
       selected: simple(payload.selected),
       nearest: simple(payload.nearest),
-      fix: payload.fix ? { lat: payload.fix.lat, lng: payload.fix.lng } : null
+      fix: payload.fix ? { lat: payload.fix.lat, lng: payload.fix.lng, deg: Number(payload.fix.deg) || 0 } : null
     };
   }
 

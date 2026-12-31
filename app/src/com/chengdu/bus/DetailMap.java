@@ -831,10 +831,8 @@ final class DetailMap {
            transitionDoneKey 防重播（同一轮导航只播一次）。 */
         if (navMode && nowGuiding && (!wasGuiding || !transitionDoneKey.equals(navKey))
                 && !transitionDoneKey.equals(navKey)) {
-            JSONObject me = o.optJSONObject("me");
             if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
                 float aheadBearing = -1f;
-                com.amap.api.maps.model.Polyline last = null;
                 try {
                     java.util.List<LatLng> pts = pathPts;
                     if (pts.size() >= 2) {
@@ -941,17 +939,21 @@ final class DetailMap {
         cameraTransitionRunning = true;
         final double fLat = lat, fLng = lng;
         try { map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(fLat, fLng), 15f)); } catch (Throwable ignored) {}
-        uiHandler.postDelayed(() -> {
-            if (map == null) { cameraTransitionRunning = false; return; }
-            try {
-                map.animateCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(fLat, fLng), 17.5f), 800,
-                    new AMap.CancelableCallback() {
-                        @Override public void onFinish() {
-                            uiHandler.postDelayed(() -> secondStage(fLat, fLng, aheadBearing, zoom), 200);
-                        }
-                        @Override public void onCancel() { cameraTransitionRunning = false; }
-                    });
-            } catch (Throwable e) { secondStage(fLat, fLng, aheadBearing, zoom); }
+        uiHandler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (map == null) { cameraTransitionRunning = false; return; }
+                try {
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(fLat, fLng), 17.5f), 800,
+                        new AMap.CancelableCallback() {
+                            @Override public void onFinish() {
+                                uiHandler.postDelayed(new Runnable() {
+                                    @Override public void run() { secondStage(fLat, fLng, aheadBearing, zoom); }
+                                }, 200);
+                            }
+                            @Override public void onCancel() { cameraTransitionRunning = false; }
+                        });
+                } catch (Throwable e) { secondStage(fLat, fLng, aheadBearing, zoom); }
+            }
         }, 300);
     }
 
@@ -970,42 +972,52 @@ final class DetailMap {
         }
     }
 
+    /* 定位图标：assets 的 loc-arrow.png（蓝箭头 + 浅蓝圆盘），整体随朝向旋转 */
     private BitmapDescriptor navMeBitmap(float deg) {
-        int size = Math.round(dp(44));
-        float r = size / 2f;
-        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        /* 朝向扇形 */
-        p.setColor(0x5500A4FF);
-        c.save();
-        c.translate(r, r);
-        c.rotate(deg - 90f);
-        android.graphics.Path cone = new android.graphics.Path();
-        cone.moveTo(0, 0);
-        cone.lineTo(-dp(15), -dp(34));
-        cone.arcTo(new RectF(-dp(17), -dp(17), dp(17), dp(17)), 0, 0, false);
-        cone.close();
-        c.drawPath(cone, p);
-        c.restore();
-        /* 蓝色定位点 */
-        p.setColor(Color.WHITE);
-        c.drawCircle(r, r, dp(12), p);
-        p.setColor(0xFF007DFF);
-        c.drawCircle(r, r, dp(9), p);
-        /* 白色方向三角 */
-        c.save();
-        c.translate(r, r);
-        c.rotate(deg - 90f);
-        p.setColor(Color.WHITE);
-        android.graphics.Path tri = new android.graphics.Path();
-        tri.moveTo(0, -dp(7));
-        tri.lineTo(-dp(4.5f), dp(4));
-        tri.lineTo(dp(4.5f), dp(4));
-        tri.close();
-        c.drawPath(tri, p);
-        c.restore();
+        Bitmap bmp = null;
+        try {
+            java.io.InputStream in = activity.getAssets().open("nav-icons/loc-arrow.png");
+            Bitmap raw = BitmapFactory.decodeStream(in);
+            try { in.close(); } catch (Throwable ignored) {}
+            if (raw != null) {
+                int side = Math.round(dp(46));
+                Bitmap scaled = Bitmap.createScaledBitmap(raw, side, side, true);
+                Matrix m = new Matrix();
+                m.setRotate(deg, side / 2f, side / 2f);
+                bmp = Bitmap.createBitmap(scaled, 0, 0, side, side, m, true);
+            }
+        } catch (Throwable ignored) {}
+        if (bmp == null) {
+            /* 图标缺失兜底：白圈蓝点 */
+            int size = Math.round(dp(24));
+            bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bmp);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(Color.WHITE);
+            c.drawCircle(size / 2f, size / 2f, dp(12), p);
+            p.setColor(0xFF007DFF);
+            c.drawCircle(size / 2f, size / 2f, dp(9), p);
+        }
         return BitmapDescriptorFactory.fromBitmap(bmp);
+    }
+
+    /** 从 assets 读 loc-arrow.png 生成定位图标；deg 为朝向（0=北）。 */
+    private BitmapDescriptor loadLocArrowIcon(float deg) {
+        try {
+            java.io.InputStream in = activity.getAssets().open("nav-icons/loc-arrow.png");
+            Bitmap raw = BitmapFactory.decodeStream(in);
+            try { in.close(); } catch (Throwable ignored) {}
+            if (raw != null) {
+                int side = Math.round(dp(34));
+                Bitmap scaled = Bitmap.createScaledBitmap(raw, side, side, true);
+                Matrix m = new Matrix();
+                m.setRotate(deg, side / 2f, side / 2f);
+                return BitmapDescriptorFactory.fromBitmap(
+                        Bitmap.createBitmap(scaled, 0, 0, side, side, m, true));
+            }
+        } catch (Throwable ignored) {}
+        return BitmapDescriptorFactory.fromBitmap(
+                circleBitmap(Math.round(dp(6)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
     }
 
     private void applyData(String json) {
@@ -1229,8 +1241,9 @@ final class DetailMap {
                 double lat = fix.optDouble("lat", 0);
                 double lng = fix.optDouble("lng", 0);
                 if (valid(lat, lng)) {
+                    float meDeg = (float) fix.optDouble("deg", 0);
                     map.addMarker(new MarkerOptions().position(new LatLng(lat, lng))
-                            .icon(userIcon).anchor(0.5f, 0.5f).title("我的位置").zIndex(7));
+                            .icon(loadLocArrowIcon(meDeg)).anchor(0.5f, 0.5f).title("我的位置").zIndex(7));
                 }
             }
 
@@ -1339,7 +1352,8 @@ final class DetailMap {
         } catch (Throwable e) {
             Log.w(TAG, "大地图公交车图标加载失败，退回圆标", e);
         }
-        userIcon = BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(6)), Color.WHITE, 0xFF2F8CFF, dp(2f)));
+        /* 定位图标：蓝箭头 + 浅蓝圆盘（loc-arrow.png），默认朝北 */
+        userIcon = loadLocArrowIcon(0f);
         startIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "起", 0xFF1AA260));
         endIcon = BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(10)), "终", 0xFFE05656));
     }
