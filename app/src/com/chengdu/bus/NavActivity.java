@@ -665,14 +665,23 @@ public final class NavActivity extends Activity {
                 : (path.size() > 0 ? path.get(0) : null);
         if (target == null) { cameraTransitionRunning = false; return; }
 
-        /* 第〇段：概览停 350ms，让用户看清整条路线（高德开场会先停一下） */
+        /* 第〇段：概览停 300ms。概览用「当前位置为中心、不低于 15 级」的近景，
+           不再整条线缩到很小（用户反馈：别把地图缩那么小）。 */
+        LatLng camStart = hasMyLoc
+                ? new LatLng(myLat, myLng)
+                : (path.size() > 0 ? path.get(0) : null);
+        if (camStart != null) {
+            try {
+                map.moveCamera(CameraUpdateFactory.newLatLngZoom(camStart, 15f));
+            } catch (Throwable ignored) {}
+        }
         ui.postDelayed(new Runnable() {
             @Override public void run() {
                 if (!guiding || isFinishing() || map == null) { cameraTransitionRunning = false; return; }
-                /* 第一段：850ms 飞到"定位图标"（蓝点居屏幕正中，16 级正北），
+                /* 第一段：800ms 飞到"定位图标"（蓝点居屏幕正中，17.5 级正北），
                    完成后停 200ms 再围绕蓝点落位 */
                 try {
-                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 16f), 850,
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 17.5f), 800,
                             new AMap.CancelableCallback() {
                                 @Override public void onFinish() {
                                     ui.postDelayed(new Runnable() {
@@ -738,11 +747,9 @@ public final class NavActivity extends Activity {
         if (speech != null) speech.shutdown();
         paintGuide();
         drawMap();
-        /* 回到规划态：平滑动画退回全线概览 */
-        if (map != null && path.size() >= 2) {
-            LatLngBounds.Builder b = new LatLngBounds.Builder();
-            for (LatLng p : path) b.include(p);
-            try { map.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), dp(90)), 600, null); }
+        /* 回到规划态：平滑退回「当前位置为中心、15 级」的近景，不再整线缩太小 */
+        if (map != null && hasMyLoc) {
+            try { map.animateCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(myLat, myLng), 15f), 600, null); }
             catch (Throwable ignored) {}
         }
         /* 镜头回正北、放平 */
