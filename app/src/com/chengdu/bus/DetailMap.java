@@ -729,6 +729,8 @@ final class DetailMap {
     private void applyNavData(JSONObject o) {
         if (map == null) return;
         boolean navMode = o.optBoolean("navMode", false);
+        /* 定位图标随手机朝向旋转：进导航页就采航向（规划态也要），退出导航页停掉 */
+        if (navMode) startOrientationSensor(); else stopOrientationSensor();
         /* navMode 增量更新：路线没变就不 clear（1.2 秒一次的全量重绘会闪） */
         String navKey = "nav|" + o.optString("navKey", "");
         if (navMode && navKey.equals(lastLineKey) && navMeMarker != null) {
@@ -810,7 +812,7 @@ final class DetailMap {
         }
         if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
             LatLng mp = new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0));
-            float deg = (float) me.optDouble("deg", 0);
+            float deg = sensorHeadingDeg >= 0 ? sensorHeadingDeg : (float) me.optDouble("deg", 0);
             BitmapDescriptor meIcon = navMeBitmap(deg);
             navMeMarker = map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
                     .anchor(0.5f, 0.5f).title("我的位置").zIndex(9));
@@ -934,7 +936,6 @@ final class DetailMap {
      */
     private void startGuideTransition(String navKey, double lat, double lng, float aheadBearing, double zoom) {
         if (map == null) return;
-        startOrientationSensor();
         transitionDoneKey = navKey;
         cameraTransitionRunning = true;
         final double fLat = lat, fLng = lng;
