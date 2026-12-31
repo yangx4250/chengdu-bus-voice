@@ -2897,8 +2897,14 @@
     background: #1aa260; box-shadow: 0 0 0 3px rgba(26,162,96,.18); }
   #navSummary:after { content: ""; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%;
     background: #e8453c; box-shadow: 0 0 0 3px rgba(232,69,60,.18); order: 2; margin-left: -6px; }
-  #navSummary #navDestName { font-weight: 800; font-size: calc(var(--fs) * 1.05); }
-  #navSummary #navStats { color: var(--muted); font-size: var(--fs-sm); margin-left: auto; }
+  /* 顶部卡第一行：起点名 → 终点名 + 距离/时间（用户要求展示从哪到哪） */
+  #navRouteLine { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+  #navOriginName { flex: 0 1 auto; min-width: 0; font-weight: 800; font-size: calc(var(--fs) * 1.05);
+    color: #122e4b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; }
+  #navRouteArrow { flex: 0 0 auto; font-style: normal; color: #1677ff; font-weight: 800; }
+  #navSummary #navDestName { flex: 1 1 auto; min-width: 0; font-weight: 800; font-size: calc(var(--fs) * 1.05);
+    color: #122e4b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #navSummary #navStats { flex: 0 0 auto; color: var(--muted); font-size: var(--fs-sm); margin-left: auto; }
   #navDestInput { flex: 1 1 100%; min-width: 0; margin-top: 4px; padding: 10px 14px; border-radius: 999px;
     background: #f1f5fa; border: 1px solid #dce6f2; color: #122e4b;
     font-size: var(--fs); display: block; }
@@ -5257,8 +5263,12 @@
       <div id="navTitle">步行导航</div>
     </div>
     <div id="navSummary">
-      <span id="navDestName">—</span>
-      <span id="navStats"></span>
+      <div id="navRouteLine">
+        <span id="navOriginName">我的位置</span>
+        <i id="navRouteArrow">→</i>
+        <span id="navDestName">—</span>
+        <span id="navStats"></span>
+      </div>
       <input id="navDestInput" placeholder="搜索目的地" autocomplete="off">
     </div>
   </div>
@@ -14725,6 +14735,14 @@
     if (dn) dn.textContent = dest ? dest.name : (target.name || target.query || "目的地");
     var stats = $("navStats");
     if (stats) stats.textContent = "";
+    var on = $("navOriginName");
+    if (on) on.textContent = "我的位置";
+    /* 起点真实地名：逆地理一次，失败就保持「我的位置」 */
+    if (origin && typeof myLocationName === "function") {
+      myLocationName(origin.lat, origin.lng).then(function (nm) {
+        if (navState && navState.seq === navSeq && on && nm) on.textContent = nm;
+      }).catch(function () {});
+    }
     var input = $("navDestInput");
     if (input) {
       input.value = dest ? dest.name : (target.query || target.name || "");
