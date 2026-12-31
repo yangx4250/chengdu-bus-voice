@@ -74,6 +74,8 @@ public final class NavActivity extends Activity {
     private float[] accelValues = new float[3], magValues = new float[3];
     private boolean accelReady = false, magReady = false;
     private float headingDeg = 0f;
+    private float lastMeHeading = -999f;
+    private long lastMeRefreshAt = 0L;
     private Marker meMarker;
     private TextView compassText;
 
@@ -105,7 +107,8 @@ public final class NavActivity extends Activity {
             UiSettings uis = map.getUiSettings();
             if (uis != null) {
                 uis.setZoomControlsEnabled(false);
-                uis.setCompassEnabled(true);
+                /* 关掉高德左上角固定指南针，只保留右上角随手机方向旋转的指南针 */
+                uis.setCompassEnabled(false);
                 uis.setMyLocationButtonEnabled(false);
                 uis.setScaleControlsEnabled(true);
                 /* 解锁双指旋转 + 倾斜：旋转后指南针可一键回正北 */
@@ -155,6 +158,7 @@ public final class NavActivity extends Activity {
                 /* 点指南针：地图回正北，手机朝向仍由传感器驱动 */
                 if (map != null) map.moveCamera(CameraUpdateFactory.changeBearing(0f));
                 headingDeg = 0f;
+                lastMeHeading = -999f;
                 updateCompass();
                 refreshMeMarker();
             }
@@ -505,7 +509,14 @@ public final class NavActivity extends Activity {
                     ? map.getCameraPosition().bearing : 0f;
             headingDeg = (bearing - mapBearing + 360f) % 360f;
             updateCompass();
-            refreshMeMarker();
+            long now = System.currentTimeMillis();
+            float diff = Math.abs(headingDeg - lastMeHeading);
+            if (diff > 180f) diff = 360f - diff;
+            if (diff >= 2f && now - lastMeRefreshAt >= 60L) {
+                lastMeHeading = headingDeg;
+                lastMeRefreshAt = now;
+                refreshMeMarker();
+            }
         }
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
@@ -522,20 +533,48 @@ public final class NavActivity extends Activity {
         catch (Throwable ignored) {}
     }
 
+    /** 定位图标：手机朝向蓝色光幕 + 蓝点 + 白色方向三角，整体随 heading 旋转 */
     private android.graphics.Bitmap meBitmap(float heading) {
-        int s = dp(44), r = s / 2;
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+        int size = dp(220);
+        float r = size / 2f;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(
+                size, size, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c = new android.graphics.Canvas(b);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        p.setColor(Color.WHITE); c.drawCircle(r, r, dp(12), p);
-        p.setColor(0xFF007DFF); c.drawCircle(r, r, dp(9), p);
-        p.setColor(Color.WHITE);
+
+        /* 手机朝向光幕：从定位点向前展开的半透明蓝色扇形 */
         c.save();
         c.translate(r, r);
         c.rotate(heading);
+        float len = dp(188);
+        float halfAng = 32f;
+        android.graphics.Path cone = new android.graphics.Path();
+        cone.moveTo(0, 0);
+        for (int a = -Math.round(halfAng); a <= Math.round(halfAng); a += 4) {
+            double rad = Math.toRadians(a);
+            cone.lineTo((float) (Math.sin(rad) * len), (float) (-Math.cos(rad) * len));
+        }
+        cone.close();
+        p.setShader(new android.graphics.LinearGradient(0, 0, 0, -len,
+                0x5500A4FF, 0x0800A4FF, android.graphics.Shader.TileMode.CLAMP));
+        c.drawPath(cone, p);
+        p.setShader(null);
+        c.restore();
+
+        /* 定位蓝点 */
+        p.setColor(Color.WHITE);
+        c.drawCircle(r, r, dp(13), p);
+        p.setColor(0xFF007DFF);
+        c.drawCircle(r, r, dp(10), p);
+        /* 白色方向三角 */
+        c.save();
+        c.translate(r, r);
+        c.rotate(heading);
+        p.setColor(Color.WHITE);
         android.graphics.Path tri = new android.graphics.Path();
         tri.moveTo(0, -dp(7)); tri.lineTo(-dp(5), dp(4)); tri.lineTo(dp(5), dp(4));
-        tri.close(); c.drawPath(tri, p);
+        tri.close();
+        c.drawPath(tri, p);
         c.restore();
         return b;
     }
