@@ -2990,6 +2990,67 @@
     box-shadow: none;
   }
   #searchCard::after { display: none; }
+  /* 独立搜索页：首页搜索框只作入口，点击后从搜索框尺寸向左铺满展开 */
+  #searchEntry {
+    display: flex; align-items: center; gap: 8px; width: 100%; height: 52px;
+    padding: 0 4px 0 14px; border-radius: 999px; border: 1px solid var(--glass-border);
+    background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--muted);
+    font-size: var(--fs); text-align: left; box-sizing: border-box;
+  }
+  #searchEntryText { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #searchEntry .searchentry-ico { flex: 0 0 46px; width: 46px; height: 46px;
+    display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
+  #searchEntry .searchgo { display: none; }
+  #searchPage {
+    position: fixed; inset: 0; z-index: 55;
+    display: flex; flex-direction: column; background: var(--bg);
+    padding: calc(12px + env(safe-area-inset-top, 0px)) var(--pad) 0;
+    box-sizing: border-box; overflow: hidden;
+  }
+  #searchPage.hidden { display: none; }
+  #searchPageHead { flex: 0 0 auto; padding: 2px 0 8px; }
+  #searchPageBar { position: relative; width: 100%; min-height: 52px; }
+  #searchPageBar .searchrow { width: 100%; flex-wrap: nowrap; align-items: center; gap: 8px; }
+  #searchPageCard { width: 100%; min-width: 0; height: 52px; margin: 0; padding: 0;
+    display: flex; align-items: center; box-sizing: border-box;
+    background: transparent; border-color: transparent; box-shadow: none; }
+  #searchBack {
+    position: absolute; left: 4px; top: 3px; z-index: 2;
+    width: 40px; height: 46px; min-width: 0; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 999px; border: 1px solid transparent;
+    background: transparent; box-shadow: none;
+    color: var(--text); font-size: 22px; line-height: 1;
+  }
+  #searchPageCard .row { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  #searchPageCard input { flex: 1 1 0; min-width: 0; padding: 9px 12px 9px 48px; }
+  #searchPageCard .searchgo { flex: 0 0 46px; width: 46px; }
+  #searchPageBody {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch; padding: 2px 0 calc(18px + env(safe-area-inset-bottom, 0px));
+    scrollbar-width: none;
+  }
+  #searchPageBody::-webkit-scrollbar { display: none; }
+  #searchPageBody .searchsection-title { font-size: var(--fs-sm); color: var(--muted); margin: 4px 2px 8px; }
+  #searchPageBody .empty { padding: 28px 8px; }
+  /* 搜索框展开过渡的幽灵层：从首页入口位置拉宽到全宽，不改变实际布局 */
+  #searchFly {
+    position: fixed; z-index: 70; pointer-events: none;
+    display: flex; align-items: center; padding: 0 14px;
+    border-radius: 999px; overflow: hidden; white-space: nowrap;
+    color: var(--text); font-size: var(--fs);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
+    transform-origin: left center;
+    transition: left .24s cubic-bezier(.22,.61,.36,1), top .24s cubic-bezier(.22,.61,.36,1),
+      width .24s cubic-bezier(.22,.61,.36,1), height .24s cubic-bezier(.22,.61,.36,1),
+      border-radius .24s ease, padding .24s ease, opacity .18s ease;
+  }
+  #searchFly.hidden { display: none; }
+  html[data-mode="dark"] #searchPageCard input { background: var(--glass-dark); color: var(--text); }
+  html[data-mode="dark"] #searchBack { background: transparent; color: var(--text); }
+  @media (prefers-reduced-motion: reduce) { #searchFly { transition: none !important; } }
   /* 首页搜索框 / 放大镜按钮 / 去哪儿横条：同款浅蓝磨砂，保持与底栏一致的材质。
      输入框是替换元素，::after 噪点层对它不生效，所以只给背景、描边与模糊，
      并单独写 focus 态，避免被 input:focus 的实色背景盖掉磨砂。 */
@@ -4228,14 +4289,14 @@
       </h1>
     <div id="homeBar">
       <section id="searchCard" class="card" style="position:relative">
-        <div class="row searchrow">
-          <input id="line" placeholder="搜索成都公交线路或车站" autocomplete="off">
-          <button id="go" class="searchgo" title="查询" aria-label="查询">
+        <button id="searchEntry" class="searchentry" type="button" aria-label="打开搜索">
+          <span id="searchEntryText">搜索成都公交线路或车站</span>
+          <span class="searchentry-ico" aria-hidden="true">
             <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99a1 1 0 0 0 1.41-1.41l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/>
             </svg>
-          </button>
-        </div>
+          </span>
+        </button>
         <div id="lineSuggest" class="suggest hidden"></div>
       </section>
 
@@ -4251,8 +4312,6 @@
   <!-- 首页内容块：下拉刷新手势让这一块整体位移，
        在吸顶栏和它之间露出「下拉刷新 / 松开刷新」提示。 -->
   <div id="homeBody">
-  <!-- 搜索历史：从搜索卡片移到首页内容顶部，避免被单行顶栏挤成右侧一条（用户截图） -->
-  <div id="history" class="chips hidden"></div>
   <!-- 老人模式首页：一站一屏大卡片（设置 → 老人模式开关） -->
   <div id="elderHome" class="hidden">
     <div class="elder-head">
@@ -4703,6 +4762,30 @@
     <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
   </div>
 </div>
+
+<div id="searchPage" class="hidden">
+  <div id="searchPageHead">
+    <div id="searchPageBar">
+      <button id="searchBack" type="button" aria-label="返回">←</button>
+      <section id="searchPageCard" class="card" style="position:relative">
+        <div class="row searchrow">
+          <input id="line" placeholder="搜索成都公交线路或车站" autocomplete="off">
+          <button id="go" class="searchgo" title="查询" aria-label="查询">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99a1 1 0 0 0 1.41-1.41l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="searchPageBody">
+    <div id="history" class="chips hidden"></div>
+    <div id="searchHint" class="empty">输入线路号或站名开始搜索</div>
+  </div>
+</div>
+
+<div id="searchFly" class="hidden" aria-hidden="true"></div>
 
 <div id="pick" class="hidden">
   <div id="ptop">
@@ -7252,10 +7335,11 @@
 
   /* 视图栈：每进一层记一层，返回键永远是「回上一页」，只有栈底才退回桌面（不杀进程） */
   var VIEWS = ["home", "detail", "metro", "metroPick", "diag", "pick", "route"];
+  var SEARCH_VIEW = "search";
   var viewStack = ["home"];
 
   function showView(name, opts) {
-    if (VIEWS.indexOf(name) < 0) name = "home";
+    if (VIEWS.indexOf(name) < 0 && name !== SEARCH_VIEW) name = "home";
     if (name !== "detail" && typeof cancelDetailTransition === "function") {
       cancelDetailTransition();
     }
@@ -7267,7 +7351,7 @@
       resetRouteState();
     }
     var prevView = view.name;
-    if (prevView === "home" && name === "detail") {
+    if (prevView === "home" && (name === "detail" || name === "search")) {
       homeScrollMemory = Math.max(0, window.scrollY || window.pageYOffset || 0);
       homeScrollMemoryValid = true;
     }
@@ -7275,7 +7359,9 @@
       var el = $(v);
       if (el) el.classList.toggle("hidden", v !== name);
     });
-    if (name === "home" && prevView === "detail" && homeScrollMemoryValid) {
+    var sPage = $("searchPage");
+    if (sPage) sPage.classList.toggle("hidden", name !== SEARCH_VIEW);
+    if (name === "home" && (prevView === "detail" || prevView === "search") && homeScrollMemoryValid) {
       try { window.scrollTo(0, homeScrollMemory); } catch (e) {}
       if (typeof requestAnimationFrame === "function") {
         requestAnimationFrame(function () {
@@ -7289,7 +7375,7 @@
     /* 各页面共用 window 作为滚动容器。线路选择页很长，滑过之后 scrollY 会停在
        某个位置；切到地铁详情页若不归零，详情页会「跟着」停在同一滚动位置
        （用户反馈：在选择页滑动，详情页也跟着动）。切换到这两个页面时归零。 */
-    if ((name === "metro" || name === "metroPick" || name === "route") && name !== prevView) {
+    if ((name === "metro" || name === "metroPick" || name === "route" || name === "search") && name !== prevView) {
       try { window.scrollTo(0, 0); } catch (e) {}
       if (document.documentElement) document.documentElement.scrollTop = 0;
       if (document.body) document.body.scrollTop = 0;
@@ -7363,6 +7449,7 @@
     }
     // 回到首页 = 这次查询结束：线路页/站点页的状态和搜索栏一起收起来，
     // 首页继续显示附近站点（这里不发请求，过期了由 catchUpHome 补一次）
+    if (name === "home" && prevView === "search" && $("line")) $("line").value = "";
     if (name === "home" && (state.lineView || state.favView || state.detail || searching)) {
       searching = false;
       state.lineView = null;
@@ -7386,6 +7473,7 @@
       }, 0);
     }
     if (name === "home") catchUpHome();
+    if (name === "search" && $("searchHint")) updateSearchPageHint();
     if (bridge && bridge.setView) { try { bridge.setView(name); } catch (e) {} }
   }
 
@@ -10682,8 +10770,9 @@
     if (!box) return;
     var list = loadHistory();
     box.innerHTML = "";
-    if (!list.length) { box.className = "chips hidden"; return; }
+    if (!list.length) { box.className = "chips hidden"; updateSearchPageHint(); return; }
     box.className = "chips";
+    updateSearchPageHint();
 
     list.forEach(function (key) {
       var chip = document.createElement("div");
@@ -22396,7 +22485,10 @@
   function positionLineSuggest() {
     var box = $("lineSuggest"), input = $("line");
     if (!box || !input || box.classList.contains("hidden")) return;
-    var card = $("searchCard").getBoundingClientRect(), field = input.getBoundingClientRect();
+    var anchor = view.name === "search"
+      ? ($("searchPageCard") || $("searchCard"))
+      : ($("searchCard") || $("searchPageCard"));
+    var card = anchor.getBoundingClientRect(), field = input.getBoundingClientRect();
     var viewport = window.visualViewport;
     var bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
     var top = Math.max(4, field.bottom + 7);
@@ -22416,8 +22508,9 @@
     window.visualViewport.addEventListener("scroll", positionLineSuggest);
   }
   document.addEventListener("pointerdown", function (ev) {
-    var box = $("lineSuggest"), card = $("searchCard");
-    if (box && card && !box.contains(ev.target) && !card.contains(ev.target)) hideSuggest();
+    var box = $("lineSuggest"), card = $("searchCard"), pageCard = $("searchPageCard");
+    if (box && !box.contains(ev.target) && !(card && card.contains(ev.target)) &&
+        !(pageCard && pageCard.contains(ev.target))) hideSuggest();
   });
   function hideSuggest() {
     sugSeq++;
@@ -22535,6 +22628,97 @@
     }
   }
 
+  /* ------------------------------------------------------------ 独立搜索页 */
+
+  function searchInputPlaceholder() {
+    return cityTransitOnly()
+      ? "搜索" + cityName() + "附近正在跑的线路号"
+      : "搜索" + cityName() + "公交线路或车站";
+  }
+
+  function updateSearchPageHint() {
+    var hint = $("searchHint");
+    if (!hint) return;
+    var hasHistory = loadHistory().length > 0;
+    var hasText = $("line") && String($("line").value || "").trim().length > 0;
+    hint.classList.toggle("hidden", hasHistory || hasText);
+  }
+
+  function playSearchOpenTransition(fromRect) {
+    var fly = $("searchFly");
+    if (!fly || !fromRect || !fromRect.width) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var target = $("searchPageBar") || $("searchPageCard");
+    if (!target) return;
+    var to = target.getBoundingClientRect();
+    if (!to || !to.width) return;
+    var text = $("searchEntryText") ? String($("searchEntryText").textContent || "") : "";
+    fly.textContent = text;
+    fly.style.transition = "none";
+    fly.style.left = fromRect.left + "px";
+    fly.style.top = fromRect.top + "px";
+    fly.style.width = fromRect.width + "px";
+    fly.style.height = fromRect.height + "px";
+    fly.style.opacity = "1";
+    fly.classList.remove("hidden");
+    /* 目标：从入口右侧向左铺满整个内容宽度（与搜索页顶栏同高同位置） */
+    var viewport = window.visualViewport;
+    var fullWidth = (window.innerWidth || 360) - 2 * 14;
+    var targetLeft = 14;
+    void fly.offsetWidth;
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(function () {
+        fly.style.transition = "";
+        fly.style.left = targetLeft + "px";
+        fly.style.top = (to.top + 2) + "px";
+        fly.style.width = fullWidth + "px";
+        fly.style.height = Math.max(46, to.height - 4) + "px";
+        fly.style.borderRadius = "14px";
+        fly.style.padding = "0 18px";
+      });
+    }
+    setTimeout(function () {
+      fly.style.opacity = "0";
+    }, 210);
+    setTimeout(function () {
+      fly.classList.add("hidden");
+      fly.style.transition = "none";
+      fly.style.opacity = "0";
+      setTimeout(function () { fly.style.transition = ""; }, 20);
+    }, 300);
+  }
+
+  function openSearchPage() {
+    if (view.name === "search") {
+      if ($("line")) $("line").focus();
+      return;
+    }
+    var entry = $("searchEntry");
+    var fromRect = entry && entry.getBoundingClientRect ? entry.getBoundingClientRect() : null;
+    showView("search");
+    renderHistory();
+    updateSearchPageHint();
+    var input = $("line");
+    if (input) {
+      input.value = "";
+      input.placeholder = searchInputPlaceholder();
+    }
+    playSearchOpenTransition(fromRect);
+    setTimeout(function () {
+      if (view.name === "search" && $("line")) {
+        try { $("line").focus(); } catch (e) {}
+        positionLineSuggest();
+      }
+    }, 180);
+  }
+
+  function closeSearchPage() {
+    hideSuggest();
+    if (view.name === "search") {
+      if (!goBack()) showView("home");
+    }
+  }
+
   /* ------------------------------------------------------------ 交互 */
 
   function runSearchFromInput() {
@@ -22588,17 +22772,23 @@
     return kept;
   }
 
+  if ($("searchEntry")) $("searchEntry").onclick = function () { openSearchPage(); };
+  if ($("searchBack")) $("searchBack").onclick = function () { closeSearchPage(); };
   $("go").onclick = function () { hideSuggest(); runSearchFromInput(); };
   $("line").onkeydown = function (e) {
     if ((e.key === "Enter" || e.keyCode === 13) && !e.isComposing) {
       if (e.preventDefault) e.preventDefault();
       $("go").click();
     }
-    else if (e.key === "Escape") hideSuggest();
+    else if (e.key === "Escape") {
+      hideSuggest();
+      if (view.name === "search") closeSearchPage();
+    }
   };
   $("line").oninput = function () {
     sugSeq++;
     if (sugTimer) clearTimeout(sugTimer);
+    updateSearchPageHint();
     sugTimer = setTimeout(function () { updateSuggest().catch(function () {}); }, 150);
   };
   /* 设置入口已移到底栏（tabbar 的 settingsBtn 走 activate 分流） */
@@ -22741,11 +22931,12 @@
     /* 搜索框提示：搜索 + 左上角当前城市名 + 公交线路或车站（用户要求）。
        西昌只有换乘、不能搜线路：保留原来的「附近正在跑的线路号」说法。 */
     var inp = $("line");
-    if (inp) {
-      inp.placeholder = cityTransitOnly()
-        ? "搜索" + cityName() + "附近正在跑的线路号"
-        : "搜索" + cityName() + "公交线路或车站";
-    }
+    var ph = cityTransitOnly()
+      ? "搜索" + cityName() + "附近正在跑的线路号"
+      : "搜索" + cityName() + "公交线路或车站";
+    if (inp) inp.placeholder = ph;
+    var entryText = $("searchEntryText");
+    if (entryText) entryText.textContent = ph;
   }
   paintCityChrome();
 

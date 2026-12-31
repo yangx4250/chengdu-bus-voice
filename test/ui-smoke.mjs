@@ -1136,7 +1136,7 @@ if (html.includes('id="watch"')) failures.push('底部还残留上车提醒开�
 if (/<div id="veh"/.test(html)) failures.push('还残留独立的车辆页 #veh');
 if (/function renderVehicleTimes/.test(html)) failures.push('还残留车辆页渲染函数 renderVehicleTimes');
 if (/function openVehicleView/.test(html)) failures.push('还残留车辆页入口 openVehicleView');
-if (!/VIEWS = \["home", "detail", "metro", "metroPick", "diag", "pick", "route"\]/.test(html)) {
+if (!/VIEWS = \["home", "detail", "metro", "metroPick", "diag", "pick", "route"\]/.test(html) || !/SEARCH_VIEW = "search"/.test(html)) {
   failures.push('VIEWS 里还留着 veh');
 }
 if (!/function voiceOn\(\) \{ return true; \}/.test(html)) {
@@ -3969,8 +3969,8 @@ const stage12 = [];
   }
   /* 上滑收起动画已删除（城市大字改随内容滚走），不再需要 #homeTop 的裁剪 */
   if (!/id="homeBar"/.test(html) ||
-      !/id="homeBar"[\s\S]*?id="line"/.test(html.slice(html.indexOf('class="topline"'), html.indexOf('/#homeTop')))) {
-    stage12.push('搜索卡片应放进顶栏城市按钮右侧（#homeBar）');
+      !/id="homeBar"[\s\S]*?id="searchEntry"/.test(html.slice(html.indexOf('class="topline"'), html.indexOf('/#homeTop')))) {
+    stage12.push('搜索入口应放进顶栏城市按钮右侧（#homeBar）');
   }
   /* 设置页的「当前城市」入口已取消（面板从首页左上角进）；
      DOM 桩 getElementById 会对任意 id 建元素，这里查源码 */
@@ -6999,6 +6999,8 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   if (!/#searchCard \{[^}]*background:\s*transparent/.test(h)) fail.push('搜索不应再有卡片背景');
   if (!/#homeTop \{[^}]*background:\s*transparent/.test(h)) fail.push('吸顶栏不应铺满实色背景（内容从下层经过）');
   if (!/id="homeBar"/.test(h)) fail.push('缺少搜索栏容器 #homeBar');
+  if (!/id="searchEntry"/.test(h)) fail.push('缺少首页独立搜索入口 #searchEntry');
+  if (!/id="searchPage"/.test(h)) fail.push('缺少独立搜索页 #searchPage');
   const barRule = (h.match(/#homeBar \{[^}]*\}/) || [''])[0];
   if (!/flex:\s*1 1 auto/.test(barRule)) fail.push('#homeBar 应作为城市按钮右侧的弹性列');
   if (!/min-width:\s*0/.test(barRule)) fail.push('#homeBar 缺少 min-width: 0（窄屏会被撑破）');
@@ -7008,10 +7010,10 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
   const iTopClose = h.indexOf('/#homeTop', iTop);
   if (!(iTop < iHeader && iHeader < iTopClose)) fail.push('城市按钮没在 #homeTop 里');
   const iBar = h.indexOf('id="homeBar"');
-  const iSearch = h.indexOf('id="line"', iBar);
+  const iSearch = h.indexOf('id="searchEntry"', iBar);
   const iBarClose = h.indexOf('/#homeBar', iBar);
   if (!(iBar > 0 && iBar < iSearch && iSearch < iBarClose)) {
-    fail.push('搜索框没被 #homeBar 完整包住');
+    fail.push('搜索入口没被 #homeBar 完整包住');
   }
   if (!(iTop < iBar && iSearch < iTopClose)) {
     fail.push('搜索卡片应在顶栏城市按钮同一行、位于其右侧');

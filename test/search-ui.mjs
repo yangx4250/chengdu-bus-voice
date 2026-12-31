@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');
 const suggest=html.slice(html.indexOf('  var sugSeq = 0;'),html.indexOf('  /* 只有实时车辆、没有线路接口的城市',html.indexOf('  var sugSeq = 0;')));
-const bindings=html.slice(html.indexOf('  $("go").onclick ='),html.indexOf('  $("settingsBtn").onclick =',html.indexOf('  $("go").onclick =')));
+const bindings=html.slice(html.indexOf('  $("go").onclick ='),html.indexOf('  /* 设置入口已移到底栏',html.indexOf('  $("go").onclick =')));
 const picker=html.slice(html.indexOf('  function renderLinePicker('),html.indexOf('  function dirLabel(',html.indexOf('  function renderLinePicker(')));
 const settle=()=>new Promise(r=>setImmediate(r));
 const line={name:'115',lineId:'115-0',direction:0,startSn:'百花中心站',endSn:'桂溪公交站'};
@@ -11,7 +11,7 @@ let n=0;
 async function check(name,fn){await fn();console.log('✓ '+name);n++;}
 function setup(){
  const dom=new JSDOM('<div id="searchCard"><input id="line"><button id="go"></button><div id="lineSuggest" class="suggest hidden"></div></div><div id="plist"></div><div id="ptitle"></div><div id="psub"></div>',{url:'https://local/',runScripts:'outside-only'});
- const w=dom.window;w.$=id=>w.document.getElementById(id);w.cityTransitOnly=()=>false;w.recordHistory=()=>{};w.queries=0;w.queryLine=()=>{w.queries++};w.run=fn=>fn();w.setStatus=()=>{};w.lineLabel=l=>l.name+'路';w.searching=false;w.showView=()=>{};w.escHtml=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));w.applyLine=()=>{};w.luName=n=>{const t=String(n==null?'':n).trim();return !t?'':(/[路线]$/.test(t)?t:t+'路')};
+ const w=dom.window;w.$=id=>w.document.getElementById(id);w.cityTransitOnly=()=>false;w.view={name:'search'};w.cacheGet=()=>null;w.cacheSet=()=>{};w.recordHistory=()=>{};w.queries=0;w.queryLine=()=>{w.queries++};w.run=fn=>fn();w.setStatus=()=>{};w.lineLabel=l=>l.name+'路';w.searching=false;w.showView=()=>{};w.escHtml=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));w.applyLine=()=>{};w.luName=n=>{const t=String(n==null?'':n).trim();return !t?'':(/[路线]$/.test(t)?t:t+'路')};
  w.rpc=async()=>[];w.searchLinesFuzzy=async()=>[];w.searchStationsFuzzy=async()=>[];
  w.eval(suggest+bindings+picker);return {dom,w,doc:w.document,close:()=>w.close()};
 }
