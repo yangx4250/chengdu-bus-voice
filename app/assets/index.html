@@ -23313,6 +23313,7 @@
   }
 
   /* 线路胶囊：公交白底蓝框，地铁按线路名的绿/粉/橙等用主题绿（线路颜色上游不给，统一双样式） */
+  /* planSummaryBlock 内部的 modemini 小标签工厂 */
   function linePill(seg) {
     var pill = document.createElement("span");
     pill.className = "linepill " + (seg.mode === "metro" ? "metro" : "bus");
@@ -23320,7 +23321,13 @@
     return pill;
   }
   /* 概览卡/详情卡共用的「时长 + 步行 + 胶囊链 + 进站摘要」头部 */
-  function planSummaryBlock(plan, withBoard) {
+    function spanMini(txt) {
+      var e = document.createElement("span");
+      e.className = "modemini";
+      e.textContent = txt;
+      return e;
+    }
+  function planSummaryBlock(plan, withBoard, idxHint) {
     var wrap = document.createElement("div");
     var head = document.createElement("div");
     head.className = "planhead";
@@ -23332,6 +23339,12 @@
     walk.className = "planwalk";
     walk.innerHTML = '<span class="walkico">🚶</span>' + fmtWalk(plan.walkingDistance);
     head.appendChild(walk);
+    var meta = document.createElement("span");
+    meta.className = "planmeta";
+    meta.textContent = "方案 " + (idxHint || metaIdx)
+      + (plan.transferCount ? " · 换乘 " + plan.transferCount + " 次" : " · 直达")
+      + (plan.walkingDistance ? " · 步行 " + fmtWalk(plan.walkingDistance) : "");
+    head.appendChild(meta);
     if (plan.tag) {
       var tag = document.createElement("span");
       tag.className = "plantag";
@@ -23353,6 +23366,7 @@
         pillrow.appendChild(ar);
       }
       pillrow.appendChild(linePill(seg));
+      pillrow.appendChild(spanMini(seg.mode === "metro" ? "地铁" : "公交"));
       first = false;
     });
     wrap.appendChild(pillrow);
@@ -23377,7 +23391,7 @@
   function renderPlanSummary(plan, idx, detailCb) {
     var card = document.createElement("div");
     card.className = "plan summary";
-    card.appendChild(planSummaryBlock(plan, true));
+    card.appendChild(planSummaryBlock(plan, true, idx + 1));
     card.onclick = function () { detailCb(plan, idx); };
     return card;
   }
