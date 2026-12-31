@@ -861,13 +861,17 @@ public final class NavActivity extends Activity {
             float bearing = routeAheadBearing();
             if (bearing < 0) bearing = cp != null ? cp.bearing : 0f;
             float tilt = cp != null ? Math.max(30f, cp.tilt) : 35f;
-            /* 镜头中心 = 蓝点向南偏移固定米数（解析计算，不依赖当前投影状态，
-               动画全程围绕蓝点收拢，蓝点不会甩出屏幕）。
-               屏高 22% 对应的地面距离：zoom19 纬度方向约 0.19 米/像素 × 屏高px × 22% */
+            /* 镜头中心 = 蓝点沿 bearing 方向（屏幕上方）偏移固定米数。
+               地图已旋转时"屏幕上方"= bearing 方向，不能再按正北算——
+               之前固定向南偏移，转向后蓝点就斜着跑出屏幕（录屏）。
+               解析计算不依赖当前投影状态，动画全程围绕蓝点收拢。 */
             int h = mapView.getHeight();
             double meters = Math.max(12.0, h * 0.22 * 0.19);
-            double dLat = -meters / 111320.0;   /* 向南偏移 = 镜头中心在蓝点后方 */
-            LatLng camCenter = new LatLng(la + dLat, ln);
+            double rad = Math.toRadians(bearing);
+            double dLat = meters * Math.cos(rad) / 111320.0;
+            double dLng = meters * Math.sin(rad)
+                    / (111320.0 * Math.cos(Math.toRadians(la)));
+            LatLng camCenter = new LatLng(la + dLat, ln + dLng);
             return CameraUpdateFactory.newCameraPosition(new CameraPosition.Builder()
                     .target(camCenter).zoom(zoom).tilt(tilt).bearing(bearing).build());
         } catch (Throwable e) {
