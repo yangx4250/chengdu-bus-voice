@@ -320,7 +320,9 @@ public final class BusBridge {
             if (name.isEmpty() || !mgNear.containsKey(name)) { futures.add(null); continue; }
             int mgDis = mgNear.get(name);
             int baseDis = stop == null ? -1 : stop.optInt("distanceMeters", -1);
-            if (mgDis >= 0 && baseDis >= 0 && Math.abs(mgDis - baseDis) > 250) {
+            /* 实测仙游宾馆：车来了 634m、掌上公交 85m（两边采样点不同），
+               250m 会误拒；700m 既能放过同一站的口径差，又能挡住跨城同名站。 */
+            if (mgDis >= 0 && baseDis >= 0 && Math.abs(mgDis - baseDis) > 700) {
                 futures.add(null); continue;
             }
             futures.add(supplementNearbyPool.submit(new java.util.concurrent.Callable<JSONArray>() {
