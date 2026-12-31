@@ -93,7 +93,7 @@ public final class NavActivity extends Activity {
     private float lastMeHeading = -999f;
     private long lastMeRefreshAt = 0L;
     private Marker meMarker;
-    private TextView compassText;
+    private android.widget.ImageView compassView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -159,28 +159,26 @@ public final class NavActivity extends Activity {
         });
         top.addView(back, backLp);
 
-        compassText = new TextView(this);
-        compassText.setText("▲");
-        compassText.setTextSize(20);
-        compassText.setGravity(Gravity.CENTER);
-        compassText.setTextColor(0xFFE8453C);
-        compassText.setBackgroundColor(0xE6FFFFFF);
-        compassText.setPadding(dp(10), dp(8), dp(10), dp(8));
-        FrameLayout.LayoutParams compassLp = new FrameLayout.LayoutParams(dp(48), dp(48));
+        compassView = new android.widget.ImageView(this);
+        compassView.setImageBitmap(compassBitmap());
+        compassView.setBackground(new android.graphics.drawable.GradientDrawable() {{
+            setColor(0xE6FFFFFF); setCornerRadius(dp(12));
+        }});
+        compassView.setPadding(dp(8), dp(8), dp(8), dp(8));
+        FrameLayout.LayoutParams compassLp = new FrameLayout.LayoutParams(dp(52), dp(52));
         compassLp.gravity = Gravity.TOP | Gravity.RIGHT;
         compassLp.topMargin = statusBarH() + dp(14);
         compassLp.rightMargin = dp(14);
-        compassText.setOnClickListener(new View.OnClickListener() {
+        compassView.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 /* 点指南针：地图回正北，手机朝向仍由传感器驱动 */
                 if (map != null) map.moveCamera(CameraUpdateFactory.changeBearing(0f));
                 headingDeg = 0f;
-                lastMeHeading = -999f;
                 updateCompass();
                 refreshMeMarker();
             }
         });
-        root.addView(compassText, compassLp);
+        root.addView(compassView, compassLp);
 
         TextView destCard = new TextView(this);
         destCard.setText("目的地  " + destLabel);
@@ -513,7 +511,7 @@ public final class NavActivity extends Activity {
         JSONObject st = (steps != null && idx < steps.length()) ? steps.optJSONObject(idx) : null;
         if (guiding) {
             backView.setVisibility(View.GONE);
-            compassText.setVisibility(View.GONE);
+            compassView.setVisibility(View.GONE);
             topCard.setVisibility(View.GONE);
             statsRow.setVisibility(View.VISIBLE);
             speakBtn.setVisibility(View.VISIBLE);
@@ -567,7 +565,7 @@ public final class NavActivity extends Activity {
             }
         } else {
             backView.setVisibility(View.VISIBLE);
-            compassText.setVisibility(View.VISIBLE);
+            compassView.setVisibility(View.VISIBLE);
             topCard.setVisibility(View.VISIBLE);
             statsRow.setVisibility(View.GONE);
             speakBtn.setVisibility(View.GONE);
@@ -779,9 +777,37 @@ public final class NavActivity extends Activity {
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
 
+    /** 指南针图标：上半橙色、下半深蓝的菱形指针（图二样式），指向朝上 */
+    private android.graphics.Bitmap compassBitmap() {
+        int size = dp(36);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(
+                size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(android.graphics.Paint.Style.FILL);
+        float cx = size / 2f;
+        float top = dp(3), mid = size / 2f, bot = size - dp(3), half = dp(6.5f);
+        /* 上半（指北针）：橙 */
+        p.setColor(0xFFF28C28);
+        android.graphics.Path north = new android.graphics.Path();
+        north.moveTo(cx, top); north.lineTo(cx + half, mid); north.lineTo(cx - half, mid);
+        north.close(); c.drawPath(north, p);
+        /* 下半：深蓝 */
+        p.setColor(0xFF14335C);
+        android.graphics.Path south = new android.graphics.Path();
+        south.moveTo(cx - half, mid); south.lineTo(cx + half, mid); south.lineTo(cx, bot);
+        south.close(); c.drawPath(south, p);
+        /* 细描边 */
+        p.setStyle(android.graphics.Paint.Style.STROKE);
+        p.setStrokeWidth(dp(1.2f));
+        p.setColor(0xFF14335C);
+        c.drawPath(north, p); c.drawPath(south, p);
+        return b;
+    }
+
     private void updateCompass() {
-        if (compassText != null) {
-            try { compassText.setRotation(headingDeg); } catch (Throwable ignored) {}
+        if (compassView != null) {
+            try { compassView.setRotation(headingDeg); } catch (Throwable ignored) {}
         }
     }
 
