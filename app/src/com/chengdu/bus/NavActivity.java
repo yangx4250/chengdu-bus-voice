@@ -166,6 +166,7 @@ public final class NavActivity extends Activity {
         back.setTypeface(null, android.graphics.Typeface.BOLD);
         back.setTextColor(0xFF122E4B);
         back.setBackground(cardBg());
+        back.setElevation(dp(4));
         back.setPadding(dp(16), dp(11), dp(16), dp(11));
         LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -201,6 +202,7 @@ public final class NavActivity extends Activity {
         destCard.setTypeface(null, android.graphics.Typeface.BOLD);
         destCard.setTextColor(0xFF122E4B);
         destCard.setBackground(cardBg());
+        destCard.setElevation(dp(4));
         destCard.setPadding(dp(16), dp(13), dp(16), dp(13));
         LinearLayout.LayoutParams destLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -243,6 +245,7 @@ public final class NavActivity extends Activity {
         speakBtn.setGravity(Gravity.CENTER);
         speakBtn.setTextColor(0xFF122E4B);
         speakBtn.setBackground(cardBg());
+        speakBtn.setElevation(dp(4));
         speakBtn.setPadding(dp(14), dp(11), dp(14), dp(11));
         speakBtn.setVisibility(View.GONE);
         FrameLayout.LayoutParams speakLp = new FrameLayout.LayoutParams(
@@ -264,6 +267,7 @@ public final class NavActivity extends Activity {
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setBackground(cardBg());
+        bottom.setElevation(dp(6));
         bottom.setPadding(dp(18), dp(14), dp(18), dp(16) + navBarH());
         FrameLayout.LayoutParams botLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -304,6 +308,7 @@ public final class NavActivity extends Activity {
         navBottom.setOrientation(LinearLayout.HORIZONTAL);
         navBottom.setGravity(Gravity.CENTER_VERTICAL);
         navBottom.setBackground(cardBg());
+        navBottom.setElevation(dp(6));
         navBottom.setPadding(dp(18), dp(14), dp(18), dp(16) + navBarH());
         navBottom.setVisibility(View.GONE);
         FrameLayout.LayoutParams navBotLp = new FrameLayout.LayoutParams(
@@ -694,11 +699,16 @@ public final class NavActivity extends Activity {
     }
 
     /** 取消控件上挂着的属性动画并重置透明度/位移/可见性 */
-    /** 统一圆角卡片背景（白底 16dp 圆角），导航页所有卡片共用 */
+    /**
+     * 统一「液态玻璃」卡片背景，对齐 App 主 UI（index.html --glass-panel）：
+     * 155° 三段浅蓝渐变半透明 + 玻璃描边，调用方再叠投影。
+     */
     private android.graphics.drawable.GradientDrawable cardBg() {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(0xFAFFFFFF);
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xC6EDF7FF, 0x8CD2E8FC, 0xA8E5F4FF});   /* rgba(237,247,255,.96)→rgba(210,232,252,.90)→rgba(229,244,255,.96) */
         d.setCornerRadius(dp(16));
+        d.setStroke(dp(1), 0xC2C8E5FF);   /* rgba(200,229,255,.76) */
         return d;
     }
 
