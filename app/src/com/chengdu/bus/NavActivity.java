@@ -70,6 +70,7 @@ public final class NavActivity extends Activity {
     private double lastLocLat = 0, lastLocLng = 0;
     private int lastSpokenStep = -1;
     private int offRouteCount = 0;
+    private boolean cameraTransitionRunning = false;
     private boolean arrivedAnnounced = false;
     private Speech speech;
     private boolean voiceEnabled = true;
@@ -482,11 +483,9 @@ public final class NavActivity extends Activity {
                     .icon(BitmapDescriptorFactory.fromBitmap(endBitmap()))
                     .anchor(0.5f, 0.5f).title("终点").zIndex(7));
         }
-        if (guiding && hasMyLoc) {
-            /* 高德导航跟随视角：镜头朝手机方向，略带倾斜 */
+        if (guiding && hasMyLoc && !cameraTransitionRunning) {
+            /* 导航跟随由连续定位回调 + 插值动画驱动；这里只兜底（过渡动画期间不动镜头） */
             map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(myLat, myLng), 18f));
-            try { map.moveCamera(CameraUpdateFactory.changeBearing(headingDeg)); } catch (Throwable ignored) {}
-            try { map.moveCamera(CameraUpdateFactory.changeTilt(35f)); } catch (Throwable ignored) {}
         } else if (path.size() >= 2) {
             LatLngBounds.Builder b = new LatLngBounds.Builder();
             for (LatLng p : path) b.include(p);
@@ -662,16 +661,89 @@ public final class NavActivity extends Activity {
         paintGuide();
         drawMap();
         gpsBearing = -1f;   /* 新一轮导航重新采信运动航向 */
+        /* 高德式开场过渡：1) 全线概览 → 动画飞到当前位置并放大 2) 平滑转向到路线前方 + 倾斜
+           两段动画接续，结束后进入连续定位跟随。 */
+        startGuideCameraTransition();
         /* 导航态统计每秒刷新（已用时跳动），位置由连续定位回调驱动 */
         ui.postDelayed(statsTicker, 1000);
     }
 
+    /** 开始导航的镜头过渡：概览 → 放大到当前位置 → 朝路线前方转向 + 倾斜 */
+    private void startGuideCameraTransition() {
+        if (map == null) return;
+        cameraTransitionRunning = true;
+        ui.postDelayed(new Runnable() {
+            @Override public void run() { cameraTransitionRunning = false; }
+        }, 1700);
+        if (map == null) return;
+        LatLng target = hasMyLoc ? new LatLng(myLat, myLng)
+                : (path.size() > 0 ? path.get(0) : null);
+        if (target == null) return;
+        /* 第一段：animateCamera 从全览飞到当前位置（17 级，正北），高德同款缓动 */
+        try {
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 17f), 900, null);
+        } catch (Throwable ignored) {
+            try { map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, 17f)); } catch (Throwable ignored2) {}
+        }
+        /* 第二段：900ms 后平滑转到路线前进方向 + 倾斜，像高德"镜头压下去看向前方" */
+        ui.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!guiding || isFinishing() || map == null) return;
+                float bearing = routeAheadBearing();
+                if (bearing >= 0) {
+                    try { map.animateCamera(CameraUpdateFactory.changeBearing(bearing), 700, null); }
+                    catch (Throwable ignored) {}
+                }
+                try { map.animateCamera(CameraUpdateFactory.changeTilt(35f), 700, null); }
+                catch (Throwable ignored) {}
+                try { map.animateCamera(CameraUpdateFactory.zoomTo(18f), 700, null); }
+                catch (Throwable ignored) {}
+            }
+        }, 900);
+    }
+
+    /** 路线从当前位置向前看的第一段方位角（0~360，-1 表示算不出） */
+    private float routeAheadBearing() {
+        if (path.size() < 2) return -1f;
+        /* 找到路线上离当前位置最近的点，取它前方第 3 个点连线方向 */
+        int nearest = 0;
+        double best = Double.MAX_VALUE;
+        LatLng me = hasMyLoc ? new LatLng(myLat, myLng) : path.get(0);
+        for (int i = 0; i < path.size(); i++) {
+            LatLng p = path.get(i);
+            double d = geoMeters(me.latitude, me.longitude, p.latitude, p.longitude);
+            if (d < best) { best = d; nearest = i; }
+        }
+        int ahead = Math.min(path.size() - 1, nearest + 3);
+        if (ahead == nearest) return -1f;
+        LatLng a = path.get(nearest), b = path.get(ahead);
+        /* 经纬差 → 方位角（0=北，顺时针），纬度方向为正前 */
+        double dLon = Math.toRadians(b.longitude - a.longitude);
+        double latR = Math.toRadians(a.latitude);
+        double y = Math.sin(dLon) * Math.cos(Math.toRadians(b.latitude));
+        double x = Math.cos(latR) * Math.sin(Math.toRadians(b.latitude))
+                - Math.sin(latR) * Math.cos(Math.toRadians(b.latitude)) * Math.cos(dLon);
+        float deg = (float) Math.toDegrees(Math.atan2(y, x));
+        return (deg + 360f) % 360f;
+    }
+
     private void stopGuide() {
         guiding = false;
+        cameraTransitionRunning = false;
         ui.removeCallbacks(statsTicker);
         if (speech != null) speech.shutdown();
         paintGuide();
         drawMap();
+        /* 回到规划态：平滑动画退回全线概览 */
+        if (map != null && path.size() >= 2) {
+            LatLngBounds.Builder b = new LatLngBounds.Builder();
+            for (LatLng p : path) b.include(p);
+            try { map.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), dp(90)), 600, null); }
+            catch (Throwable ignored) {}
+        }
+        /* 镜头回正北、放平 */
+        try { map.animateCamera(CameraUpdateFactory.changeBearing(0f), 600, null); } catch (Throwable ignored) {}
+        try { map.animateCamera(CameraUpdateFactory.changeTilt(0f), 600, null); } catch (Throwable ignored) {}
     }
 
     private final Runnable statsTicker = new Runnable() {
@@ -928,10 +1000,12 @@ public final class NavActivity extends Activity {
         c.drawCircle(r, r, dp(13), p);
         p.setColor(0xFF007DFF);
         c.drawCircle(r, r, dp(10), p);
-        /* 白色方向三角（朝上，随 Marker 整体旋转） */
+        /* 白色方向三角：等腰（顶角尖、底边略宽于高的一半），朝上随 Marker 整体旋转 */
         p.setColor(Color.WHITE);
         android.graphics.Path tri = new android.graphics.Path();
-        tri.moveTo(r, r - dp(7)); tri.lineTo(r - dp(5), r + dp(4)); tri.lineTo(r + dp(5), r + dp(4));
+        tri.moveTo(r, r - dp(8));            /* 顶点：更尖 */
+        tri.lineTo(r - dp(3.5f), r + dp(5)); /* 左下：底边宽 7dp < 高 13dp → 等腰 */
+        tri.lineTo(r + dp(3.5f), r + dp(5)); /* 右下 */
         tri.close();
         c.drawPath(tri, p);
         return b;
