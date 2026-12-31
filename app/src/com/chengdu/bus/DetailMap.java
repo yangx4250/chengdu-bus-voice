@@ -741,14 +741,24 @@ final class DetailMap {
                     float deg = (float) me.optDouble("deg", 0);
                     /* 手机朝向优先：传感器采到航向就用传感器，路线方位只是兜底 */
                     if (sensorHeadingDeg < 0) {
-                        try { navMeMarker.setRotateAngle(-deg); } catch (Throwable ignored) {}
+                        try { navMeMarker.setRotateAngle(deg); } catch (Throwable ignored) {}
                     }
                 } catch (Throwable ignored) {}
                 if (o.optBoolean("follow", false) && !cameraTransitionRunning) {
                     try {
-                        map.moveCamera(CameraUpdateFactory.newLatLngZoom(
-                                new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)),
-                                (float) Math.max(16, Math.min(19, o.optDouble("zoom", 17)))));
+                        /* 路线固定朝上：镜头 bearing 锁路线前方方位（高德导航同款），
+                           从当前角度平滑插值过去，不瞬跳 */
+                        float curBearing = map.getCameraPosition() != null
+                                ? map.getCameraPosition().bearing : 0f;
+                        float target = (float) me.optDouble("deg", 0);
+                        float delta = target - curBearing;
+                        while (delta > 180f) delta -= 360f;
+                        while (delta < -180f) delta += 360f;
+                        float bearing = curBearing + delta * 0.18f;
+                        map.moveCamera(CameraUpdateFactory.newCameraPosition(
+                                new CameraPosition(new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)),
+                                        (float) Math.max(16, Math.min(19, o.optDouble("zoom", 17))),
+                                        0f, bearing)));
                     } catch (Throwable ignored) {}
                 }
                 return;
@@ -795,15 +805,8 @@ final class DetailMap {
             map.addPolyline(new PolylineOptions().addAll(pathPts)
                     .width(dp(3)).color(0x990078FF).zIndex(4));
         }
-        JSONObject origin = o.optJSONObject("origin");
         JSONObject dest = o.optJSONObject("dest");
         JSONObject me = o.optJSONObject("me");
-        if (origin != null && valid(origin.optDouble("lat", 0), origin.optDouble("lng", 0))) {
-            map.addMarker(new MarkerOptions()
-                    .position(new LatLng(origin.optDouble("lat", 0), origin.optDouble("lng", 0)))
-                    .icon(BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(11)), Color.WHITE, 0xFF1AA260, dp(2f))))
-                    .anchor(0.5f, 0.5f).title("起点").zIndex(6));
-        }
         if (dest != null && valid(dest.optDouble("lat", 0), dest.optDouble("lng", 0))) {
             map.addMarker(new MarkerOptions()
                     .position(new LatLng(dest.optDouble("lat", 0), dest.optDouble("lng", 0)))
@@ -854,22 +857,18 @@ final class DetailMap {
     }
 
 
-    /** 注册朝向传感器（导航开始时）：优先 GPS 航向由前端传入，罗盘兜底。 */
+    /** 注册朝向传感器：加速度计+磁力计旋转矩阵（TYPE_ORIENTATION 已废弃，
+     *  新机型上给的是虚拟合成值，经常偏差十几度甚至几十度，不用它）。 */
     private void startOrientationSensor() {
         if (sensorManager != null) return;
         try {
             sensorManager = (SensorManager) activity.getSystemService(android.content.Context.SENSOR_SERVICE);
             if (sensorManager == null) return;
-            orientSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ORIENTATION);
-            if (orientSensor != null) {
-                sensorManager.registerListener(orientationListener, orientSensor, SensorManager.SENSOR_DELAY_UI);
-                return;
-            }
             accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
             if (accelSensor != null && magSensor != null) {
-                sensorManager.registerListener(orientationListener, accelSensor, SensorManager.SENSOR_DELAY_UI);
-                sensorManager.registerListener(orientationListener, magSensor, SensorManager.SENSOR_DELAY_UI);
+                sensorManager.registerListener(orientationListener, accelSensor, SensorManager.SENSOR_DELAY_GAME);
+                sensorManager.registerListener(orientationListener, magSensor, SensorManager.SENSOR_DELAY_GAME);
             }
         } catch (Throwable ignored) {}
     }
@@ -889,19 +888,19 @@ final class DetailMap {
             if (ev == null || ev.values == null || map == null) return;
             try {
                 float az = -1f;
-                if (orientSensor != null && ev.sensor == orientSensor) {
-                    az = ev.values[0];   /* 0=北, 90=东, 180=南, 270=西 */
-                } else if (ev.sensor == accelSensor) {
+                if (ev.sensor == accelSensor) {
                     accelValues = ev.values; accelReady = true;
                 } else if (ev.sensor == magSensor) {
                     magValues = ev.values; magReady = true;
                 }
-                if (az < 0 && accelReady && magValues != null) {
+                /* 加速度计+磁力计 → 旋转矩阵 → azimuth。
+                   磁场异常（磁干扰/未校准）时 getRotationMatrix 会失败，此时保持上次航向。 */
+                if (accelReady && magReady && accelValues != null && magValues != null) {
                     float[] r = new float[9], i = new float[9];
                     if (SensorManager.getRotationMatrix(r, i, accelValues, magValues)) {
-                        /* 竖屏：按手机顶部指向取 azimuth（系统指南针同款） */
+                        /* 竖屏：AXIS_Y 顶部指向（系统指南针同款 remap） */
                         float[] out = new float[9];
-                        SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, SensorManager.AXIS_X, out);
+                        SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, out);
                         float[] ori = SensorManager.getOrientation(out, new float[3]);
                         az = (float) Math.toDegrees(ori[0]);
                     }
@@ -924,7 +923,7 @@ final class DetailMap {
         lastMeHeading = filtered;
         sensorHeadingDeg = (filtered + 360f) % 360f;
         if (navMeMarker != null) {
-            try { navMeMarker.setRotateAngle(-sensorHeadingDeg); } catch (Throwable ignored) {}
+            try { navMeMarker.setRotateAngle(sensorHeadingDeg); } catch (Throwable ignored) {}
         }
     }
 
