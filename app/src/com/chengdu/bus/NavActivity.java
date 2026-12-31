@@ -67,7 +67,7 @@ public final class NavActivity extends Activity {
     private TextView navBottomDist, navBottomEta;
     /** 快捷列图标：与大地图 .dmap-quick-btn SVG 同款（0=定位 1=放大 2=缩小） */
     private android.graphics.Bitmap quickIcon(int which) {
-        int size = dp(24);
+        int size = dp(20);
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(
                 size * 2, size * 2, android.graphics.Bitmap.Config.ARGB_8888);
         b.setDensity(android.graphics.Bitmap.DENSITY_NONE);
@@ -75,7 +75,7 @@ public final class NavActivity extends Activity {
         c.scale(2f, 2f);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setStyle(android.graphics.Paint.Style.STROKE);
-        p.setStrokeWidth(dp(1.6f));
+        p.setStrokeWidth(dp(1.4f));
         p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
         p.setColor(0xFF122E4B);
         float cx = size / 2f, r = size / 2f - dp(2);
@@ -92,7 +92,7 @@ public final class NavActivity extends Activity {
             c.drawLine(cx + r, cx, cx + r - dp(3.5f), cx, p);
         } else {
             /* ＋ / −：dmap-quick-zoom 同款细线（28px 粗） */
-            float len = dp(6.5f);
+            float len = dp(5.5f);
             c.drawLine(cx - len, cx, cx + len, cx, p);
             if (which == 1) c.drawLine(cx, cx - len, cx, cx + len, p);
         }
@@ -396,8 +396,10 @@ public final class NavActivity extends Activity {
         quickCol.setGravity(Gravity.CENTER_HORIZONTAL);
         FrameLayout.LayoutParams quickLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        quickLp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        quickLp.rightMargin = dp(14);
+        /* 锚定右下角（贴近底部卡片上方），不再垂直居中 */
+        quickLp.gravity = Gravity.RIGHT | Gravity.BOTTOM;
+        quickLp.rightMargin = dp(12);
+        quickLp.bottomMargin = dp(76) + navBarH();
         root.addView(quickCol, quickLp);
         View[] quickBtns = new View[3];
         /* 图标与大地图 .dmap-quick-btn 同款：定位=十字准星双环、＋/− 细线 */
@@ -408,8 +410,8 @@ public final class NavActivity extends Activity {
             b.setScaleType(android.widget.ImageView.ScaleType.CENTER);
             b.setBackground(glassBg());
             b.setElevation(dp(4));
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(48), dp(48));
-            if (i > 0) blp.topMargin = dp(10);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(40), dp(40));
+            if (i > 0) blp.topMargin = dp(8);
             quickCol.addView(b, blp);
             quickBtns[i] = b;
             final int which = i;
@@ -628,7 +630,7 @@ public final class NavActivity extends Activity {
             if (hudMode != 2) {
                 hudMode = 2;
                 FrameLayout.LayoutParams qlp = (FrameLayout.LayoutParams) quickColTag.getLayoutParams();
-                qlp.bottomMargin = dp(72) + navBarH();
+                qlp.bottomMargin = dp(64) + navBarH();
                 quickColTag.setLayoutParams(qlp);
                 resetHudView(quickColTag, View.VISIBLE);
                 fadeOutHud(backView, 0, true);
