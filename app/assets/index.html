@@ -2965,7 +2965,8 @@
   /* 用户口径（按截图）：导航中底部换成高德式深色圆角条——
      左 ✕ 结束导航、中间「416米 6分钟 / 明天 00:02到达」、右侧路线概览图标。
      规划态不显示这条，规划态仍是「开始导航」卡。 */
-  #navGuideBottom { display: none; }
+  #navGuideBottom { display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
+    padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
   body.nav-guiding #navGuideBottom { display: block; }
   #navGuideCard { display: flex; align-items: center; padding: 10px 20px; border-radius: 999px;
     background: rgba(16,24,34,.94); border: 1px solid rgba(255,255,255,.10);
