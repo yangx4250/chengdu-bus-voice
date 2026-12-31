@@ -739,10 +739,14 @@ final class DetailMap {
                 try {
                     navMeMarker.setPosition(new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)));
                     float deg = (float) me.optDouble("deg", 0);
-                    /* 手机朝向优先：传感器采到航向就用传感器，路线方位只是兜底 */
-                    if (sensorHeadingDeg < 0) {
-                        try { navMeMarker.setRotateAngle(deg); } catch (Throwable ignored) {}
-                    }
+                    /* 手机朝向优先：传感器航向相对屏幕补偿镜头 bearing；
+                       传感器未就绪时用路线方位角兜底（同样补偿） */
+                    float meRot = sensorHeadingDeg >= 0 ? sensorHeadingDeg : deg;
+                    float camB = 0f;
+                    try {
+                        if (map != null && map.getCameraPosition() != null) camB = map.getCameraPosition().bearing;
+                    } catch (Throwable ignored) {}
+                    try { navMeMarker.setRotateAngle(meRot - camB); } catch (Throwable ignored) {}
                 } catch (Throwable ignored) {}
                 if (o.optBoolean("follow", false) && !cameraTransitionRunning) {
                     try {
@@ -816,7 +820,11 @@ final class DetailMap {
         if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
             LatLng mp = new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0));
             float deg = sensorHeadingDeg >= 0 ? sensorHeadingDeg : (float) me.optDouble("deg", 0);
-            BitmapDescriptor meIcon = navMeBitmap(deg);
+            float camB0 = 0f;
+            try {
+                if (map != null && map.getCameraPosition() != null) camB0 = map.getCameraPosition().bearing;
+            } catch (Throwable ignored) {}
+            BitmapDescriptor meIcon = navMeBitmap(deg - camB0);
             navMeMarker = map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
                     .anchor(0.5f, 0.5f).title("我的位置").zIndex(9));
             if (o.optBoolean("follow", false)) {
@@ -949,7 +957,15 @@ final class DetailMap {
         lastMeHeading = filtered;
         sensorHeadingDeg = (filtered + 360f) % 360f;
         if (navMeMarker != null) {
-            try { navMeMarker.setRotateAngle(sensorHeadingDeg); } catch (Throwable ignored) {}
+            /* 镜头已锁路线 bearing：marker 旋转角要相对屏幕（真北方位 - 镜头方位），
+               否则镜头转了 marker 不补偿 → 看起来"不跟手机转" */
+            float camBearing = 0f;
+            try {
+                if (map != null && map.getCameraPosition() != null) {
+                    camBearing = map.getCameraPosition().bearing;
+                }
+            } catch (Throwable ignored) {}
+            try { navMeMarker.setRotateAngle(sensorHeadingDeg - camBearing); } catch (Throwable ignored) {}
         }
     }
 
