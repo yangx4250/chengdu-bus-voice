@@ -69,6 +69,8 @@ public final class NavActivity extends Activity {
     private double walkedMeters = 0.0;
     private double lastLocLat = 0, lastLocLng = 0;
     private int lastSpokenStep = -1;
+    private int offRouteCount = 0;
+    private boolean arrivedAnnounced = false;
     private Speech speech;
     private boolean voiceEnabled = true;
     private boolean guiding = false;
@@ -434,6 +436,8 @@ public final class NavActivity extends Activity {
             return;
         }
         route = res;
+        arrivedAnnounced = false;
+        lastSpokenStep = -1;
         path = new ArrayList<>();
         JSONArray pts = res.optJSONArray("path");
         if (pts != null) {
@@ -516,8 +520,12 @@ public final class NavActivity extends Activity {
             bottomCard.setVisibility(View.GONE);
             navBottom.setVisibility(View.VISIBLE);
             guideBar.setVisibility(View.VISIBLE);
-            navBottomDist.setText(remainMin + " 分钟  " + (remain >= 1000 ? (remain / 1000f) + " 公里" : Math.round(remain) + " 米"));
-            navBottomEta.setText(arrive + " 到达");
+            navBottomDist.setText(remainMin + "分钟 " + (remain >= 1000
+                    ? String.format(java.util.Locale.CHINA, "%.1f公里", remain / 1000.0)
+                    : Math.round(remain) + "米"));
+            navBottomEta.setText(arrive + " 到达 · 全程 " + (dist >= 1000
+                    ? String.format(java.util.Locale.CHINA, "%.1f公里", dist / 1000.0)
+                    : dist + "米"));
             long secsL = guideStartAt > 0 ? (System.currentTimeMillis() - guideStartAt) / 1000 : 0;
             long minL = secsL / 60, secL = secsL % 60;
             walkedText.setText(Math.round(walkedMeters) + "\n已行走(m)");
@@ -535,11 +543,27 @@ public final class NavActivity extends Activity {
                 if (idx != lastSpokenStep) {
                     lastSpokenStep = idx;
                     speak(turn + d + "米");
+                } else if (d > 0 && d <= 30 && st.has("distance")) {
+                    /* 进入本步最后 30 米：提前播报下一步转向（只播一次） */
+                    JSONObject next = (steps != null && idx + 1 < steps.length())
+                            ? steps.optJSONObject(idx + 1) : null;
+                    if (next != null && !next.has("_spokenAhead")) {
+                        try { next.put("_spokenAhead", true); } catch (Throwable ignored) {}
+                        String nIns = safe(next.optString("instruction"));
+                        String nTurn = turnText(safe(next.optString("action")),
+                                safe(next.optString("orientation")), nIns);
+                        speak("前方" + d + "米" + nTurn);
+                    }
                 }
             } else {
                 guideBigArrow.setText("◎");
                 guideMainText.setText("已到达目的地");
                 guideSubText.setText(destLabel);
+            }
+            /* 终点前 30 米：主提示换成「即将到达」 */
+            if (st != null && st.optInt("distance", 0) <= 30) {
+                guideMainText.setText("即将到达 " + destLabel);
+                guideSubText.setText("沿当前路线步行至终点");
             }
         } else {
             backView.setVisibility(View.VISIBLE);
@@ -593,6 +617,16 @@ public final class NavActivity extends Activity {
         return idx;
     }
 
+    /** 当前位置到路线的最近距离（米）：偏航检测用 */
+    private double distanceToRoute(double lat, double lng) {
+        double best = Double.MAX_VALUE;
+        for (LatLng p : path) {
+            double d = geoMeters(lat, lng, p.latitude, p.longitude);
+            if (d < best) best = d;
+        }
+        return best;
+    }
+
     private double distanceAlongPath() {
         double best = Double.MAX_VALUE, acc = 0, out = 0;
         for (int i = 0; i < path.size(); i++) {
@@ -623,6 +657,7 @@ public final class NavActivity extends Activity {
         walkedMeters = 0;
         lastLocLat = myLat; lastLocLng = myLng;
         lastSpokenStep = -1;
+        offRouteCount = 0;
         if (route != null) speak("开始导航，全程" + route.optInt("distance", 0) + "米");
         paintGuide();
         drawMap();
@@ -659,6 +694,25 @@ public final class NavActivity extends Activity {
                             }
                             lastLocLat = fLa; lastLocLng = fLn;
                             myLat = fLa; myLng = fLn; hasMyLoc = true;
+                            /* 偏航检测：离路线最近点超过 40 米连续 3 轮 → 自动重新规划 */
+                            double off = distanceToRoute(fLa, fLn);
+                            if (off > 40) {
+                                offRouteCount++;
+                                if (offRouteCount >= 3) {
+                                    offRouteCount = 0;
+                                    speak("您已偏离路线，正在重新规划");
+                                    load();
+                                    return;
+                                }
+                            } else offRouteCount = 0;
+                            /* 到达检测：距终点 15 米内播报到达并自动结束 */
+                            if (destLat != 0 && !arrivedAnnounced
+                                    && geoMeters(fLa, fLn, destLat, destLng) < 15) {
+                                arrivedAnnounced = true;
+                                speak("已到达目的地" + destLabel);
+                                stopGuide();
+                                return;
+                            }
                             paintGuide();
                             drawMap();
                             ui.postDelayed(ticker, 1500);
