@@ -101,7 +101,7 @@ public final class NavActivity extends Activity {
 
     private com.amap.api.maps.model.Polyline walkedPoly, remainPoly;
     private long lastCamMoveAt = 0L;
-    private double lastSplitDist = -1;
+    private double lastSplitDist = -1;   /* 投影位置：段索引+段内比例 */
     private LinearLayout quickColTag;
     private View[] quickBtnsTag;
     private TextView speakBtn;
@@ -1016,20 +1016,37 @@ public final class NavActivity extends Activity {
     /** 新定位点：计数 + 偏航/到达检测 + 平滑动画推近 */
     /** 走过段变灰：按当前位置在路线上投影切分，只 setPoints 不重建（不闪、不卡） */
     private void updateWalkedSplit() {
-        if (map == null || path.size() < 2) return;
-        int nearest = 0;
-        double best = Double.MAX_VALUE;
-        for (int i = 0; i < path.size(); i++) {
-            LatLng pt = path.get(i);
-            double d = geoMeters(myLat, myLng, pt.latitude, pt.longitude);
-            if (d < best) { best = d; nearest = i; }
+        if (map == null || path.size() < 2 || !hasMyLoc) return;
+        /* 按投影点切分（不只按顶点）：定位点在 AB 段中间时，
+           最近顶点可能是 B（前方），导致灰段永远停在起点。 */
+        double bestD2 = Double.MAX_VALUE;
+        int segIdx = 0;          /* 投影所在段：path[segIdx] → path[segIdx+1] */
+        double projT = 0;        /* 投影在段内的比例 0~1 */
+        LatLng me = new LatLng(myLat, myLng);
+        for (int i = 0; i < path.size() - 1; i++) {
+            LatLng a = path.get(i), b = path.get(i + 1);
+            double ax = a.longitude, ay = a.latitude, bx = b.longitude, by = b.latitude;
+            double mx = myLng, my = myLat;
+            double dx = bx - ax, dy = by - ay;
+            double len2 = dx * dx + dy * dy;
+            double t = len2 > 0 ? ((mx - ax) * dx + (my - ay) * dy) / len2 : 0;
+            t = Math.max(0, Math.min(1, t));
+            double px = ax + dx * t, py = ay + dy * t;
+            double d2 = (mx - px) * (mx - px) + (my - py) * (my - py);
+            if (d2 < bestD2) { bestD2 = d2; segIdx = i; projT = t; }
         }
-        /* 距上次切分点 < 2 个顶点距离就不动：避免 1 秒一次的抖动 */
-        if (lastSplitDist >= 0 && Math.abs(nearest - lastSplitDist) < 1) return;
-        lastSplitDist = nearest;
+        /* 投影位置变化小于 3 米就不重画：静止时零抖动 */
+        double[] proj = new double[]{segIdx + projT};
+        if (lastSplitDist >= 0 && Math.abs(proj[0] - lastSplitDist) < 0.05) return;
+        lastSplitDist = proj[0];
         try {
-            List<LatLng> walked = new ArrayList<>(path.subList(0, Math.min(nearest + 1, path.size())));
-            List<LatLng> remain = new ArrayList<>(path.subList(Math.min(nearest, path.size() - 1), path.size()));
+            List<LatLng> walked = new ArrayList<>(path.subList(0, segIdx + 1));
+            walked.add(new LatLng(
+                    path.get(segIdx).latitude + (path.get(segIdx + 1).latitude - path.get(segIdx).latitude) * projT,
+                    path.get(segIdx).longitude + (path.get(segIdx + 1).longitude - path.get(segIdx).longitude) * projT));
+            List<LatLng> remain = new ArrayList<>();
+            remain.add(walked.get(walked.size() - 1));
+            for (int i = segIdx + 1; i < path.size(); i++) remain.add(path.get(i));
             if (walked.size() >= 2) {
                 if (walkedPoly == null) {
                     walkedPoly = map.addPolyline(new PolylineOptions().addAll(walked)
@@ -1092,11 +1109,21 @@ public final class NavActivity extends Activity {
     private CameraUpdate navFollowCamera(double la, double ln) {
         try {
             CameraPosition cp = map.getCameraPosition();
-            float zoom = NAV_ZOOM;
+            /* zoom 平滑：从当前级别渐进到 19（镜头推近不再跳） */
+            float zoom = cp != null ? (cp.zoom + (NAV_ZOOM - cp.zoom) * 0.2f) : NAV_ZOOM;
+            if (Math.abs(NAV_ZOOM - zoom) < 0.05f) zoom = NAV_ZOOM;
             /* 路线固定朝上：镜头方位角锁死为路线前方方位（高德导航同款）。
                传感器 headingDeg 只转蓝点/指南针，不转地图。 */
             float bearing = routeAheadBearing();
             if (bearing < 0) bearing = cp != null ? cp.bearing : 0f;
+            /* bearing 平滑：镜头转向不再瞬跳（角度插值 15%/次） */
+            if (cp != null) {
+                float curB = cp.bearing;
+                float db = bearing - curB;
+                while (db > 180f) db -= 360f;
+                while (db < -180f) db += 360f;
+                bearing = curB + db * 0.15f;
+            }
             float tilt = cp != null ? Math.max(30f, cp.tilt) : 35f;
             /* 镜头中心 = 蓝点沿 bearing 方向（屏幕上方）偏移固定米数。
                地图已旋转时"屏幕上方"= bearing 方向，不能再按正北算——
@@ -1132,12 +1159,9 @@ public final class NavActivity extends Activity {
                     if (meMarker != null) {
                         try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
                     }
+                    /* 镜头与蓝点同帧更新：消除"蓝点动了镜头没动"的相对跳动 */
                     if (guiding && map != null && !cameraTransitionRunning) {
-                        long now = android.os.SystemClock.uptimeMillis();
-                        if (now - lastCamMoveAt >= 100L) {
-                            lastCamMoveAt = now;
-                            try { map.moveCamera(navFollowCamera(la, ln)); } catch (Throwable ignored) {}
-                        }
+                        try { map.moveCamera(navFollowCamera(la, ln)); } catch (Throwable ignored) {}
                     }
                     } catch (Throwable ignored) {}
                 }
