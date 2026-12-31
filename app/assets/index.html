@@ -2934,10 +2934,9 @@
     background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
     border: 1px solid rgba(200,229,255,.76); border-radius: 16px;
     box-shadow: 0 4px 15px rgba(49,107,167,.14); }
-  /* 临时：地图调试期间先隐藏所有卡片（目的地卡/开始导航卡/引导条/底部卡），
-     只留地图 + 快捷按钮 + 返回；地图确认正常后删除下面两条恢复卡片。 */
-  body.nav-page-open #navSummary, body.nav-page-open #navSheet,
-  body.nav-page-open #navGuide, body.nav-page-open #navGuideBottom { display: none !important; }
+  /* 地图已调试正常：恢复所有卡片。
+     规划态 = 顶部目的地卡（图二顶部）+ 底部「时间/距离 + 开始导航」卡；
+     导航态 = 深色转向条（图一顶部）+ 浅色底部信息卡，规划卡自动隐藏。 */
   body.nav-guiding #navPageTop, body.nav-guiding #navSheet { display: none; }
   body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
     left: 14px; right: 14px; z-index: 10; pointer-events: none; }
