@@ -6193,7 +6193,9 @@
     /* 缓存必须带城市：同一个「2路」在成都和德阳是完全不同的线路。
        切城市时虽然会 clearCityCaches，但带上 cityId 才不会在清理漏掉时串城市。 */
     /* 缓存键统一大写：p36 与 P36 命中同一份缓存 */
-    var cacheKey = "cdbus.lines6." + cityId() + "." + String(key).toUpperCase();
+    /* v2：后端给车来了城市补了掌上公交独有线路（莆田/仙游 601 等），
+       旧缓存里没有这些线，换 key 让升级后的第一次搜索就能看到。 */
+    var cacheKey = "cdbus.lines6." + cityId() + ".v2." + String(key).toUpperCase();
     var hit = cacheGet(cacheKey);
     var pool;
 

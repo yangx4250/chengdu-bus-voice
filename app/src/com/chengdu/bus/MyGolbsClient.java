@@ -62,6 +62,58 @@ public final class MyGolbsClient {
         {"mg-aba", "阿坝藏族羌族自治州"},
     };
 
+    /** 车来了主源城市里由掌上公交补出来的线路前缀：mg2|城市全名|线路名|方向。 */
+    public static final String SUPPLEMENT_PREFIX = "mg2|";
+
+    /** lineId 是不是「车来了主源城市 + 掌上公交补充」的合成线路。 */
+    public static boolean isSupplementLine(String lineId) {
+        return lineId != null && lineId.startsWith(SUPPLEMENT_PREFIX);
+    }
+
+    /** 取合成线路里的掌上公交城市全名（如「莆田市」）；不认识的返回空串。 */
+    public static String supplementCity(String lineId) {
+        if (!isSupplementLine(lineId)) return "";
+        int a = SUPPLEMENT_PREFIX.length();
+        int b = lineId.indexOf('|', a);
+        return b > a ? lineId.substring(a, b) : "";
+    }
+
+    /** 合成线路 → 掌上公交客户端认识的「线路名|方向」。 */
+    public static String supplementRaw(String lineId) {
+        if (!isSupplementLine(lineId)) return lineId;
+        int a = SUPPLEMENT_PREFIX.length();
+        int b = lineId.indexOf('|', a);
+        return b > 0 && b + 1 < lineId.length() ? lineId.substring(b + 1) : "";
+    }
+
+    /** 拼一条合成线路的 lineId。raw 是掌上公交的「线路名|方向」或纯线路名。 */
+    public static String supplementLineId(String cityFullName, String raw) {
+        return SUPPLEMENT_PREFIX + (cityFullName == null ? "" : cityFullName) + "|"
+                + (raw == null ? "" : raw);
+    }
+
+    /** 单个方法入口统一剥掉合成前缀，内部始终按「线路名|方向」处理。 */
+    private static String rawLineId(String lineId) {
+        return isSupplementLine(lineId) ? supplementRaw(lineId) : lineId;
+    }
+
+    /** 城市名（可简称，如「莆田」）→ 掌上公交 CMD=101 里的全名（「莆田市」）；没有返回空串。 */
+    public static String resolveFullCityName(String name) {
+        if (name == null) return "";
+        String key = name.trim();
+        if (key.isEmpty()) return "";
+        for (String[] c : CITIES) {
+            if (c[1].equals(key) || c[1].replace("市", "").equals(key)) return c[1];
+        }
+        JSONArray all = allCities();
+        String bare = key.endsWith("市") ? key.substring(0, key.length() - 1) : key;
+        for (int i = 0; i < all.length(); i++) {
+            String n = all.optString(i, "");
+            if (n.equals(key) || n.replace("市", "").equals(bare)) return n;
+        }
+        return "";
+    }
+
     /** cityId 是不是掌上公交的城市。 */
     public static boolean isMine(String cityId) {
         if (cityId == null) return false;
@@ -145,6 +197,9 @@ public final class MyGolbsClient {
     private final String cityName;
     private volatile JSONArray dirCache;
     private volatile long dirCacheAt;
+    /** 站名 → 经过线路名数组（12 小时）：车来了主源城市补站内线路用，只存静态线名。 */
+    private final java.util.concurrent.ConcurrentHashMap<String, JSONArray> stationNames = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Long> stationNamesAt = new java.util.concurrent.ConcurrentHashMap<>();
 
     public MyGolbsClient(String cityId) {
         this.cityId = cityId;
@@ -211,13 +266,61 @@ public final class MyGolbsClient {
     private JSONArray directory() throws Exception {
         JSONArray cached = dirCache;
         if (cached != null && System.currentTimeMillis() - dirCacheAt < 600000) return cached;
-        JSONObject p = base("119");
-        JSONObject data = cmd(p);
-        JSONArray lines = data.optJSONArray("buslines");
-        if (lines == null) lines = new JSONArray();
-        dirCache = lines;
-        dirCacheAt = System.currentTimeMillis();
-        return lines;
+        /* 补线路会在首页附近站并发触发多个 119 目录请求：串行化避免重复拉大目录。 */
+        synchronized (this) {
+            cached = dirCache;
+            if (cached != null && System.currentTimeMillis() - dirCacheAt < 600000) return cached;
+            JSONObject p = base("119");
+            JSONObject data = cmd(p);
+            JSONArray lines = data.optJSONArray("buslines");
+            if (lines == null) lines = new JSONArray();
+            dirCache = lines;
+            dirCacheAt = System.currentTimeMillis();
+            return lines;
+        }
+    }
+
+    /** 线路名归一：全角转半角、大写、去空白、去末尾「路」。 */
+    private static String lineKey(String name) {
+        String x = java.text.Normalizer.normalize(name == null ? "" : name,
+                        java.text.Normalizer.Form.NFKC)
+                .toUpperCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+        if (x.endsWith("路")) x = x.substring(0, x.length() - 1);
+        return x;
+    }
+
+    /**
+     * 按线路号前缀查目录：只收线路名归一化后以 prefix 开头的线路（6 → 6/61/601…）。
+     * 车来了主源城市补缺失线路用：搜「6」不该把 96/216 也带进来。
+     * 返回结构与 searchLines 相同（lineId = 线路名|方向），limit 控制上限。
+     */
+    public JSONArray searchLinesStarting(String prefix, int limit) throws Exception {
+        JSONArray lines = directory();
+        JSONArray out = new JSONArray();
+        String want = lineKey(prefix);
+        if (want.isEmpty()) return out;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < lines.length(); i++) {
+            JSONObject line = lines.optJSONObject(i);
+            if (line == null) continue;
+            String name = line.optString("lineName", "");
+            if (name.isEmpty()) continue;
+            if (!lineKey(name).startsWith(want)) continue;
+            int dir = "2".equals(line.optString("upperOrDown")) ? 1 : 0;
+            String key = name + "|" + dir;
+            if (!seen.add(key)) continue;
+            JSONObject item = new JSONObject();
+            item.put("lineId", name + "|" + dir);
+            item.put("name", name);
+            item.put("direction", dir);
+            item.put("startSn", line.optString("from", ""));
+            item.put("endSn", line.optString("to", ""));
+            item.put("firstTime", line.optString("beginTime", ""));
+            item.put("lastTime", line.optString("endTime", ""));
+            out.put(item);
+            if (limit > 0 && out.length() >= limit) break;
+        }
+        return out;
     }
 
     /** 线路搜索：城市线路目录里筛 lineName 含关键字的（掌上公交没有 key 搜索接口）。 */
@@ -259,6 +362,107 @@ public final class MyGolbsClient {
             if (limit > 0 && out.length() >= limit) break;
         }
         return out;
+    }
+
+    /**
+     * 单个站名的经过线路（CMD=105），返回 {lineNameList:[], arrivals:[]}。
+     * 用于车来了主源城市的首页附近站合并掌上公交独有线路（莆田/仙游等）：
+     * 车来了目录里没有的线路（601、602…）靠它补进站点卡片。
+     */
+    public JSONObject stationLines(String stationName) throws Exception {
+        JSONObject out = new JSONObject();
+        JSONArray names = new JSONArray();
+        JSONArray arrs = new JSONArray();
+        String sn = stationName == null ? "" : stationName.trim();
+        if (sn.isEmpty()) {
+            out.put("lineNameList", names);
+            out.put("arrivals", arrs);
+            return out;
+        }
+        JSONObject data = cmd(byStation("105", sn));
+        JSONArray la = data.optJSONArray("data");
+        if (la != null) {
+            java.util.Set<String> dedup = new java.util.HashSet<>();
+            for (int k = 0; k < la.length(); k++) {
+                JSONObject line = la.optJSONObject(k);
+                if (line == null) continue;
+                String lineName = line.optString("lineName", "");
+                if (lineName.isEmpty()) continue;
+                if (dedup.add(lineName)) names.put(lineName);
+                JSONObject arr = new JSONObject();
+                arr.put("stationId", sn);
+                arr.put("stationName", sn);
+                arr.put("stationOrder", line.optInt("stationOrder", 0));
+                int d = "2".equals(line.optString("upperOrDown")) ? 1 : 0;
+                arr.put("lineId", lineName + "|" + d);
+                arr.put("lineName", lineName);
+                arr.put("firstTime", line.optString("beginTime", ""));
+                arr.put("lastTime", line.optString("endTime", ""));
+                arr.put("toward", line.optString("to", ""));
+                String nearText = line.optString("neartext", "");
+                int eta = parseEta(nearText);
+                int away = parseAway(nearText);
+                /* 未知就留 null：前端 Number(null)===0，写 0 会被当成到站 */
+                arr.put("stationsAway", away >= 0 ? away : JSONObject.NULL);
+                arr.put("etaSeconds", eta > 0 ? eta : JSONObject.NULL);
+                arr.put("arrived", nearText.contains("即将到站") || away == 0);
+                arrs.put(arr);
+            }
+        }
+        out.put("lineNameList", names);
+        out.put("arrivals", arrs);
+        return out;
+    }
+
+    /** 附近站名 + 距离（CMD=106，最多 limit 个）：给附近站补线路做同名且同位置的校验。 */
+    public JSONArray nearbyStations(double lat, double lng, int limit) throws Exception {
+        JSONObject p = base("106");
+        double[] gcj = Geo.wgsToGcj(lat, lng);
+        p.put("LAT", String.valueOf(gcj[0]));
+        p.put("LNG", String.valueOf(gcj[1]));
+        JSONObject data = cmd(p);
+        JSONArray near = data.optJSONArray("data");
+        JSONArray out = new JSONArray();
+        if (near == null) return out;
+        int count = Math.min(near.length(), limit > 0 ? limit : 20);
+        for (int i = 0; i < count; i++) {
+            JSONObject st = near.optJSONObject(i);
+            if (st == null) continue;
+            String name = st.optString("name", "");
+            if (name.isEmpty()) continue;
+            JSONObject item = new JSONObject();
+            item.put("name", name);
+            item.put("distanceMeters", st.optInt("dis", -1));
+            out.put(item);
+        }
+        return out;
+    }
+
+    /** 站名的经过线路名（CMD=105，缓存 12 小时；只返回线路名，不含到站）。 */
+    public JSONArray stationLineNames(String stationName) throws Exception {
+        String sn = stationName == null ? "" : stationName.trim();
+        if (sn.isEmpty()) return new JSONArray();
+        JSONArray cached = stationNames.get(sn);
+        Long at = stationNamesAt.get(sn);
+        if (cached != null && at != null && System.currentTimeMillis() - at < 43200000L) return cached;
+        JSONObject data = cmd(byStation("105", sn));
+        JSONArray la = data.optJSONArray("data");
+        JSONArray names = new JSONArray();
+        java.util.Set<String> dedup = new java.util.HashSet<>();
+        if (la != null) {
+            for (int i = 0; i < la.length(); i++) {
+                JSONObject line = la.optJSONObject(i);
+                if (line == null) continue;
+                String lineName = line.optString("lineName", "");
+                if (lineName.isEmpty()) continue;
+                if (dedup.add(lineName)) names.put(lineName);
+            }
+        }
+        if (names.length() > 0) {
+            stationNames.put(sn, names);
+            stationNamesAt.put(sn, System.currentTimeMillis());
+        }
+        return names;
     }
 
     /** 站点搜索：CMD=102。 */
@@ -378,6 +582,8 @@ public final class MyGolbsClient {
     /** 线路详情：CMD=103 站表，映射成和车来了 lineDetail 相同的结构。 */
     public JSONObject lineDetail(String lineId) throws Exception {
         /* lineId 里可能带方向后缀（"2路|1"），拆开 */
+        String originalLineId = lineId;
+        lineId = rawLineId(lineId);
         String name = lineId;
         int dir = 0;
         int bar = lineId.indexOf('|');
@@ -430,7 +636,7 @@ public final class MyGolbsClient {
             }
         }
         JSONObject out = new JSONObject();
-        out.put("lineId", lineId);
+        out.put("lineId", originalLineId != null ? originalLineId : lineId);
         out.put("name", data.optString("routeName", name));
         out.put("routeId", data.optString("routeId", ""));
         out.put("direction", dir);
@@ -459,6 +665,7 @@ public final class MyGolbsClient {
      */
     public JSONArray roads(String lineId) throws Exception {
         JSONArray out = new JSONArray();
+        lineId = rawLineId(lineId);
         String name = lineId;
         int dir = 0;
         int bar = lineId == null ? -1 : lineId.indexOf('|');
@@ -504,6 +711,7 @@ public final class MyGolbsClient {
 
     /** CMD=207：首站发车时刻表。需要先用 CMD=103 拿 routeId。 */
     public JSONObject timetable(String lineId) throws Exception {
+        lineId = rawLineId(lineId);
         String name = lineId;
         int dir = 0;
         int bar = lineId == null ? -1 : lineId.indexOf('|');
@@ -638,6 +846,7 @@ public final class MyGolbsClient {
 
     /** 到站：CMD=104，把 mygolbs 的车辆和预测映射成和车来了 arrivals 相同的结构。 */
     public JSONArray arrivals(String lineId, JSONObject station) throws Exception {
+        lineId = rawLineId(lineId);
         String name = lineId;
         int dir = 0;
         int bar = lineId.indexOf('|');
@@ -755,6 +964,7 @@ public final class MyGolbsClient {
      * 「无实时」——泸州 101、天津 5 路等 list 为空但 routeOnStationRTimeInfoList 有预测。
      */
     public boolean hasRealtime(String lineId, JSONObject detail) throws Exception {
+        lineId = rawLineId(lineId);
         String name = lineId;
         int dir = 0;
         int bar = lineId == null ? -1 : lineId.indexOf('|');
@@ -784,6 +994,8 @@ public final class MyGolbsClient {
      *  输出结构必须和 ChelaileClient.stationMatrix 完全一致（line/stations/buses/queriedFrom/queriedTo），
      *  页面会读 data.line.firstTime 等字段——缺了会直接报 undefined.firstTime。 */
     public JSONObject stationMatrix(String lineId, int fromOrder, int window) throws Exception {
+        String originalLineId = lineId;
+        lineId = rawLineId(lineId);
         JSONObject detail = lineDetail(lineId);
         JSONArray all = detail.getJSONArray("stations");
         /* 掌上公交每次只能查一个站。以前串行发 80 个请求必然超时（时间全空），
@@ -791,6 +1003,7 @@ public final class MyGolbsClient {
            以前 targets 从 fromOrder 开始取：选中第 23 站时只查 23~38，
            站名条往前滑到 3~9 站全是空白（用户截图：「换向后只有第一辆车有时间」）。
            每站一次请求，38 站 / 8 并发约 5 批，代价可以接受。 */
+        final String arrivalLineId = lineId;
         List<JSONObject> targets = new ArrayList<>();
         for (int i = 0; i < all.length(); i++) {
             JSONObject st = all.optJSONObject(i);
@@ -807,7 +1020,7 @@ public final class MyGolbsClient {
         for (final JSONObject st : targets) {
             futures.add(pool.submit(new java.util.concurrent.Callable<JSONArray>() {
                 @Override public JSONArray call() throws Exception {
-                    try { return arrivals(lineId, st); } catch (Exception e) { return new JSONArray(); }
+                    try { return arrivals(arrivalLineId, st); } catch (Exception e) { return new JSONArray(); }
                 }
             }));
         }
@@ -897,7 +1110,7 @@ public final class MyGolbsClient {
         }
         JSONArray roadsOut = roads(lineId);
         JSONObject lineOut = new JSONObject();
-        lineOut.put("lineId", detail.optString("lineId"));
+        lineOut.put("lineId", originalLineId != null ? originalLineId : detail.optString("lineId"));
         lineOut.put("name", detail.optString("name"));
         lineOut.put("startSn", detail.optString("startSn"));
         lineOut.put("endSn", detail.optString("endSn"));

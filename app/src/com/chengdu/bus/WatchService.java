@@ -784,8 +784,25 @@ public final class WatchService extends Service {
      * stationsAway 就是「刚发出的车现在离起点几站」。0 站＝还在起点没走，
      * 1~3 站＝刚发车不久。拿不到数据返回 null（不播，避免误报）。</p>
      */
+    /** 掌上公交补充线路（mg2|城市全名|...）的后台客户端：按需建并缓存。 */
+    private MyGolbsClient mgSupplement;
+
+    private MyGolbsClient mgSupplementFor(String lineId) {
+        String full = MyGolbsClient.supplementCity(lineId);
+        if (full.isEmpty()) return null;
+        if (mgSupplement == null || !full.equals(mgSupplement.cityName())) {
+            mgSupplement = new MyGolbsClient("mg2-" + full, full);
+        }
+        return mgSupplement;
+    }
+
     /** 后台上车提醒的到站查询：按城市分流到对应数据源，和 BusBridge 一致。 */
     private JSONArray arrivalsOf(String wantLineId, JSONObject station) throws Exception {
+        if (MyGolbsClient.isSupplementLine(wantLineId)) {
+            MyGolbsClient sup = mgSupplementFor(wantLineId);
+            if (sup == null) throw new IllegalArgumentException("补充线路所属城市缺失");
+            return sup.arrivals(wantLineId, station);
+        }
         if (mgClient != null) return mgClient.arrivals(wantLineId, station);
         if (xcClient != null) return xcClient.arrivals(wantLineId, station);
         return client.arrivals(wantLineId, station);
@@ -793,6 +810,11 @@ public final class WatchService extends Service {
 
     /** 后台上车提醒的线路详情：同上。 */
     private JSONObject lineDetailOf(String wantLineId) throws Exception {
+        if (MyGolbsClient.isSupplementLine(wantLineId)) {
+            MyGolbsClient sup = mgSupplementFor(wantLineId);
+            if (sup == null) throw new IllegalArgumentException("补充线路所属城市缺失");
+            return sup.lineDetail(wantLineId);
+        }
         if (mgClient != null) return mgClient.lineDetail(wantLineId);
         if (xcClient != null) return xcClient.lineDetail(wantLineId);
         return client.lineDetail(wantLineId);

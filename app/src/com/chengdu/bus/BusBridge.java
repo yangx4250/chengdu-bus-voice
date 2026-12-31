@@ -71,6 +71,8 @@ public final class BusBridge {
             {"399", "广安市"},
             {"291", "甘孜藏族自治州"}, {"369", "甘孜藏族自治州"}
     };
+    /** 首页附近站补线路名用的并发池：10 个站点的 CMD=105 并行查，最多等 5 秒。 */
+    private final ExecutorService supplementNearbyPool = Executors.newFixedThreadPool(4);
     /** 回退用的掌上公交客户端（按车来了 cityId 缓存）。 */
     private final ConcurrentHashMap<String, MyGolbsClient> fallbackClients = new ConcurrentHashMap<>();
     /** cityId|lineId → 掌上公交 lineId（只记录已确认有实时数据的映射）。 */
@@ -190,6 +192,200 @@ public final class BusBridge {
             if (prev != null) cached = prev;
         }
         return cached;
+    }
+
+    /** 车来了城市 → 掌上公交城市全名（含缓存，空串表示掌上公交也没有这座城市）。 */
+    private final ConcurrentHashMap<String, String> mgFullCityNames = new ConcurrentHashMap<>();
+
+    private String mgFullCityName(String city) {
+        String key = city == null ? "" : city.trim();
+        if (key.isEmpty()) return "";
+        String hit = mgFullCityNames.get(key);
+        if (hit != null) return hit;
+        String full = MyGolbsClient.resolveFullCityName(key);
+        if (full != null && !full.isEmpty()) mgFullCityNames.put(key, full);
+        return full == null ? "" : full;
+    }
+
+    /** 车来了主源城市的掌上公交客户端（用于补该城市缺失的线路）；没有返回 null。 */
+    private MyGolbsClient supplementClientFor(String cityFull) {
+        if (cityFull == null || cityFull.isEmpty()) return null;
+        String key = "mg2-" + cityFull;
+        MyGolbsClient cached = mgClients.get(key);
+        if (cached == null) {
+            cached = new MyGolbsClient(key, cityFull);
+            MyGolbsClient prev = mgClients.putIfAbsent(key, cached);
+            if (prev != null) cached = prev;
+        }
+        return cached;
+    }
+
+    /** 标准化线路名用于前缀门槛校验：NFKC + 大写 + 去空白 + 去末尾「路」。 */
+    private static String normSupplementName(String name) {
+        String x = Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFKC)
+                .toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
+        if (x.endsWith("路")) x = x.substring(0, x.length() - 1);
+        return x;
+    }
+
+    /**
+     * 车来了线路搜索补充：把掌上公交同城目录里「车来了漏掉」的线路并进结果。
+     * 只收「线路号以关键词开头」的线路（用户搜 6 就是 6 开头公交），
+     * 同名同方向的以车来了为准；补充线路 lineId 用 mg2|城市全名|线路|方向，
+     * 详情/到站/矩阵/时刻表都会按这个前缀分流到掌上公交。
+     */
+    private JSONArray mergeSupplementLines(JSONObject args, JSONArray base) throws Exception {
+        if (base == null) base = new JSONArray();
+        String cityFull = mgFullCityName(args.optString("city", ""));
+        if (cityFull.isEmpty()) return base;
+        String key = args.optString("key", "").trim();
+        if (key.isEmpty()) return base;
+        String normKey = normSupplementName(key);
+        if (normKey.isEmpty()) return base;
+        MyGolbsClient sup = supplementClientFor(cityFull);
+        if (sup == null) return base;
+        JSONArray extra;
+        try { extra = sup.searchLinesStarting(key, 600); }
+        catch (Exception e) { Log.w(TAG, "掌上公交补充线路目录失败：" + e.getMessage()); return base; }
+        if (extra == null || extra.length() == 0) return base;
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < base.length(); i++) {
+            JSONObject b = base.optJSONObject(i);
+            if (b == null) continue;
+            seen.add(normSupplementName(b.optString("name", "")) + "|" + b.optInt("direction", 0));
+        }
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < base.length(); i++) out.put(base.opt(i));
+        for (int i = 0; i < extra.length(); i++) {
+            JSONObject it = extra.optJSONObject(i);
+            if (it == null) continue;
+            String nm = it.optString("name", "");
+            if (nm.isEmpty()) continue;
+            if (!normSupplementName(nm).startsWith(normKey)) continue;
+            String bkey = normSupplementName(nm) + "|" + it.optInt("direction", 0);
+            if (seen.contains(bkey)) continue;
+            seen.add(bkey);
+            JSONObject item = new JSONObject();
+            item.put("lineId", MyGolbsClient.supplementLineId(cityFull, it.optString("lineId", "")));
+            item.put("name", nm);
+            item.put("direction", it.optInt("direction", 0));
+            item.put("startSn", it.optString("startSn", ""));
+            item.put("endSn", it.optString("endSn", ""));
+            item.put("firstTime", it.optString("firstTime", ""));
+            item.put("lastTime", it.optString("lastTime", ""));
+            item.put("source", "mygolbs");
+            out.put(item);
+        }
+        return out;
+    }
+
+    /**
+     * 车来了主源城市的首页附近站：把掌上公交同站名查到的线路名补进该站点卡片。
+     * 只补线路名（不补到站），到站由页面按线路反查；站名线路名缓存 12 小时，
+     * 30 秒刷新不会重复打请求。
+     */
+    private void mergeNearbySupplement(JSONObject args, JSONObject data) {
+        if (data == null) return;
+        JSONArray stops = data.optJSONArray("stops");
+        if (stops == null || stops.length() == 0) return;
+        String cityFull = mgFullCityName(args.optString("city", ""));
+        if (cityFull.isEmpty()) return;
+        MyGolbsClient sup = supplementClientFor(cityFull);
+        if (sup == null) return;
+        int max = Math.min(stops.length(), 8);
+        final MyGolbsClient fsup = sup;
+        /* 同名站可能在全城多处：先用 CMD=106 按坐标拿掌上公交附近站和距离，
+           同名且距离相近（±250m）才认作同一站，避免把远处同名站的线路挂过来。 */
+        java.util.HashMap<String, Integer> mgNear = new java.util.HashMap<>();
+        try {
+            double lat = args.optDouble("lat", 0), lng = args.optDouble("lng", 0);
+            JSONArray near = sup.nearbyStations(lat, lng, 24);
+            if (near != null) {
+                for (int k = 0; k < near.length(); k++) {
+                    JSONObject n = near.optJSONObject(k);
+                    if (n == null) continue;
+                    String nn = n.optString("name", "").trim();
+                    if (!nn.isEmpty()) mgNear.put(nn, n.optInt("distanceMeters", -1));
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "掌上公交附近站列表失败，跳过补充：" + e.getMessage());
+            return;
+        }
+        if (mgNear.isEmpty()) return;
+        List<java.util.concurrent.Future<JSONArray>> futures = new ArrayList<>();
+        for (int i = 0; i < max; i++) {
+            JSONObject stop = stops.optJSONObject(i);
+            final String name = stop == null ? "" : stop.optString("name", "").trim();
+            if (name.isEmpty() || !mgNear.containsKey(name)) { futures.add(null); continue; }
+            int mgDis = mgNear.get(name);
+            int baseDis = stop == null ? -1 : stop.optInt("distanceMeters", -1);
+            if (mgDis >= 0 && baseDis >= 0 && Math.abs(mgDis - baseDis) > 250) {
+                futures.add(null); continue;
+            }
+            futures.add(supplementNearbyPool.submit(new java.util.concurrent.Callable<JSONArray>() {
+                @Override public JSONArray call() {
+                    try { return fsup.stationLineNames(name); } catch (Exception e) { return null; }
+                }
+            }));
+        }
+        long deadline = System.currentTimeMillis() + 4000L;
+        for (int i = 0; i < max; i++) {
+            JSONObject stop = stops.optJSONObject(i);
+            if (stop == null || futures.get(i) == null) continue;
+            String name = stop.optString("name", "").trim();
+            if (name.isEmpty()) continue;
+            JSONArray mgNames;
+            try {
+                long remain = deadline - System.currentTimeMillis();
+                if (remain <= 0) break;
+                mgNames = futures.get(i).get(remain, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (Exception e) { continue; }
+            if (mgNames == null || mgNames.length() == 0) continue;
+            java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+            java.util.HashSet<String> baseKeys = new java.util.HashSet<>();
+            JSONArray current = stop.optJSONArray("lineNameList");
+            if (current != null) {
+                for (int k = 0; k < current.length(); k++) {
+                    String n = current.optString(k, "");
+                    if (n.isEmpty()) continue;
+                    names.add(n);
+                    baseKeys.add(fallbackBaseKey(n));
+                }
+            } else {
+                String joined = stop.optString("lineNames", "");
+                if (!joined.isEmpty()) {
+                    for (String n : joined.split("、")) {
+                        String t = n.trim();
+                        if (t.isEmpty()) continue;
+                        names.add(t);
+                        baseKeys.add(fallbackBaseKey(t));
+                    }
+                }
+            }
+            int added = 0;
+            for (int k = 0; k < mgNames.length() && added < 12; k++) {
+                String n = mgNames.optString(k, "");
+                if (n.isEmpty()) continue;
+                String bk = fallbackBaseKey(n);
+                if (baseKeys.contains(bk)) continue;
+                baseKeys.add(bk);
+                names.add(n);
+                added++;
+            }
+            if (added == 0) continue;
+            JSONArray outNames = new JSONArray();
+            StringBuilder join = new StringBuilder();
+            for (String n : names) {
+                outNames.put(n);
+                if (join.length() > 0) join.append("、");
+                join.append(n);
+            }
+            try {
+                stop.put("lineNameList", outNames);
+                stop.put("lineNames", join.toString());
+            } catch (Exception ignored) {}
+        }
     }
 
     /** 标准化线路名：全角转半角、小写、去空白。 */
@@ -1704,6 +1900,28 @@ public final class BusBridge {
         }
     }
 
+    /** mg2| 补充线路的详情/到站/站点状态/时刻表/矩阵：一律走掌上公交。 */
+    private Object supplementDispatch(String method, JSONObject args, String lineId) throws Exception {
+        MyGolbsClient sup = supplementClientFor(MyGolbsClient.supplementCity(lineId));
+        if (sup == null) throw new IllegalArgumentException("补充线路所属城市缺失");
+        if ("detail".equals(method)) return sup.lineDetail(lineId);
+        if ("arrivals".equals(method)) return sup.arrivals(lineId, args.getJSONObject("station"));
+        if ("stationStatus".equals(method)) {
+            return new JSONObject().put("depDesc", "")
+                    .put("buses", sup.arrivals(lineId, args.getJSONObject("station")));
+        }
+        if ("timetable".equals(method)) {
+            JSONObject tt = sup.timetable(lineId);
+            tt.put("lineId", lineId);
+            return tt;
+        }
+        JSONObject out = sup.stationMatrix(lineId, args.optInt("fromOrder", 1), args.optInt("window", 10));
+        JSONObject line = out.optJSONObject("line");
+        if (line != null) line.put("lineId", lineId);
+        out.put("source", "mygolbs");
+        return out;
+    }
+
     private Object dispatch(String method, JSONObject args) throws Exception {
         /* 按城市分流：掌上公交城市（mg-）走 MyGolbsClient，其余走车来了。
            两家输出 JSON 结构一致，页面无需感知数据源。 */
@@ -1711,6 +1929,15 @@ public final class BusBridge {
         /* 西昌只有换乘规划（/search 实测可用），实时到站/线路目录都拿不到。
            其余方法一律如实报「不支持」，不能返回空数组冒充「这条线没车」。 */
         final boolean xc = XichangClient.isMine(cityIdOf(args));
+        /* 车来了主源城市 + 掌上公交补充线路（mg2|城市全名|线路|方向）：
+           详情/到站/站点状态/时刻表/矩阵统一在这里分流，和车来了/掌上公交路径互不影响。 */
+        String supLine = args.optString("lineId", "");
+        if (MyGolbsClient.isSupplementLine(supLine)
+                && ("detail".equals(method) || "arrivals".equals(method)
+                    || "stationStatus".equals(method) || "timetable".equals(method)
+                    || "matrix".equals(method))) {
+            return supplementDispatch(method, args, supLine);
+        }
         if (xc && !"transit".equals(method) && !"nearby".equals(method)
                 && !"detail".equals(method) && !"arrivals".equals(method)
                 && !"stationStatus".equals(method)
@@ -1727,9 +1954,16 @@ public final class BusBridge {
             throw new IllegalArgumentException("西昌只支持附近实时车辆、线路详情和换乘规划");
         }
         switch (method) {
-            case "lines":
-                return mg ? mgClientFor(args).searchLines(args.optString("key"))
-                          : clientFor(args).searchLines(args.optString("key"));
+            case "lines": {
+                if (mg) return mgClientFor(args).searchLines(args.optString("key"));
+                JSONArray baseLines = clientFor(args).searchLines(args.optString("key"));
+                try {
+                    return mergeSupplementLines(args, baseLines);
+                } catch (Throwable e) {
+                    Log.w(TAG, "合并掌上公交补充线路失败，返回车来了原始结果", e);
+                    return baseLines;
+                }
+            }
             case "stations":
                 return mg ? mgClientFor(args).searchStations(args.optString("key"))
                           : clientFor(args).searchStations(args.optString("key"));
@@ -1819,7 +2053,7 @@ public final class BusBridge {
                 /* 地图道路几何：车来了 jxPath 为主，掌上公交/西昌或无 jxPath 的线用高德公交线路几何兜底 */
                 String lineId = args.optString("lineId", "");
                 JSONObject out = null;
-                if (!xc && !mg) {
+                if (!xc && !mg && !MyGolbsClient.isSupplementLine(lineId)) {
                     try { out = clientFor(args).linePath(lineId); }
                     catch (Throwable e) { Log.w(TAG, "车来了线路几何失败，回退高德", e); }
                 }
@@ -1979,8 +2213,16 @@ public final class BusBridge {
                     return xcClientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"),
                             args.optInt("limit", 5));
                 }
-                return mg ? mgClientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5))
-                          : clientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5));
+                if (mg) return mgClientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5));
+                {
+                    JSONObject nb = clientFor(args).nearby(args.optDouble("lat"), args.optDouble("lng"), args.optInt("limit", 5));
+                    try {
+                        mergeNearbySupplement(args, nb);
+                    } catch (Throwable e) {
+                        Log.w(TAG, "合并掌上公交附近站线路失败", e);
+                    }
+                    return nb;
+                }
             case "yibinTrains":
                 return yibinArt.trains(args.optString("lineName", "T1线"));
             case "yibinSites":

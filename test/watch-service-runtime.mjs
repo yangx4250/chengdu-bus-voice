@@ -107,7 +107,10 @@ public class ChelaileClient {public static final String CITY_ID="028",CITY_NAME=
  public org.json.JSONArray arrivals(String id,org.json.JSONObject st){requests.incrementAndGet();if(entered!=null)entered.countDown();if(release!=null)try{if(!release.await(3,java.util.concurrent.TimeUnit.SECONDS))throw new RuntimeException("mock query timeout");}catch(InterruptedException e){Thread.currentThread().interrupt();throw new RuntimeException(e);}if(failure!=null)throw failure;return buses;}
  public org.json.JSONObject lineDetail(String id){return new org.json.JSONObject();} }`);
 for (const name of ['MyGolbsClient', 'XichangClient']) {
-  java('com/chengdu/bus/' + name, `package com.chengdu.bus; public class ${name} {public ${name}(String s){} public static boolean isMine(String s){return false;} public org.json.JSONArray arrivals(String id,org.json.JSONObject st){return new org.json.JSONArray();} public org.json.JSONObject lineDetail(String id){return new org.json.JSONObject();} }`);
+  const extra = name === 'MyGolbsClient'
+    ? 'public MyGolbsClient(String s,String n){} public String cityName(){return "";} public static boolean isSupplementLine(String s){return false;} public static String supplementCity(String s){return "";}'
+    : '';
+  java('com/chengdu/bus/' + name, `package com.chengdu.bus; public class ${name} {public ${name}(String s){} ${extra} public static boolean isMine(String s){return false;} public org.json.JSONArray arrivals(String id,org.json.JSONObject st){return new org.json.JSONArray();} public org.json.JSONObject lineDetail(String id){return new org.json.JSONObject();} }`);
 }
 // BusText remains production code too; it has no Android dependencies.
 sources.push(path.join(root, 'app/src/com/chengdu/bus/BusText.java'));
