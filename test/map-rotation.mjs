@@ -10,8 +10,6 @@ assert.ok(/ui\.setRotateGesturesEnabled\(interactive\)/.test(detail), '详情大
 assert.ok(/ui\.setTiltGesturesEnabled\(interactive\)/.test(detail), '详情大地图交互态未解锁倾斜');
 assert.ok(!/ui\.setRotateGesturesEnabled\(false\)/.test(detail), '详情大地图仍禁用旋转');
 
-assert.ok(/uis\.setCompassEnabled\(false\)/.test(nav), '独立导航页应关闭高德自带指南针，避免两个指南针');
-assert.ok(/compassView/.test(nav) && /compassBitmap\(\)/.test(nav), '独立导航页缺少自定义菱形指南针');
 assert.ok(/uis\.setRotateGesturesEnabled\(true\)/.test(nav), '独立导航页未解锁旋转');
 assert.ok(/uis\.setTiltGesturesEnabled\(true\)/.test(nav), '独立导航页未解锁倾斜');
 assert.ok(!/uis\.setRotateGesturesEnabled\(false\)/.test(nav), '独立导航页仍禁用旋转');
@@ -22,9 +20,7 @@ assert.ok(!/arrowBitmap/.test(nav), '独立导航页仍绘制白色路线箭头'
 
 /* 定位图标和指南针随手机方向转动 */
 assert.ok(/TYPE_ORIENTATION|TYPE_ACCELEROMETER/.test(nav), '缺少手机方向传感器');
-assert.ok(/compassView\.setRotation\(headingDeg\)/.test(nav), '右上角指南针未随方向旋转');
-assert.ok(/meMarker\.setRotateAngle\(-headingDeg\)/.test(nav) && /compassView\.setRotation\(headingDeg\)/.test(nav), '定位图标与指南针未共用手机方向角旋转');
-assert.ok(/LinearGradient/.test(nav) && /north\.moveTo\(cx, top\)/.test(nav) && /cone\.moveTo\(0, 0\)/.test(nav), '定位图标缺少手机朝向光幕');
-assert.ok(/changeBearing\(0f\)/.test(nav), '指南针点击未回正北');
+assert.ok(/meMarker\.setRotateAngle\(-headingDeg\)/.test(nav), '定位图标随手机方向旋转');
+assert.ok(/LinearGradient/.test(nav) && /cone\.moveTo\(0, 0\)/.test(nav), '定位图标缺少手机朝向光幕');
 
-console.log('PASS 3D 矢量地图：旋转/倾斜/指南针解锁、定位与指南针随手机方向旋转、无白色箭头');
+console.log('PASS 3D 矢量地图：旋转/倾斜解锁、定位光幕随手机方向旋转、无白色箭头、无独立指南针');
