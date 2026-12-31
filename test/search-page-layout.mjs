@@ -18,6 +18,9 @@ const s = html.slice(html.indexOf('  function openSearchPage()'), html.indexOf('
 assert.ok(/showView\("search"\)/.test(s) && /playSearchOpenTransition\(fromRect\)/.test(s), '点击入口应切到独立搜索页并播放铺满过渡');
 assert.ok(/function closeSearchPage\(/.test(html), '缺少搜索页关闭函数');
 assert.ok(/#searchEntry \{[\s\S]*?border-radius:\s*999px/.test(html), '首页搜索应改为可点击的搜索入口');
+assert.ok(/#searchPage #line \{[\s\S]*?background:\s*var\(--glass-surface\)/.test(html), '搜索页输入框应以高优先级使用与入口一致的液态玻璃背景');
+assert.ok(!/#searchPage #line\.search-input-lit \{[^}]*background:\s*linear-gradient\(160deg, #ffffff/.test(html), '搜索框焦点态不应使用突兀纯白背景');
+assert.ok(/#searchPage #line\.search-input-lit \{[^}]*rgba\(233,246,255/.test(html), '搜索框焦点态应是淡蓝玻璃而非纯白');
 assert.ok(/function playSearchOpenTransition\(/.test(html) && /function playSearchCloseTransition\(/.test(html), '搜索页应有展开与收起连续动画');
 {
   const closeFn = html.slice(html.indexOf('function playSearchCloseTransition('), html.indexOf('function openSearchPage(', html.indexOf('function playSearchCloseTransition(')));
@@ -26,7 +29,7 @@ assert.ok(/function playSearchOpenTransition\(/.test(html) && /function playSear
 assert.ok(/bar\.style\.transition = "left .32s "/.test(html), '搜索栏展开应使用 left/width 连续过渡');
 assert.ok(/id="searchPageBg"/.test(html) && /bg\.style\.opacity = "0"/.test(html), '搜索页应有可淡入淡出的背景层');
 assert.ok(/input\.classList\.add\("search-input-lit"\)/.test(html) && /input\.classList\.remove\("search-input-lit"\)/.test(html), '蓝色焦点气泡应由独立高亮类随搜索栏同步显隐');
-assert.ok(/html\[data-mode="dark"\][^}]*#searchPageCard input\.search-input-lit/.test(html), '深色模式应有对应的搜索框高亮态');
+assert.ok(/html\[data-mode="dark"\] #searchPage #line\.search-input-lit/.test(html), '深色模式应有对应的搜索框高亮态');
 assert.ok(html.includes('if (name === "search" && $("searchHint")) updateSearchPageHint();'), '进入搜索页应刷新搜索提示');
 assert.ok(/#searchPageBar \.searchrow \{[^}]*flex-wrap:\s*nowrap/.test(html), '独立搜索页搜索行不得换行');
 assert.ok(html.includes('if (name === "home" && prevView === "search" && $("line")) $("line").value = "";'), '返回首页时清空搜索词');

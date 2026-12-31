@@ -2995,12 +2995,15 @@
     display: flex; align-items: center; gap: 8px; width: 100%; height: 52px;
     padding: 0 4px 0 14px; border-radius: 999px; border: 1px solid var(--glass-border);
     background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--muted);
+    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
     font-size: var(--fs); text-align: left; box-sizing: border-box;
   }
   #searchEntryText { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #searchEntry .searchentry-ico { flex: 0 0 46px; width: 46px; height: 46px;
     display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
   #searchEntry .searchgo { display: none; }
+  html[data-mode="dark"] #searchEntry { background: var(--glass-dark); border-color: var(--glass-dark-edge);
+    box-shadow: var(--glass-dark-shadow); color: var(--text); }
   #searchPage {
     position: fixed; inset: 0; z-index: 55;
     display: flex; flex-direction: column; background: transparent;
@@ -3028,16 +3031,20 @@
     color: var(--text); font-size: 22px; line-height: 1;
   }
   #searchPageCard .row { flex-wrap: nowrap; align-items: center; gap: 8px; }
-  #searchPageCard input { flex: 1 1 0; min-width: 0; padding: 9px 12px 9px 48px;
+  #searchPage #line { flex: 1 1 0; min-width: 0; padding: 9px 12px 9px 48px;
+    background: var(--glass-surface);
+    border: 1px solid var(--glass-border); border-radius: 999px;
+    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
+    box-shadow: var(--glass-shadow); color: var(--text);
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease,
       background .2s ease; }
   #searchPageCard .searchgo { flex: 0 0 46px; width: 46px; }
   /* 蓝色焦点气泡用独立高亮态驱动，随搜索栏一起展开/收起 */
-  #searchPageCard input.search-input-lit {
-    background: linear-gradient(160deg, #ffffff, rgba(240,248,255,.98) 55%, #ffffff);
+  #searchPage #line.search-input-lit {
+    background: linear-gradient(160deg, rgba(233,246,255,.98), rgba(214,236,255,.96) 55%, rgba(228,244,255,.98));
     border-color: #498ed0;
     box-shadow: 0 4px 15px rgba(49, 107, 167, .16),
-      inset 0 0 0 1px rgba(73, 142, 208, .66), inset 0 1px 0 rgba(255, 255, 255, .82);
+      inset 0 0 0 1px rgba(73, 142, 208, .50), inset 0 1px 0 rgba(255, 255, 255, .82);
     color: #1f2b3a;
   }
   #searchPageBody {
@@ -3052,7 +3059,7 @@
   #searchPage.search-page-closing { background: transparent; }
   #searchPage.search-page-closing #searchPageHead { background: transparent; }
 
-  html[data-mode="dark"] #searchPageCard input { background: var(--glass-dark); color: var(--text); }
+  html[data-mode="dark"] #searchPage #line { background: var(--glass-dark); border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); color: var(--text); }
   html[data-mode="dark"] #searchBack { background: transparent; color: var(--text); }
   @media (prefers-reduced-motion: reduce) {
     #searchPageBar, #searchPageBody, #searchBack { transition: none !important; }
@@ -3233,8 +3240,8 @@
   html[data-mode="dark"] .navrow .navbtn.alightbtn.on { color: #ffb2b4; border-color: #d07b82; }
   html[data-mode="dark"] #line:focus,
   html[data-mode="dark"] .searchrow input:focus,
-  html[data-mode="dark"] #searchPageCard input.search-input-lit {
-    background: var(--glass-dark-head);
+  html[data-mode="dark"] #searchPage #line.search-input-lit {
+    background: linear-gradient(155deg, rgba(43,78,116,.94), rgba(25,52,82,.90) 55%, rgba(40,74,108,.96));
     color: var(--text);
     border-color: #75b8ee;
     box-shadow: var(--glass-dark-shadow), inset 0 0 0 1px rgba(117,184,238,.25);
