@@ -11,7 +11,7 @@ assert.ok(/function navStartGuide\(/.test(html) && /function navPaintGuide\(/.te
 assert.ok(/function navGuideTick\(/.test(html) && /navGuideTick\(false\)/.test(html), '实时导航缺少定位跟随轮询');
 assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /#navGuideCard \{/.test(html), '导航中应切换全屏地图引导布局');
 assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#navGuideBar/.test(html), '缺少高德式规划卡与导航转向条');
-assert.ok(/navm-route-arrow/.test(html) && /navm-cone/.test(html), '导航地图缺少路线方向箭头与朝向扇形');
+assert.ok(!/navm-route-arrow/.test(html) && /navm-cone/.test(html), '路线白色方向箭头已按用户要求移除，朝向扇形保留');
 assert.ok(/#navPlanSteps \{ display: none;/.test(html) && /#navHint \{ display: none;/.test(html), '规划态应隐藏文字步骤清单，只保留地图与底部开始导航卡');
 assert.ok(/navMapShow/.test(html) && /navMapUpdate/.test(html) && /applyNavData\(/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8')), '步行导航应使用原生高德 3D 矢量地图');
 assert.ok(/openNavActivity/.test(html) && /public boolean openNavActivity/.test(javaBridge) && fs.existsSync(new URL('../app/src/com/chengdu/bus/NavActivity.java', import.meta.url)), '导航入口应打开独立原生 3D 导航 Activity');

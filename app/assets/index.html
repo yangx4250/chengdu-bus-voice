@@ -2857,7 +2857,6 @@
   #navMap .navm-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #navMap .navm-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .navm-route-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  .navm-route-arrow { fill: #fff; stroke: none; }
   .navm-start { position: absolute; width: 20px; height: 20px; border-radius: 50%;
     background: #1aa260; color: #fff; border: 2px solid #fff; font-size: 10px; font-weight: 800;
     display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);
@@ -2921,6 +2920,7 @@
   #navPlanSummary { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   #navPlanTime { font-size: calc(var(--fs-xl) * 1.25); font-weight: 800; color: #122e4b; line-height: 1.15; }
   #navPlanSub { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #navPlanSub:empty { display: none; }
   #navStart { flex: 1 1 auto; min-height: 50px; border-radius: 999px; background: #1677ff;
     color: #fff; border: 0; font-size: calc(var(--fs) * 1.05); font-weight: 800;
     box-shadow: 0 5px 16px rgba(22,119,255,.30); }
@@ -2943,7 +2943,10 @@
   /* 地图已调试正常：恢复所有卡片。
      规划态 = 顶部目的地卡（图二顶部）+ 底部「时间/距离 + 开始导航」卡；
      导航态 = 深色转向条（图一顶部）+ 浅色底部信息卡，规划卡自动隐藏。 */
-  body.nav-guiding #navPageTop, body.nav-guiding #navSheet { display: none; }
+  body.nav-guiding #navSheet { display: none; }
+  /* 用户要求：规划态也不要顶部目的地卡（哪到哪/搜索框），只留返回按钮；
+     目的地信息在底部「开始导航」卡里。 */
+  body.nav-page-open #navSummary { display: none !important; }
   /* 用户要求：导航中不要底部信息卡（剩余时间/到达/结束导航），转向条够了；
      结束导航走返回按钮。 */
   body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
@@ -14277,8 +14280,8 @@
     if (startBtn) { startBtn.disabled = false; startBtn.style.display = ""; startBtn.textContent = st.guiding ? "导航中…" : "开始导航"; }
     if (title) title.textContent = "步行路线 · " + steps.length + " 步";
     if (planTime) planTime.textContent = navFmtDur(st.route.duration) + "  " + navFmtDist(st.route.distance);
-    if (planSub) planSub.textContent = "推荐方案 · " + ((st.dest && st.dest.name) || "目的地") +
-      " · " + steps.length + " 步";
+    /* 用户要求：底部卡不要「推荐方案 · 目的地 · N 步」副行 */
+    if (planSub) planSub.textContent = "";
     steps.forEach(function (step, idx) {
       var d = document.createElement("div");
       d.className = "navstep" + (idx === 0 ? " cur" : "");
@@ -14460,14 +14463,6 @@
       svg += '<polyline class="navm-route-line" points="' + pts + '" stroke="' + (guiding ? "#00b4ff" : "#00a6ff") + '" stroke-width="' + (guiding ? 10 : 8) + '" stroke-opacity=".98"/>';
       if (guiding) {
         svg += '<polyline class="navm-route-line" points="' + pts + '" stroke="#007dff" stroke-width="3" stroke-opacity=".65"/>';
-      }
-      /* 路线方向箭头（高德蓝色带白色 chevron 效果） */
-      var stepEvery = Math.max(3, Math.round(path.length / 14));
-      for (var pi = stepEvery; pi < path.length - 1; pi += stepEvery) {
-        var a = screen(path[pi - 1]), b = screen(path[pi + 1]);
-        var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-        var cp = screen(path[pi]);
-        svg += '<path class="navm-route-arrow" d="M -5 -4 L 4 0 L -5 4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(' + cp.x.toFixed(1) + ',' + cp.y.toFixed(1) + ') rotate(' + ang.toFixed(1) + ')"/>';
       }
     }
     svgEl.setAttribute("viewBox", "0 0 " + w + " " + h);
