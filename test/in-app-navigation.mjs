@@ -9,7 +9,10 @@ assert.ok(/id="navStart"/.test(html) && /id="navGuideArrow"/.test(html) && /id="
 assert.ok(/id="navGuideRemain"/.test(html) && /id="navGuideStop"/.test(html), '缺少剩余距离与结束导航按钮');
 assert.ok(/function navStartGuide\(/.test(html) && /function navPaintGuide\(/.test(html), '缺少实时导航引导逻辑');
 assert.ok(/function navGuideTick\(/.test(html) && /setInterval\(navGuideTick, 4000\)/.test(html), '实时导航缺少定位跟随轮询');
-assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /body\.nav-guiding #navGuideCard/.test(html), '导航中应切换全屏地图引导布局');
+assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /#navGuideCard \{/.test(html), '导航中应切换全屏地图引导布局');
+assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#navGuideBar/.test(html), '缺少高德式规划卡与导航转向条');
+assert.ok(/navm-route-arrow/.test(html) && /navm-cone/.test(html), '导航地图缺少路线方向箭头与朝向扇形');
+assert.ok(/#navPlanSteps \{ display: none;/.test(html) && /#navHint \{ display: none;/.test(html), '规划态应隐藏文字步骤清单，只保留地图与底部开始导航卡');
 assert.ok(/speak\(msg, true\)/.test(html), '导航引导应语音播报当前步骤');
 assert.ok(/function openInAppNavigation\(/.test(html) && /function closeInAppNavigation\(/.test(html), '缺少应用内导航开关');
 assert.ok(/#navDestInput \{[^}]*display:\s*block/.test(html), '导航页目的地输入框必须常显，不能因搜索模式被隐藏');
