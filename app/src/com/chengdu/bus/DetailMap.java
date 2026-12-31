@@ -770,15 +770,6 @@ final class DetailMap {
                     .width(dp(9)).color(0xFF00B4FF).zIndex(3));
             map.addPolyline(new PolylineOptions().addAll(pathPts)
                     .width(dp(3)).color(0x990078FF).zIndex(4));
-            /* 路线方向白色箭头 */
-            int step = Math.max(3, pathPts.size() / 12);
-            for (int i = step; i < pathPts.size() - 1; i += step) {
-                LatLng a = pathPts.get(i - 1), b = pathPts.get(i + 1), c = pathPts.get(i);
-                double ang = Math.atan2(b.latitude - a.latitude, b.longitude - a.longitude) * 180.0 / Math.PI;
-                BitmapDescriptor arrow = navArrowBitmap((float) ang);
-                if (arrow != null) map.addMarker(new MarkerOptions().position(c).icon(arrow)
-                        .anchor(0.5f, 0.5f).zIndex(5));
-            }
         }
         JSONObject origin = o.optJSONObject("origin");
         JSONObject dest = o.optJSONObject("dest");
@@ -814,28 +805,6 @@ final class DetailMap {
         if (changed) fitRouteOnUi();
     }
 
-    private BitmapDescriptor navArrowBitmap(float angleDeg) {
-        int size = Math.round(dp(26));
-        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.STROKE);
-        p.setColor(Color.WHITE);
-        p.setStrokeWidth(dp(2.4f));
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeJoin(Paint.Join.ROUND);
-        c.save();
-        c.translate(size / 2f, size / 2f);
-        /* 地图北向上：经纬度角转屏幕角，+90 度 */
-        c.rotate(angleDeg + 90f);
-        android.graphics.Path arrow = new android.graphics.Path();
-        arrow.moveTo(-dp(4.5f), -dp(4f));
-        arrow.lineTo(dp(4f), 0);
-        arrow.lineTo(-dp(4.5f), dp(4f));
-        c.drawPath(arrow, p);
-        c.restore();
-        return BitmapDescriptorFactory.fromBitmap(bmp);
-    }
 
     private BitmapDescriptor navMeBitmap(float deg) {
         int size = Math.round(dp(44));
