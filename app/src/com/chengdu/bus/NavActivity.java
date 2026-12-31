@@ -481,6 +481,7 @@ public final class NavActivity extends Activity {
                         fromLng = fix.lng;
                     }
                 } catch (Throwable ignored) {}
+                if (destroyed || Thread.currentThread().isInterrupted()) return;
                 if (fromLat == 0 || fromLng == 0) {
                     double[] last = lastFix();
                     if (last != null) { fromLat = last[0]; fromLng = last[1]; }
@@ -715,9 +716,12 @@ public final class NavActivity extends Activity {
     }
 
     private void speak(String text) {
-        if (!voiceEnabled || speech == null || text == null || text.isEmpty()) return;
+        if (!voiceEnabled || destroyed || speech == null || text == null || text.isEmpty()) return;
         try { speech.speak(text, null); } catch (Throwable ignored) {}
     }
+
+    /** 页面已销毁标记：所有异步回调（定位/动画/线程池）先查它，销毁后一律不再动 UI/地图 */
+    private volatile boolean destroyed = false;
 
     private int currentStepIndex() {
         if (route == null || !hasMyLoc) return 0;
@@ -952,8 +956,8 @@ public final class NavActivity extends Activity {
 
     private final Runnable statsTicker = new Runnable() {
         @Override public void run() {
-            if (!guiding || isFinishing()) return;
-            paintGuide();
+            if (!guiding || isFinishing() || destroyed) return;
+            try { paintGuide(); } catch (Throwable ignored) {}
             ui.postDelayed(statsTicker, 1000);
         }
     };
@@ -974,13 +978,15 @@ public final class NavActivity extends Activity {
                 locManager = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
                 locListener = new android.location.LocationListener() {
                     @Override public void onLocationChanged(android.location.Location loc) {
-                        if (loc == null || isFinishing()) return;
+                        if (loc == null || isFinishing() || destroyed) return;
+                        try {
                         /* GPS 运动航向：速度 > 1 m/s 时采信，静止时保留罗盘 */
                         if (loc.hasBearing() && loc.getSpeed() > 1f) {
                             gpsBearing = loc.getBearing();
                         }
                         double[] g = Geo.wgsToGcj(loc.getLatitude(), loc.getLongitude());
                         onNewLocation(g[0], g[1]);
+                        } catch (Throwable ignored) {}
                     }
                     @Override public void onProviderDisabled(String p) {}
                     @Override public void onProviderEnabled(String p) {}
@@ -1040,7 +1046,7 @@ public final class NavActivity extends Activity {
     }
 
     private void onNewLocation(final double la, final double ln) {
-        if (isFinishing() || (la == 0 && ln == 0)) return;
+        if (isFinishing() || destroyed || (la == 0 && ln == 0)) return;
         if (lastLocLat != 0 && lastLocLng != 0) {
             double d = geoMeters(lastLocLat, lastLocLng, la, ln);
             if (d > 0.5 && d < 100) walkedMeters += d;
@@ -1117,6 +1123,8 @@ public final class NavActivity extends Activity {
             posAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
             posAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
                 @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                    if (destroyed || isFinishing()) return;
+                    try {
                     float t = (float) a.getAnimatedValue();
                     double la = animFromLat + (animToLat - animFromLat) * t;
                     double ln = animFromLng + (animToLng - animFromLng) * t;
@@ -1131,6 +1139,7 @@ public final class NavActivity extends Activity {
                             try { map.moveCamera(navFollowCamera(la, ln)); } catch (Throwable ignored) {}
                         }
                     }
+                    } catch (Throwable ignored) {}
                 }
             });
         }
@@ -1163,7 +1172,8 @@ public final class NavActivity extends Activity {
 
     private final SensorEventListener orientationListener = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent ev) {
-            if (ev == null || ev.values == null) return;
+            if (ev == null || ev.values == null || destroyed) return;
+            try {
             float az = -1f;
             /* 走动时（GPS 航向可用）优先用运动航向——罗盘在走路摆臂时会抖；
            静止或 GPS 航向不可用才回退罗盘。 */
@@ -1197,6 +1207,7 @@ public final class NavActivity extends Activity {
             }
             if (az < 0) return;
             applyHeading((az + 360f) % 360f);
+            } catch (Throwable ignored) {}
         }
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
@@ -1314,6 +1325,7 @@ public final class NavActivity extends Activity {
         catch (Throwable ignored) {}
     }
     @Override protected void onDestroy() {
+        destroyed = true;   /* 先竖旗：所有异步回调立即停止动作 */
         try {
             if (sensorManager != null) sensorManager.unregisterListener(orientationListener);
         } catch (Throwable ignored) {}
@@ -1321,6 +1333,7 @@ public final class NavActivity extends Activity {
         if (posAnim != null) { try { posAnim.cancel(); } catch (Throwable ignored) {} }
         if (meBitmapCache != null) { try { meBitmapCache.recycle(); } catch (Throwable ignored) {} meBitmapCache = null; }
         ui.removeCallbacks(statsTicker);
+        ui.removeCallbacks(zoomSnapBack);
         pool.shutdownNow();
         if (speech != null) speech.shutdown();
         if (mapView != null) mapView.onDestroy();
