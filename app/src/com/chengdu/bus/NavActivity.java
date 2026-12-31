@@ -65,6 +65,40 @@ public final class NavActivity extends Activity {
     private TextView backView;
     private LinearLayout navBottom;
     private TextView navBottomDist, navBottomEta;
+    /** 快捷列图标：与大地图 .dmap-quick-btn SVG 同款（0=定位 1=放大 2=缩小） */
+    private android.graphics.Bitmap quickIcon(int which) {
+        int size = dp(24);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(
+                size * 2, size * 2, android.graphics.Bitmap.Config.ARGB_8888);
+        b.setDensity(android.graphics.Bitmap.DENSITY_NONE);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        c.scale(2f, 2f);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(android.graphics.Paint.Style.STROKE);
+        p.setStrokeWidth(dp(1.6f));
+        p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        p.setColor(0xFF122E4B);
+        float cx = size / 2f, r = size / 2f - dp(2);
+        if (which == 0) {
+            /* 回到我的位置：双圆环 + 中心点 + 四向刻度（dmapQuickMe 同款） */
+            c.drawCircle(cx, cx, r * 0.62f, p);
+            c.drawCircle(cx, cx, r, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            c.drawCircle(cx, cx, dp(2.2f), p);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            c.drawLine(cx, cx - r, cx, cx - r + dp(3.5f), p);
+            c.drawLine(cx, cx + r, cx, cx + r - dp(3.5f), p);
+            c.drawLine(cx - r, cx, cx - r + dp(3.5f), cx, p);
+            c.drawLine(cx + r, cx, cx + r - dp(3.5f), cx, p);
+        } else {
+            /* ＋ / −：dmap-quick-zoom 同款细线（28px 粗） */
+            float len = dp(6.5f);
+            c.drawLine(cx - len, cx, cx + len, cx, p);
+            if (which == 1) c.drawLine(cx, cx - len, cx, cx + len, p);
+        }
+        return b;
+    }
+
     private LinearLayout quickColTag;
     private View[] quickBtnsTag;
     private TextView speakBtn;
@@ -366,16 +400,15 @@ public final class NavActivity extends Activity {
         quickLp.rightMargin = dp(14);
         root.addView(quickCol, quickLp);
         View[] quickBtns = new View[3];
-        String[] quickLabels = {"◎", "＋", "−"};
+        /* 图标与大地图 .dmap-quick-btn 同款：定位=十字准星双环、＋/− 细线 */
+        android.graphics.Bitmap[] quickIcons = { quickIcon(0), quickIcon(1), quickIcon(2) };
         for (int i = 0; i < 3; i++) {
-            TextView b = new TextView(this);
-            b.setText(quickLabels[i]);
-            b.setTextSize(20);
-            b.setGravity(Gravity.CENTER);
-            b.setTextColor(0xFF122E4B);
+            android.widget.ImageView b = new android.widget.ImageView(this);
+            b.setImageBitmap(quickIcons[i]);
+            b.setScaleType(android.widget.ImageView.ScaleType.CENTER);
             b.setBackground(glassBg());
             b.setElevation(dp(4));
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(48), dp(48));
             if (i > 0) blp.topMargin = dp(10);
             quickCol.addView(b, blp);
             quickBtns[i] = b;
@@ -595,7 +628,7 @@ public final class NavActivity extends Activity {
             if (hudMode != 2) {
                 hudMode = 2;
                 FrameLayout.LayoutParams qlp = (FrameLayout.LayoutParams) quickColTag.getLayoutParams();
-                qlp.bottomMargin = dp(84) + navBarH();
+                qlp.bottomMargin = dp(72) + navBarH();
                 quickColTag.setLayoutParams(qlp);
                 resetHudView(quickColTag, View.VISIBLE);
                 fadeOutHud(backView, 0, true);
@@ -652,7 +685,7 @@ public final class NavActivity extends Activity {
             if (hudMode != 1) {
                 hudMode = 1;
                 FrameLayout.LayoutParams qlp = (FrameLayout.LayoutParams) quickColTag.getLayoutParams();
-                qlp.bottomMargin = dp(88) + navBarH();
+                qlp.bottomMargin = dp(76) + navBarH();
                 quickColTag.setLayoutParams(qlp);
                 resetHudView(quickColTag, View.VISIBLE);
                 /* 回规划态：先取消还挂着的淡出动画并重置透明度，
