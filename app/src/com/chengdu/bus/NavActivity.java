@@ -161,10 +161,9 @@ public final class NavActivity extends Activity {
 
         compassView = new android.widget.ImageView(this);
         compassView.setImageBitmap(compassBitmap());
-        compassView.setBackground(new android.graphics.drawable.GradientDrawable() {{
-            setColor(0xE6FFFFFF); setCornerRadius(dp(12));
-        }});
-        compassView.setPadding(dp(8), dp(8), dp(8), dp(8));
+        /* 无背景：只显示菱形指针本身 */
+        compassView.setBackground(null);
+        compassView.setPadding(0, 0, 0, 0);
         FrameLayout.LayoutParams compassLp = new FrameLayout.LayoutParams(dp(52), dp(52));
         compassLp.gravity = Gravity.TOP | Gravity.RIGHT;
         compassLp.topMargin = statusBarH() + dp(14);
