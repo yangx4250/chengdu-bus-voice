@@ -7,6 +7,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -116,6 +117,18 @@ public final class NavActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFFFCF9F0);
         setContentView(root);
+        /* 沉浸式状态栏：透明状态栏，页面内容延伸到其后面；
+           图标按浅色底图用深色。顶部卡片 padding 已用 statusBarH() 预留。 */
+        try {
+            if (Build.VERSION.SDK_INT >= 21) {
+                getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+            }
+            if (Build.VERSION.SDK_INT >= 23) {
+                int flags = getWindow().getDecorView().getSystemUiVisibility();
+                flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(flags);
+            }
+        } catch (Throwable ignored) {}
 
         mapView = new MapView(this);
         mapView.onCreate(savedInstanceState);
@@ -151,8 +164,8 @@ public final class NavActivity extends Activity {
         back.setText("← 返回");
         back.setTextSize(16);
         back.setTypeface(null, android.graphics.Typeface.BOLD);
-        back.setTextColor(0xFF14304D);
-        back.setBackgroundColor(0xF2FFFFFF);
+        back.setTextColor(0xFF122E4B);
+        back.setBackground(cardBg());
         back.setPadding(dp(16), dp(11), dp(16), dp(11));
         LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -187,7 +200,7 @@ public final class NavActivity extends Activity {
         destCard.setTextSize(16);
         destCard.setTypeface(null, android.graphics.Typeface.BOLD);
         destCard.setTextColor(0xFF122E4B);
-        destCard.setBackgroundColor(0xF5FFFFFF);
+        destCard.setBackground(cardBg());
         destCard.setPadding(dp(16), dp(13), dp(16), dp(13));
         LinearLayout.LayoutParams destLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -228,15 +241,15 @@ public final class NavActivity extends Activity {
         speakBtn.setText("🔊\n播报");
         speakBtn.setTextSize(13);
         speakBtn.setGravity(Gravity.CENTER);
-        speakBtn.setTextColor(0xFF245578);
-        speakBtn.setBackgroundColor(0xF2FFFFFF);
-        speakBtn.setPadding(dp(12), dp(10), dp(12), dp(10));
+        speakBtn.setTextColor(0xFF122E4B);
+        speakBtn.setBackground(cardBg());
+        speakBtn.setPadding(dp(14), dp(11), dp(14), dp(11));
         speakBtn.setVisibility(View.GONE);
         FrameLayout.LayoutParams speakLp = new FrameLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         speakLp.gravity = Gravity.BOTTOM | Gravity.LEFT;
-        speakLp.leftMargin = dp(16);
-        speakLp.bottomMargin = dp(110) + navBarH();
+        speakLp.leftMargin = dp(24);
+        speakLp.bottomMargin = dp(120) + navBarH();
         speakBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 voiceEnabled = !voiceEnabled;
@@ -250,11 +263,12 @@ public final class NavActivity extends Activity {
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-        bottom.setBackgroundColor(0xF5FFFFFF);
-        bottom.setPadding(dp(18), dp(16), dp(18), dp(16) + navBarH());
+        bottom.setBackground(cardBg());
+        bottom.setPadding(dp(18), dp(14), dp(18), dp(16) + navBarH());
         FrameLayout.LayoutParams botLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         botLp.gravity = Gravity.BOTTOM;
+        botLp.setMargins(dp(12), 0, dp(12), dp(10));
         root.addView(bottom, botLp);
 
         LinearLayout info = new LinearLayout(this);
@@ -289,15 +303,16 @@ public final class NavActivity extends Activity {
         navBottom = new LinearLayout(this);
         navBottom.setOrientation(LinearLayout.HORIZONTAL);
         navBottom.setGravity(Gravity.CENTER_VERTICAL);
-        navBottom.setBackgroundColor(0xF7FFFFFF);
+        navBottom.setBackground(cardBg());
         navBottom.setPadding(dp(18), dp(14), dp(18), dp(16) + navBarH());
         navBottom.setVisibility(View.GONE);
         FrameLayout.LayoutParams navBotLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         navBotLp.gravity = Gravity.BOTTOM;
+        navBotLp.setMargins(dp(12), 0, dp(12), dp(10));
         root.addView(navBottom, navBotLp);
         TextView closeBtn = new TextView(this);
-        closeBtn.setText("✕"); closeBtn.setTextSize(26); closeBtn.setTextColor(0xFF243B55);
+        closeBtn.setText("✕"); closeBtn.setTextSize(26); closeBtn.setTextColor(0xFF122E4B);
         closeBtn.setPadding(dp(8), 0, dp(16), 0);
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { stopGuide(); }
@@ -309,16 +324,16 @@ public final class NavActivity extends Activity {
         navBottomDist = new TextView(this);
         navBottomDist.setTextSize(20);
         navBottomDist.setTypeface(null, android.graphics.Typeface.BOLD);
-        navBottomDist.setTextColor(0xFF243B55);
+        navBottomDist.setTextColor(0xFF122E4B);
         navBottomEta = new TextView(this);
         navBottomEta.setTextSize(13);
-        navBottomEta.setTextColor(0xFF667E96);
+        navBottomEta.setTextColor(0xFF5A7391);
         navInfo.addView(navBottomDist);
         navInfo.addView(navBottomEta);
         navBottom.addView(navInfo, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView reroute = new TextView(this);
-        reroute.setText("⇄"); reroute.setTextSize(24); reroute.setTextColor(0xFF243B55);
+        reroute.setText("⇄"); reroute.setTextSize(24); reroute.setTextColor(0xFF122E4B);
         reroute.setPadding(dp(16), 0, dp(8), 0);
         reroute.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { load(); }
@@ -679,6 +694,14 @@ public final class NavActivity extends Activity {
     }
 
     /** 取消控件上挂着的属性动画并重置透明度/位移/可见性 */
+    /** 统一圆角卡片背景（白底 16dp 圆角），导航页所有卡片共用 */
+    private android.graphics.drawable.GradientDrawable cardBg() {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(0xFAFFFFFF);
+        d.setCornerRadius(dp(16));
+        return d;
+    }
+
     private void resetHudView(View v, int visibility) {
         if (v == null) return;
         v.animate().cancel();
