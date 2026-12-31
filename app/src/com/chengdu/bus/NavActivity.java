@@ -63,8 +63,6 @@ public final class NavActivity extends Activity {
     private View topCard, bottomCard;
     private TextView backView;
     private LinearLayout navBottom;
-    private LinearLayout statsRow;
-    private TextView kcalText, walkedText, elapsedText;
     private TextView navBottomDist, navBottomEta;
     private TextView speakBtn;
     private long guideStartAt = 0L;
@@ -223,45 +221,6 @@ public final class NavActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         top.addView(guideBar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        /* 高德同款导航态统计条：大卡 / 已行走 / 已用时 */
-        statsRow = new LinearLayout(this);
-        statsRow.setOrientation(LinearLayout.HORIZONTAL);
-        statsRow.setGravity(Gravity.CENTER_VERTICAL);
-        statsRow.setBackgroundColor(0xF2FFFFFF);
-        statsRow.setPadding(dp(14), dp(10), dp(14), dp(10));
-        statsRow.setVisibility(View.GONE);
-        FrameLayout.LayoutParams statsLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        statsLp.gravity = Gravity.TOP;
-        statsLp.topMargin = statusBarH() + dp(110);
-        root.addView(statsRow, statsLp);
-
-        TextView kcalBig = new TextView(this);
-        kcalBig.setText("0");
-        kcalBig.setTextSize(26); kcalBig.setTypeface(null, android.graphics.Typeface.BOLD);
-        kcalBig.setTextColor(0xFF00BFA5);
-        kcalText = new TextView(this);
-        kcalText.setText("大卡"); kcalText.setTextSize(12); kcalText.setTextColor(0xFF667E96);
-        LinearLayout kcalBox = new LinearLayout(this);
-        kcalBox.setOrientation(LinearLayout.VERTICAL);
-        kcalBox.setGravity(Gravity.CENTER);
-        kcalBox.addView(kcalBig); kcalBox.addView(kcalText);
-        statsRow.addView(kcalBox, new LinearLayout.LayoutParams(dp(92),
-                LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        walkedText = new TextView(this);
-        walkedText.setText("0\n已行走(m)");
-        walkedText.setTextSize(15); walkedText.setGravity(Gravity.CENTER);
-        walkedText.setTextColor(0xFF243B55);
-        statsRow.addView(walkedText, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        elapsedText = new TextView(this);
-        elapsedText.setText("00:00\n已用时");
-        elapsedText.setTextSize(15); elapsedText.setGravity(Gravity.CENTER);
-        elapsedText.setTextColor(0xFF243B55);
-        statsRow.addView(elapsedText, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         /* 左下角：播报开关 */
         speakBtn = new TextView(this);
@@ -528,25 +487,19 @@ public final class NavActivity extends Activity {
         int idx = currentStepIndex();
         JSONObject st = (steps != null && idx < steps.length()) ? steps.optJSONObject(idx) : null;
         if (guiding) {
-            backView.setVisibility(View.GONE);
-            compassView.setVisibility(View.GONE);
-            topCard.setVisibility(View.GONE);
-            statsRow.setVisibility(View.VISIBLE);
-            speakBtn.setVisibility(View.VISIBLE);
-            bottomCard.setVisibility(View.GONE);
-            navBottom.setVisibility(View.VISIBLE);
-            guideBar.setVisibility(View.VISIBLE);
+            fadeOutHud(backView, 0, true);
+            fadeOutHud(compassView, 0, true);
+            fadeOutHud(topCard, 0, true);
+            fadeOutHud(bottomCard, 0, true);
+            fadeInHud(speakBtn, 260);
+            fadeInHud(navBottom, 260);
+            fadeInHud(guideBar, 160);
             navBottomDist.setText(remainMin + "分钟 " + (remain >= 1000
                     ? String.format(java.util.Locale.CHINA, "%.1f公里", remain / 1000.0)
                     : Math.round(remain) + "米"));
             navBottomEta.setText(arrive + " 到达 · 全程 " + (dist >= 1000
                     ? String.format(java.util.Locale.CHINA, "%.1f公里", dist / 1000.0)
                     : dist + "米"));
-            long secsL = guideStartAt > 0 ? (System.currentTimeMillis() - guideStartAt) / 1000 : 0;
-            long minL = secsL / 60, secL = secsL % 60;
-            walkedText.setText(Math.round(walkedMeters) + "\n已行走(m)");
-            elapsedText.setText(String.format(java.util.Locale.CHINA, "%02d:%02d\n已用时", minL, secL));
-            kcalText.setText(String.format(java.util.Locale.CHINA, "%.0f\n大卡", walkedMeters / 1000.0 * 55.0));
             if (st != null) {
                 String ins = safe(st.optString("instruction"));
                 String act = safe(st.optString("action"));
@@ -585,11 +538,10 @@ public final class NavActivity extends Activity {
             backView.setVisibility(View.VISIBLE);
             compassView.setVisibility(View.VISIBLE);
             topCard.setVisibility(View.VISIBLE);
-            statsRow.setVisibility(View.GONE);
             speakBtn.setVisibility(View.GONE);
-            bottomCard.setVisibility(View.VISIBLE);
             navBottom.setVisibility(View.GONE);
             guideBar.setVisibility(View.GONE);
+            bottomCard.setVisibility(View.VISIBLE);
             int min = Math.max(1, Math.round(dur / 60f));
             bottomTimeText.setText(min + " 分钟  " + (dist >= 1000 ? (dist / 1000f) + " 公里" : dist + " 米"));
             bottomMetaText.setText("预计 " + arrive + " 到达 · " + destLabel);
@@ -686,45 +638,71 @@ public final class NavActivity extends Activity {
         ui.postDelayed(statsTicker, 1000);
     }
 
+    /** HUD 卡片淡入：从下方 24dp 滑入 + 透明度渐变（高德导航开场同款） */
+    private void fadeInHud(View v, long delay) {
+        if (v == null) return;
+        v.setVisibility(View.VISIBLE);
+        v.setAlpha(0f);
+        v.setTranslationY(dp(24));
+        v.animate().alpha(1f).translationY(0f).setDuration(320)
+                .setStartDelay(delay).start();
+    }
+
+    /** HUD 卡片淡出：滑回下方并隐藏 */
+    private void fadeOutHud(View v, long delay, final boolean hideWhenDone) {
+        if (v == null) return;
+        v.animate().alpha(0f).translationY(dp(24)).setDuration(260)
+                .setStartDelay(delay).withEndAction(new Runnable() {
+                    @Override public void run() { if (hideWhenDone) v.setVisibility(View.GONE); }
+                }).start();
+    }
+
     /** 开始导航的镜头过渡：概览 → 放大到当前位置 → 朝路线前方转向 + 倾斜 */
     private void startGuideCameraTransition() {
         if (map == null) return;
         cameraTransitionRunning = true;
-        ui.postDelayed(new Runnable() {
-            @Override public void run() { cameraTransitionRunning = false; }
-        }, 1700);
-        if (map == null) return;
         LatLng target = hasMyLoc ? new LatLng(myLat, myLng)
                 : (path.size() > 0 ? path.get(0) : null);
-        if (target == null) return;
-        /* 第一段：animateCamera 从全览飞到当前位置（17 级，正北），高德同款缓动 */
-        try {
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 17f), 900, null);
-        } catch (Throwable ignored) {
-            try { map.moveCamera(CameraUpdateFactory.newLatLngZoom(target, 17f)); } catch (Throwable ignored2) {}
-        }
-        /* 第二段：900ms 后平滑转到路线前进方向 + 倾斜，像高德"镜头压下去看向前方" */
+        if (target == null) { cameraTransitionRunning = false; return; }
+
+        /* 第〇段：概览停 350ms，让用户看清整条路线（高德开场会先停一下） */
         ui.postDelayed(new Runnable() {
             @Override public void run() {
-                if (!guiding || isFinishing() || map == null) return;
-                float bearing = routeAheadBearing();
-                if (bearing >= 0) {
-                    try { map.animateCamera(CameraUpdateFactory.changeBearing(bearing), 700, null); }
-                    catch (Throwable ignored) {}
+                if (!guiding || isFinishing() || map == null) { cameraTransitionRunning = false; return; }
+                /* 第一段：850ms 飞到当前位置（16 级，正北），完成后停 200ms 再落位 */
+                try {
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 16f), 850,
+                            new AMap.CancelableCallback() {
+                                @Override public void onFinish() {
+                                    ui.postDelayed(new Runnable() {
+                                        @Override public void run() { secondStage(); }
+                                    }, 200);
+                                }
+                                @Override public void onCancel() { cameraTransitionRunning = false; }
+                            });
+                } catch (Throwable e) {
+                    secondStage();
                 }
-                try { map.animateCamera(CameraUpdateFactory.changeTilt(35f), 700, null); }
-                catch (Throwable ignored) {}
-                try { map.animateCamera(CameraUpdateFactory.zoomTo(NAV_ZOOM), 700, null); }
-                catch (Throwable ignored) {}
-                /* 过渡完成：镜头中心向路线前方偏移，蓝点落到屏幕下方 1/4 处 */
-                ui.postDelayed(new Runnable() {
-                    @Override public void run() {
-                        if (!guiding || isFinishing() || map == null) return;
-                        try { map.animateCamera(navFollowCamera(myLat, myLng), 600, null); } catch (Throwable ignored) {}
-                    }
-                }, 750);
             }
-        }, 900);
+        }, 350);
+    }
+
+    /** 过渡第二段：一体化转向 + 倾斜 + 放大 + 锚点落位（880ms），随后进入跟随 */
+    private void secondStage() {
+        if (!guiding || isFinishing() || map == null) { cameraTransitionRunning = false; return; }
+        try {
+            map.animateCamera(navFollowCamera(myLat, myLng), 1000, new AMap.CancelableCallback() {
+                @Override public void onFinish() {
+                    ui.post(new Runnable() {
+                        @Override public void run() { cameraTransitionRunning = false; }
+                    });
+                }
+                @Override public void onCancel() { cameraTransitionRunning = false; }
+            });
+        } catch (Throwable e) {
+            try { map.moveCamera(navFollowCamera(myLat, myLng)); } catch (Throwable ignored) {}
+            cameraTransitionRunning = false;
+        }
     }
 
     /** 路线从当前位置向前看的第一段方位角（0~360，-1 表示算不出） */
@@ -862,17 +840,6 @@ public final class NavActivity extends Activity {
         paintGuide();
         /* 平滑动画：从当前显示位置插值到新位置，蓝点像高德一样"滑"过去 */
         if (smoothLat == 0) { smoothLat = la; smoothLng = ln; }
-        /* 转弯检测：当前段前方方位角变化超过 30° → 镜头平滑转到新方向（路线保持朝上） */
-        float ahead = routeAheadBearing();
-        if (ahead >= 0) {
-            float cur = map != null && map.getCameraPosition() != null
-                    ? map.getCameraPosition().bearing : 0f;
-            float bDiff = Math.abs(((ahead - cur) % 360f + 540f) % 360f - 180f);
-            if (bDiff > 30f) {
-                try { map.animateCamera(CameraUpdateFactory.changeBearing(ahead), 800, null); }
-                catch (Throwable ignored) {}
-            }
-        }
         animateTo(la, ln);
         if (meMarker != null) {
             try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
