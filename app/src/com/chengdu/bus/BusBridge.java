@@ -860,7 +860,7 @@ public final class BusBridge {
     }
     /** 打开独立原生全屏高德 3D 导航页：彻底脱离 WebView。 */
     @JavascriptInterface
-    public void openNavActivity(String json) {
+    public boolean openNavActivity(String json) {
         try {
             JSONObject o = new JSONObject(json == null ? "{}" : json);
             android.content.Intent intent = new android.content.Intent(activity, NavActivity.class);
@@ -868,8 +868,10 @@ public final class BusBridge {
             intent.putExtra("destLat", o.optDouble("destLat", 0));
             intent.putExtra("destLng", o.optDouble("destLng", 0));
             activity.startActivity(intent);
+            return true;
         } catch (Throwable e) {
             Log.w(TAG, "openNavActivity", e);
+            return false;
         }
     }
 

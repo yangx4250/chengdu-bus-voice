@@ -14508,10 +14508,10 @@
       var g = navGcjPoint(target.lat, target.lng, target.coordType || "wgs84");
       if (g) {
         try {
-          bridge.openNavActivity(JSON.stringify({
+          var ok = bridge.openNavActivity(JSON.stringify({
             destName: target.name || "目的地", destLat: g.lat, destLng: g.lng
           }));
-          return true;
+          return ok !== false;
         } catch (e) {}
       }
     }
