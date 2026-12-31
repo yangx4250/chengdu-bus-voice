@@ -858,6 +858,21 @@ public final class BusBridge {
     public void detailMapBackdrop(boolean on) {
         try { activity.setDetailMapBackdrop(on); } catch (Throwable e) { Log.w(TAG, "detailMapBackdrop", e); }
     }
+    /** 打开独立原生全屏高德 3D 导航页：彻底脱离 WebView。 */
+    @JavascriptInterface
+    public void openNavActivity(String json) {
+        try {
+            JSONObject o = new JSONObject(json == null ? "{}" : json);
+            android.content.Intent intent = new android.content.Intent(activity, NavActivity.class);
+            intent.putExtra("destName", o.optString("destName", ""));
+            intent.putExtra("destLat", o.optDouble("destLat", 0));
+            intent.putExtra("destLng", o.optDouble("destLng", 0));
+            activity.startActivity(intent);
+        } catch (Throwable e) {
+            Log.w(TAG, "openNavActivity", e);
+        }
+    }
+
     /** 应用内步行导航：显示/更新原生高德 3D 矢量导航地图。 */
     @JavascriptInterface
     public void navMapShow(String json) {

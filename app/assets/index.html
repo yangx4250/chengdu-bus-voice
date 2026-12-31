@@ -14499,7 +14499,26 @@
       if (navPageOpen) navShowHint("搜索目的地失败，请重试");
     });
   }
+  function navNativeActivityAvailable() {
+    return !!(bridge && typeof bridge.openNavActivity === "function");
+  }
+  function navOpenNativeActivity(target) {
+    target = target || {};
+    if (navValidCoord(target.lat, target.lng)) {
+      var g = navGcjPoint(target.lat, target.lng, target.coordType || "wgs84");
+      if (g) {
+        try {
+          bridge.openNavActivity(JSON.stringify({
+            destName: target.name || "目的地", destLat: g.lat, destLng: g.lng
+          }));
+          return true;
+        } catch (e) {}
+      }
+    }
+    return false;
+  }
   function openInAppNavigation(target) {
+    if (navNativeActivityAvailable() && navOpenNativeActivity(target)) return;
     var page = $("navPage");
     if (!page) return;
     target = target || {};

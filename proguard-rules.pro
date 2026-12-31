@@ -64,3 +64,5 @@
 
 # ---- 8. 详情页原生高德地图 ----
 -keep class com.chengdu.bus.DetailMap { *; }
+
+-keep class com.chengdu.bus.NavActivity { *; }
