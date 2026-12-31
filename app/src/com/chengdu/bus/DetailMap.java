@@ -104,6 +104,7 @@ final class DetailMap {
     private String lastLineKey = "";
     private String lastSelectedKey = "";
     private LatLng selectedPoint;
+    private com.amap.api.maps.model.Marker navMeMarker;
     private LatLng focusPoint;
     private LatLng pendingFocus;
     private float pendingFocusZoom = 16f;
@@ -708,7 +709,35 @@ final class DetailMap {
     /** 高德 3D 矢量步行导航渲染：蓝色带箭头路线 + 起终点 + 当前位置朝向。 */
     private void applyNavData(JSONObject o) {
         if (map == null) return;
-        map.clear();
+        boolean navMode = o.optBoolean("navMode", false);
+        /* navMode 增量更新：路线没变就不 clear（1.2 秒一次的全量重绘会闪） */
+        String navKey = "nav|" + o.optString("navKey", "");
+        if (navMode && navKey.equals(lastLineKey) && navMeMarker != null) {
+            JSONObject me = o.optJSONObject("me");
+            if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
+                try {
+                    navMeMarker.setPosition(new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)));
+                    float deg = (float) me.optDouble("deg", 0);
+                    try { navMeMarker.setRotateAngle(-deg); } catch (Throwable ignored) {}
+                } catch (Throwable ignored) {}
+                if (o.optBoolean("follow", false)) {
+                    try {
+                        map.moveCamera(CameraUpdateFactory.newLatLngZoom(
+                                new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)),
+                                (float) Math.max(16, Math.min(19, o.optDouble("zoom", 17)))));
+                    } catch (Throwable ignored) {}
+                }
+                return;
+            }
+        }
+        if (navMode && !navKey.equals(lastLineKey)) {
+            /* 路线变了才清图重画 */
+            map.clear();
+            navMeMarker = null;
+        } else if (!navMode) {
+            map.clear();
+            navMeMarker = null;
+        }
         clearStationLabelCache(true);
         stationLabelMarkers.clear();
         routeBounds = null;
@@ -770,7 +799,7 @@ final class DetailMap {
             LatLng mp = new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0));
             float deg = (float) me.optDouble("deg", 0);
             BitmapDescriptor meIcon = navMeBitmap(deg);
-            if (meIcon != null) map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
+            navMeMarker = map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
                     .anchor(0.5f, 0.5f).title("我的位置").zIndex(9));
             if (o.optBoolean("follow", false)) {
                 try {
@@ -780,7 +809,6 @@ final class DetailMap {
                 return;
             }
         }
-        String navKey = "nav|" + o.optString("navKey", "");
         boolean changed = !navKey.equals(lastLineKey);
         lastLineKey = navKey;
         if (changed) fitRouteOnUi();

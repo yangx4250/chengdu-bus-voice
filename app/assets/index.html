@@ -2876,8 +2876,10 @@
     padding: 5px 9px; border-radius: 9px; background: #fff; color: #233b56;
     font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(20,50,90,.25); }
   #navMapCtrl { position: absolute; right: 14px; bottom: 230px; z-index: 7; display: flex; flex-direction: column; gap: 10px; }
-  #navMapCtrl button { width: 46px; height: 46px; padding: 0; border-radius: 15px; border: 1px solid rgba(255,255,255,.75);
-    background: rgba(255,255,255,.92); box-shadow: 0 4px 14px rgba(20,50,90,.16); color: #1d3b5c; font-size: 24px; }
+  #navMapCtrl button { width: 46px; height: 46px; padding: 0; border-radius: 15px;
+    border: 1px solid rgba(200,229,255,.76);
+    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
+    box-shadow: 0 4px 15px rgba(49,107,167,.14); color: #122e4b; font-size: 24px; }
   #navLocate { font-size: 18px !important; }
   /* 规划态：顶部起终点卡 + 底部距离/开始导航卡 */
   #navPageTop { position: absolute; top: 0; left: 0; right: 0; z-index: 9;
@@ -2900,9 +2902,10 @@
   #navDestInput { flex: 1 1 100%; min-width: 0; margin-top: 4px; padding: 10px 14px; border-radius: 999px;
     background: #f1f5fa; border: 1px solid #dce6f2; color: #122e4b;
     font-size: var(--fs); display: block; }
-  #navSheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 9;
-    max-height: 42vh; overflow-y: auto; background: rgba(255,255,255,.97);
-    border-top: 1px solid rgba(255,255,255,.9);
+  #navSheet { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 9;
+    max-height: 42vh; overflow-y: auto;
+    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
+    border: 1px solid rgba(200,229,255,.76);
     padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
     box-shadow: 0 -8px 28px rgba(20,50,90,.18); border-radius: 22px 22px 0 0; }
   #navStepTitle { display: none; }
@@ -2925,11 +2928,20 @@
   .navstep.cur .navstep-i { font-weight: 700; color: var(--accent-soft); }
   /* 导航态：隐藏起终点卡与步骤面板，显示高德式深色转向条与底部信息条 */
   #navGuide { display: none; }
+  #navPageTop #navTopBar, #navPageTop #navSummary {
+    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
+    border: 1px solid rgba(200,229,255,.76); border-radius: 16px;
+    box-shadow: 0 4px 15px rgba(49,107,167,.14); }
+  #navPageTop #navTopBar { margin: 10px 12px 8px; padding: 10px 14px; }
+  #navPageTop #navSummary { margin: 0 12px; padding: 12px 14px; }
   body.nav-guiding #navPageTop, body.nav-guiding #navSheet { display: none; }
   body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
     left: 14px; right: 14px; z-index: 10; pointer-events: none; }
+  /* 深色液态玻璃（主 UI --glass-dark 同款）：转向条 */
   #navGuideBar { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px;
-    background: rgba(18,35,58,.94); color: #fff; box-shadow: 0 8px 24px rgba(10,30,60,.28); }
+    background: linear-gradient(155deg, rgba(43,64,87,.82), rgba(22,36,53,.76) 55%, rgba(32,51,72,.86));
+    border: 1px solid rgba(144,187,221,.22);
+    color: #fff; box-shadow: 0 8px 24px rgba(10,30,60,.28); }
   #navGuideArrow { flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
     width: 54px; height: 54px; border-radius: 16px; background: #1677ff; color: #fff;
     font-size: 34px; font-weight: 900; line-height: 1; }
@@ -2938,8 +2950,11 @@
   #navGuideSub { margin-top: 3px; font-size: var(--fs-sm); color: rgba(255,255,255,.78); }
   #navGuideBottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
     padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+  /* 浅色液态玻璃（主 UI --glass-panel 同款）：底部信息条 */
   #navGuideCard { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 22px;
-    background: rgba(255,255,255,.96); color: #122e4b; box-shadow: 0 8px 26px rgba(10,35,65,.24); }
+    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
+    border: 1px solid rgba(200,229,255,.76);
+    color: #122e4b; box-shadow: 0 8px 26px rgba(10,35,65,.24); }
   #navGuideRemain { font-size: calc(var(--fs-xl) * 1.12); font-weight: 800; line-height: 1.2; color: #1677ff; white-space: nowrap; }
   #navGuideMeta { font-size: var(--fs-sm); color: #3c5673; line-height: 1.35; }
   #navGuideStop { margin-left: auto; flex: 0 0 auto; padding: 8px 14px; border-radius: 999px;
@@ -14161,26 +14176,29 @@
     var btn = $("navStart");
     if (btn) btn.textContent = "开始导航";
   }
-  function navGuideTick() {
+  var navLastFixAt = 0;
+  /* 轻量 tick：只重画 HUD 与原生地图（拿到 state.fix 缓存值），不触发全量定位；
+     真实定位 5 秒一次，其余 tick 用缓存位置平滑推进。 */
+  function navGuideTick(forceLocate) {
     var st = navState;
     if (!st || !st.guiding || navGuideBusy) return;
-    navGuideBusy = true;
-    if (typeof relocate === "function") {
+    var now = Date.now();
+    var needLocate = forceLocate || (now - navLastFixAt >= 5000);
+    if (needLocate && typeof relocate === "function") {
+      navGuideBusy = true;
+      navLastFixAt = now;
       Promise.resolve(relocate(2500)).catch(function () {}).then(function () {
         navGuideBusy = false;
         if (!st.guiding || navState !== st) return;
         var o = navOriginPoint();
-        if (o) {
-          st.me = o; st.origin = o;
-          st.center = o; st.zoom = Math.max(st.zoom || 15, 16); st.tileKey = "";
-          navRenderMap(st);
-        }
+        if (o) { st.me = o; st.origin = o; }
+        navRenderMap(st);
         navPaintGuide(st);
       });
     } else {
-      navGuideBusy = false;
       var o2 = navOriginPoint();
       if (o2) { st.me = o2; st.origin = o2; }
+      navRenderMap(st);
       navPaintGuide(st);
     }
   }
@@ -14204,7 +14222,7 @@
     try {
       speak("开始导航，全程" + navFmtDist(st.route.distance) + "，预计" + navFmtDur(st.route.duration), true);
     } catch (e) {}
-    navGuideTimer = setInterval(navGuideTick, 4000);
+    navGuideTimer = setInterval(function () { navGuideTick(false); }, 1200);
     /* 定位刚打开时先刷新一次当前位置 */
     setTimeout(navGuideTick, 800);
   }
@@ -14593,12 +14611,8 @@
     return false;
   }
   function openInAppNavigation(target) {
-    /* 独立原生 NavActivity 已接管导航：不再打开 WebView 里的旧导航叠层 */
-    if (navNativeActivityAvailable()) {
-      if (navOpenNativeActivity(target)) return;
-      setStatus("无法打开导航页，请重试", true);
-      return;
-    }
+    /* 方案3：导航统一走 WebView HUD + 原生 DetailMap 挂载（同一 Activity 生命周期，
+       彻底摆脱 NavActivity 长时导航闪退）。不再跳独立 Activity。 */
     var page = $("navPage");
     if (!page) return;
     target = target || {};
