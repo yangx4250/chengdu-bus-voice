@@ -19,11 +19,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.amap.api.maps.AMap;
+import com.amap.api.maps.CameraUpdate;
 import com.amap.api.maps.CameraUpdateFactory;
 import com.amap.api.maps.MapView;
 import com.amap.api.maps.MapsInitializer;
 import com.amap.api.maps.UiSettings;
 import com.amap.api.maps.model.BitmapDescriptorFactory;
+import com.amap.api.maps.model.CameraPosition;
 import com.amap.api.maps.model.LatLng;
 import com.amap.api.maps.model.LatLngBounds;
 import com.amap.api.maps.model.Marker;
@@ -485,7 +487,7 @@ public final class NavActivity extends Activity {
         }
         if (guiding && hasMyLoc && !cameraTransitionRunning) {
             /* 导航跟随由连续定位回调 + 插值动画驱动；这里只兜底（过渡动画期间不动镜头） */
-            map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(myLat, myLng), 18f));
+            map.moveCamera(navFollowCamera(myLat, myLng));
         } else if (path.size() >= 2) {
             LatLngBounds.Builder b = new LatLngBounds.Builder();
             for (LatLng p : path) b.include(p);
@@ -696,8 +698,15 @@ public final class NavActivity extends Activity {
                 }
                 try { map.animateCamera(CameraUpdateFactory.changeTilt(35f), 700, null); }
                 catch (Throwable ignored) {}
-                try { map.animateCamera(CameraUpdateFactory.zoomTo(18f), 700, null); }
+                try { map.animateCamera(CameraUpdateFactory.zoomTo(NAV_ZOOM), 700, null); }
                 catch (Throwable ignored) {}
+                /* 过渡完成：镜头中心向路线前方偏移，蓝点落到屏幕下方 1/4 处 */
+                ui.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (!guiding || isFinishing() || map == null) return;
+                        try { map.moveCamera(navFollowCamera(myLat, myLng)); } catch (Throwable ignored) {}
+                    }
+                }, 750);
             }
         }, 900);
     }
@@ -759,6 +768,7 @@ public final class NavActivity extends Activity {
     private android.location.LocationListener locListener;
     private float gpsBearing = -1f;          /* GPS 运动航向（有速度时才可信） */
     private double smoothLat = 0, smoothLng = 0;   /* 平滑后的显示位置 */
+    private static final float NAV_ZOOM = 19f;      /* 高德跟随视角放大级别：路线几乎占满屏宽 */
     private static final long ANIM_MS = 900;       /* 两个定位点之间的插值动画时长 */
 
     /** 开始连续定位：GPS/网络双源，1 秒最小间隔。 */
@@ -835,6 +845,26 @@ public final class NavActivity extends Activity {
         }
     }
 
+    /**
+     * 导航跟随镜头：蓝点固定显示在屏幕下方约 1/4 处（高德同款）。
+     * 实现：目标位置 → 屏幕坐标 → 向上偏移屏高 22% → 反解出镜头中心。
+     * 配合 19 级缩放，步行路线（3~5 米宽）在屏幕上占满宽度。
+     */
+    private CameraUpdate navFollowCamera(double la, double ln) {
+        try {
+            CameraPosition cp = map.getCameraPosition();
+            float zoom = cp != null && cp.zoom >= NAV_ZOOM - 0.5f ? cp.zoom : NAV_ZOOM;
+            android.graphics.Point target = map.getProjection().toScreenLocation(new LatLng(la, ln));
+            int h = mapView.getHeight();
+            android.graphics.Point center = new android.graphics.Point(target.x, target.y - Math.round(h * 0.22f));
+            LatLng camCenter = map.getProjection().fromScreenLocation(center);
+            return CameraUpdateFactory.newCameraPosition(new CameraPosition.Builder(cp)
+                    .target(camCenter).zoom(zoom).build());
+        } catch (Throwable e) {
+            return CameraUpdateFactory.newLatLngZoom(new LatLng(la, ln), NAV_ZOOM);
+        }
+    }
+
     /** 蓝点位置补间动画：ValueAnimator 在旧/新坐标间线性插值 */
     private void animateTo(final double tLat, final double tLng) {
         final double fLat = smoothLat, fLng = smoothLng;
@@ -850,9 +880,7 @@ public final class NavActivity extends Activity {
                     try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
                 }
                 if (guiding && map != null) {
-                    try {
-                        map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(la, ln), 18f));
-                    } catch (Throwable ignored) {}
+                    try { map.moveCamera(navFollowCamera(la, ln)); } catch (Throwable ignored) {}
                 }
             }
         });
