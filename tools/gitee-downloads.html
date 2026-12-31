@@ -109,13 +109,16 @@
   }
   function renderReleases(list) {
     text(document.getElementById("releaseTotal"), fmt(list.length));
-    text(document.getElementById("latestTag"), list.length ? (list[0].tag_name || list[0].name || "—") : "—");
+    var sorted = (list || []).slice().sort(function (a, b) {
+      return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    });
+    text(document.getElementById("latestTag"), sorted.length ? (sorted[0].tag_name || sorted[0].name || "—") : "—");
     rows.innerHTML = "";
-    if (!list.length) {
+    if (!sorted.length) {
       rows.innerHTML = '<tr><td colspan="4" class="empty">没有找到公开 Release</td></tr>';
       return;
     }
-    list.slice().sort(function (a, b) { return new Date(b.created_at || 0) - new Date(a.created_at || 0); }).forEach(function (release) {
+    sorted.forEach(function (release) {
       var assets = release.assets || [];
       var apk = assets.some(function (a) { return /\.apk$/i.test(String(a.name || a.browser_download_url || "")); });
       var tr = document.createElement("tr");
