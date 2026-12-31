@@ -14585,20 +14585,46 @@
     k = k.replace(/\s*(公交站|地铁站)$/, "").trim();
     return k;
   }
+  /* 按名字找「离我最近的那个站台」：
+     一个站名两个方向是两个物理站台（physicalStId 不同、差一两百米），
+     站名搜索只回其中一个固定点，从对面去会导到反方向站台。
+     stop!nearPhysicalStns 按当前位置把所有同名物理站台都列出来，
+     距离为 0 的那个就是身边这个方向的站台。 */
+  function navNearestPlatformPoint(raw) {
+    var q = navStationKey(raw);
+    var origin = navOriginPoint();
+    if (!q || !origin) return Promise.resolve(null);
+    return rpc("nearbyPhysical", { lat: origin.lat, lng: origin.lng }).then(function (data) {
+      var want = routeStopKey(q);
+      var best = null, bestD = Infinity;
+      ((data && data.stops) || []).forEach(function (s) {
+        if (!s || routeStopKey(s.name) !== want || !navValidCoord(s.lat, s.lng)) return;
+        var d = (s.lat - origin.lat) * (s.lat - origin.lat) + (s.lng - origin.lng) * (s.lng - origin.lng);
+        if (d < bestD) { bestD = d; best = s; }
+      });
+      if (!best) return null;
+      var g = wgs84ToGcj02(Number(best.lat), Number(best.lng)) ||
+        { lat: Number(best.lat), lng: Number(best.lng) };
+      return { name: best.name || q, lat: g.lat, lng: g.lng, coordType: "gcj02" };
+    }).catch(function () { return null; });
+  }
   function navStationPointByName(raw) {
     var q = navStationKey(raw);
     if (!q) return Promise.resolve(null);
-    return rpc("stations", { key: q }).then(function (arr) {
-      var want = routeStopKey(q);
-      var hit = null;
-      (arr || []).forEach(function (s) {
-        if (hit || !s || !navValidCoord(s.lat, s.lng)) return;
-        if (routeStopKey(s.name) === want) hit = s;
+    return navNearestPlatformPoint(raw).then(function (plat) {
+      if (plat) return plat;
+      return rpc("stations", { key: q }).then(function (arr) {
+        var want = routeStopKey(q);
+        var hit = null;
+        (arr || []).forEach(function (s) {
+          if (hit || !s || !navValidCoord(s.lat, s.lng)) return;
+          if (routeStopKey(s.name) === want) hit = s;
+        });
+        if (!hit) return null;
+        var g = wgs84ToGcj02(Number(hit.lat), Number(hit.lng)) ||
+          { lat: Number(hit.lat), lng: Number(hit.lng) };
+        return { name: hit.name || q, lat: g.lat, lng: g.lng, coordType: "gcj02" };
       });
-      if (!hit) return null;
-      var g = wgs84ToGcj02(Number(hit.lat), Number(hit.lng)) ||
-        { lat: Number(hit.lat), lng: Number(hit.lng) };
-      return { name: hit.name || q, lat: g.lat, lng: g.lng, coordType: "gcj02" };
     }).catch(function () { return null; });
   }
   function navResolveDestination(st, input) {
