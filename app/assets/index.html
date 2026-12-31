@@ -1490,6 +1490,21 @@
     display: block;
     margin-top: 10px;
   }
+  /* 首页站点卡：线路默认收起（车来了同款），只有离我最近那个站自动展开；
+     点「展开/收起」切换。 */
+  .bus.collapsed .gridlines { display: none; }
+  .bus .expandBtn { flex: 0 0 auto; align-self: center; margin-left: 6px;
+    min-height: 30px; font-size: var(--fs-sm); color: #175c98; cursor: pointer;
+    white-space: nowrap; user-select: none; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid rgba(200,229,255,.76);
+    background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
+    -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
+    box-shadow: 0 4px 12px rgba(49,107,167,.12), inset 0 1px 0 rgba(255,255,255,.82);
+  }
+  html[data-mode="dark"] .bus .expandBtn {
+    background: var(--glass-dark); color: #d8eeff; border-color: var(--glass-dark-edge);
+    box-shadow: var(--glass-dark-shadow);
+  }
   .gcell {
     display: block;
     /* 每条线路行 = 圆角玻璃小卡（与卡头胶囊同一套圆角语言） */
@@ -2072,6 +2087,19 @@
   .fav .fe.off { color: var(--muted); font-weight: 400; }
   .fav .del { position: absolute; top: 6px; right: 6px; font-size: 12px; color: var(--muted2);
     padding: 4px; line-height: 1; }
+  /* 收藏线路卡（车来了同款）：线路号胶囊 + 往方向 + 到站状态，和首页线路行一样；
+     最多显示两条，多余的收在「展开」后面 */
+  .favlist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .favcard { position: relative; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 11px 40px 11px 12px; min-width: 0; cursor: pointer; }
+  .favcard:active { background: var(--card2); }
+  .favcard .fcard-pin { position: absolute; top: 8px; left: 8px; font-size: 12px;
+    color: var(--muted); padding: 2px 3px; line-height: 1; }
+  .favcard .fcard-pin.on { color: var(--accent); font-weight: 700; }
+  .favcard .fline-top { display: flex; align-items: center; gap: 9px; min-width: 0; margin-left: 18px; }
+  .favcard .fline-eta { display: flex; align-items: baseline; justify-content: flex-end;
+    gap: 8px; margin: 4px 0 0 18px; }
+  .favcard .favfold { align-self: flex-start; margin-left: 0; }
   .fav.pinned { border-color: var(--accent); }
   .pin2 { display: inline-block; margin-right: 6px; font-size: 12px; color: var(--muted);
     padding: 0 4px; }
@@ -7408,11 +7436,16 @@
    *
    * 现在：一个 stop = 一张卡，顺序照搬，不再合并、不再重排。
    */
+  /* 站点卡线路展开状态（按站点缓存，30 秒自动刷新不丢失） */
+  var stopExpand = {};
   function buildGroups(stops) {
-    return (stops || []).map(function (stop) {
+    /* 车来了同款：只有离我最近的站（列表第一个）自动展开线路，
+       其余站点的线路默认收起，点「展开 ▾」才铺开。 */
+    return (stops || []).map(function (stop, i) {
       var g = {
         name: stop.name || "",
         distance: stop.distanceMeters,
+        _expanded: i === 0 ? (stopExpand[stop.stationId] !== false) : Boolean(stopExpand[stop.stationId]),
         lat: stop.lat,
         lng: stop.lng,
         namesakeStSize: Number(stop.namesakeStSize) || 0,
@@ -7507,7 +7540,11 @@
         '<img class="stop-signic" src="nav-icons/bus-stop.png" alt="" aria-hidden="true">' +
         '<span class="stopname">' + group.name + '</span>' +
         '<span class="stopstar">' + (stopFav ? "★" : "☆") + '</span></span>' +
-        '<div class="stopmeta">' + distTxt + '</div></div>';
+        '<div class="stopmeta">' + distTxt + '</div>' +
+        /* 车来了同款：线路默认收起，只有离我最近那个站自动展开；
+           展开/收起按钮挂在站名行右侧，重新渲染时按展开状态恢复 */
+        '<span class="expandBtn" data-state="' + (group._expanded ? "on" : "off") + '">' +
+        (group._expanded ? "收起 ▴" : "展开 ▾") + '</span></div>';
 
       /* 三列网格：一条线路一格，站点卡里把这个站的所有线路都列出来。
          接口只给「有实时数据」的那几条，剩下的由 fillGroupLines 按站名反查补齐。 */
@@ -7540,6 +7577,19 @@
           return pruneGenericCells(rowsBox, group);
         }).then(refreshMeta).catch(function () {});
       }
+
+      var expandEl = card.querySelector ? card.querySelector(".expandBtn") : null;
+      if (expandEl) {
+        expandEl.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          group._expanded = !group._expanded;
+          stopExpand[group.stationId] = group._expanded;
+          expandEl.dataset.state = group._expanded ? "on" : "off";
+          expandEl.textContent = group._expanded ? "收起 ▴" : "展开 ▾";
+          card.classList.toggle("collapsed", !group._expanded);
+        };
+      }
+      if (!group._expanded) card.classList.add("collapsed");
 
       var starEl = card.querySelector ? card.querySelector(".stopstar") : null;
       if (starEl) {
@@ -12571,100 +12621,133 @@
     title.textContent = "收藏线路（" + favs.length + "）";
     box.appendChild(title);
 
-    var row = document.createElement("div");
-    row.className = "favrow";
-    box.appendChild(row);
-
+    /* 线路收藏：车来了同款「线路行卡片」（线路号胶囊 + 往方向 + 首末班状态），
+       最多显示两条，多余的收在「展开 ▾」后面；站点收藏仍走原来的横排卡。 */
     var ordered = favs.slice().sort(function (a, b) {
       var pa = a.pinned ? 0 : 1;
       var pb = b.pinned ? 0 : 1;
       return pa - pb;
     });
 
-    ordered.forEach(function (fav) {
-      if (favType(fav) === "station") {
-        renderStationFavCard(fav, row);
-        return;
-      }
+    var lineFavs = ordered.filter(function (f) { return favType(f) === "line"; });
+    var stationFavs = ordered.filter(function (f) { return favType(f) === "station"; });
 
-      var card = document.createElement("div");
-      card.className = "fav" + (fav.pinned ? " pinned" : "");
-
-      var head = document.createElement("div");
-      head.className = "fl";
-      head.appendChild(makePinButton(fav));
-      var headText = document.createElement("span");
-      headText.textContent = luName(fav.lineName);
-      head.appendChild(headText);
-
-
-      var stop = document.createElement("div");
-      stop.className = "fs";
-      /* 线路收藏没有具体站点：显示起终点，别再写一个空行 */
-      stop.textContent = fav.stationName
-        || ((fav.startSn || fav.endSn) ? ("全线 · 往 " + (fav.endSn || "")) : "全线");
-
-      var eta = document.createElement("div");
-      eta.className = "fe";
-      eta.textContent = "刷新中…";
-
-      /* 上车提醒必须针对「某一站」：纯线路收藏（没站点）不挂 📌，
-         否则点了只会弹「先选一个站点再上车提醒」。 */
-      var pin = null;
-      if (fav.stationId) {
-        pin = document.createElement("div");
-        pin.className = "pin";
-        pin.textContent = "📌";
-        pin.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          startWatch({
-            lineId: fav.lineId, lineName: fav.lineName,
-            stationId: fav.stationId, stationName: fav.stationName, order: fav.order,
-            lat: fav.lat || 0, lng: fav.lng || 0, toward: fav.endSn || "",
-            firstTime: fav.firstTime || "", lastTime: fav.lastTime || ""
-          });
-        };
-      }
-
-      var del = document.createElement("div");
-      del.className = "del";
-      del.textContent = "✕";
-      del.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        toggleFav(fav);
-      };
-
-      card.appendChild(head);
-      if (pin) card.appendChild(pin);
-      card.appendChild(del);
-      /* 卡片只剩线路号：加个 class 让样式按「一行一个线路号」排 */
-      card.className += " lineonly";
-      card.onclick = function () {
-        /* 纯线路收藏（没有 stationId）：进线路详情，让它按定位挑最近的那一站 */
-        if (!fav.stationId) {
-          run(function () {
-            return openLineView({
-              lineId: fav.lineId,
-              lineName: fav.lineName,
-              announce: false
-            });
-          });
-          return;
-        }
-        openDetail({
-          lineId: fav.lineId,
-          routeDirId: fav.routeDirId || "",
-          lineName: fav.lineName,
-          stationId: fav.stationId,
-          stationName: fav.stationName,
-          fromOrder: fav.order,
-          fromFavorite: true,
-          title: luName(fav.lineName) + " · " + fav.stationName
+    if (lineFavs.length) {
+      var list = document.createElement("div");
+      list.className = "favlist";
+      var showCount = Math.min(2, lineFavs.length);
+      /* 线路卡：线路号胶囊 + 往终点 + 首末班状态，和首页线路行同款 */
+      lineFavs.slice(0, showCount).forEach(function (fav) {
+        list.appendChild(renderFavLineCard(fav));
+      });
+      if (lineFavs.length > showCount) {
+        var hiddenBox = document.createElement("div");
+        hiddenBox.className = "favlist";
+        hiddenBox.style.display = "none";
+        lineFavs.slice(showCount).forEach(function (fav) {
+          hiddenBox.appendChild(renderFavLineCard(fav));
         });
-      };
+        var fold = document.createElement("span");
+        fold.className = "others-toggle favfold";
+        fold.textContent = "展开 ▾";
+        fold.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          var shown = hiddenBox.style.display === "none";
+          hiddenBox.style.display = shown ? "" : "none";
+          fold.textContent = shown ? "收起 ▴" : "展开 ▾";
+        };
+        list.appendChild(fold);
+        list.appendChild(hiddenBox);
+      }
+      box.appendChild(list);
+    }
 
-      row.appendChild(card);
+    var row = document.createElement("div");
+    row.className = "favrow";
+    box.appendChild(row);
+
+    stationFavs.forEach(function (fav) {
+      renderStationFavCard(fav, row);
     });
+  }
+
+  /* 收藏线路卡（车来了同款线路行）：线路号胶囊 + 往终点 + 首末班状态，点击进线路详情 */
+  function renderFavLineCard(fav) {
+    var card = document.createElement("div");
+    card.className = "favcard" + (fav.pinned ? " pinned" : "");
+
+    var top = document.createElement("div");
+    top.className = "fline-top";
+    var chip = document.createElement("span");
+    chip.className = "gname schip";
+    chip.textContent = luName(fav.lineName);
+    top.appendChild(chip);
+    if (String(fav.endSn || "").trim()) {
+      var ar = document.createElement("span");
+      ar.className = "sarrow";
+      ar.textContent = "往";
+      top.appendChild(ar);
+      var tw = document.createElement("span");
+      tw.className = "stoward";
+      tw.textContent = fav.endSn;
+      top.appendChild(tw);
+    }
+    card.appendChild(top);
+
+    /* 状态行：首班前 → 首班时间；末班后 → 末班已过；否则首末班并排 */
+    var eta = document.createElement("div");
+    eta.className = "fline-eta";
+    var ft = String(fav.firstTime || "").trim(), lt = String(fav.lastTime || "").trim();
+    if (ft && beforeFirstWindow(ft)) {
+      var ne = document.createElement("span");
+      ne.className = "noeta prestart";
+      ne.textContent = firstDepartureText(ft);
+      eta.appendChild(ne);
+    } else if (lt && pastLastTime(lt)) {
+      var ne2 = document.createElement("span");
+      ne2.className = "noeta noservice";
+      ne2.textContent = noServiceText(ft, lt);
+      eta.appendChild(ne2);
+    } else {
+      var bits = [];
+      if (ft) bits.push("首班 " + ft);
+      if (lt) bits.push("末班 " + lt);
+      var ne3 = document.createElement("span");
+      ne3.className = "noeta";
+      ne3.textContent = bits.length ? bits.join(" · ") : "—";
+      eta.appendChild(ne3);
+    }
+    card.appendChild(eta);
+
+    var pin = document.createElement("div");
+    pin.className = "fcard-pin" + (fav.pinned ? " on" : "");
+    pin.textContent = "★";
+    pin.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      toggleFavPin(fav);
+    };
+    card.appendChild(pin);
+
+    var del = document.createElement("div");
+    del.className = "del";
+    del.textContent = "✕";
+    del.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      toggleFav(fav);
+    };
+    card.appendChild(del);
+
+    card.onclick = function () {
+      /* 线路收藏：进线路详情，按定位挑最近的那一站 */
+      run(function () {
+        return openLineView({
+          lineId: fav.lineId,
+          lineName: fav.lineName,
+          announce: false
+        });
+      });
+    };
+    return card;
   }
 
   window.cdBusNearbyText = nearbyText;        // 供 ui-smoke 测试断言

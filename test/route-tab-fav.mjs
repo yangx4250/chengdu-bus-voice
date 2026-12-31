@@ -70,7 +70,8 @@ assert.ok(/!item\.origin\.name \|\| item\.origin\.name === "我的位置"/.test(
   '收藏方案起点名为空时也要尝试替换地址');
 
 /* 收藏按钮不再悬浮盖住标题：放进 planhead 末尾 */
-const rp = (html.match(/function renderPlan\(plan, idx, dest, origin\) \{[\s\S]{0,1800}/) || [''])[0];
+/* renderPlan 现在只是委派给 renderPlanDetail，收藏按钮挂在后者的标题行里 */
+const rp = (html.match(/function renderPlanDetail\(plan, idx, dest, origin\) \{[\s\S]{0,1800}/) || [''])[0];
 assert.ok(/head\.appendChild\(saveBtn\)/.test(rp), '收藏按钮应加到方案标题行');
 assert.ok(!/position: absolute;[^}]*plan-save-btn|\.plan-save-btn \{ position: absolute/.test(html), '收藏按钮不应绝对定位悬浮');
 assert.ok(/\.plan-save-btn \{[^}]*white-space: nowrap/.test(html), '收藏按钮缺不换行样式');
@@ -234,8 +235,8 @@ assert.ok(/if \(fav\) fav\.textContent = isFav\(name\) \? "已收藏" : "收藏"
 assert.ok(/if \(elderStationPickerOpen\) \{ closeElderStationPicker\(\); return true; \}/.test(html),
   '换站面板打开时返回键应先关闭面板');
 assert.ok(/var homeScrollMemory = 0;/.test(html) &&
-  /if \(prevView === "home" && name === "detail"\) \{[\s\S]*?homeScrollMemory = Math\.max/.test(html) &&
-  /if \(name === "home" && prevView === "detail" && homeScrollMemoryValid\)/.test(html),
+  /if \(prevView === "home" && \(name === "detail" \|\| name === "search"\)\) \{[\s\S]*?homeScrollMemory = Math\.max/.test(html) &&
+  /if \(name === "home" && \(prevView === "detail" \|\| prevView === "search"\) && homeScrollMemoryValid\)/.test(html),
   '从详情页返回首页应恢复进详情页前的滚动位置');
 assert.ok(/function fillElderDeparture\(statusEl, group, a\)/.test(html) &&
   /predictionStillPending\(preRaw0\) \? preStartText\(preRaw0\)/.test(html) && /var preRaw0 = a\.preStartTime \|\| a\.preArrivalTime \|\| ""/.test(html),

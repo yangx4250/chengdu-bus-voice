@@ -1155,10 +1155,18 @@ if (missingFns.length) failures.push('调用了未定义的函数：' + missingF
 
 const favsHtml = String(document.getElementById('favs').innerHTML || '');
 if (!favsHtml.includes('16路')) failures.push('收藏区域没有渲染线路名');
-/* 线路收藏卡只显示线路号：不能出现方向/首末班 */
-if (/全线|往 火车南站/.test(favsHtml)) failures.push('线路收藏卡还在显示方向文字：' + favsHtml.slice(0, 120));
+/* 车来了同款收藏卡：线路号胶囊 + 往方向 + 首末班状态，都是允许显示的；
+   但必须是线路行卡片结构（.favcard），不是旧的纯线路号横排卡 */
+/* 收藏线路现在渲染成线路行卡片：线路号 + 往方向 + 首末班状态，
+   而且最多显示两条（第三条起折叠在「展开」后面） */
+{
+  const favCards = findByClass(document.getElementById('favs'), 'favcard');
+  if (!favCards.length) failures.push('收藏线路没有渲染成线路行卡片（.favcard）');
+  if (favCards.length > 2) failures.push('收藏线路默认显示了超过两条：' + favCards.length);
+}
+if (!/往\s*火车南站公交站/.test(favsHtml)) failures.push('收藏线路卡缺少「往方向」：' + favsHtml.slice(0, 120));
 if (!favsHtml.includes('花园永泉')) failures.push('收藏区域没有渲染站点收藏的站名');
-if (/首班|末班/.test(favsHtml)) failures.push('线路收藏卡还在显示首末班：' + favsHtml.slice(0, 160));
+if (!/首班|末班/.test(favsHtml)) failures.push('收藏线路卡缺少首末班状态行：' + favsHtml.slice(0, 160));
 
 /* v1.0.29：站点收藏卡不再显示「xx路 还有 N 站」——只有线路收藏卡才显示到站 */
 {
