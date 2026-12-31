@@ -14518,7 +14518,12 @@
     return false;
   }
   function openInAppNavigation(target) {
-    if (navNativeActivityAvailable() && navOpenNativeActivity(target)) return;
+    /* 独立原生 NavActivity 已接管导航：不再打开 WebView 里的旧导航叠层 */
+    if (navNativeActivityAvailable()) {
+      if (navOpenNativeActivity(target)) return;
+      setStatus("无法打开导航页，请重试", true);
+      return;
+    }
     var page = $("navPage");
     if (!page) return;
     target = target || {};

@@ -195,6 +195,11 @@ public final class NavActivity extends Activity {
         });
         bottom.addView(startBtn);
 
+        /* 清掉从前那套 WebView 导航页状态，避免返回后残留高德底图/透明背景 */
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("cdbus.nav.cleanup", MODE_PRIVATE);
+            sp.edit().putBoolean("requested", true).apply();
+        } catch (Throwable ignored) {}
         destNameText = destCard;
         load();
     }
@@ -224,7 +229,9 @@ public final class NavActivity extends Activity {
                     });
                     return;
                 }
-                final double fLat = fromLat, fLng = fromLng;
+                /* Android 定位是 WGS84，高德算路/底图是 GCJ-02：不转会偏几百米 */
+                double[] gcj = Geo.wgsToGcj(fromLat, fromLng);
+                final double fLat = gcj[0], fLng = gcj[1];
                 JSONObject res = null;
                 try {
                     AmapBridge amap = new AmapBridge(NavActivity.this);
@@ -405,7 +412,8 @@ public final class NavActivity extends Activity {
                         Locator.Fix fix = Locator.current(NavActivity.this, 2500);
                         if (fix != null) { la = fix.lat; ln = fix.lng; }
                     } catch (Throwable ignored) {}
-                    final double fLa = la, fLn = ln;
+                    double[] gcj2 = Geo.wgsToGcj(la, ln);
+                    final double fLa = gcj2[0], fLn = gcj2[1];
                     ui.post(new Runnable() {
                         @Override public void run() {
                             if (!guiding || isFinishing() || (fLa == 0 && fLn == 0)) return;
