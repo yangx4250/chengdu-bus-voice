@@ -19,6 +19,10 @@ assert.ok(/showView\("search"\)/.test(s) && /playSearchOpenTransition\(fromRect\
 assert.ok(/function closeSearchPage\(/.test(html), '缺少搜索页关闭函数');
 assert.ok(/#searchEntry \{[\s\S]*?border-radius:\s*999px/.test(html), '首页搜索应改为可点击的搜索入口');
 assert.ok(/function playSearchOpenTransition\(/.test(html) && /function playSearchCloseTransition\(/.test(html), '搜索页应有展开与收起连续动画');
+{
+  const closeFn = html.slice(html.indexOf('function playSearchCloseTransition('), html.indexOf('function openSearchPage(', html.indexOf('function playSearchCloseTransition(')));
+  assert.ok(closeFn.indexOf('homeEl.classList.remove("hidden")') >= 0 && closeFn.indexOf('homeEl.classList.remove("hidden")') < closeFn.indexOf('searchEntry'), '收起动画必须先显示首页再测量入口坐标，否则宽度为 0 会跳过动画');
+}
 assert.ok(/bar\.style\.transition = "left .32s "/.test(html), '搜索栏展开应使用 left/width 连续过渡');
 assert.ok(/id="searchPageBg"/.test(html) && /bg\.style\.opacity = "0"/.test(html), '搜索页应有可淡入淡出的背景层');
 assert.ok(/input\.classList\.add\("search-input-lit"\)/.test(html) && /input\.classList\.remove\("search-input-lit"\)/.test(html), '蓝色焦点气泡应由独立高亮类随搜索栏同步显隐');

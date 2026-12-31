@@ -22801,9 +22801,9 @@
     searchClosing = true;
     var seq = ++searchAnimSeq;
     clearTimeout(searchAnimTimer);
-    /* 收起顺序：内容先淡出 → 搜索栏整体缩回入口（背景此时仍不透明，首页不会提前透出）
-       → 最后 160ms 背景淡出、首页显现，入口按钮在落位后再显示，避免两套搜索框重影 */
+    /* 先让首页显示在搜索页背景下面，才能量到入口按钮的真实位置；入口按钮先隐藏避免重影 */
     var homeEl = $("home");
+    if (homeEl) homeEl.classList.remove("hidden");
     var homeBar = $("homeBar");
     if (homeBar) homeBar.style.visibility = "hidden";
     if (page) page.classList.add("search-page-closing");
@@ -22845,28 +22845,22 @@
     requestAnimationFrame(function () {
       if (seq !== searchAnimSeq) return;
       var ease = "cubic-bezier(.2,.86,.24,1)";
-      bar.style.transition = "left .26s " + ease + ", top .26s " + ease +
-        ", width .26s " + ease + ", height .26s " + ease;
+      bar.style.transition = "left .30s " + ease + ", top .30s " + ease +
+        ", width .30s " + ease + ", height .30s " + ease;
       bar.style.left = to.left + "px";
       bar.style.top = to.top + "px";
       bar.style.width = to.width + "px";
       bar.style.height = to.height + "px";
-    });
-    /* 等搜索栏完全落位后再淡出背景并露出首页，避免宽搜索栏底下提前透出内容 */
-    setTimeout(function () {
-      if (seq !== searchAnimSeq) return;
-      if (homeEl) homeEl.classList.remove("hidden");
-      var bgNow = $("searchPageBg");
-      if (bgNow) {
-        bgNow.style.transition = "opacity .16s ease";
-        bgNow.style.opacity = "0";
+      if (bg) {
+        bg.style.transition = "opacity .24s ease .04s";
+        bg.style.opacity = "0";
       }
-    }, 250);
+    });
     searchAnimTimer = setTimeout(function () {
       if (seq !== searchAnimSeq) return;
       resetSearchPageMotion();
       done();
-    }, 430);
+    }, 360);
   }
 
   function openSearchPage() {
