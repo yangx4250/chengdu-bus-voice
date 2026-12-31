@@ -2946,8 +2946,6 @@
   body.nav-guiding #navPageTop, body.nav-guiding #navSheet { display: none; }
   /* 用户要求：导航中不要底部信息卡（剩余时间/到达/结束导航），转向条够了；
      结束导航走返回按钮。 */
-  body.nav-guiding #navGuideBottom { display: none !important; }
-  body.nav-page-open.nav-native-map.nav-guiding #navGuideBottom { display: none !important; visibility: hidden !important; }
   body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
     left: 14px; right: 14px; z-index: 10; pointer-events: none; }
   /* 深色液态玻璃（主 UI --glass-dark 同款）：转向条 */
@@ -2961,18 +2959,21 @@
   #navGuideMain { flex: 1 1 auto; min-width: 0; font-size: calc(var(--fs-xl) * 1.08); font-weight: 800;
     line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
   #navGuideSub { margin-top: 3px; font-size: var(--fs-sm); color: rgba(255,255,255,.78); }
-  /* 用户要求：底部信息卡（剩余时间/到达/结束导航）整个不要——
-     规划态它还和「开始导航」卡叠在一起。结束导航走返回按钮。 */
-  #navGuideBottom { display: none !important; }
-  /* 浅色液态玻璃（主 UI --glass-panel 同款）：底部信息条 */
-  #navGuideCard { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 22px;
-    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
-    border: 1px solid rgba(200,229,255,.76);
-    color: #122e4b; box-shadow: 0 8px 26px rgba(10,35,65,.24); }
-  #navGuideRemain { font-size: calc(var(--fs-xl) * 1.12); font-weight: 800; line-height: 1.2; color: #1677ff; white-space: nowrap; }
-  #navGuideMeta { font-size: var(--fs-sm); color: #3c5673; line-height: 1.35; }
-  #navGuideStop { margin-left: auto; flex: 0 0 auto; padding: 8px 14px; border-radius: 999px;
-    background: #fff1f0; border: 1px solid #f3b5b2; color: #b3261e; font-size: var(--fs-sm); font-weight: 700; pointer-events: auto; }
+  /* 用户口径（按截图）：导航中底部换成高德式深色圆角条——
+     左 ✕ 结束导航、中间「416米 6分钟 / 明天 00:02到达」、右侧路线概览图标。
+     规划态不显示这条，规划态仍是「开始导航」卡。 */
+  #navGuideBottom { display: none; }
+  body.nav-guiding #navGuideBottom { display: block; }
+  #navGuideCard { display: flex; align-items: center; padding: 10px 20px; border-radius: 999px;
+    background: rgba(16,24,34,.94); border: 1px solid rgba(255,255,255,.10);
+    color: #fff; box-shadow: 0 8px 26px rgba(5,15,30,.4); }
+  #navGuideStop { flex: 0 0 auto; background: none; border: 0; color: #fff; font-size: 22px;
+    line-height: 1; padding: 6px 8px; pointer-events: auto; }
+  #navGuideInfo { flex: 1 1 auto; min-width: 0; text-align: center; }
+  #navGuideRemain { font-size: calc(var(--fs-xl) * 1.06); font-weight: 800; line-height: 1.25;
+    color: #fff; white-space: nowrap; }
+  #navGuideMeta { font-size: var(--fs-sm); color: #c6cfda; line-height: 1.3; }
+  #navGuideRouteIco { flex: 0 0 auto; width: 30px; height: 30px; opacity: .9; }
   body.nav-guiding #navMapCtrl { bottom: 128px; }
   html[data-mode="dark"] #navPage { background: #101a25; }
   html[data-mode="dark"] #navMapWrap { background: #101a25; }
@@ -5292,9 +5293,12 @@
     </div>
     <div id="navGuideBottom">
       <div id="navGuideCard">
-        <div id="navGuideRemain">—</div>
-        <div id="navGuideMeta"></div>
-        <button id="navGuideStop" type="button">结束导航</button>
+        <button id="navGuideStop" type="button" aria-label="结束导航">✕</button>
+        <div id="navGuideInfo">
+          <div id="navGuideRemain">—</div>
+          <div id="navGuideMeta"></div>
+        </div>
+        <div id="navGuideRouteIco">⤳</div>
       </div>
     </div>
   </div>
@@ -14169,8 +14173,16 @@
       if (main) main.textContent = "沿路步行";
       if (sub) sub.textContent = "";
     }
-    if (remain) remain.textContent = navFmtDur(prog.remaining ? Math.max(60, prog.remaining / 1.25) : 0) + "  " + navFmtDist(prog.remaining);
-    if (meta) meta.textContent = "预计 " + new Date(Date.now() + (prog.remaining ? Math.max(60, prog.remaining / 1.25) : 0) * 1000).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 到达 · " + ((st.dest && st.dest.name) || "目的地");
+    var remSec = prog.remaining ? Math.max(60, prog.remaining / 1.25) : 0;
+    /* 高德式两行：第一行「距离 + 时长」，第二行「到达时刻」（跨天加 明天/后天） */
+    if (remain) remain.textContent = navFmtDist(prog.remaining) + "  " + navFmtDur(remSec);
+    if (meta) {
+      var eta = new Date(Date.now() + remSec * 1000);
+      var dayDiff = Math.floor((new Date(eta.getFullYear(), eta.getMonth(), eta.getDate()).getTime()
+        - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime()) / 86400000);
+      var dayTxt = dayDiff === 1 ? "明天 " : dayDiff === 2 ? "后天 " : "";
+      meta.textContent = dayTxt + eta.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + "到达";
+    }
     if (!st.guiding) return;
     if (prog.arrived) {
       if (navGuideLastStep !== -2) {
@@ -15310,7 +15322,11 @@
     var start = $("navStart");
     if (start) start.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); navStartGuide(); };
     var stop = $("navGuideStop");
-    if (stop) stop.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); navStopGuide(); };
+    if (stop) stop.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      navStopGuide();
+      navClose();
+    };
     var input = $("navDestInput");
     if (input) input.onkeydown = function (ev) {
       if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {
