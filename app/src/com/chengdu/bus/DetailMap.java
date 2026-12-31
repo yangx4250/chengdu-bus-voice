@@ -747,8 +747,8 @@ final class DetailMap {
                 } catch (Throwable ignored) {}
                 if (o.optBoolean("follow", false) && !cameraTransitionRunning) {
                     try {
-                        /* 路线固定朝上：镜头 bearing 锁路线前方方位（高德导航同款），
-                           从当前角度平滑插值过去，不瞬跳 */
+                        /* 路线固定朝上：镜头方位角锁路线前方方位（高德导航同款），平滑插值不瞬跳。
+                           同时保持「整条路线在视野内」：bounds 里包含当前点，路线不缩回去 */
                         float curBearing = map.getCameraPosition() != null
                                 ? map.getCameraPosition().bearing : 0f;
                         float target = (float) me.optDouble("deg", 0);
@@ -756,10 +756,21 @@ final class DetailMap {
                         while (delta > 180f) delta -= 360f;
                         while (delta < -180f) delta += 360f;
                         float bearing = curBearing + delta * 0.18f;
-                        map.moveCamera(CameraUpdateFactory.newCameraPosition(
+                        if (routeBounds != null && routeCount > 1) {
+                            com.amap.api.maps.model.LatLngBounds.Builder b = new com.amap.api.maps.model.LatLngBounds.Builder();
+                            try {
+                                LatLng sw = routeBounds.southwest, ne = routeBounds.northeast;
+                                if (sw != null) b.include(sw);
+                                if (ne != null) b.include(ne);
+                            } catch (Throwable ignored) {}
+                            try { b.include(new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0))); } catch (Throwable ignored) {}
+                            map.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), Math.round(dp(34))));
+                        } else {
+                            map.moveCamera(CameraUpdateFactory.newCameraPosition(
                                 new CameraPosition(new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)),
                                         (float) Math.max(16, Math.min(19, o.optDouble("zoom", 17))),
                                         0f, bearing)));
+                        }
                     } catch (Throwable ignored) {}
                 }
                 return;
@@ -816,12 +827,14 @@ final class DetailMap {
         }
         if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
             LatLng mp = new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0));
-            /* 高德逻辑：图标按相对屏幕角绘制（北朝上时 deg=0 不转） */
-            float deg = sensorHeadingDeg >= 0 ? sensorHeadingDeg
-                    : (float) ((me.optDouble("deg", 0) - (map.getCameraPosition() != null ? map.getCameraPosition().bearing : 0f)) + 360f) % 360f;
-            BitmapDescriptor meIcon = navMeBitmap(deg);
+            /* 图标不烘焙旋转（始终 deg=0），旋转统一由 marker.setRotateAngle 控制，
+               否则增量每 tick 的 setRotateAngle 会和烤进位图的角叠加 → 乱跳 */
+            BitmapDescriptor meIcon = navMeBitmap(0f);
             navMeMarker = map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
                     .anchor(0.5f, 0.5f).title("我的位置").zIndex(9));
+            if (sensorHeadingDeg >= 0) {
+                try { navMeMarker.setRotateAngle(-sensorHeadingDeg); } catch (Throwable ignored) {}
+            }
             if (o.optBoolean("follow", false)) {
                 try {
                     map.moveCamera(CameraUpdateFactory.newLatLngZoom(mp,
@@ -998,12 +1011,29 @@ final class DetailMap {
         if (map == null) { cameraTransitionRunning = false; return; }
         try {
             float curBearing = map.getCameraPosition() != null ? map.getCameraPosition().bearing : 0f;
-            CameraPosition cp = new CameraPosition(new LatLng(lat, lng),
-                    (float) Math.max(16.5, Math.min(19, zoom)), 0f, aheadBearing >= 0 ? aheadBearing : curBearing);
-            map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, new AMap.CancelableCallback() {
+            float bearing = aheadBearing >= 0 ? aheadBearing : curBearing;
+            /* 用户要求：开始导航后把**规划线路整体放大**——用路线 bounds 做镜头目标，
+               整条路线进入视野；没有 bounds 时退回蓝点推近。 */
+            final boolean haveBounds = routeBounds != null && routeCount > 1;
+            AMap.CancelableCallback cb = new AMap.CancelableCallback() {
                 @Override public void onFinish() { cameraTransitionRunning = false; }
                 @Override public void onCancel() { cameraTransitionRunning = false; }
-            });
+            };
+            if (haveBounds) {
+                /* 整条路线放大进视野，再微调锁定路线朝向 */
+                try {
+                    map.animateCamera(CameraUpdateFactory.newLatLngBounds(routeBounds, Math.round(dp(34))),
+                            900, cb);
+                } catch (Throwable e2) {
+                    CameraPosition cp = new CameraPosition(new LatLng(lat, lng),
+                            (float) Math.max(16.5, Math.min(19, zoom)), 0f, bearing);
+                    map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, cb);
+                }
+            } else {
+                CameraPosition cp = new CameraPosition(new LatLng(lat, lng),
+                        (float) Math.max(16.5, Math.min(19, zoom)), 0f, bearing);
+                map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, cb);
+            }
         } catch (Throwable e) {
             cameraTransitionRunning = false;
         }

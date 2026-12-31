@@ -14390,7 +14390,10 @@
     }
     var data = {
       navMode: true,
-      navKey: String(st.seq) + "|" + path.length + "|" + (st.guiding ? "g" : "p") + "|" + (prog.nearest || 0),
+      /* navKey 只标识「路线是否变了/是否进入导航」，不能带 prog.nearest：
+         走路时最近点索引每秒都变，原生端每次会清图重建蓝点，图标角度来回重置 → 乱跳。
+         只留 seq|path长度|规划/导航 状态，走路全程走增量更新。 */
+      navKey: String(st.seq) + "|" + path.length + "|" + (st.guiding ? "g" : "p"),
       path: pathLL,
       origin: st.origin,
       dest: destMark,
