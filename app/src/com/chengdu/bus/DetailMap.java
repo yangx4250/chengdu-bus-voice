@@ -898,9 +898,10 @@ final class DetailMap {
                 if (accelReady && magReady && accelValues != null && magValues != null) {
                     float[] r = new float[9], i = new float[9];
                     if (SensorManager.getRotationMatrix(r, i, accelValues, magValues)) {
-                        /* 竖屏：AXIS_Y 顶部指向（系统指南针同款 remap） */
+                        /* 竖屏顶部朝上：设备 X=屏幕右、Y=屏幕顶，即 世界东/北，
+                           恒等 remap（传反了会把方向镜像成相反） */
                         float[] out = new float[9];
-                        SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, out);
+                        SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_X, SensorManager.AXIS_Y, out);
                         float[] ori = SensorManager.getOrientation(out, new float[3]);
                         az = (float) Math.toDegrees(ori[0]);
                     }
