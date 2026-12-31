@@ -10,6 +10,10 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -102,6 +106,19 @@ final class DetailMap {
     private int quickBottomPx = 0;
 
     private String lastLineKey = "";
+    /* 定位图标随手机朝向旋转（NavActivity 同款）：传感器航向 → 低通滤波 → 转 marker */
+    private SensorManager sensorManager;
+    private Sensor orientSensor;
+    private Sensor accelSensor, magSensor;
+    private float[] accelValues, magValues;
+    private boolean accelReady, magReady;
+    private boolean headingInit;
+    private float lastMeHeading;
+    private float sensorHeadingDeg = -1f;   /* -1 = 还没采到朝向 */
+    /* 开始导航过渡动画状态：navKey 换到 g（导航态）时播一次 */
+    private String transitionDoneKey = "";
+    private boolean cameraTransitionRunning;
+    private final android.os.Handler uiHandler = new android.os.Handler();
     private String lastSelectedKey = "";
     private LatLng selectedPoint;
     private com.amap.api.maps.model.Marker navMeMarker;
@@ -392,6 +409,8 @@ final class DetailMap {
     }
 
     void onDestroy() {
+        stopOrientationSensor();
+        uiHandler.removeCallbacksAndMessages(null);
         if (mapView != null) {
             try { mapView.onDestroy(); } catch (Throwable ignored) {}
             mapView = null;
@@ -444,7 +463,7 @@ final class DetailMap {
             UiSettings ui = map.getUiSettings();
             if (ui != null) {
                 ui.setZoomControlsEnabled(false);
-                ui.setCompassEnabled(true);
+                ui.setCompassEnabled(false);
                 ui.setScaleControlsEnabled(false);
                 ui.setMyLocationButtonEnabled(false);
                 ui.setScrollGesturesEnabled(true);
@@ -718,9 +737,12 @@ final class DetailMap {
                 try {
                     navMeMarker.setPosition(new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)));
                     float deg = (float) me.optDouble("deg", 0);
-                    try { navMeMarker.setRotateAngle(-deg); } catch (Throwable ignored) {}
+                    /* 手机朝向优先：传感器采到航向就用传感器，路线方位只是兜底 */
+                    if (sensorHeadingDeg < 0) {
+                        try { navMeMarker.setRotateAngle(-deg); } catch (Throwable ignored) {}
+                    }
                 } catch (Throwable ignored) {}
-                if (o.optBoolean("follow", false)) {
+                if (o.optBoolean("follow", false) && !cameraTransitionRunning) {
                     try {
                         map.moveCamera(CameraUpdateFactory.newLatLngZoom(
                                 new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0)),
@@ -801,10 +823,152 @@ final class DetailMap {
             }
         }
         boolean changed = !navKey.equals(lastLineKey);
+        boolean wasGuiding = lastLineKey.contains("|g");
+        boolean nowGuiding = navKey.contains("|g");
         lastLineKey = navKey;
         if (changed) fitRouteOnUi();
+        /* 规划态 → 导航态：播一次两段过渡动画（概览→飞到蓝点→转向路线前方）。
+           transitionDoneKey 防重播（同一轮导航只播一次）。 */
+        if (navMode && nowGuiding && (!wasGuiding || !transitionDoneKey.equals(navKey))
+                && !transitionDoneKey.equals(navKey)) {
+            JSONObject me = o.optJSONObject("me");
+            if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
+                float aheadBearing = -1f;
+                com.amap.api.maps.model.Polyline last = null;
+                try {
+                    java.util.List<LatLng> pts = pathPts;
+                    if (pts.size() >= 2) {
+                        LatLng a = pts.get(0), b = pts.get(Math.min(pts.size() - 1, 4));
+                        double dLon = Math.toRadians(b.longitude - a.longitude);
+                        double latR = Math.toRadians(a.latitude);
+                        double y = Math.sin(dLon) * Math.cos(Math.toRadians(b.latitude));
+                        double x = Math.cos(latR) * Math.sin(Math.toRadians(b.latitude))
+                                - Math.sin(latR) * Math.cos(Math.toRadians(b.latitude)) * Math.cos(dLon);
+                        aheadBearing = (float) ((Math.toDegrees(Math.atan2(y, x)) + 360f) % 360f);
+                    }
+                } catch (Throwable ignored) {}
+                startGuideTransition(navKey, me.optDouble("lat", 0), me.optDouble("lng", 0),
+                        aheadBearing, o.optDouble("zoom", 17));
+            }
+        }
     }
 
+
+    /** 注册朝向传感器（导航开始时）：优先 GPS 航向由前端传入，罗盘兜底。 */
+    private void startOrientationSensor() {
+        if (sensorManager != null) return;
+        try {
+            sensorManager = (SensorManager) activity.getSystemService(android.content.Context.SENSOR_SERVICE);
+            if (sensorManager == null) return;
+            orientSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ORIENTATION);
+            if (orientSensor != null) {
+                sensorManager.registerListener(orientationListener, orientSensor, SensorManager.SENSOR_DELAY_UI);
+                return;
+            }
+            accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+            if (accelSensor != null && magSensor != null) {
+                sensorManager.registerListener(orientationListener, accelSensor, SensorManager.SENSOR_DELAY_UI);
+                sensorManager.registerListener(orientationListener, magSensor, SensorManager.SENSOR_DELAY_UI);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void stopOrientationSensor() {
+        try {
+            if (sensorManager != null && orientationListener != null) {
+                sensorManager.unregisterListener(orientationListener);
+            }
+        } catch (Throwable ignored) {}
+        sensorManager = null; orientSensor = null; accelSensor = null; magSensor = null;
+        sensorHeadingDeg = -1f; headingInit = false;
+    }
+
+    private final SensorEventListener orientationListener = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent ev) {
+            if (ev == null || ev.values == null || map == null) return;
+            try {
+                float az = -1f;
+                if (orientSensor != null && ev.sensor == orientSensor) {
+                    az = ev.values[0];   /* 0=北, 90=东, 180=南, 270=西 */
+                } else if (ev.sensor == accelSensor) {
+                    accelValues = ev.values; accelReady = true;
+                } else if (ev.sensor == magSensor) {
+                    magValues = ev.values; magReady = true;
+                }
+                if (az < 0 && accelReady && magValues != null) {
+                    float[] r = new float[9], i = new float[9];
+                    if (SensorManager.getRotationMatrix(r, i, accelValues, magValues)) {
+                        /* 竖屏：按手机顶部指向取 azimuth（系统指南针同款） */
+                        float[] out = new float[9];
+                        SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, SensorManager.AXIS_X, out);
+                        float[] ori = SensorManager.getOrientation(out, new float[3]);
+                        az = (float) Math.toDegrees(ori[0]);
+                    }
+                }
+                if (az < 0) return;
+                applyHeading((az + 360f) % 360f);
+            } catch (Throwable ignored) {}
+        }
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
+
+    /** 航向低通滤波（防罗盘抖动）→ 旋转定位图标 */
+    private void applyHeading(float newBearing) {
+        if (!headingInit) { headingInit = true; lastMeHeading = newBearing; }
+        float delta = newBearing - lastMeHeading;
+        while (delta > 180f) delta -= 360f;
+        while (delta < -180f) delta += 360f;
+        float filtered = (Math.abs(delta) < 15f) ? (lastMeHeading + delta * 0.35f) : newBearing;
+        if (filtered < 0) filtered += 360f;
+        lastMeHeading = filtered;
+        sensorHeadingDeg = (filtered + 360f) % 360f;
+        if (navMeMarker != null) {
+            try { navMeMarker.setRotateAngle(-sensorHeadingDeg); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * 开始导航过渡动画（NavActivity 同款两段）：
+     * ① 当前位置 15 级正北停 300ms → 800ms 飞到蓝点 17.5 级
+     * ② 停 200ms → 1000ms 转到路线前方 bearing + 推近 zoom
+     * 期间 follow 增量更新跳过 moveCamera，避免和动画打架。
+     */
+    private void startGuideTransition(String navKey, double lat, double lng, float aheadBearing, double zoom) {
+        if (map == null) return;
+        startOrientationSensor();
+        transitionDoneKey = navKey;
+        cameraTransitionRunning = true;
+        final double fLat = lat, fLng = lng;
+        try { map.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(fLat, fLng), 15f)); } catch (Throwable ignored) {}
+        uiHandler.postDelayed(() -> {
+            if (map == null) { cameraTransitionRunning = false; return; }
+            try {
+                map.animateCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(fLat, fLng), 17.5f), 800,
+                    new AMap.CancelableCallback() {
+                        @Override public void onFinish() {
+                            uiHandler.postDelayed(() -> secondStage(fLat, fLng, aheadBearing, zoom), 200);
+                        }
+                        @Override public void onCancel() { cameraTransitionRunning = false; }
+                    });
+            } catch (Throwable e) { secondStage(fLat, fLng, aheadBearing, zoom); }
+        }, 300);
+    }
+
+    private void secondStage(double lat, double lng, float aheadBearing, double zoom) {
+        if (map == null) { cameraTransitionRunning = false; return; }
+        try {
+            float curBearing = map.getCameraPosition() != null ? map.getCameraPosition().bearing : 0f;
+            CameraPosition cp = new CameraPosition(new LatLng(lat, lng),
+                    (float) Math.max(16.5, Math.min(19, zoom)), 0f, aheadBearing >= 0 ? aheadBearing : curBearing);
+            map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, new AMap.CancelableCallback() {
+                @Override public void onFinish() { cameraTransitionRunning = false; }
+                @Override public void onCancel() { cameraTransitionRunning = false; }
+            });
+        } catch (Throwable e) {
+            cameraTransitionRunning = false;
+        }
+    }
 
     private BitmapDescriptor navMeBitmap(float deg) {
         int size = Math.round(dp(44));

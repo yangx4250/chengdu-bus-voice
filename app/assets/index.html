@@ -2979,7 +2979,6 @@
   #navGuideMeta { font-size: var(--fs-sm); color: #c6cfda; line-height: 1.3; }
   #navGuideRouteIco { flex: 0 0 auto; width: 30px; height: 30px; opacity: .9; }
   body.nav-guiding #navMapCtrl { bottom: 128px; }
-  body.nav-guiding #navBack { display: none; }
   html[data-mode="dark"] #navPage { background: #101a25; }
   html[data-mode="dark"] #navMapWrap { background: #101a25; }
   html[data-mode="dark"] #navMap .navm-tiles { filter: brightness(.86) saturate(.92); }
@@ -15321,8 +15320,9 @@
     var stop = $("navGuideStop");
     if (stop) stop.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      /* 用户口径：✕ = 退出导航（结束引导并关闭导航页），和返回按钮一个效果 */
-      closeInAppNavigation();
+      /* 用户口径：✕ = 结束导航回到规划态（开始导航页），不是关闭导航页；
+         离开导航页走左上角「返回」。 */
+      navStopGuide();
     };
     var input = $("navDestInput");
     if (input) input.onkeydown = function (ev) {
