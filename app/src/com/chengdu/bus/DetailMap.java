@@ -443,7 +443,7 @@ final class DetailMap {
             UiSettings ui = map.getUiSettings();
             if (ui != null) {
                 ui.setZoomControlsEnabled(false);
-                ui.setCompassEnabled(false);
+                ui.setCompassEnabled(true);
                 ui.setScaleControlsEnabled(false);
                 ui.setMyLocationButtonEnabled(false);
                 ui.setScrollGesturesEnabled(true);
@@ -691,6 +691,7 @@ final class DetailMap {
                 if (ui != null) {
                     ui.setScrollGesturesEnabled(interactive);
                     ui.setZoomGesturesEnabled(interactive);
+                    /* 大地图交互态解锁旋转/倾斜；小地图点击进大图后再旋转 */
                     ui.setRotateGesturesEnabled(interactive);
                     ui.setTiltGesturesEnabled(interactive);
                 }

@@ -95,7 +95,9 @@ public final class NavActivity extends Activity {
                 uis.setCompassEnabled(true);
                 uis.setMyLocationButtonEnabled(false);
                 uis.setScaleControlsEnabled(true);
-                uis.setRotateGesturesEnabled(false);
+                /* 解锁双指旋转 + 倾斜：旋转后指南针可一键回正北 */
+                uis.setRotateGesturesEnabled(true);
+                uis.setTiltGesturesEnabled(true);
             }
             map.setMapType(AMap.MAP_TYPE_NORMAL);
         }
@@ -293,22 +295,6 @@ public final class NavActivity extends Activity {
                     .width(dp(9)).color(0xFF00B4FF).zIndex(3));
             map.addPolyline(new PolylineOptions().addAll(path)
                     .width(dp(3)).color(0x990078FF).zIndex(4));
-            /* 沿路线按每段实际方向旋转箭头，且跳过拐弯点，避免箭头横在转角上 */
-            int step = Math.max(4, path.size() / 12);
-            for (int i = step; i < path.size() - step; i += step) {
-                LatLng a = path.get(i - 2 < 0 ? 0 : i - 2);
-                LatLng b = path.get(i + 2 >= path.size() ? path.size() - 1 : i + 2);
-                double dx = (b.longitude - a.longitude) * Math.cos(Math.toRadians(path.get(i).latitude));
-                double dy = b.latitude - a.latitude;
-                /* 地图北向上：屏幕角度 = 顺时针偏离正北的角度；Marker 图标默认朝上，
-                   setRotateAngle 为顺时针角度。画布里箭头朝右(0°)，减 90° 使其朝上基准。 */
-                float deg = (float) (Math.toDegrees(Math.atan2(dx, dy)) - 90.0);
-                MarkerOptions mo = new MarkerOptions().position(path.get(i))
-                        .icon(BitmapDescriptorFactory.fromBitmap(arrowBitmap()))
-                        .anchor(0.5f, 0.5f).zIndex(5);
-                com.amap.api.maps.model.Marker mk = map.addMarker(mo);
-                if (mk != null) mk.setRotateAngle(deg);
-            }
         }
         if (hasMyLoc) {
             map.addMarker(new MarkerOptions().position(new LatLng(myLat, myLng))
@@ -436,22 +422,6 @@ public final class NavActivity extends Activity {
             });
         }
     };
-
-    private android.graphics.Bitmap arrowBitmap() {
-        int s = dp(26);
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas c = new android.graphics.Canvas(b);
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(android.graphics.Paint.Style.STROKE);
-        p.setColor(Color.WHITE); p.setStrokeWidth(dp(2.4f));
-        p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-        p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-        c.drawPath(new android.graphics.Path(), p);
-        android.graphics.Path path = new android.graphics.Path();
-        path.moveTo(s * .35f, s * .30f); path.lineTo(s * .65f, s * .50f); path.lineTo(s * .35f, s * .70f);
-        c.drawPath(path, p);
-        return b;
-    }
 
     private android.graphics.Bitmap meBitmap() {
         int s = dp(44), r = s / 2;
