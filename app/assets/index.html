@@ -2947,6 +2947,7 @@
   /* 用户要求：导航中不要底部信息卡（剩余时间/到达/结束导航），转向条够了；
      结束导航走返回按钮。 */
   body.nav-guiding #navGuideBottom { display: none !important; }
+  body.nav-page-open.nav-native-map.nav-guiding #navGuideBottom { display: none !important; visibility: hidden !important; }
   body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
     left: 14px; right: 14px; z-index: 10; pointer-events: none; }
   /* 深色液态玻璃（主 UI --glass-dark 同款）：转向条 */
@@ -2960,8 +2961,9 @@
   #navGuideMain { flex: 1 1 auto; min-width: 0; font-size: calc(var(--fs-xl) * 1.08); font-weight: 800;
     line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
   #navGuideSub { margin-top: 3px; font-size: var(--fs-sm); color: rgba(255,255,255,.78); }
-  #navGuideBottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
-    padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+  /* 用户要求：底部信息卡（剩余时间/到达/结束导航）整个不要——
+     规划态它还和「开始导航」卡叠在一起。结束导航走返回按钮。 */
+  #navGuideBottom { display: none !important; }
   /* 浅色液态玻璃（主 UI --glass-panel 同款）：底部信息条 */
   #navGuideCard { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 22px;
     background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
@@ -8172,6 +8174,7 @@
         lng: target.lng,
         coordType: target.coordType || "wgs84",
         searchOnly: !navCoordValid(target),
+        lineId: (state.lineView && state.lineView.lineId) || "",
         query: (typeof cityName === "function" ? cityName() + " " : "") + (target.name || "")
       });
     };
@@ -14737,8 +14740,18 @@
     if (stats) stats.textContent = "";
     var on = $("navOriginName");
     if (on) on.textContent = "我的位置";
-    /* 起点真实地名：逆地理一次，失败就保持「我的位置」 */
-    if (origin && typeof myLocationName === "function") {
+    /* 顶部「哪到哪」显示**线路的起终点站**（用户口径：导航去坐车时，
+       卡片要说清这条线从哪站到哪站），不是「我的位置→站台」。
+       target 带 lineId 就查详情拿 startSn/endSn；普通步行（无线路）才用我的位置。 */
+    if (target.lineId && typeof getDetail === "function") {
+      getDetail(target.lineId).then(function (d) {
+        if (!navPageOpen || !navState || navState.seq !== navSeq) return;
+        var sn = String((d && d.startSn) || "").trim();
+        var en = String((d && d.endSn) || "").trim();
+        if (on && sn) on.textContent = sn;
+        if (dn && en) dn.textContent = en;
+      }).catch(function () {});
+    } else if (origin && typeof myLocationName === "function") {
       myLocationName(origin.lat, origin.lng).then(function (nm) {
         if (navState && navState.seq === navSeq && on && nm) on.textContent = nm;
       }).catch(function () {});
