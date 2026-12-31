@@ -885,7 +885,7 @@ public final class NavActivity extends Activity {
             /* 走动时（GPS 航向可用）优先用运动航向——罗盘在走路摆臂时会抖；
            静止或 GPS 航向不可用才回退罗盘。 */
         if (gpsBearing >= 0) {
-            applyHeading(gpsBearing);
+            applyHeading((gpsBearing + 360f) % 360f);
             return;
         }
         if (orientSensor != null && ev.sensor == orientSensor) {
@@ -898,16 +898,22 @@ public final class NavActivity extends Activity {
             if (az < 0 && accelReady && magReady) {
                 float[] r = new float[9], i = new float[9];
                 if (SensorManager.getRotationMatrix(r, i, accelValues, magValues)) {
-                    float[] ori = SensorManager.getOrientation(r, new float[3]);
+                    /* 按当前屏幕方向重映射旋转矩阵：手机竖着拿时 azimuth 才是
+                       "手机顶部指向"（系统指南针同款）。不重映射会把 azimuth
+                       算成"设备平放时的北偏角"，竖屏差 90°/180°。 */
+                    int disp = getWindowManager().getDefaultDisplay().getRotation();
+                    int axis = (disp == android.view.Surface.ROTATION_90) ? SensorManager.AXIS_X
+                            : (disp == android.view.Surface.ROTATION_180) ? SensorManager.AXIS_MINUS_Y
+                            : (disp == android.view.Surface.ROTATION_270) ? SensorManager.AXIS_MINUS_X
+                            : SensorManager.AXIS_Y;
+                    float[] out = new float[9];
+                    SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, axis, out);
+                    float[] ori = SensorManager.getOrientation(out, new float[3]);
                     az = (float) Math.toDegrees(ori[0]);
                 }
             }
             if (az < 0) return;
-            float bearing = (az + 360f) % 360f;
-            /* 指南针和定位三角随手机朝向动：地图旋转时也补偿地图方位 */
-            float mapBearing = (map != null && map.getCameraPosition() != null)
-                    ? map.getCameraPosition().bearing : 0f;
-            applyHeading(bearing);
+            applyHeading((az + 360f) % 360f);
         }
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
@@ -920,12 +926,13 @@ public final class NavActivity extends Activity {
         while (delta > 180f) delta -= 360f;
         while (delta < -180f) delta += 360f;
         float filtered = (Math.abs(delta) < 15f)
-                ? (lastMeHeading + delta * 0.25f)
+                ? (lastMeHeading + delta * 0.35f)
                 : newBearing;
         if (filtered < 0) filtered += 360f;
         lastMeHeading = filtered;
-        float mapBearing = (map != null && map.getCameraPosition() != null)
-                ? map.getCameraPosition().bearing : 0f;
+        /* 地图镜头已转向时补偿：指南针/蓝点相对屏幕的角 = 真北方位 - 地图方位 */
+        float mapBearing = (map != null && map.getCameraPosition() != null
+                ? map.getCameraPosition().bearing : 0f);
         headingDeg = (filtered - mapBearing + 360f) % 360f;
         updateCompass();
         refreshMeMarker();
