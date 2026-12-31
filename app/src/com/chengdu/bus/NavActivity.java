@@ -502,6 +502,8 @@ public final class NavActivity extends Activity {
         paintGuide();
     }
 
+    private int hudMode = 0;   /* 0=未初始化 1=规划态 2=导航态：只在切换时做动画 */
+
     private void paintGuide() {
         if (route == null) return;
         int dist = route.optInt("distance", 0), dur = route.optInt("duration", 0);
@@ -513,13 +515,16 @@ public final class NavActivity extends Activity {
         int idx = currentStepIndex();
         JSONObject st = (steps != null && idx < steps.length()) ? steps.optJSONObject(idx) : null;
         if (guiding) {
-            fadeOutHud(backView, 0, true);
-            fadeOutHud(compassView, 0, true);
-            fadeOutHud(topCard, 0, true);
-            fadeOutHud(bottomCard, 0, true);
-            fadeInHud(speakBtn, 260);
-            fadeInHud(navBottom, 260);
-            fadeInHud(guideBar, 160);
+            if (hudMode != 2) {
+                hudMode = 2;
+                fadeOutHud(backView, 0, true);
+                fadeOutHud(compassView, 0, true);
+                fadeOutHud(topCard, 0, true);
+                fadeOutHud(bottomCard, 0, true);
+                fadeInHud(speakBtn, 260);
+                fadeInHud(navBottom, 260);
+                fadeInHud(guideBar, 160);
+            }
             navBottomDist.setText(remainMin + "分钟 " + (remain >= 1000
                     ? String.format(java.util.Locale.CHINA, "%.1f公里", remain / 1000.0)
                     : Math.round(remain) + "米"));
@@ -561,13 +566,16 @@ public final class NavActivity extends Activity {
                 guideSubText.setText("沿当前路线步行至终点");
             }
         } else {
-            backView.setVisibility(View.VISIBLE);
-            compassView.setVisibility(View.VISIBLE);
-            topCard.setVisibility(View.VISIBLE);
-            speakBtn.setVisibility(View.GONE);
-            navBottom.setVisibility(View.GONE);
-            guideBar.setVisibility(View.GONE);
-            bottomCard.setVisibility(View.VISIBLE);
+            if (hudMode != 1) {
+                hudMode = 1;
+                backView.setVisibility(View.VISIBLE);
+                compassView.setVisibility(View.VISIBLE);
+                topCard.setVisibility(View.VISIBLE);
+                speakBtn.setVisibility(View.GONE);
+                navBottom.setVisibility(View.GONE);
+                guideBar.setVisibility(View.GONE);
+                bottomCard.setVisibility(View.VISIBLE);
+            }
             int min = Math.max(1, Math.round(dur / 60f));
             bottomTimeText.setText(min + " 分钟  " + (dist >= 1000 ? (dist / 1000f) + " 公里" : dist + " 米"));
             bottomMetaText.setText("预计 " + arrive + " 到达 · " + destLabel);
@@ -647,6 +655,7 @@ public final class NavActivity extends Activity {
 
     private void startGuide() {
         guiding = true;
+        hudMode = 0;
         guideStartAt = System.currentTimeMillis();
         walkedMeters = 0;
         lastLocLat = myLat; lastLocLng = myLng;
@@ -768,6 +777,7 @@ public final class NavActivity extends Activity {
 
     private void stopGuide() {
         guiding = false;
+        hudMode = 0;
         cameraTransitionRunning = false;
         ui.removeCallbacks(statsTicker);
         if (speech != null) speech.shutdown();
