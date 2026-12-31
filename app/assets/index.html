@@ -2745,6 +2745,74 @@
     stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .dmap-quick-zoom { font-size: 28px; font-weight: 600; line-height: 1; }
   .dmap-quick-btn:active { transform: scale(.96); }
+  /* 应用内步行导航页：不复用第三方地图，使用页面内高德瓦片与自绘步行路线 */
+  #navPage { position: fixed; inset: 0; z-index: 62; background: #e9eff6; display: flex;
+    flex-direction: column; overflow: hidden; }
+  #navPage.hidden { display: none !important; }
+  #navPageTop { position: relative; z-index: 5; flex: 0 0 auto;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px;
+    background: linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 86%, transparent) 76%, transparent 100%); }
+  #navTopBar { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  #navBack { flex: 0 0 auto; min-height: 38px; padding: 7px 13px; border-radius: 999px;
+    background: var(--glass-surface); border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs); font-weight: 600; }
+  #navTitle { flex: 1 1 auto; min-width: 0; text-align: center; font-weight: 700; font-size: var(--fs-lg);
+    color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #navSummary { margin-top: 8px; padding: 10px 14px; border-radius: 16px;
+    background: var(--glass-surface); border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs);
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  #navSummary #navDestName { font-weight: 700; }
+  #navSummary #navStats { color: var(--muted); font-size: var(--fs-sm); }
+  #navDestInput { flex: 1 1 100%; min-width: 0; margin-top: 4px; padding: 10px 14px; border-radius: 999px;
+    background: var(--glass-surface); border: 1px solid var(--glass-border); color: var(--text);
+    font-size: var(--fs); display: none; }
+  #navMapWrap { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #e9eff6; }
+  #navMap { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #navMap .navm-tile { position: absolute; width: 256px; height: 256px; display: block;
+    pointer-events: none; user-select: none; -webkit-user-drag: none; }
+  #navMap .navm-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0;
+    transform-origin: 0 0; will-change: transform; }
+  #navMap .navm-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #navMap .navm-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .navm-route-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .navm-start { position: absolute; width: 22px; height: 22px; border-radius: 50%;
+    background: #1aa260; color: #fff; border: 2px solid #fff; font-size: 11px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);
+    box-shadow: 0 2px 7px rgba(20,50,90,.28); }
+  .navm-end { position: absolute; width: 24px; height: 24px; border-radius: 50%;
+    background: #e05656; color: #fff; border: 2px solid #fff; font-size: 11px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);
+    box-shadow: 0 2px 7px rgba(20,50,90,.28); }
+  .navm-me { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #2f8cff;
+    border: 2px solid #fff; transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 5px rgba(47,140,255,.20), 0 1px 5px rgba(20,50,90,.30); }
+  .navm-bubble { position: absolute; transform: translate(-50%, -100%); margin-top: -8px;
+    padding: 5px 9px; border-radius: 9px; background: #fff; color: #233b56;
+    font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(20,50,90,.25); }
+  #navMapCtrl { position: absolute; right: 12px; bottom: 125px; z-index: 7; display: flex; flex-direction: column; gap: 8px; }
+  #navMapCtrl button { width: 42px; height: 42px; padding: 0; border-radius: 13px; border: 1px solid var(--glass-border);
+    background: var(--glass-surface); box-shadow: var(--glass-shadow); color: var(--text); font-size: 22px; }
+  #navLocate { font-size: 16px !important; }
+  #navSheet { flex: 0 0 auto; max-height: 39vh; overflow-y: auto; z-index: 8;
+    background: var(--card); border-top: 1px solid var(--line);
+    padding: 12px var(--pad) calc(14px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 24px rgba(20,50,90,.14); }
+  #navStepTitle { font-size: var(--fs); font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  #navSteps { display: flex; flex-direction: column; gap: 6px; }
+  .navstep { border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; background: var(--card2); }
+  .navstep .navstep-i { font-size: var(--fs); color: var(--text); line-height: 1.4; }
+  .navstep .navstep-d { margin-top: 3px; font-size: var(--fs-sm); color: var(--muted); }
+  .navstep.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .navstep.cur .navstep-i { font-weight: 700; color: var(--accent-soft); }
+  #navHint { padding: 18px 12px; text-align: center; color: var(--muted); font-size: var(--fs); }
+  #navPage.searchMode #navSummary { display: none; }
+  #navPage.searchMode #navDestInput { display: block; }
+  html[data-mode="dark"] #navPage { background: #101a25; }
+  html[data-mode="dark"] #navMapWrap { background: #101a25; }
+  html[data-mode="dark"] #navMap .navm-tiles { filter: brightness(.86) saturate(.92); }
+  html[data-mode="dark"] #navSheet { background: var(--card); }
+  body.nav-page-open #tabbar, body.nav-page-open #fabRide, body.nav-page-open #elderRideFab { display: none !important; }
   .dmap-page-title { justify-self: center; min-width: 0; max-width: 100%; text-align: center;
     font-size: var(--fs); font-weight: 700; color: var(--text);
     white-space: normal; overflow-wrap: anywhere; word-break: keep-all;
@@ -5020,6 +5088,33 @@
   </div>
 </div>
 
+<div id="navPage" class="hidden" aria-label="应用内导航">
+  <div id="navPageTop">
+    <div id="navTopBar">
+      <button id="navBack" type="button">← 返回</button>
+      <div id="navTitle">步行导航</div>
+    </div>
+    <div id="navSummary">
+      <span id="navDestName">—</span>
+      <span id="navStats"></span>
+      <input id="navDestInput" placeholder="搜索目的地" autocomplete="off">
+    </div>
+  </div>
+  <div id="navMapWrap">
+    <div id="navMap"></div>
+    <div id="navMapCtrl" aria-label="地图操作">
+      <button id="navZoomOut" type="button" aria-label="缩小地图">−</button>
+      <button id="navZoomIn" type="button" aria-label="放大地图">＋</button>
+      <button id="navLocate" type="button" aria-label="回到我的位置">◎</button>
+    </div>
+  </div>
+  <div id="navSheet">
+    <div id="navStepTitle">步行路线</div>
+    <div id="navHint">正在规划步行路线…</div>
+    <div id="navSteps"></div>
+  </div>
+</div>
+
 <div id="dnavpick" class="guidemodal hidden">
       <div class="gmbox">
         <div class="gmhead">
@@ -5229,7 +5324,7 @@
     metroLimits: 1, metroNotices: 1,
     metroTrains: 1, metroNearby: 1, metroDistances: 1, metroTjArrivals: 1, metroHfArrivals: 1,
     metroHfStationDetail: 1, metroHfNearbyBus: 1, yibinTrains: 1, yibinSites: 1,
-    nearbyPhysical: 1, regeo: 1
+    nearbyPhysical: 1, regeo: 1, walkRoute: 1
   };
 
   function rpc(method, payload) {
@@ -7377,6 +7472,7 @@
       resetRouteState();
     }
     var prevView = view.name;
+    if (navPageOpen && name !== "search") { closeInAppNavigation(); }
     if (prevView === "search" && name !== "search" && typeof resetSearchPageMotion === "function") {
       searchAnimSeq++;
       resetSearchPageMotion();
@@ -7581,6 +7677,10 @@
       closeSearchPage();
       return true;
     }
+    if (navPageOpen) {
+      closeInAppNavigation();
+      return true;
+    }
     if (goBack()) return true;
     /* 已经在根页面（公交首页 / 线路选择页）：两次返回才退桌面。
        第一次只提示「再按一次返回退出」，2 秒内再按才真的退。 */
@@ -7712,58 +7812,24 @@
 
   /* 导航到当前选中的站（没选站时导航到「离我最近」的那站） */
   function navToStation(appId) {
-    /* navPickTarget：从别处（地铁站面板）点「导航」时临时指定的目标，
-       没有就用当前线路页选中的站。 */
+    /* 兼容旧入口（测试/外部调用）：不再调起第三方地图，统一进应用内步行导航页 */
     var target = navPickTarget;
     if (!target) {
       var lv = state.lineView;
       if (!lv) return;
-      target = state.station;
-      if (!target) {
-        var nearSt = nearestStation(lv.stations);
-        if (nearSt) target = nearSt;
-      }
+      target = state.station || nearestStation(lv.stations);
       if (!target) { setStatus("先选一个站再导航", true); return; }
     }
-    var lat = Number(target.lat), lng = Number(target.lng);
     if (!target.searchOnly && !navCoordValid(target)) {
-      setStatus("这一站没有有效坐标，请在地图中搜索站名", true);
-      return;
-    }
-    if (!bridge || (!bridge.navigate && !bridge.navigateTarget)) { setStatus("导航需要在 App 里用", true); return; }
-    var res = null;
-    try {
-      /* 带上我的位置：原生侧用来算距离（导航一律步行，v1.0.33 起不再切换驾车） */
-      var fromLat = NaN, fromLng = NaN;
-      if (state.fix && typeof state.fix.lat === "number" && typeof state.fix.lng === "number") {
-        fromLat = state.fix.lat;
-        fromLng = state.fix.lng;
-      }
-      if (bridge.navigateTarget) {
-        res = JSON.parse(bridge.navigateTarget(JSON.stringify({ appId: appId || "", lat: lat, lng: lng,
-          name: target.name, coordType: target.coordType || "wgs84", fromLat: fromLat, fromLng: fromLng,
-          searchOnly: !!target.searchOnly, query: target.query || "" })));
-      } else {
-        if (target.searchOnly || target.coordType === "gcj02") {
-          setStatus("请安装新版以使用规划坐标导航或地图站名搜索", true); return;
-        }
-        res = JSON.parse(bridge.navigate(appId || "", lat, lng, target.name, fromLat, fromLng));
-      }
-    } catch (e) { res = null; }
-    if (!res) { setStatus("导航失败", true); return; }
-    if (res.ok && res.mode === "search") {
-      setStatus("已在" + (res.label || "地图") + "搜索「" + target.name + "」，请核对站点后选择步行路线");
-    } else if (res.ok) {
-      var modeText = res.mode === "walk" ? "步行" : "驾车";   // 正常情况下恒为步行
-      var distText = res.distance >= 0 ? "（约 " + res.distance + " 米）" : "";
-      setStatus("正在用" + (res.label || "地图") + modeText + "导航到 " + target.name +
-        (target.isMetro ? "" : "站") + distText);
+      openInAppNavigation({
+        name: target.name, searchOnly: true,
+        query: (typeof cityName === "function" ? cityName() + " " : "") + (target.name || "") + " 公交站"
+      });
     } else {
-      setStatus(res.error || "导航失败", true);
+      openInAppNavigation(target);
     }
     navPickTarget = null;
   }
-
 
   /* 线路页的导航按钮条：每个已装的地图 App 一个按钮 */
   /* 详情页的「收藏站点」按钮行：与导航条并列，收藏当前选中的站 */
@@ -7898,11 +7964,18 @@
 
     /* ① 导航：地图 App 收进弹层，由用户自己选 */
     var btn = makeNavBtn("nav", "导航", "");
-    btn.setAttribute("data-nav", "open");
-    btn.title = "选择地图导航到 " + target.name;
+    btn.setAttribute("data-nav", "in-app");
+    btn.title = "应用内步行导航到 " + target.name;
     btn.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      openNavPick(target.name);
+      openInAppNavigation({
+        name: target.name,
+        lat: target.lat,
+        lng: target.lng,
+        coordType: target.coordType || "wgs84",
+        searchOnly: !navCoordValid(target),
+        query: (typeof cityName === "function" ? cityName() + " " : "") + (target.name || "")
+      });
     };
     btns.appendChild(btn);
 
@@ -7919,8 +7992,9 @@
 
   function openNavPickFor(target) {
     if (target && target.searchOnly && target.name) {
-      navPickTarget = { name: target.name, searchOnly: true, query: target.query, isMetro: true };
-      openNavPick(target.name); return;
+      openInAppNavigation({ name: target.name, searchOnly: true,
+        query: target.query || target.name });
+      return;
     }
     if (!target || !navCoordValid(target)) {
       setStatus("这个站点没有坐标，无法导航", true);
@@ -7930,58 +8004,16 @@
       setStatus("这个站点没有坐标，无法导航", true);
       return;
     }
-    navPickTarget = { lat: Number(target.lat), lng: Number(target.lng), coordType: target.coordType || "wgs84",
-                      name: target.name || "地铁站", isMetro: true };
-    openNavPick(navPickTarget.name);
+    openInAppNavigation(target);
   }
 
+  /* 兼容旧调用：导航入口统一改走应用内导航，不再弹出第三方地图选择 */
   function openNavPick(stationName) {
-    if (!navPickTarget) {
-      var lv = state.lineView;
-      var target = state.station;
-      if (!lv || !target) { setStatus("先选一个站再导航", true); return; }
-      navPickTarget = null;
-    }
-    var box = $("dnavpick");
-    if (!box) return;
-    loadNavApps().then(function (info) {
-      var apps = (info.apps || []).slice();
-      var list = $("dnavpickList");
-      if (!list) return;
-      list.innerHTML = "";
-      /* 一个地图 App 都没装：弹层里会空着（「系统地图」兜底已按用户要求取消） */
-      if (!apps.length) {
-        setStatus("没找到已安装的地图 App，先装一个再导航", true);
-        return;
-      }
-      var total = apps.length;
-      list.style.gridTemplateRows = "repeat(" + Math.ceil(total / 3) + ", auto)";
-      apps.forEach(function (app) {
-        list.appendChild(makeNavPickBtn(app.id, app.label));
-      });
-      var title = $("dnavpickTitle");
-      if (title) {
-        var nm = stationName || (navPickTarget && navPickTarget.name) ||
-          (state.station && state.station.name) || "公交站";
-        title.textContent = (navPickTarget && navPickTarget.searchOnly ? "在地图中搜索 " : "导航到 ") + nm;
-      }
-      box.className = "guidemodal";
-      navPickOpen = true;
-    });
-
-    function makeNavPickBtn(id, text) {
-      var btn = document.createElement("span");
-      btn.className = "navbtn";
-      btn.setAttribute("data-nav", id);
-      var txt = document.createElement("span");
-      txt.textContent = text;
-      btn.appendChild(txt);
-      btn.onclick = function () {
-        closeNavPick();
-        navToStation(id === "geo" ? "" : id);
-      };
-      return btn;
-    }
+    if (navPickTarget) { openInAppNavigation(navPickTarget); return; }
+    var lv = state.lineView;
+    var target = state.station || (lv ? nearestStation(lv.stations) : null);
+    if (!target) { setStatus("先选一个站再导航", true); return; }
+    openInAppNavigation(target);
   }
 
   function closeNavPick() {
@@ -13797,6 +13829,369 @@
     if (!g || !lineMapValidCoord(g.lat, g.lng)) return null;
     return { lat: g.lat, lng: g.lng };
   }
+  /* ------------------------------------------------------------ 应用内步行导航
+     不调起第三方地图：高德搜索 SDK 规划步行路线（walkRoute），页面内高德瓦片 + SVG 画路线和步骤。 */
+  var navPageOpen = false;
+  var navState = null;
+  var navSeq = 0;
+  var navMapBound = false;
+
+  function navValidCoord(lat, lng) {
+    lat = Number(lat); lng = Number(lng);
+    return isFinite(lat) && isFinite(lng) && lat !== 0 && lng !== 0 &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  }
+  function navGcjPoint(lat, lng, coordType) {
+    lat = Number(lat); lng = Number(lng);
+    if (!navValidCoord(lat, lng)) return null;
+    if (coordType === "gcj02" || coordType === "gcj") return { lat: lat, lng: lng };
+    var g = wgs84ToGcj02(lat, lng);
+    return g && navValidCoord(g.lat, g.lng) ? { lat: g.lat, lng: g.lng } : { lat: lat, lng: lng };
+  }
+  function navOriginPoint() {
+    var fx = state.fix;
+    if (!fx || !isFinite(Number(fx.lat)) || !isFinite(Number(fx.lng)) ||
+        (Number(fx.lat) === 0 && Number(fx.lng) === 0)) return null;
+    return navGcjPoint(fx.lat, fx.lng, "wgs84");
+  }
+  function navClose() {
+    navPageOpen = false;
+    navSeq++;
+    var page = $("navPage");
+    if (page) page.classList.add("hidden");
+    if (document.body && document.body.classList) document.body.classList.remove("nav-page-open");
+  }
+  function navShowHint(text) {
+    var hint = $("navHint"), steps = $("navSteps");
+    if (hint) { hint.textContent = text; hint.classList.remove("hidden"); }
+    if (steps) steps.innerHTML = "";
+    var title = $("navStepTitle");
+    if (title) title.textContent = "步行路线";
+  }
+  function navFmtDist(m) {
+    m = Number(m) || 0;
+    return m >= 1000 ? (m / 1000).toFixed(1) + " 公里" : Math.round(m) + " 米";
+  }
+  function navFmtDur(sec) {
+    sec = Number(sec) || 0;
+    var min = Math.max(1, Math.round(sec / 60));
+    return min >= 60 ? Math.floor(min / 60) + " 小时 " + (min % 60) + " 分" : min + " 分钟";
+  }
+  function navDestText(st) {
+    if (!st.resolved) return "目的地";
+    return st.dest.name || (navCoordValid(st.resolved) ? "目的地" : "目的地");
+  }
+  function navRenderSteps(st) {
+    var box = $("navSteps"), hint = $("navHint"), title = $("navStepTitle");
+    if (!box) return;
+    var steps = (st.route && st.route.steps) || [];
+    box.innerHTML = "";
+    if (!steps.length) {
+      if (hint) { hint.textContent = st.routeError || "没有步行路线"; hint.classList.remove("hidden"); }
+      return;
+    }
+    if (hint) hint.classList.add("hidden");
+    if (title) title.textContent = "步行路线 · " + steps.length + " 步";
+    steps.forEach(function (step, idx) {
+      var d = document.createElement("div");
+      d.className = "navstep" + (idx === 0 ? " cur" : "");
+      var i = document.createElement("div");
+      i.className = "navstep-i";
+      i.textContent = (idx + 1) + ". " + String(step.instruction || step.road || "沿路步行");
+      var meta = document.createElement("div");
+      meta.className = "navstep-d";
+      var parts = [];
+      if (Number(step.distance) > 0) parts.push(navFmtDist(step.distance));
+      if (Number(step.duration) > 0) parts.push(navFmtDur(step.duration));
+      meta.textContent = parts.join(" · ");
+      d.appendChild(i); d.appendChild(meta);
+      box.appendChild(d);
+    });
+  }
+  function navFitView(st) {
+    var pts = st.route && st.route.path && st.route.path.length ? st.route.path.slice() : [];
+    if (st.origin) pts.push(st.origin);
+    if (st.destPoint) pts.push(st.destPoint);
+    if (!pts.length) { st.center = st.origin || st.destPoint || { lat: 30.66, lng: 104.06 }; st.zoom = 15; return; }
+    var minLat = pts[0].lat, maxLat = pts[0].lat, minLng = pts[0].lng, maxLng = pts[0].lng;
+    pts.forEach(function (p) {
+      if (p.lat < minLat) minLat = p.lat; if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lng < minLng) minLng = p.lng; if (p.lng > maxLng) maxLng = p.lng;
+    });
+    var el = $("navMap"), w = Math.max(200, (el && el.clientWidth) || 360), h = Math.max(220, (el && el.clientHeight) || 420);
+    var z = 16;
+    for (var zz = 18; zz >= 9; zz--) {
+      var nw = lineMapProject(maxLat, minLng, zz), se = lineMapProject(minLat, maxLng, zz);
+      if (Math.abs(se.x - nw.x) <= w - 44 && Math.abs(se.y - nw.y) <= h - 120) { z = zz; break; }
+    }
+    var nw2 = lineMapProject(maxLat, minLng, z), se2 = lineMapProject(minLat, maxLng, z);
+    st.zoom = z;
+    st.center = lineMapUnproject((nw2.x + se2.x) / 2, (nw2.y + se2.y) / 2, z);
+  }
+  function navRenderMap(st) {
+    if (!st) return;
+    var el = $("navMap");
+    if (!el) return;
+    var w = el.clientWidth || (el.getBoundingClientRect ? el.getBoundingClientRect().width : 0) || 360;
+    var h = el.clientHeight || (el.getBoundingClientRect ? el.getBoundingClientRect().height : 0) || 420;
+    st.width = w; st.height = h;
+    if (!st.center) navFitView(st);
+    var z = Math.max(8, Math.min(18, Number(st.zoom) || 15));
+    var zTile = Math.floor(z + 1e-9), scale = Math.pow(2, z - zTile), n = Math.pow(2, zTile);
+    var cw = lineMapProject(st.center.lat, st.center.lng, zTile);
+    var viewW = w / scale, viewH = h / scale;
+    var leftX = cw.x - viewW / 2, topY = cw.y - viewH / 2;
+    var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + viewW) / 256);
+    var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + viewH) / 256);
+    var tiles = st.tilesEl;
+    if (!tiles) {
+      tiles = document.createElement("div"); tiles.className = "navm-tiles"; el.appendChild(tiles); st.tilesEl = tiles;
+    }
+    var base = { x: Math.floor(leftX / 256) * 256, y: Math.floor(topY / 256) * 256 };
+    var key = zTile + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
+    if (st.tileKey !== key) {
+      st.tileKey = key; tiles.innerHTML = "";
+      for (var yy = y0; yy <= y1; yy++) {
+        if (yy < 0 || yy >= n) continue;
+        for (var xx = x0; xx <= x1; xx++) {
+          var tx = ((xx % n) + n) % n;
+          var img = document.createElement("img");
+          img.className = "navm-tile"; img.alt = ""; img.draggable = false;
+          img.referrerPolicy = "no-referrer";
+          img.setAttribute("data-tx", tx); img.setAttribute("data-y", yy); img.setAttribute("data-z", zTile);
+          img.onerror = function () {
+            if (this.getAttribute("data-fb") === "1") return;
+            this.setAttribute("data-fb", "1");
+            this.src = lineMapTileUrl(Number(this.getAttribute("data-tx")), Number(this.getAttribute("data-y")), Number(this.getAttribute("data-z")), true);
+          };
+          img.src = lineMapTileUrl(tx, yy, zTile, false);
+          img.style.left = (xx * 256 - base.x) + "px";
+          img.style.top = (yy * 256 - base.y) + "px";
+          tiles.appendChild(img);
+        }
+      }
+    }
+    var txPx = (base.x - cw.x) * scale + w / 2;
+    var tyPx = (base.y - cw.y) * scale + h / 2;
+    tiles.style.transform = "translate(" + txPx + "px," + tyPx + "px) scale(" + scale + ")";
+
+    var svgEl = st.svgEl, marks = st.marksEl;
+    if (!svgEl) {
+      try { svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg"); }
+      catch (e) { svgEl = document.createElement("div"); }
+      svgEl.setAttribute("class", "navm-svg"); el.appendChild(svgEl); st.svgEl = svgEl;
+    }
+    if (!marks) { marks = document.createElement("div"); marks.className = "navm-marks"; el.appendChild(marks); st.marksEl = marks; }
+    function screen(p) {
+      var k = lineMapProject(p.lat, p.lng, z);
+      return { x: k.x - cw.x + w / 2, y: k.y - cw.y + h / 2 };
+    }
+    var svg = "";
+    var path = (st.route && st.route.path) || [];
+    if (path.length >= 2) {
+      var pts = path.map(function (p) { var s = screen(p); return s.x.toFixed(1) + "," + s.y.toFixed(1); }).join(" ");
+      svg += '<polyline class="navm-route-line" points="' + pts + '" stroke="#ffffff" stroke-width="9" stroke-opacity=".94"/>';
+      svg += '<polyline class="navm-route-line" points="' + pts + '" stroke="#2f8cff" stroke-width="5" stroke-opacity=".96"/>';
+    }
+    svgEl.setAttribute("viewBox", "0 0 " + w + " " + h);
+    svgEl.innerHTML = svg;
+    marks.innerHTML = "";
+    function addMark(cls, p, text) {
+      if (!p) return;
+      var s = screen(p);
+      if (s.x < -60 || s.x > w + 60 || s.y < -60 || s.y > h + 60) return;
+      var d = document.createElement("div"); d.className = cls;
+      if (text) d.textContent = text;
+      d.style.left = s.x + "px"; d.style.top = s.y + "px";
+      marks.appendChild(d);
+    }
+    addMark("navm-start", st.origin, "起");
+    addMark("navm-end", st.destPoint, "终");
+    if (st.me) addMark("navm-me", st.me);
+  }
+  function navRender() { if (navState) navRenderMap(navState); }
+  function navBindMap() {
+    if (navMapBound) return;
+    navMapBound = true;
+    var el = $("navMap");
+    if (!el) return;
+    var drag = null;
+    function pan(dx, dy) {
+      var st = navState;
+      if (!st || !st.center) return;
+      var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
+      var np = lineMapUnproject(cw.x - dx, cw.y - dy, st.zoom);
+      st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
+      st.tileKey = "";
+      navRenderMap(st);
+    }
+    el.addEventListener("touchstart", function (ev) {
+      if (ev.touches && ev.touches.length === 1) drag = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+    }, { passive: true });
+    el.addEventListener("touchmove", function (ev) {
+      if (!drag || !ev.touches || ev.touches.length !== 1) return;
+      if (ev.cancelable) ev.preventDefault();
+      var x = ev.touches[0].clientX, y = ev.touches[0].clientY;
+      pan(x - drag.x, y - drag.y); drag.x = x; drag.y = y;
+    }, { passive: false });
+    el.addEventListener("touchend", function () { drag = null; }, { passive: true });
+    el.addEventListener("touchcancel", function () { drag = null; }, { passive: true });
+    el.addEventListener("mousedown", function (ev) { if (ev.button === 0) { drag = { x: ev.clientX, y: ev.clientY }; ev.preventDefault(); } });
+    if (window.addEventListener) {
+      window.addEventListener("mousemove", function (ev) {
+        if (!drag) return;
+        var x = ev.clientX, y = ev.clientY;
+        pan(x - drag.x, y - drag.y); drag.x = x; drag.y = y;
+      });
+      window.addEventListener("mouseup", function () { drag = null; });
+    }
+  }
+  function navZoom(delta) {
+    var st = navState;
+    if (!st || !st.center) return;
+    var z = Math.max(8, Math.min(18, (Number(st.zoom) || 15) + delta));
+    var cw = lineMapProject(st.center.lat, st.center.lng, Number(st.zoom) || 15);
+    var np = lineMapUnproject(cw.x, cw.y, z);
+    st.zoom = z;
+    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
+    st.tileKey = "";
+    navRenderMap(st);
+  }
+  function navRouteTo(st) {
+    if (!st || !st.origin || !st.destPoint) {
+      navShowHint("需要当前位置和目的地才能规划步行路线");
+      return;
+    }
+    var seq = ++st.seq;
+    navShowHint("正在规划步行路线…");
+    var stats = $("navStats");
+    if (stats) stats.textContent = "";
+    rpcWithTimeout("walkRoute", {
+      fromLat: st.origin.lat, fromLng: st.origin.lng,
+      destLat: st.destPoint.lat, destLng: st.destPoint.lng
+    }, 15000).then(function (res) {
+      if (seq !== st.seq || !navPageOpen) return;
+      if (!res || res.ok === false) {
+        st.routeError = (res && res.error) || "没有查到步行路线";
+        navShowHint(st.routeError);
+        navRenderMap(st);
+        return;
+      }
+      var path = [];
+      (res.path || []).forEach(function (p) {
+        if (navValidCoord(p.lat, p.lng)) path.push({ lat: Number(p.lat), lng: Number(p.lng) });
+      });
+      if (!path.length) {
+        (res.steps || []).forEach(function (step) {
+          (step.polyline || []).forEach(function (p) {
+            if (navValidCoord(p.lat, p.lng)) path.push({ lat: Number(p.lat), lng: Number(p.lng) });
+          });
+        });
+      }
+      st.route = { distance: Number(res.distance) || 0, duration: Number(res.duration) || 0,
+        steps: res.steps || [], path: path };
+      st.routeError = "";
+      navFitView(st);
+      navRenderSteps(st);
+      if (stats) stats.textContent = navFmtDist(st.route.distance) + " · 约 " + navFmtDur(st.route.duration);
+      navRenderMap(st);
+    }).catch(function (e) {
+      if (seq !== st.seq || !navPageOpen) return;
+      st.routeError = (e && e.message) || "步行路线规划失败";
+      navShowHint(st.routeError);
+    });
+  }
+  function navResolveDestination(st, input) {
+    var key = String(input || (st.target && (st.target.query || st.target.name)) || "").trim();
+    if (!key) { navShowHint("先输入目的地"); return; }
+    navShowHint("正在搜索目的地…");
+    rpc("pois", { key: key }).then(function (arr) {
+      if (!navPageOpen) return;
+      var hit = null;
+      (arr || []).forEach(function (p) {
+        if (!hit && navValidCoord(p.lat, p.lng)) hit = p;
+      });
+      if (!hit && typeof searchPoisFuzzy === "function") {
+        return searchPoisFuzzy(key).then(function (full) {
+          (full || []).forEach(function (p) { if (!hit && navValidCoord(p.lat, p.lng)) hit = p; });
+          return hit;
+        });
+      }
+      return hit;
+    }).then(function (hit) {
+      if (!navPageOpen || !navPageOpen) return;
+      if (!hit) { navShowHint("没有找到「" + key + "」的可导航位置"); return; }
+      st.dest = { name: hit.name || key, lat: Number(hit.lat), lng: Number(hit.lng), coordType: "gcj02" };
+      st.destPoint = navGcjPoint(hit.lat, hit.lng, "gcj02");
+      var dn = $("navDestName"); if (dn) dn.textContent = st.dest.name;
+      navRouteTo(st);
+    }).catch(function () {
+      if (navPageOpen) navShowHint("搜索目的地失败，请重试");
+    });
+  }
+  function openInAppNavigation(target) {
+    var page = $("navPage");
+    if (!page) return;
+    target = target || {};
+    var dest = null, destPoint = null;
+    if (target.lat !== undefined && navCoordValid(target.lat, target.lng)) {
+      dest = { name: target.name || "目的地", lat: Number(target.lat), lng: Number(target.lng),
+        coordType: target.coordType || "wgs84" };
+      destPoint = navGcjPoint(dest.lat, dest.lng, dest.coordType);
+    }
+    var origin = navOriginPoint();
+    var me = origin;
+    navPageOpen = true;
+    page.classList.remove("hidden");
+    page.classList.toggle("searchMode", !destPoint);
+    if (document.body && document.body.classList) document.body.classList.add("nav-page-open");
+    navSeq++;
+    navState = { target: target, dest: dest, destPoint: destPoint, origin: origin, me: me,
+      route: null, routeError: "", zoom: 15, center: origin || destPoint || { lat: 30.66, lng: 104.06 },
+      tilesEl: null, svgEl: null, marksEl: null, tileKey: "", seq: navSeq, resolved: !!destPoint };
+    var title = $("navTitle");
+    if (title) title.textContent = "步行导航";
+    var dn = $("navDestName");
+    if (dn) dn.textContent = dest ? dest.name : (target.name || target.query || "目的地");
+    var stats = $("navStats");
+    if (stats) stats.textContent = "";
+    var input = $("navDestInput");
+    if (input) {
+      input.value = dest ? dest.name : (target.query || target.name || "");
+      input.placeholder = "搜索目的地";
+    }
+    var mapEl = $("navMap");
+    if (mapEl) mapEl.innerHTML = "";
+    navBindMap();
+    if (destPoint) {
+      /* 先居中到起点与终点中间，路线回来后再 fit 全线 */
+      if (origin) {
+        var minLat = Math.min(origin.lat, destPoint.lat), maxLat = Math.max(origin.lat, destPoint.lat);
+        var minLng = Math.min(origin.lng, destPoint.lng), maxLng = Math.max(origin.lng, destPoint.lng);
+        var nw = lineMapProject(maxLat, minLng, 14), se = lineMapProject(minLat, maxLng, 14);
+        navState.center = lineMapUnproject((nw.x + se.x) / 2, (nw.y + se.y) / 2, 14);
+        navState.zoom = 14;
+      } else navState.center = destPoint;
+      navShowHint("正在规划步行路线…");
+      navRenderMap(navState);
+      navRouteTo(navState);
+    } else {
+      navShowHint("输入目的地搜索步行路线");
+      navRenderMap(navState);
+      setTimeout(function () {
+        if (!navPageOpen || !input) return;
+        try { input.focus(); } catch (e) {}
+        try { input.select && input.select(); } catch (e) {}
+      }, 180);
+    }
+  }
+  function closeInAppNavigation() {
+    if (!navPageOpen) return;
+    navClose();
+  }
+  window.cdBusOpenInAppNavigation = openInAppNavigation;
+  window.cdBusCloseInAppNavigation = closeInAppNavigation;
+
   var lastMapPreloadKey = "";
   var mapPreloadTimer = null;
   var mapPreloadPendingKey = "";
@@ -14290,6 +14685,30 @@
     }
     if (!lineMapOverlayTimer) lineMapOverlayTimer = setInterval(lineMapCheckOverlay, 350);
   }
+  function bindInAppNavControls() {
+    var back = $("navBack");
+    if (back) back.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); closeInAppNavigation(); };
+    var zin = $("navZoomIn");
+    if (zin) zin.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); navZoom(1); };
+    var zout = $("navZoomOut");
+    if (zout) zout.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); navZoom(-1); };
+    var loc = $("navLocate");
+    if (loc) loc.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (window.cdBusMapLocateMe) { try { window.cdBusMapLocateMe(); return; } catch (e) {} }
+      var st = navState;
+      if (!st) return;
+      var o = navOriginPoint();
+      if (o) { st.me = o; if (st.resolved || st.destPoint) { st.center = o; st.zoom = 16; st.tileKey = ""; navRenderMap(st); } }
+    };
+    var input = $("navDestInput");
+    if (input) input.onkeydown = function (ev) {
+      if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {
+        ev.preventDefault(); if (navState) navResolveDestination(navState, input.value);
+      }
+    };
+  }
+
   function bindLineMapControls() {
     if (lineMapControlsBound) return;
     lineMapControlsBound = true;
@@ -15423,6 +15842,26 @@
     return { zoom: st.zoom, center: st.center, stations: st.stations.length, buses: st.buses.length };
   };
   window.cdBusLineMapState = function () { return lineMapState; };
+  window.cdBusMapLocateMe = function () {
+    if (navPageOpen && navState) {
+      var apply = function () {
+        var o = navOriginPoint();
+        if (!o || !navState) return;
+        navState.me = o;
+        navState.origin = o;
+        if (navState.destPoint) { navState.center = navState.destPoint; navState.zoom = 16; }
+        else { navState.center = o; navState.zoom = 16; }
+        navState.tileKey = "";
+        navRenderMap(navState);
+      };
+      apply();
+      if (typeof relocate === "function") {
+        try { Promise.resolve(relocate(3500)).then(apply).catch(function () {}); } catch (e) {}
+      }
+      return;
+    }
+    lineMapFocusMyLocation();
+  };
 
   /* 我的位置 → 地址（逆地理）。坐标是 WGS84，高德要 GCJ02，先转换。
      结果按坐标缓存；失败或超时返回空串，调用方退回「我的位置」。 */
@@ -16137,7 +16576,7 @@
         desc: "点任意一辆车：站名条立刻滚到它 🚌 所在的那一站并居中，右侧时间列当场换成这辆车的预测，不用等下一次刷新。",
         demo: "点 P1130 → 站名条滚到 🚌 所在站" },
       { icon: '<img class="giconimg" src="nav-icons/nav.png" alt="">', name: "导航 · 收藏 · 上车提醒 · 提醒",
-        desc: "顶部一排四个按钮，作用对象都是当前选中的那一站：导航（选地图 App）、收藏、上车提醒、下车提醒。开启后按钮会变色。",
+        desc: "顶部一排四个按钮，作用对象都是当前选中的那一站：导航（应用内步行导航）、收藏、上车提醒、下车提醒。开启后按钮会变色。",
         img: "guide/detail-btns.jpg" },
       { icon: "🚏", name: "同站其它",
         desc: "这一站还有哪些别的线路，默认收起，点「展开」看全部。",
@@ -16175,7 +16614,7 @@
         desc: "点圆点进来的抽屉里，卡片底部是「🔔 到 X 提醒我下车」。开启后同时看两件事：手机定位判断你是不是还在车上，列车位置判断车还有多久到站，到站前会提醒。再点一次取消。",
         demo: "🔔 到 天府广场 提醒我下车\n→ 🔔 提醒中 · 到 天府广场 已开" },
       { icon: '<img class="giconimg" src="nav-icons/nav.png" alt="">', name: "导航",
-        desc: "点站名整行进来的抽屉里，同样的位置换成「导航到 X」，点了可以选高德/百度等地图 App 导航到这个地铁站。",
+        desc: "点站名整行进来的抽屉里，同样的位置换成「导航到 X」，点了直接进入应用内步行导航页，不用跳第三方地图。",
         demo: "导航到 天府广场" },
       { icon: "📊", name: "刷新与限流",
         desc: "列车位置每 10 秒自动刷新，右上角「HH:MM 更新」显示上次成功时间，点 ⟳ 可手动立刻刷一次（转圈动画）。另外车站限流信息每 2 分钟刷一次，有车站限流时顶部会出一条橙色提示。",
@@ -23658,6 +24097,7 @@
   };
   $("guideOk").onclick = function () { closeGuideModal(true); };
   $("guideLater").onclick = function () { closeGuideModal(false); };
+  if (typeof bindInAppNavControls === "function") bindInAppNavControls();
   $("dnavpickCancel").onclick = function () { closeNavPick(); };
   /* 首次打开：等定位/首页渲染完再弹，避免和首屏加载抢焦点。
      注意 view.name 初始是 undefined（只在 showView 里赋值），

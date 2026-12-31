@@ -692,6 +692,12 @@ const bridge = {
       fallback: false,
     });
   },
+  /* 应用内步行路线桩：不触发任何第三方地图跳转 */
+  walkRoute(fromLat, fromLng, destLat, destLng) {
+    return JSON.stringify({ ok:true, distance:320, duration:260,
+      steps:[{ instruction:"步行至目的地", distance:320, duration:260, road:"测试路", polyline:[{lat:fromLat,lng:fromLng},{lat:destLat,lng:destLng}] }],
+      path:[{lat:fromLat,lng:fromLng},{lat:destLat,lng:destLng}] });
+  },
   /* 导航桩：假装装了高德和百度；v1.0.33 起原生侧一律步行 */
   navigate(appId, lat, lng, name, fromLat, fromLng) {
     const R = 6371000;
@@ -1617,36 +1623,19 @@ if (!stationChips.length) {
     else if (navBtns.length !== 4) {
       stage2.push('导航行应有 4 个按钮（导航/站点收藏/上车提醒/下车提醒），实际 ' + navBtns.length + ' 个');
     } else {
-      /* 点「导航」→ 弹出地图选择层，里面列出已装的地图 App */
+      /* 点「导航」→ 进入应用内导航页，不跳第三方地图 */
       const beforeNav = navLog.length;
       const navEntry = findByClass(lnav, 'navbtn').find((b) => /导航/.test(textOf(b)) && !/收藏|提醒/.test(textOf(b)));
       if (!navEntry) stage2.push('导航行里找不到「导航」按钮');
       else navEntry.onclick({ stopPropagation() {} });
-      await new Promise((r) => setTimeout(r, 200));
-      const pickList = document.getElementById('dnavpickList');
-      const pickText = textOf(pickList);
-      if (!/高德地图/.test(pickText)) stage2.push('地图选择层缺少高德：' + pickText);
-      if (!/百度地图/.test(pickText)) stage2.push('地图选择层缺少百度：' + pickText);
-      /* 用户要求取消「系统地图」兜底，只列已装的地图 App */
-      if (/系统地图/.test(pickText)) stage2.push('地图选择层不该再有系统地图：' + pickText);
-      if (navLog.length !== beforeNav) stage2.push('只是打开选择层就调起了导航');
-      const pickBtns = findByClass(pickList, 'navbtn');
-      if (!pickBtns.length) stage2.push('地图选择层没有按钮');
-      else pickBtns[0].onclick();
-      await new Promise((r) => setTimeout(r, 100));
-      if (navLog.length !== beforeNav + 1) stage2.push('点导航按钮没有调起导航');
-      else {
-        const call = navLog[navLog.length - 1];
-        if (call.appId !== 'amap') stage2.push('导航没传对 App：' + call.appId);
-        if (!/花园/.test(String(call.name))) stage2.push('导航没传对站名：' + call.name);
-        if (!(call.lat > 0) || !(call.lng > 0)) {
-          stage2.push('导航没传站点坐标：' + call.lat + ',' + call.lng);
-        }
-        // 必须把我的位置一起传下去，否则原生侧无法判断步行/驾车
-        if (!(call.fromLat > 0) || !(call.fromLng > 0)) {
-          stage2.push('导航没传我的位置：' + call.fromLat + ',' + call.fromLng);
-        }
+      await new Promise((r) => setTimeout(r, 300));
+      const navPage = document.getElementById('navPage');
+      if (String(navPage.className || '').includes('hidden')) stage2.push('点导航按钮没有进入应用内导航页');
+      if (navLog.length !== beforeNav) stage2.push('应用内导航不应再调起第三方地图');
+      if (!/花园/.test(String(document.getElementById('navDestName').textContent || ''))) {
+        stage2.push('应用内导航页没有显示目标站名');
       }
+      if (typeof window.cdBusCloseInAppNavigation === 'function') window.cdBusCloseInAppNavigation();
     }
   }
 }
@@ -1660,15 +1649,13 @@ if (!stationChips.length) {
   } else {
     window.cdBusSetFix(nearFix);
     window.cdBusNavToStation('amap');
-    const walkCall = navLog[navLog.length - 1];
-    if (walkCall.mode !== 'walk') {
-      stage2.push('近距离应走步行导航，实际：' + walkCall.mode + '（' + walkCall.distance + ' 米）');
+    if (String(document.getElementById('navPage').className).includes('hidden')) {
+      stage2.push('近处导航没有进入应用内导航页');
     }
-    if (!(walkCall.distance > 0 && walkCall.distance <= 500)) {
-      stage2.push('近距离距离计算不对：' + walkCall.distance);
-    }
+    if (typeof window.cdBusCloseInAppNavigation === 'function') window.cdBusCloseInAppNavigation();
+    if (navLog.length) stage2.push('导航不应再调起第三方地图：' + navLog.length);
 
-    /* 导航条：地图 App 收进选择层，行上只有一个「导航」入口 */
+    /* 导航条：只有「导航」入口（图标按钮） */
     const navRow = document.getElementById('lnav');
     const navText = textOf(navRow);
     if (!navText.includes('导航')) {
@@ -1680,13 +1667,11 @@ if (!stationChips.length) {
 
     window.cdBusSetFix(farFix);
     window.cdBusNavToStation('amap');
-    const farCall = navLog[navLog.length - 1];
-    if (farCall.mode !== 'walk') {
-      stage2.push('超过 500 米也必须走步行导航，实际：' + farCall.mode + '（' + farCall.distance + ' 米）');
+    if (String(document.getElementById('navPage').className).includes('hidden')) {
+      stage2.push('远处导航没有进入应用内导航页');
     }
-    if (!(farCall.distance > 500)) {
-      stage2.push('远距离距离计算不对：' + farCall.distance);
-    }
+    if (typeof window.cdBusCloseInAppNavigation === 'function') window.cdBusCloseInAppNavigation();
+    if (navLog.length) stage2.push('远处导航不应再调起第三方地图：' + navLog.length);
     window.cdBusSetFix(farFix);
   }
 }

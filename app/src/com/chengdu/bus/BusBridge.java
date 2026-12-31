@@ -1722,7 +1722,8 @@ public final class BusBridge {
                 && !"navApps".equals(method)
                 && !"metroTjArrivals".equals(method)
                 && !"linePath".equals(method)
-                && !"yibinTrains".equals(method) && !"yibinSites".equals(method)) {
+                && !"yibinTrains".equals(method) && !"yibinSites".equals(method)
+                && !"walkRoute".equals(method)) {
             throw new IllegalArgumentException("西昌只支持附近实时车辆、线路详情和换乘规划");
         }
         switch (method) {
@@ -1796,6 +1797,15 @@ public final class BusBridge {
                 }
                 if (firstErr != null) throw firstErr;
                 return new JSONObject();
+            }
+            case "walkRoute": {
+                /* 应用内步行路线规划：高德搜索 SDK 算路，不调起任何第三方地图 App */
+                AmapBridge am = amap();
+                if (am == null) throw new IllegalArgumentException("当前未配置高德服务 key，无法在应用内规划路线");
+                JSONObject out = am.walkRoute(args.optDouble("fromLat"), args.optDouble("fromLng"),
+                        args.optDouble("destLat"), args.optDouble("destLng"));
+                if (out == null) throw new IllegalArgumentException("步行路线规划失败");
+                return out;
             }
             case "detail":
                 if (xc) return xcClientFor(args).lineDetail(args.optString("lineId"));

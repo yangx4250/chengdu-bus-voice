@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
+const javaAmap = fs.readFileSync(new URL('../app/src/com/chengdu/bus/AmapBridge.java', import.meta.url), 'utf8');
+const javaBridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge.java', import.meta.url), 'utf8');
+assert.ok(/id="navPage"/.test(html), '缺少应用内导航页');
+assert.ok(/id="navMap"/.test(html) && /id="navSteps"/.test(html), '应用内导航页缺少地图或步骤区');
+assert.ok(/function openInAppNavigation\(/.test(html) && /function closeInAppNavigation\(/.test(html), '缺少应用内导航开关');
+assert.ok(html.includes('window.cdBusOpenInAppNavigation') && html.includes('window.cdBusCloseInAppNavigation'), '缺少应用内导航外部入口');
+assert.ok(/rpcWithTimeout\("walkRoute"/.test(html), '应用内导航应调用原生步行路线桥');
+assert.ok(!/bridge\.navigateTarget\(/.test(html.slice(html.indexOf('function navToStation('), html.indexOf('/* 线路页的导航按钮条'))), '导航入口不应再调第三方地图桥');
+assert.ok(/data-nav", "in-app"/.test(html), '导航按钮应标记为应用内导航');
+assert.ok(/case "walkRoute"/.test(javaBridge), 'BusBridge 未接入 walkRoute');
+assert.ok(/calculateWalkRoute\(query\)/.test(javaAmap) && /WalkRouteResult/.test(javaAmap), 'AmapBridge 未调用高德步行规划');
+assert.ok(/RouteSearch\.WalkRouteQuery/.test(javaAmap), '缺少 WalkRouteQuery');
+assert.ok(/walkRoute/.test(javaBridge) && /Routing|walk/i.test(javaBridge) === true);
+console.log('PASS 应用内步行导航：导航页、路线规划桥、前端调用与原生高德 SDK 已接入');

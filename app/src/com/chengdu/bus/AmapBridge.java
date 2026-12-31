@@ -22,6 +22,9 @@ import com.amap.api.services.route.BusStep;
 import com.amap.api.services.route.RouteBusLineItem;
 import com.amap.api.services.route.RouteBusWalkItem;
 import com.amap.api.services.route.RouteSearch;
+import com.amap.api.services.route.WalkPath;
+import com.amap.api.services.route.WalkRouteResult;
+import com.amap.api.services.route.WalkStep;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -196,6 +199,71 @@ final class AmapBridge {
         }
         out.put("transits", plans);
         return out;
+    }
+
+    /**
+     * 步行路径规划（应用内导航用，不依赖第三方地图 App）。
+     * 返回 {ok:true,distance,duration,steps:[{instruction,road,distance,duration,action,orientation,polyline:[{lat,lng}]}],path:[{lat,lng}]}；
+     * 没有结果或失败返回 {ok:false,error:"..."}。
+     */
+    JSONObject walkRoute(double fromLat, double fromLng, double destLat, double destLng) {
+        JSONObject out = new JSONObject();
+        try {
+            LatLonPoint from = new LatLonPoint(fromLat, fromLng);
+            LatLonPoint to = new LatLonPoint(destLat, destLng);
+            RouteSearch.FromAndTo fat = new RouteSearch.FromAndTo(from, to);
+            RouteSearch.WalkRouteQuery query = new RouteSearch.WalkRouteQuery(fat, RouteSearch.WalkDefault);
+            RouteSearch search = new RouteSearch(context);
+            WalkRouteResult result = search.calculateWalkRoute(query);
+            if (result == null || result.getPaths() == null || result.getPaths().isEmpty()) {
+                return out.put("ok", false).put("error", "没有查到步行路线");
+            }
+            WalkPath path = result.getPaths().get(0);
+            out.put("ok", true);
+            out.put("distance", Math.round(path.getDistance()));
+            out.put("duration", Math.round(path.getDuration()));
+            JSONArray stepsOut = new JSONArray();
+            JSONArray pathOut = new JSONArray();
+            if (path.getSteps() != null) {
+                for (WalkStep step : path.getSteps()) {
+                    JSONObject st = new JSONObject();
+                    st.put("instruction", safe(step.getInstruction()));
+                    st.put("road", safe(step.getRoad()));
+                    st.put("action", safe(step.getAction()));
+                    st.put("assistantAction", safe(step.getAssistantAction()));
+                    st.put("orientation", safe(step.getOrientation()));
+                    st.put("distance", Math.round(step.getDistance()));
+                    st.put("duration", Math.round(step.getDuration()));
+                    JSONArray poly = new JSONArray();
+                    if (step.getPolyline() != null) {
+                        for (LatLonPoint p : step.getPolyline()) {
+                            if (p == null) continue;
+                            double lat = p.getLatitude(), lng = p.getLongitude();
+                            if (!validCoord(lat, lng)) continue;
+                            poly.put(new JSONObject().put("lat", lat).put("lng", lng));
+                            pathOut.put(new JSONObject().put("lat", lat).put("lng", lng));
+                        }
+                    }
+                    st.put("polyline", poly);
+                    stepsOut.put(st);
+                }
+            }
+            out.put("steps", stepsOut);
+            out.put("path", pathOut);
+            return out;
+        } catch (Throwable e) {
+            JSONObject err = new JSONObject();
+            try {
+                err.put("ok", false);
+                err.put("error", e.getMessage() == null ? "步行路线规划失败" : e.getMessage());
+            } catch (Throwable ignored) {}
+            return err;
+        }
+    }
+
+    private static boolean validCoord(double lat, double lng) {
+        return Double.isFinite(lat) && Double.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+                && !(lat == 0 && lng == 0);
     }
 
     /**
