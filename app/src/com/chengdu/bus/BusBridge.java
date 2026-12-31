@@ -858,6 +858,24 @@ public final class BusBridge {
     public void detailMapBackdrop(boolean on) {
         try { activity.setDetailMapBackdrop(on); } catch (Throwable e) { Log.w(TAG, "detailMapBackdrop", e); }
     }
+    /** 应用内步行导航：显示/更新原生高德 3D 矢量导航地图。 */
+    @JavascriptInterface
+    public void navMapShow(String json) {
+        try { activity.setDetailMapRect(json); } catch (Throwable e) { Log.w(TAG, "navMapShow", e); }
+    }
+    @JavascriptInterface
+    public void navMapUpdate(String json) {
+        try { activity.setNavMapData(json); } catch (Throwable e) { Log.w(TAG, "navMapUpdate", e); }
+    }
+    @JavascriptInterface
+    public void navMapHide() {
+        try { activity.hideDetailMap(); } catch (Throwable e) { Log.w(TAG, "navMapHide", e); }
+    }
+    @JavascriptInterface
+    public void navMapZoom(int delta) {
+        try { activity.zoomDetailMap(delta); } catch (Throwable e) { Log.w(TAG, "navMapZoom", e); }
+    }
+
     @JavascriptInterface
     public void detailMapZoom(int delta) {
         try { activity.zoomDetailMap(delta); } catch (Throwable e) { Log.w(TAG, "detailMapZoom", e); }

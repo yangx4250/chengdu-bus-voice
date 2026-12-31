@@ -13,6 +13,7 @@ assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /#navGuideCard \{/.test
 assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#navGuideBar/.test(html), '缺少高德式规划卡与导航转向条');
 assert.ok(/navm-route-arrow/.test(html) && /navm-cone/.test(html), '导航地图缺少路线方向箭头与朝向扇形');
 assert.ok(/#navPlanSteps \{ display: none;/.test(html) && /#navHint \{ display: none;/.test(html), '规划态应隐藏文字步骤清单，只保留地图与底部开始导航卡');
+assert.ok(/navMapShow/.test(html) && /navMapUpdate/.test(html) && /applyNavData\(/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8')), '步行导航应使用原生高德 3D 矢量地图');
 assert.ok(/speak\(msg, true\)/.test(html), '导航引导应语音播报当前步骤');
 assert.ok(/function openInAppNavigation\(/.test(html) && /function closeInAppNavigation\(/.test(html), '缺少应用内导航开关');
 assert.ok(/#navDestInput \{[^}]*display:\s*block/.test(html), '导航页目的地输入框必须常显，不能因搜索模式被隐藏');

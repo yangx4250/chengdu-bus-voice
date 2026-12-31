@@ -2751,6 +2751,13 @@
   #navPage.hidden { display: none !important; }
   #navMapWrap { position: absolute; inset: 0; overflow: hidden; background: #eef3f8; }
   #navMap { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+  /* 原生高德 3D 地图在 WebView 下面：导航页把地图区域透明，让矢量地图露出来 */
+  body.nav-page-open.nav-native-map #navPage { background: transparent !important; }
+  body.nav-page-open.nav-native-map #navMapWrap { background: transparent !important; }
+  body.nav-page-open.nav-native-map #navMap { background: transparent !important; }
+  body.nav-page-open.nav-native-map #navMap .navm-tiles,
+  body.nav-page-open.nav-native-map #navMap .navm-svg,
+  body.nav-page-open.nav-native-map #navMap .navm-marks { display: none !important; }
   #navMap .navm-tile { position: absolute; width: 256px; height: 256px; display: block;
     pointer-events: none; user-select: none; -webkit-user-drag: none; }
   #navMap .navm-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0;
@@ -13938,7 +13945,10 @@
     if (document.body && document.body.classList) {
       document.body.classList.remove("nav-page-open");
       document.body.classList.remove("nav-guiding");
+      document.body.classList.remove("nav-native-map");
     }
+    try { if (bridge && typeof bridge.navMapHide === "function") bridge.navMapHide(); } catch (e) {}
+    try { if (bridge && typeof bridge.detailMapBackdrop === "function") bridge.detailMapBackdrop(false); } catch (e) {}
   }
   function navShowHint(text) {
     var hint = $("navHint"), steps = $("navSteps"), planSub = $("navPlanSub"), planTime = $("navPlanTime");
@@ -14163,8 +14173,53 @@
     st.zoom = z;
     st.center = lineMapUnproject((nw2.x + se2.x) / 2, (nw2.y + se2.y) / 2, z);
   }
+  function navNativeAvailable() {
+    return !!(bridge && typeof bridge.navMapShow === "function" &&
+      typeof bridge.navMapUpdate === "function" && typeof bridge.navMapHide === "function");
+  }
+  function navNativeSync(st) {
+    if (!navNativeAvailable() || !st) return false;
+    var el = $("navMap");
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return false;
+    var dpr = window.devicePixelRatio || 1;
+    var rect = {
+      x: r.left / dpr, y: r.top / dpr, w: r.width / dpr, h: r.height / dpr,
+      mapTop: r.top / dpr, mapH: r.height / dpr,
+      touchLeft: r.left / dpr, touchTop: r.top / dpr,
+      touchRight: r.right / dpr, touchBottom: r.bottom / dpr,
+      interactive: true, fullscreen: true,
+      quickLeft: 9999, quickTop: 9999, quickRight: 9999, quickBottom: 9999
+    };
+    document.body.classList.add("nav-native-map");
+    try { if (bridge && typeof bridge.detailMapBackdrop === "function") bridge.detailMapBackdrop(true); } catch (e) {}
+    try { bridge.navMapShow(JSON.stringify(rect)); } catch (e) {}
+    var path = (st.route && st.route.path) || [];
+    var prog = navProgressAt(st, st.me || st.origin);
+    var pts = path.slice(prog.nearest || 0);
+    var pathLL = pts.map(function (p) { return { lat: p.lat, lng: p.lng }; });
+    var deg = 0;
+    if (st.guiding && path[prog.nearest || 0]) {
+      var a = path[prog.nearest || 0], b = path[Math.min(path.length - 1, (prog.nearest || 0) + 2)];
+      deg = Math.atan2(b.lng - a.lng, b.lat - a.lat) * 180 / Math.PI;
+    }
+    var data = {
+      navMode: true,
+      navKey: String(st.seq) + "|" + path.length + "|" + (st.guiding ? "g" : "p") + "|" + (prog.nearest || 0),
+      path: pathLL,
+      origin: st.origin,
+      dest: st.destPoint,
+      me: st.me ? { lat: st.me.lat, lng: st.me.lng, deg: deg } : null,
+      follow: Boolean(st.guiding),
+      zoom: st.zoom || 17
+    };
+    try { bridge.navMapUpdate(JSON.stringify(data)); } catch (e) {}
+    return true;
+  }
   function navRenderMap(st) {
     if (!st) return;
+    if (navNativeSync(st)) return;
     var el = $("navMap");
     if (!el) return;
     var w = el.clientWidth || (el.getBoundingClientRect ? el.getBoundingClientRect().width : 0) || 360;
@@ -14315,6 +14370,10 @@
   function navZoom(delta) {
     var st = navState;
     if (!st || !st.center) return;
+    if (navNativeAvailable() && document.body.classList.contains("nav-native-map")) {
+      try { bridge.navMapZoom(delta); } catch (e) {}
+      return;
+    }
     var z = Math.max(8, Math.min(18, (Number(st.zoom) || 15) + delta));
     var cw = lineMapProject(st.center.lat, st.center.lng, Number(st.zoom) || 15);
     var np = lineMapUnproject(cw.x, cw.y, z);
@@ -14424,6 +14483,9 @@
     if (document.body && document.body.classList) document.body.classList.add("nav-page-open");
     navSeq++;
     navStopGuide();
+    try { if (bridge && typeof bridge.navMapHide === "function") bridge.navMapHide(); } catch (e) {}
+    try { if (bridge && typeof bridge.detailMapBackdrop === "function") bridge.detailMapBackdrop(false); } catch (e) {}
+    if (document.body && document.body.classList) document.body.classList.remove("nav-native-map");
     navState = { target: target, dest: dest, destPoint: destPoint, origin: origin, me: me,
       route: null, routeError: "", zoom: 15, center: origin || destPoint || { lat: 30.66, lng: 104.06 },
       tilesEl: null, svgEl: null, marksEl: null, tileKey: "", seq: navSeq, resolved: !!destPoint, guiding: false };

@@ -703,6 +703,148 @@ final class DetailMap {
         }
     }
 
+    /** 高德 3D 矢量步行导航渲染：蓝色带箭头路线 + 起终点 + 当前位置朝向。 */
+    private void applyNavData(JSONObject o) {
+        if (map == null) return;
+        map.clear();
+        clearStationLabelCache(true);
+        stationLabelMarkers.clear();
+        routeBounds = null;
+        firstPoint = null;
+        selectedPoint = null;
+        routeCount = 0;
+        JSONArray pathArr = o.optJSONArray("path");
+        List<LatLng> pathPts = new ArrayList<>();
+        LatLngBounds.Builder bounds = new LatLngBounds.Builder();
+        if (pathArr != null) {
+            for (int i = 0; i < pathArr.length(); i++) {
+                JSONObject p = pathArr.optJSONObject(i);
+                if (p == null) continue;
+                double lat = p.optDouble("lat", 0), lng = p.optDouble("lng", 0);
+                if (valid(lat, lng)) {
+                    LatLng ll = new LatLng(lat, lng);
+                    pathPts.add(ll);
+                    bounds.include(ll);
+                    if (firstPoint == null) firstPoint = ll;
+                    routeCount++;
+                }
+            }
+        }
+        if (pathPts.size() >= 2) routeBounds = bounds.build();
+        if (pathPts.size() >= 2) {
+            /* 高德地图同款：白色外描边 + 亮蓝主线 + 深蓝内芯 */
+            map.addPolyline(new PolylineOptions().addAll(pathPts)
+                    .width(dp(13)).color(0xE6FFFFFF).zIndex(2));
+            map.addPolyline(new PolylineOptions().addAll(pathPts)
+                    .width(dp(9)).color(0xFF00B4FF).zIndex(3));
+            map.addPolyline(new PolylineOptions().addAll(pathPts)
+                    .width(dp(3)).color(0x990078FF).zIndex(4));
+            /* 路线方向白色箭头 */
+            int step = Math.max(3, pathPts.size() / 12);
+            for (int i = step; i < pathPts.size() - 1; i += step) {
+                LatLng a = pathPts.get(i - 1), b = pathPts.get(i + 1), c = pathPts.get(i);
+                double ang = Math.atan2(b.latitude - a.latitude, b.longitude - a.longitude) * 180.0 / Math.PI;
+                BitmapDescriptor arrow = navArrowBitmap((float) ang);
+                if (arrow != null) map.addMarker(new MarkerOptions().position(c).icon(arrow)
+                        .anchor(0.5f, 0.5f).zIndex(5));
+            }
+        }
+        JSONObject origin = o.optJSONObject("origin");
+        JSONObject dest = o.optJSONObject("dest");
+        JSONObject me = o.optJSONObject("me");
+        if (origin != null && valid(origin.optDouble("lat", 0), origin.optDouble("lng", 0))) {
+            map.addMarker(new MarkerOptions()
+                    .position(new LatLng(origin.optDouble("lat", 0), origin.optDouble("lng", 0)))
+                    .icon(BitmapDescriptorFactory.fromBitmap(circleBitmap(Math.round(dp(11)), Color.WHITE, 0xFF1AA260, dp(2f))))
+                    .anchor(0.5f, 0.5f).title("起点").zIndex(6));
+        }
+        if (dest != null && valid(dest.optDouble("lat", 0), dest.optDouble("lng", 0))) {
+            map.addMarker(new MarkerOptions()
+                    .position(new LatLng(dest.optDouble("lat", 0), dest.optDouble("lng", 0)))
+                    .icon(BitmapDescriptorFactory.fromBitmap(endBitmap(Math.round(dp(16)), "终", 0xFFE8453C)))
+                    .anchor(0.5f, 0.5f).title("终点").zIndex(7));
+        }
+        if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
+            LatLng mp = new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0));
+            float deg = (float) me.optDouble("deg", 0);
+            BitmapDescriptor meIcon = navMeBitmap(deg);
+            if (meIcon != null) map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
+                    .anchor(0.5f, 0.5f).title("我的位置").zIndex(9));
+            if (o.optBoolean("follow", false)) {
+                try {
+                    map.moveCamera(CameraUpdateFactory.newLatLngZoom(mp,
+                            (float) Math.max(16, Math.min(19, o.optDouble("zoom", 17)))));
+                } catch (Throwable ignored) {}
+                return;
+            }
+        }
+        String navKey = "nav|" + o.optString("navKey", "");
+        boolean changed = !navKey.equals(lastLineKey);
+        lastLineKey = navKey;
+        if (changed) fitRouteOnUi();
+    }
+
+    private BitmapDescriptor navArrowBitmap(float angleDeg) {
+        int size = Math.round(dp(26));
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setColor(Color.WHITE);
+        p.setStrokeWidth(dp(2.4f));
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        c.save();
+        c.translate(size / 2f, size / 2f);
+        /* 地图北向上：经纬度角转屏幕角，+90 度 */
+        c.rotate(angleDeg + 90f);
+        android.graphics.Path arrow = new android.graphics.Path();
+        arrow.moveTo(-dp(4.5f), -dp(4f));
+        arrow.lineTo(dp(4f), 0);
+        arrow.lineTo(-dp(4.5f), dp(4f));
+        c.drawPath(arrow, p);
+        c.restore();
+        return BitmapDescriptorFactory.fromBitmap(bmp);
+    }
+
+    private BitmapDescriptor navMeBitmap(float deg) {
+        int size = Math.round(dp(44));
+        float r = size / 2f;
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /* 朝向扇形 */
+        p.setColor(0x5500A4FF);
+        c.save();
+        c.translate(r, r);
+        c.rotate(deg - 90f);
+        android.graphics.Path cone = new android.graphics.Path();
+        cone.moveTo(0, 0);
+        cone.lineTo(-dp(15), -dp(34));
+        cone.arcTo(new RectF(-dp(17), -dp(17), dp(17), dp(17)), 0, 0, false);
+        cone.close();
+        c.drawPath(cone, p);
+        c.restore();
+        /* 蓝色定位点 */
+        p.setColor(Color.WHITE);
+        c.drawCircle(r, r, dp(12), p);
+        p.setColor(0xFF007DFF);
+        c.drawCircle(r, r, dp(9), p);
+        /* 白色方向三角 */
+        c.save();
+        c.translate(r, r);
+        c.rotate(deg - 90f);
+        p.setColor(Color.WHITE);
+        android.graphics.Path tri = new android.graphics.Path();
+        tri.moveTo(0, -dp(7));
+        tri.lineTo(-dp(4.5f), dp(4));
+        tri.lineTo(dp(4.5f), dp(4));
+        tri.close();
+        c.drawPath(tri, p);
+        c.restore();
+        return BitmapDescriptorFactory.fromBitmap(bmp);
+    }
+
     private void applyData(String json) {
         if (failed) return;
         ensureViews();
@@ -713,6 +855,10 @@ final class DetailMap {
         }
         try {
             JSONObject o = new JSONObject(json);
+            if (o.optBoolean("navMode", false)) {
+                applyNavData(o);
+                return;
+            }
             String lineKey = o.optString("lineKey", "");
             String selectedKey = o.optString("selectedKey", "");
             JSONArray stations = o.optJSONArray("stations");

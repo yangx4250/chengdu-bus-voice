@@ -531,6 +531,7 @@ public final class MainActivity extends Activity {
 
     /* ------------------------------ 详情页原生高德地图（DetailMap） */
     void setDetailMapRect(String json) { if (detailMap != null) detailMap.setRect(json); }
+    void setNavMapData(String json) { if (detailMap != null) detailMap.setData(json); }
     void setDetailMapData(String json) { if (detailMap != null) detailMap.setData(json); }
     void hideDetailMap() { if (detailMap != null) detailMap.hide(); }
     void focusDetailMapVehicle() { if (detailMap != null) detailMap.focusVehicle(); }
