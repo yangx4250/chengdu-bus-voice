@@ -108,10 +108,10 @@ final class DetailMap {
     private String lastLineKey = "";
     /* 定位图标随手机朝向旋转（NavActivity 同款）：传感器航向 → 低通滤波 → 转 marker */
     private SensorManager sensorManager;
-    private Sensor orientSensor;
-    private Sensor accelSensor, magSensor;
-    private float[] accelValues, magValues;
-    private boolean accelReady, magReady;
+    private Sensor rotVecSensor;
+    private float[] rotVecMatrix = new float[9];
+    private float[] rotVecVals = new float[3];
+    private float[] lastAccel, lastMag;
     private boolean headingInit;
     private float lastMeHeading;
     private float sensorHeadingDeg = -1f;   /* -1 = 还没采到朝向 */
@@ -864,11 +864,17 @@ final class DetailMap {
         try {
             sensorManager = (SensorManager) activity.getSystemService(android.content.Context.SENSOR_SERVICE);
             if (sensorManager == null) return;
-            accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-            magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
-            if (accelSensor != null && magSensor != null) {
-                sensorManager.registerListener(orientationListener, accelSensor, SensorManager.SENSOR_DELAY_GAME);
-                sensorManager.registerListener(orientationListener, magSensor, SensorManager.SENSOR_DELAY_GAME);
+            rotVecSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+            if (rotVecSensor == null) {
+                /* 极老机型没有旋转向量：退回加速度计+磁力计 */
+                Sensor a = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+                Sensor m = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+                if (a != null && m != null) {
+                    sensorManager.registerListener(orientationListener, a, SensorManager.SENSOR_DELAY_GAME);
+                    sensorManager.registerListener(orientationListener, m, SensorManager.SENSOR_DELAY_GAME);
+                }
+            } else {
+                sensorManager.registerListener(orientationListener, rotVecSensor, SensorManager.SENSOR_DELAY_GAME);
             }
         } catch (Throwable ignored) {}
     }
@@ -879,34 +885,53 @@ final class DetailMap {
                 sensorManager.unregisterListener(orientationListener);
             }
         } catch (Throwable ignored) {}
-        sensorManager = null; orientSensor = null; accelSensor = null; magSensor = null;
+        sensorManager = null; rotVecSensor = null;
         sensorHeadingDeg = -1f; headingInit = false;
     }
 
     private final SensorEventListener orientationListener = new SensorEventListener() {
+        private long lastEmit = 0;
         @Override public void onSensorChanged(SensorEvent ev) {
             if (ev == null || ev.values == null || map == null) return;
             try {
                 float az = -1f;
-                if (ev.sensor == accelSensor) {
-                    accelValues = ev.values; accelReady = true;
-                } else if (ev.sensor == magSensor) {
-                    magValues = ev.values; magReady = true;
-                }
-                /* 加速度计+磁力计 → 旋转矩阵 → azimuth。
-                   磁场异常（磁干扰/未校准）时 getRotationMatrix 会失败，此时保持上次航向。 */
-                if (accelReady && magReady && accelValues != null && magValues != null) {
-                    float[] r = new float[9], i = new float[9];
-                    if (SensorManager.getRotationMatrix(r, i, accelValues, magValues)) {
-                        /* 用户实测 (AXIS_Y, AXIS_MINUS_X) 方向准（恒等映射反而相反），
-                           保持上一版参数 */
-                        float[] out = new float[9];
-                        SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, out);
-                        float[] ori = SensorManager.getOrientation(out, new float[3]);
-                        az = (float) Math.toDegrees(ori[0]);
+                if (ev.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
+                    /* 旋转向量（陀螺+加速+磁融合）：转 90° 也不会跳，走路平滑 */
+                    SensorManager.getRotationMatrixFromVector(rotVecMatrix, ev.values);
+                    float[] out = new float[9];
+                    /* 用户实测 (AXIS_Y, AXIS_MINUS_X) 方向准 */
+                    SensorManager.remapCoordinateSystem(rotVecMatrix, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, out);
+                    SensorManager.getOrientation(out, rotVecVals);
+                    az = (float) Math.toDegrees(rotVecVals[0]);
+                } else {
+                    /* 老机型回退：加速+磁各自缓存，两个都到了才算一次 */
+                    if (ev.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
+                        lastAccel = ev.values.clone();
+                    } else if (ev.sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) {
+                        lastMag = ev.values.clone();
+                        if (lastAccel != null) {
+                            float[] r = new float[9];
+                            if (SensorManager.getRotationMatrix(r, null, lastAccel, lastMag)) {
+                                float[] out = new float[9];
+                                SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, out);
+                                float[] ori = new float[3];
+                                SensorManager.getOrientation(out, ori);
+                                az = (float) Math.toDegrees(ori[0]);
+                            }
+                        }
                     }
+                    if (az < 0) return;
+                    long now2 = android.os.SystemClock.elapsedRealtime();
+                    if (now2 - lastEmit < 100) return;
+                    lastEmit = now2;
+                    applyHeading((az + 360f) % 360f);
+                    return;
                 }
                 if (az < 0) return;
+                /* 节流 100ms：事件几十毫秒一帧，UI 转太快反而视觉乱跳 */
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - lastEmit < 100) return;
+                lastEmit = now;
                 applyHeading((az + 360f) % 360f);
             } catch (Throwable ignored) {}
         }
