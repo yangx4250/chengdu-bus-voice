@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>公交来了 · GitHub 下载统计</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e1116;
+    --card: #161b23;
+    --line: #273141;
+    --text: #edf2f8;
+    --muted: #8995a7;
+    --blue: #67b7ff;
+    --green: #48d597;
+    --orange: #f0b56a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 42px;
+    background: radial-gradient(900px 420px at 15% -10%, #1b3550 0, transparent 62%), var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
+  .sub { margin-top: 6px; color: var(--muted); font-size: 13px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
+  button, a.btn {
+    appearance: none; border: 1px solid #4677a7; border-radius: 12px; padding: 10px 15px;
+    background: #1a3048; color: #dceeff; font: inherit; font-weight: 700; cursor: pointer;
+    text-decoration: none;
+  }
+  button:hover, a.btn:hover { background: #214263; }
+  button:disabled { opacity: .6; cursor: wait; }
+  #status { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+  .card { min-width: 0; padding: 17px; background: rgba(22,27,35,.92); border: 1px solid var(--line); border-radius: 16px; }
+  .label { color: var(--muted); font-size: 12px; }
+  .value { margin-top: 6px; font-size: 30px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .apk .value { color: var(--green); }
+  .ipa .value { color: var(--blue); }
+  .all .value { color: var(--orange); }
+  .releases .value { color: #d7c5ff; }
+  .panel { margin-top: 14px; padding: 17px; background: rgba(22,27,35,.92); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .panel-title { font-size: 14px; font-weight: 700; }
+  .hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+  th, td { padding: 11px 8px; text-align: left; border-bottom: 1px solid #232b38; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tag { color: #cfe8ff; font-weight: 700; }
+  .date { color: var(--muted); font-size: 12px; }
+  .state { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 999px; color: #b8c5d7; background: #252e3c; font-size: 10px; }
+  .state.pre { color: #ffd69d; background: #4b3822; }
+  .empty, .error { padding: 24px 4px 8px; color: var(--muted); text-align: center; }
+  .error { color: #ff8c8c; }
+  .foot { margin-top: 16px; color: #677387; font-size: 11px; line-height: 1.7; }
+  @media (max-width: 700px) {
+    body { padding: 18px 12px 30px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    table { min-width: 650px; }
+    .table-scroll { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>公交来了 · GitHub 下载统计</h1>
+  <div class="sub">只读取 GitHub Releases 资源的累计下载次数，不写入现有统计后台。</div>
+
+  <div class="toolbar">
+    <button id="refresh" type="button">刷新数据</button>
+    <a class="btn" href="https://github.com/yangx4250/chengdu-bus-voice/releases" target="_blank" rel="noopener noreferrer">打开 GitHub Releases</a>
+    <span id="status">等待读取…</span>
+  </div>
+
+  <div class="grid">
+    <div class="card apk"><div class="label">APK 下载</div><div class="value" id="apkTotal">—</div></div>
+    <div class="card ipa"><div class="label">IPA 下载</div><div class="value" id="ipaTotal">—</div></div>
+    <div class="card all"><div class="label">全部资源下载</div><div class="value" id="allTotal">—</div></div>
+    <div class="card releases"><div class="label">Release 数量</div><div class="value" id="releaseTotal">—</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">按版本明细</div>
+    <div class="hint">下载量来自 GitHub API 的 Release Asset `download_count`，只统计 GitHub 资源下载，不包含 Gitee、官网点击、App 内更新或转发安装包。</div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>版本</th><th>发布时间</th><th class="num">APK</th><th class="num">IPA</th><th class="num">其它</th><th class="num">合计</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">正在读取 GitHub…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="foot">
+    数据源：<code>api.github.com/repos/yangx4250/chengdu-bus-voice/releases</code>。GitHub 下载计数是资源下载次数，不是安装台数；同一用户重复下载会重复计数。
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var API = "https://api.github.com/repos/yangx4250/chengdu-bus-voice/releases";
+  var refresh = document.getElementById("refresh");
+  var status = document.getElementById("status");
+  var rows = document.getElementById("rows");
+  var loading = false;
+
+  function text(el, value) { if (el) el.textContent = String(value); }
+  function fmt(n) { return Number(n || 0).toLocaleString("zh-CN"); }
+  function date(s) {
+    var d = new Date(s || 0);
+    if (!s || isNaN(d.getTime())) return "—";
+    return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+  }
+  function assetKind(name) {
+    var n = String(name || "").toLowerCase();
+    if (/\.apk$/.test(n)) return "apk";
+    if (/\.ipa$/.test(n)) return "ipa";
+    return "other";
+  }
+  async function allReleases() {
+    var out = [];
+    for (var page = 1; page <= 20; page++) {
+      var url = API + "?per_page=100&page=" + page;
+      var response = await fetch(url, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!response.ok) throw new Error("GitHub API HTTP " + response.status);
+      var list = await response.json();
+      if (!Array.isArray(list)) throw new Error("GitHub API 返回格式异常");
+      out = out.concat(list);
+      if (list.length < 100) break;
+    }
+    return out.filter(function (r) { return !r.draft; });
+  }
+  function render(releases) {
+    var totals = { apk: 0, ipa: 0, other: 0 };
+    rows.innerHTML = "";
+    if (!releases.length) {
+      rows.innerHTML = '<tr><td colspan="6" class="empty">没有找到公开 Release</td></tr>';
+      return;
+    }
+    releases.forEach(function (release) {
+      var sums = { apk: 0, ipa: 0, other: 0 };
+      (release.assets || []).forEach(function (asset) {
+        var kind = assetKind(asset.name);
+        var count = Number(asset.download_count) || 0;
+        sums[kind] += count;
+        totals[kind] += count;
+      });
+      var total = sums.apk + sums.ipa + sums.other;
+      var tr = document.createElement("tr");
+      var state = release.prerelease ? '<span class="state pre">预发布</span>' : '<span class="state">正式</span>';
+      tr.innerHTML = '<td><span class="tag"></span>' + state + '</td>' +
+        '<td class="date"></td>' +
+        '<td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td>';
+      tr.querySelector(".tag").textContent = release.tag_name || release.name || "未命名";
+      tr.querySelector(".date").textContent = date(release.published_at || release.created_at);
+      var nums = tr.querySelectorAll(".num");
+      nums[0].textContent = fmt(sums.apk);
+      nums[1].textContent = fmt(sums.ipa);
+      nums[2].textContent = fmt(sums.other);
+      nums[3].textContent = fmt(total);
+      rows.appendChild(tr);
+    });
+    text(document.getElementById("apkTotal"), fmt(totals.apk));
+    text(document.getElementById("ipaTotal"), fmt(totals.ipa));
+    text(document.getElementById("allTotal"), fmt(totals.apk + totals.ipa + totals.other));
+    text(document.getElementById("releaseTotal"), fmt(releases.length));
+  }
+  async function load() {
+    if (loading) return;
+    loading = true; refresh.disabled = true; text(status, "正在读取 GitHub…");
+    try {
+      var releases = await allReleases();
+      releases.sort(function (a, b) { return new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at); });
+      render(releases);
+      text(status, "更新于 " + new Date().toLocaleString("zh-CN"));
+    } catch (e) {
+      rows.innerHTML = '<tr><td colspan="6" class="error"></td></tr>';
+      rows.querySelector(".error").textContent = "读取失败：" + (e.message || e);
+      text(status, "读取失败");
+    } finally { loading = false; refresh.disabled = false; }
+  }
+  refresh.addEventListener("click", load);
+  load();
+}());
+</script>
+</body>
+</html>
