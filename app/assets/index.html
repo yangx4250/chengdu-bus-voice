@@ -2766,7 +2766,7 @@
   #navSummary #navStats { color: var(--muted); font-size: var(--fs-sm); }
   #navDestInput { flex: 1 1 100%; min-width: 0; margin-top: 4px; padding: 10px 14px; border-radius: 999px;
     background: var(--glass-surface); border: 1px solid var(--glass-border); color: var(--text);
-    font-size: var(--fs); display: none; }
+    font-size: var(--fs); display: block; }
   #navMapWrap { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #e9eff6; }
   #navMap { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
   #navMap .navm-tile { position: absolute; width: 256px; height: 256px; display: block;
@@ -2806,8 +2806,7 @@
   .navstep.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .navstep.cur .navstep-i { font-weight: 700; color: var(--accent-soft); }
   #navHint { padding: 18px 12px; text-align: center; color: var(--muted); font-size: var(--fs); }
-  #navPage.searchMode #navSummary { display: none; }
-  #navPage.searchMode #navDestInput { display: block; }
+  #navPage.searchMode #navSummary { display: flex; }
   html[data-mode="dark"] #navPage { background: #101a25; }
   html[data-mode="dark"] #navMapWrap { background: #101a25; }
   html[data-mode="dark"] #navMap .navm-tiles { filter: brightness(.86) saturate(.92); }
@@ -13849,7 +13848,7 @@
     return g && navValidCoord(g.lat, g.lng) ? { lat: g.lat, lng: g.lng } : { lat: lat, lng: lng };
   }
   function navOriginPoint() {
-    var fx = state.fix;
+    var fx = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
     if (!fx || !isFinite(Number(fx.lat)) || !isFinite(Number(fx.lng)) ||
         (Number(fx.lat) === 0 && Number(fx.lng) === 0)) return null;
     return navGcjPoint(fx.lat, fx.lng, "wgs84");
@@ -14123,7 +14122,17 @@
       if (!hit) { navShowHint("没有找到「" + key + "」的可导航位置"); return; }
       st.dest = { name: hit.name || key, lat: Number(hit.lat), lng: Number(hit.lng), coordType: "gcj02" };
       st.destPoint = navGcjPoint(hit.lat, hit.lng, "gcj02");
+      st.resolved = true;
       var dn = $("navDestName"); if (dn) dn.textContent = st.dest.name;
+      if (!st.origin) st.origin = navOriginPoint();
+      if (!st.origin && typeof relocate === "function") {
+        Promise.resolve(relocate(3500)).then(function () {
+          st.origin = navOriginPoint();
+          st.me = st.origin;
+          if (st.origin) navRouteTo(st); else navShowHint("无法获取当前位置，请开启定位后重试");
+        }).catch(function () { navShowHint("无法获取当前位置，请开启定位后重试"); });
+        return;
+      }
       navRouteTo(st);
     }).catch(function () {
       if (navPageOpen) navShowHint("搜索目的地失败，请重试");
@@ -14175,6 +14184,11 @@
       navShowHint("正在规划步行路线…");
       navRenderMap(navState);
       navRouteTo(navState);
+    } else if (input && String(input.value || "").trim()) {
+      /* 没有坐标但有目的地名/搜索词：直接用应用内 POI 搜索解析后规划 */
+      navShowHint("正在搜索目的地…");
+      navRenderMap(navState);
+      navResolveDestination(navState, input.value);
     } else {
       navShowHint("输入目的地搜索步行路线");
       navRenderMap(navState);

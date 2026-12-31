@@ -6,6 +6,9 @@ const javaBridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge
 assert.ok(/id="navPage"/.test(html), '缺少应用内导航页');
 assert.ok(/id="navMap"/.test(html) && /id="navSteps"/.test(html), '应用内导航页缺少地图或步骤区');
 assert.ok(/function openInAppNavigation\(/.test(html) && /function closeInAppNavigation\(/.test(html), '缺少应用内导航开关');
+assert.ok(/#navDestInput \{[^}]*display:\s*block/.test(html), '导航页目的地输入框必须常显，不能因搜索模式被隐藏');
+assert.ok(!/#navPage\.searchMode #navDestInput \{[^}]*display:\s*none/.test(html), '搜索模式不能隐藏目的地输入框');
+assert.ok(html.includes('navResolveDestination(navState, input.value)'), '缺坐标目标进入导航页后应自动搜索目的地');
 assert.ok(html.includes('window.cdBusOpenInAppNavigation') && html.includes('window.cdBusCloseInAppNavigation'), '缺少应用内导航外部入口');
 assert.ok(/rpcWithTimeout\("walkRoute"/.test(html), '应用内导航应调用原生步行路线桥');
 assert.ok(!/bridge\.navigateTarget\(/.test(html.slice(html.indexOf('function navToStation('), html.indexOf('/* 线路页的导航按钮条'))), '导航入口不应再调第三方地图桥');
