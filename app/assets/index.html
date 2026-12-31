@@ -14053,6 +14053,8 @@
       document.body.classList.remove("nav-page-open");
       document.body.classList.remove("nav-guiding");
       document.body.classList.remove("nav-native-map");
+      try { if (document.documentElement && document.documentElement.classList)
+        document.documentElement.classList.remove("dmap-native"); } catch (e) {}
     }
     try { if (bridge && typeof bridge.navMapHide === "function") bridge.navMapHide(); } catch (e) {}
     try { if (bridge && typeof bridge.detailMapBackdrop === "function") bridge.detailMapBackdrop(false); } catch (e) {}
@@ -14320,6 +14322,10 @@
       quickBottom: ctrlBox ? ctrlBox.bottom : 9999
     };
     document.body.classList.add("nav-native-map");
+    /* 与大地图同一条透明链路：html.dmap-native 才会清 html/body 与底层页面底色，
+       缺了它 WebView 透明后露出的是别的页面底色而不是原生地图（白屏根因） */
+    try { if (document.documentElement && document.documentElement.classList)
+        document.documentElement.classList.add("dmap-native"); } catch (e) {}
     try { if (bridge && typeof bridge.detailMapBackdrop === "function") bridge.detailMapBackdrop(true); } catch (e) {}
     try { bridge.navMapShow(JSON.stringify(rect)); } catch (e) {}
     var path = (st.route && st.route.path) || [];

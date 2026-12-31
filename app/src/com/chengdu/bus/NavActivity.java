@@ -80,11 +80,12 @@ public final class NavActivity extends Activity {
         p.setColor(0xFF122E4B);
         float cx = size / 2f, r = size / 2f - dp(2);
         if (which == 0) {
-            /* 回到我的位置：双圆环 + 中心点 + 四向刻度（dmapQuickMe 同款） */
-            c.drawCircle(cx, cx, r * 0.62f, p);
-            c.drawCircle(cx, cx, r, p);
+            /* 回到我的位置：对齐 dmapQuickMe SVG——外环 + 内环（空心）
+               + 中心实心点 + 四向刻度线 */
+            c.drawCircle(cx, cx, r, p);                    /* 外环 */
+            c.drawCircle(cx, cx, r * 0.5f, p);             /* 内环（空心） */
             p.setStyle(android.graphics.Paint.Style.FILL);
-            c.drawCircle(cx, cx, dp(2.2f), p);
+            c.drawCircle(cx, cx, dp(2f), p);               /* 中心点 */
             p.setStyle(android.graphics.Paint.Style.STROKE);
             c.drawLine(cx, cx - r, cx, cx - r + dp(3.5f), p);
             c.drawLine(cx, cx + r, cx, cx + r - dp(3.5f), p);
