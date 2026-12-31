@@ -65,6 +65,8 @@ public final class NavActivity extends Activity {
     private TextView backView;
     private LinearLayout navBottom;
     private TextView navBottomDist, navBottomEta;
+    private LinearLayout quickColTag;
+    private View[] quickBtnsTag;
     private TextView speakBtn;
     private long guideStartAt = 0L;
     private double walkedMeters = 0.0;
@@ -345,6 +347,50 @@ public final class NavActivity extends Activity {
             @Override public void onClick(View v) { load(); }
         });
         navBottom.addView(reroute);
+        /* 右侧快捷列：◎ 回到我的位置 / ＋ 放大 / − 缩小（玻璃胶囊） */
+        LinearLayout quickCol = new LinearLayout(this);
+        quickCol.setOrientation(LinearLayout.VERTICAL);
+        quickCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams quickLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        quickLp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        quickLp.rightMargin = dp(14);
+        root.addView(quickCol, quickLp);
+        View[] quickBtns = new View[3];
+        String[] quickLabels = {"◎", "＋", "−"};
+        for (int i = 0; i < 3; i++) {
+            TextView b = new TextView(this);
+            b.setText(quickLabels[i]);
+            b.setTextSize(20);
+            b.setGravity(Gravity.CENTER);
+            b.setTextColor(0xFF122E4B);
+            b.setBackground(glassBg());
+            b.setElevation(dp(4));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            if (i > 0) blp.topMargin = dp(10);
+            quickCol.addView(b, blp);
+            quickBtns[i] = b;
+            final int which = i;
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (map == null) return;
+                    try {
+                        if (which == 0) {
+                            /* 回到我的位置：蓝点居屏幕下方 1/4，保持路线朝上 */
+                            if (hasMyLoc) map.animateCamera(navFollowCamera(myLat, myLng), 400, null);
+                        } else if (which == 1) {
+                            map.animateCamera(CameraUpdateFactory.zoomIn(), 250, null);
+                        } else {
+                            map.animateCamera(CameraUpdateFactory.zoomOut(), 250, null);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            });
+        }
+        quickCol.setVisibility(View.GONE);
+        quickColTag = quickCol;
+        quickBtnsTag = quickBtns;
+
         /* 清掉从前那套 WebView 导航页状态，避免返回后残留高德底图/透明背景 */
         try {
             android.content.SharedPreferences sp = getSharedPreferences("cdbus.nav.cleanup", MODE_PRIVATE);
@@ -368,6 +414,8 @@ public final class NavActivity extends Activity {
         destNameText = destCard;
         topCard = destCard;
         bottomCard = bottom;
+        hudMode = 1;
+        resetHudView(quickColTag, View.VISIBLE);
         speech = new Speech(this);
         startOrientationSensor();
         startContinuousLocation();
@@ -537,6 +585,10 @@ public final class NavActivity extends Activity {
         if (guiding) {
             if (hudMode != 2) {
                 hudMode = 2;
+                FrameLayout.LayoutParams qlp = (FrameLayout.LayoutParams) quickColTag.getLayoutParams();
+                qlp.bottomMargin = dp(96) + navBarH();
+                quickColTag.setLayoutParams(qlp);
+                resetHudView(quickColTag, View.VISIBLE);
                 fadeOutHud(backView, 0, true);
                     fadeOutHud(topCard, 0, true);
                 fadeOutHud(bottomCard, 0, true);
@@ -590,6 +642,10 @@ public final class NavActivity extends Activity {
         } else {
             if (hudMode != 1) {
                 hudMode = 1;
+                FrameLayout.LayoutParams qlp = (FrameLayout.LayoutParams) quickColTag.getLayoutParams();
+                qlp.bottomMargin = dp(100) + navBarH();
+                quickColTag.setLayoutParams(qlp);
+                resetHudView(quickColTag, View.VISIBLE);
                 /* 回规划态：先取消还挂着的淡出动画并重置透明度，
                    否则导航态淡出把 alpha 打到 0，按钮"存在但看不见" */
                 resetHudView(backView, View.VISIBLE);
