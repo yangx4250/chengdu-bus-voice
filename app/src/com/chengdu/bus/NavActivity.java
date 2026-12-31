@@ -905,21 +905,61 @@ public final class NavActivity extends Activity {
     }
 
     /** 路线从当前位置向前看的第一段方位角（0~360，-1 表示算不出） */
+    /** 镜头朝向的前视距离：拐点进入 25 米内才逐渐转向（太早转=提前拐弯感） */
+    private static final double AHEAD_METERS = 25.0;
+
     private float routeAheadBearing() {
-        if (path.size() < 2) return -1f;
-        /* 找到路线上离当前位置最近的点，取它前方第 3 个点连线方向 */
-        int nearest = 0;
-        double best = Double.MAX_VALUE;
-        LatLng me = hasMyLoc ? new LatLng(myLat, myLng) : path.get(0);
-        for (int i = 0; i < path.size(); i++) {
-            LatLng p = path.get(i);
-            double d = geoMeters(me.latitude, me.longitude, p.latitude, p.longitude);
-            if (d < best) { best = d; nearest = i; }
+        if (path.size() < 2 || !hasMyLoc) return -1f;
+        /* 先求当前位置在路线上的投影（段索引 + 段内比例） */
+        double bestD2 = Double.MAX_VALUE;
+        int segIdx = 0;
+        double projT = 0;
+        for (int i = 0; i < path.size() - 1; i++) {
+            LatLng a = path.get(i), b = path.get(i + 1);
+            double dx = b.longitude - a.longitude, dy = b.latitude - a.latitude;
+            double len2 = dx * dx + dy * dy;
+            double t = len2 > 0
+                    ? ((myLng - a.longitude) * dx + (myLat - a.latitude) * dy) / len2 : 0;
+            t = Math.max(0, Math.min(1, t));
+            double px = a.longitude + dx * t, py = a.latitude + dy * t;
+            double d2 = (myLng - px) * (myLng - px) + (myLat - py) * (myLat - py);
+            if (d2 < bestD2) { bestD2 = d2; segIdx = i; projT = t; }
         }
-        int ahead = Math.min(path.size() - 1, nearest + 3);
-        if (ahead == nearest) return -1f;
-        LatLng a = path.get(nearest), b = path.get(ahead);
-        /* 经纬差 → 方位角（0=北，顺时针），纬度方向为正前 */
+        /* 从投影点沿路线累计走 AHEAD_METERS 米，落到哪个点就用哪个点 */
+        double remain = AHEAD_METERS;
+        LatLng a = path.get(segIdx);
+        LatLng cur = new LatLng(
+                a.latitude + (path.get(segIdx + 1).latitude - a.latitude) * projT,
+                a.longitude + (path.get(segIdx + 1).longitude - a.longitude) * projT);
+        int seg = segIdx;
+        double t = projT;
+        LatLng target = cur;
+        while (seg < path.size() - 1) {
+            LatLng nxt = path.get(seg + 1);
+            double segLen = geoMeters(cur.latitude, cur.longitude, nxt.latitude, nxt.longitude);
+            double segRemain = segLen * (1 - t);
+            if (segRemain >= remain) {
+                /* 目标点在本段内 */
+                double tt = t + (remain / segLen) * (1 - t) / Math.max(1e-9, 1 - t);
+                tt = Math.min(1, t + (remain / segLen));
+                target = new LatLng(
+                        cur.latitude + (nxt.latitude - cur.latitude) * ((remain / segLen)),
+                        cur.longitude + (nxt.longitude - cur.longitude) * ((remain / segLen)));
+                break;
+            }
+            remain -= segRemain;
+            cur = nxt; seg++; t = 0;
+            target = nxt;
+            if (seg >= path.size() - 1) break;
+        }
+        if (target == null || (target.latitude == cur.latitude && target.longitude == cur.longitude)) {
+            return pathBearing(path.get(segIdx), path.get(Math.min(path.size() - 1, segIdx + 1)));
+        }
+        return pathBearing(cur, target);
+    }
+
+    /** 两点间方位角（0=北，顺时针） */
+    private float pathBearing(LatLng a, LatLng b) {
         double dLon = Math.toRadians(b.longitude - a.longitude);
         double latR = Math.toRadians(a.latitude);
         double y = Math.sin(dLon) * Math.cos(Math.toRadians(b.latitude));
