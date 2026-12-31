@@ -99,6 +99,9 @@ public final class NavActivity extends Activity {
         return b;
     }
 
+    private com.amap.api.maps.model.Polyline walkedPoly, remainPoly;
+    private long lastCamMoveAt = 0L;
+    private double lastSplitDist = -1;
     private LinearLayout quickColTag;
     private View[] quickBtnsTag;
     private TextView speakBtn;
@@ -528,6 +531,7 @@ public final class NavActivity extends Activity {
         route = res;
         arrivedAnnounced = false;
         lastSpokenStep = -1;
+        walkedPoly = null; remainPoly = null; lastSplitDist = -1;
         path = new ArrayList<>();
         JSONArray pts = res.optJSONArray("path");
         if (pts != null) {
@@ -563,26 +567,13 @@ public final class NavActivity extends Activity {
                     if (d < best) { best = d; splitIdx = i; }
                 }
             }
-            if (splitIdx > 0 && splitIdx < path.size() - 1) {
-                List<LatLng> walked = new ArrayList<>(path.subList(0, splitIdx + 1));
-                List<LatLng> remain = new ArrayList<>(path.subList(splitIdx, path.size()));
-                if (walked.size() >= 2) {
-                    map.addPolyline(new PolylineOptions().addAll(walked)
-                            .width(dp(9)).color(0xFF9AA7B5).zIndex(3));
-                }
-                if (remain.size() >= 2) {
-                    map.addPolyline(new PolylineOptions().addAll(remain)
-                            .width(dp(9)).color(0xFF00B4FF).zIndex(3));
-                    map.addPolyline(new PolylineOptions().addAll(remain)
-                            .width(dp(3)).color(0x990078FF).zIndex(4));
-                }
-            } else {
-                map.addPolyline(new PolylineOptions().addAll(path)
-                        .width(dp(9)).color(0xFF00B4FF).zIndex(3));
-                map.addPolyline(new PolylineOptions().addAll(path)
-                        .width(dp(3)).color(0x990078FF).zIndex(4));
-            }
+            map.addPolyline(new PolylineOptions().addAll(path)
+                    .width(dp(9)).color(0xFF00B4FF).zIndex(3));
+            map.addPolyline(new PolylineOptions().addAll(path)
+                    .width(dp(3)).color(0x990078FF).zIndex(4));
         }
+        walkedPoly = null; remainPoly = null; lastSplitDist = -1;
+        if (guiding && hasMyLoc) updateWalkedSplit();
         meMarker = null;
         if (hasMyLoc) {
             meMarker = map.addMarker(new MarkerOptions().position(new LatLng(myLat, myLng))
@@ -1017,6 +1008,37 @@ public final class NavActivity extends Activity {
     }
 
     /** 新定位点：计数 + 偏航/到达检测 + 平滑动画推近 */
+    /** 走过段变灰：按当前位置在路线上投影切分，只 setPoints 不重建（不闪、不卡） */
+    private void updateWalkedSplit() {
+        if (map == null || path.size() < 2) return;
+        int nearest = 0;
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < path.size(); i++) {
+            LatLng pt = path.get(i);
+            double d = geoMeters(myLat, myLng, pt.latitude, pt.longitude);
+            if (d < best) { best = d; nearest = i; }
+        }
+        /* 距上次切分点 < 2 个顶点距离就不动：避免 1 秒一次的抖动 */
+        if (lastSplitDist >= 0 && Math.abs(nearest - lastSplitDist) < 1) return;
+        lastSplitDist = nearest;
+        try {
+            List<LatLng> walked = new ArrayList<>(path.subList(0, Math.min(nearest + 1, path.size())));
+            List<LatLng> remain = new ArrayList<>(path.subList(Math.min(nearest, path.size() - 1), path.size()));
+            if (walked.size() >= 2) {
+                if (walkedPoly == null) {
+                    walkedPoly = map.addPolyline(new PolylineOptions().addAll(walked)
+                            .width(dp(9)).color(0xFF9AA7B5).zIndex(5));
+                } else walkedPoly.setPoints(walked);
+            }
+            if (remain.size() >= 2) {
+                if (remainPoly == null) {
+                    remainPoly = map.addPolyline(new PolylineOptions().addAll(remain)
+                            .width(dp(9)).color(0xFF00B4FF).zIndex(6));
+                } else remainPoly.setPoints(remain);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void onNewLocation(final double la, final double ln) {
         if (isFinishing() || (la == 0 && ln == 0)) return;
         if (lastLocLat != 0 && lastLocLng != 0) {
@@ -1052,6 +1074,8 @@ public final class NavActivity extends Activity {
         if (meMarker != null) {
             try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
         }
+        /* 走过段变灰：投影切分，setPoints 平滑更新 */
+        updateWalkedSplit();
     }
 
     /**
@@ -1088,28 +1112,35 @@ public final class NavActivity extends Activity {
 
     /** 蓝点位置补间动画：ValueAnimator 在旧/新坐标间线性插值 */
     private void animateTo(final double tLat, final double tLng) {
-        /* 上一次动画还在跑就先取消：长时间导航不再堆积动画对象（闪退根因之一） */
-        if (posAnim != null) { try { posAnim.cancel(); } catch (Throwable ignored) {} }
-        final double fLat = smoothLat, fLng = smoothLng;
-        android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        posAnim = anim;
-        anim.setDuration(ANIM_MS);
-        anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
-                float t = (float) a.getAnimatedValue();
-                double la = fLat + (tLat - fLat) * t;
-                double ln = fLng + (tLng - fLng) * t;
-                smoothLat = la; smoothLng = ln;
-                if (meMarker != null) {
-                    try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
+        /* 复用同一个 ValueAnimator 实例：不再每秒新建对象（长导航内存平稳） */
+        if (posAnim == null) {
+            posAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            posAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+                @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                    float t = (float) a.getAnimatedValue();
+                    double la = animFromLat + (animToLat - animFromLat) * t;
+                    double ln = animFromLng + (animToLng - animFromLng) * t;
+                    smoothLat = la; smoothLng = ln;
+                    if (meMarker != null) {
+                        try { meMarker.setPosition(new LatLng(la, ln)); } catch (Throwable ignored) {}
+                    }
+                    if (guiding && map != null && !cameraTransitionRunning) {
+                        long now = android.os.SystemClock.uptimeMillis();
+                        if (now - lastCamMoveAt >= 100L) {
+                            lastCamMoveAt = now;
+                            try { map.moveCamera(navFollowCamera(la, ln)); } catch (Throwable ignored) {}
+                        }
+                    }
                 }
-                if (guiding && map != null && !cameraTransitionRunning) {
-                    try { map.moveCamera(navFollowCamera(la, ln)); } catch (Throwable ignored) {}
-                }
-            }
-        });
-        anim.start();
+            });
+        }
+        if (posAnim.isRunning()) { try { posAnim.cancel(); } catch (Throwable ignored) {} }
+        animFromLat = smoothLat; animFromLng = smoothLng;
+        animToLat = tLat; animToLng = tLng;
+        posAnim.setDuration(ANIM_MS);
+        posAnim.start();
     }
+    private double animFromLat, animFromLng, animToLat, animToLng;
 
     /** 手机方向传感器：TYPE_ORIENTATION 优先，否则加速度计 + 磁场合成 */
     private void startOrientationSensor() {
