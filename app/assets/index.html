@@ -2938,6 +2938,9 @@
      规划态 = 顶部目的地卡（图二顶部）+ 底部「时间/距离 + 开始导航」卡；
      导航态 = 深色转向条（图一顶部）+ 浅色底部信息卡，规划卡自动隐藏。 */
   body.nav-guiding #navPageTop, body.nav-guiding #navSheet { display: none; }
+  /* 用户要求：导航中不要底部信息卡（剩余时间/到达/结束导航），转向条够了；
+     结束导航走返回按钮。 */
+  body.nav-guiding #navGuideBottom { display: none !important; }
   body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
     left: 14px; right: 14px; z-index: 10; pointer-events: none; }
   /* 深色液态玻璃（主 UI --glass-dark 同款）：转向条 */
