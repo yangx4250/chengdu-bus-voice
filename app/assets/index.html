@@ -2949,10 +2949,10 @@
   body.nav-page-open #navSummary { display: none !important; }
   /* 用户要求：导航中不要底部信息卡（剩余时间/到达/结束导航），转向条够了；
      结束导航走返回按钮。 */
-  body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px);
+  body.nav-guiding #navGuide { display: block; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 62px);
     left: 14px; right: 14px; z-index: 10; pointer-events: none; }
   /* 深色液态玻璃（主 UI --glass-dark 同款）：转向条 */
-  #navGuideBar { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px;
+  #navGuideBar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px;
     background: linear-gradient(155deg, rgba(43,64,87,.82), rgba(22,36,53,.76) 55%, rgba(32,51,72,.86));
     border: 1px solid rgba(144,187,221,.22);
     color: #fff; box-shadow: 0 8px 24px rgba(10,30,60,.28); }
@@ -2979,6 +2979,7 @@
   #navGuideMeta { font-size: var(--fs-sm); color: #c6cfda; line-height: 1.3; }
   #navGuideRouteIco { flex: 0 0 auto; width: 30px; height: 30px; opacity: .9; }
   body.nav-guiding #navMapCtrl { bottom: 128px; }
+  body.nav-guiding #navBack { display: none; }
   html[data-mode="dark"] #navPage { background: #101a25; }
   html[data-mode="dark"] #navMapWrap { background: #101a25; }
   html[data-mode="dark"] #navMap .navm-tiles { filter: brightness(.86) saturate(.92); }
@@ -15320,8 +15321,8 @@
     var stop = $("navGuideStop");
     if (stop) stop.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      navStopGuide();
-      navClose();
+      /* 用户口径：✕ = 退出导航（结束引导并关闭导航页），和返回按钮一个效果 */
+      closeInAppNavigation();
     };
     var input = $("navDestInput");
     if (input) input.onkeydown = function (ev) {
