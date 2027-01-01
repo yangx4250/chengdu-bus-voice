@@ -13,8 +13,8 @@ assert.ok(/#routeMap \{ position: absolute; inset: 0;/.test(html), '去哪儿地
 /* 地图走原生 3D 矢量（MapService），2D 瓦片实现已删除 */
 assert.ok(/function routeMapOnShow\(\)/.test(html) && /name === "route" && typeof routeMapOnShow === "function"\) routeMapOnShow\(\)/.test(html),
   '切到去哪儿时应初始化地图');
-assert.ok(/function routeMapSyncNative\(forceData\)[\s\S]{0,1800}MapService\.rect\(rect\)[\s\S]{0,1800}MapService\.data\(\{/.test(html) &&
-  /navMode: true[\s\S]{0,260}path: \[\][\s\S]{0,260}follow: false/.test(html) &&
+assert.ok(/function routeMapSyncNative\(forceData\)[\s\S]{0,2600}MapService\.rect\(rect\)[\s\S]{0,1800}MapService\.data\(\{/.test(html) &&
+  /navMode: true[\s\S]{0,420}path: routePath[\s\S]{0,420}dest: routeDest/.test(html) &&
   /MapService\.backdrop\(true\)/.test(html),
   '去哪儿地图必须经 MapService 调用原生 3D 矢量地图');
 assert.ok(!/rtm-tile|rtm-tiles|routeMapRender|routeMapPan\(|routeMapZoomBy\(/.test(html),

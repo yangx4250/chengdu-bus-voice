@@ -50,6 +50,9 @@ fi
 if ! node "$ROOT/test/no-2d-tile-map.mjs"; then
   echo "!! 2D 瓦片地图剔除检查失败，终止打包"; exit 1
 fi
+if ! node "$ROOT/test/route-page-functions.mjs"; then
+  echo "!! 去哪儿页功能检查失败，终止打包"; exit 1
+fi
 
 rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex"

@@ -1,0 +1,86 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
+
+/* 功能入口与后端联动静态检查 */
+for (const id of ['routeHomeBtn', 'routeCompanyBtn', 'routeCompanyAction', 'routeCommonAll',
+  'routePlacesPage', 'routePlacesBody', 'routePlacePicker', 'routePlacePickerInput',
+  'routePlacePickerSearch', 'routePlacePickerResults', 'routePlanResults', 'routePlanDetailPage']) {
+  assert.ok(new RegExp('id="' + id + '"').test(html), '缺少去哪儿功能元素：' + id);
+}
+assert.ok(/var ROUTE_PLACES_KEY = "cdbus\.routePlaces\.v1"/.test(html), '常用地点应本地持久化');
+assert.ok(/function routeSelectDestination\(/.test(html) && /rpcWithTimeout\("transit"/.test(html), '选目的地后应调用换乘规划');
+assert.ok(/function routePlanPathPoints\(/.test(html) && /routeMapState\.path = pts/.test(html) && /routeMapSyncNative\(true\)/.test(html),
+  '选中方案应把路线画到原生地图');
+assert.ok(/function renderPlanDetail\(/.test(html) && /routeOpenPlanDetailPage/.test(html), '方案详情页应复用方案时间轴');
+assert.ok(/function renderRoutePlacesPage\(/.test(html) && /设为目的地/.test(html) && /已删除/.test(html), '常用地点页应支持设为目的地/修改/删除');
+assert.ok(/searchPoisFuzzy\(q\)/.test(html) && /routePlacePickResult/.test(html), '地点搜索选择页应可搜索并回填常用地点/目的地');
+assert.ok(/if \(routePlacesState\.detailOpen\)/.test(html) && /if \(routePlacesState\.pickerOpen\)/.test(html) && /if \(routePlacesState\.placesOpen\)/.test(html),
+  '返回键应逐级关闭方案详情/地点选择/常用地点');
+
+const vc = new VirtualConsole();
+const errors = [];
+vc.on('jsdomError', (e) => { if (!/scrollTo/.test(e.message)) errors.push(e.message); });
+const dom = new JSDOM(html, {
+  runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://local/', virtualConsole: vc,
+  beforeParse(w) {
+    w.localStorage.setItem('cdbus.routePlaces.v1', JSON.stringify({
+      home: { name: '家的小区', address: '天府一街', lat: 30.56, lng: 104.06 },
+      company: { name: '公司写字楼', address: '天府三街', lat: 30.57, lng: 104.07 }
+    }));
+    w.AndroidBus = {
+      start() { return 't0'; }, poll() { return '{"state":"error","error":"offline"}'; },
+      status() { return '{}'; }, backend() { return 'none'; },
+      setView() {}, note() {}, speak() {}, navApps() { return '{"apps":[]}'; },
+      mapCall() {},
+    };
+  },
+});
+try {
+  await new Promise((r) => setTimeout(r, 300));
+  const w = dom.window, d = w.document;
+  d.getElementById('tabRoute').click();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(d.getElementById('route').classList.contains('hidden'), false, '进入去哪儿页');
+
+  /* 家按钮：已设置地址时点击设为目的地，搜索框回填 */
+  d.getElementById('routeHomeBtn').click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(d.getElementById('routeSearchInput').value, '家的小区', '点家应把家设为目的地并回填搜索框');
+  const rs = w.cdBusRouteState();
+  assert.ok(rs.dest && rs.dest.name === '家的小区', '目的地状态应更新为家');
+
+  /* 全部按钮：进入常用地点管理页 */
+  d.getElementById('routeCommonAll').click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), false, '点全部应进入常用地点页');
+  assert.ok(d.querySelectorAll('#routePlacesBody .rpl-card').length >= 2, '常用地点页应列出家和公司');
+  assert.ok(d.querySelectorAll('#routePlacesBody .rpl-btn.danger').length >= 2, '已设置地点应能删除');
+
+  /* 删除家地址 */
+  d.querySelector('#routePlacesBody .rpl-btn.danger').click();
+  await new Promise((r) => setTimeout(r, 50));
+  const stored = JSON.parse(w.localStorage.getItem('cdbus.routePlaces.v1') || '{}');
+  assert.equal(stored.home, null, '删除家后本地存储应清空');
+
+  /* 公司「更改」：打开公司地址搜索页 */
+  d.getElementById('routePlacesBack').click();
+  d.getElementById('routeCompanyAction').click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '公司按钮应打开地址选择页');
+  assert.equal(d.getElementById('routePlacePickerTitle').textContent, '设置公司地址', '公司地址选择页标题正确');
+
+  /* 搜索图标打开目的地搜索页 */
+  d.getElementById('routePlacePickerBack').click();
+  d.getElementById('routeSearchIcon').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(d.getElementById('routePlacePickerTitle').textContent, '搜索目的地', '搜索图标应打开目的地搜索页');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '目的地搜索页应显示');
+
+  assert.equal(errors.length, 0, '去哪儿功能不应抛错：' + errors.join('; '));
+  console.log('PASS 去哪儿页功能：家/公司/全部按钮、常用地点管理、地点搜索与定位规划入口');
+} finally {
+  dom.window.close();
+}
