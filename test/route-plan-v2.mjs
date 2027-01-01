@@ -1,0 +1,44 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
+const java = fs.readFileSync(new URL('../app/src/com/chengdu/bus/ChelaileClient.java', import.meta.url), 'utf8');
+const bridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge.java', import.meta.url), 'utf8');
+
+/* 车来了接口语义：cc 是乘车段数，换乘次数 = cc - 1；策略/时间参数/方案字段全部保留 */
+assert.ok(/plan\.put\("transferCount", Math\.max\(0, cc - 1\)\)/.test(java), 'transferCount 必须 = cc - 1');
+assert.ok(/extra\.put\("isSelectTime", isSelectTime \? "1" : "0"\)/.test(java) &&
+  /extra\.put\("departure_time"/.test(java), '规划请求应支持出发时间');
+assert.ok(/plan\.put\("tag", tr\.optString\("tag"/.test(java) && /plan\.put\("showRefresh"/.test(java) &&
+  /plan\.put\("outOpTime"/.test(java) && /plan\.put\("routeId"/.test(java), '方案应保留 tag/showRefresh/outOpTime/routeId');
+assert.ok(/rs\.put\("polyline", transitPolyline/.test(java) && /rs\.put\("viaStops"/.test(java) &&
+  /rs\.put\("alternatives"/.test(java) && /rs\.put\("finalStation"/.test(java), '线路段应包含 polyline/viaStops/alternatives/finalStation');
+assert.ok(/result\.put\("answer", data\.optString\("answer"/.test(java) && /result\.put\("message", data\.optString\("msg"/.test(java),
+  '短距离 answer=99 与提示文案要返回给前端');
+assert.ok(/boolean selectTime = args\.optBoolean\("isSelectTime", false\)/.test(bridge) &&
+  /args\.optLong\("departureTime", 0\)/.test(bridge), 'BusBridge 应透传出发时间参数');
+
+/* 新去哪儿页：车来了策略、时间面板、方案卡、首段实时、详情翻页/站点展开 */
+for (const txt of ['小车推荐', '时间短', '少步行', '少换乘', '不坐地铁', '现在出发', '今天', '明天', '后天']) {
+  assert.ok(html.includes(txt), '去哪儿页缺少文案：' + txt);
+}
+assert.ok(/id="routeStrategies"/.test(html) && /data-st="4"/.test(html) && /id="routeTimeBtn"/.test(html) && /id="routeTimeModal"/.test(html),
+  '缺少策略栏/出发时间入口/时间面板');
+assert.ok(/strategy: "4", selectedTime: null/.test(html), '默认策略应为 strategy=4 小车推荐并保留时间选择状态');
+assert.ok(/isSelectTime = true;/.test(html) && /departureTime = routePlacesState\.selectedTime\.epoch/.test(html),
+  '选择时间后规划请求要带 isSelectTime/departureTime');
+assert.ok(/function routePlansApplyStrategy/.test(html) && /st === "3"/.test(html) && /不坐地铁/.test(html),
+  '不坐地铁策略要过滤地铁方案');
+assert.ok(/function renderRouteShortTrip/.test(html) && /终点距离较近，推荐步行前往/.test(html) && /route-trip-card/.test(html),
+  '短距离 answer=99 应显示步行/骑行卡而不是空结果');
+assert.ok(/routePlanFirstRide/.test(html) && /routePlanLiveText/.test(html) && /rpcWithTimeout\("arrivals"/.test(html),
+  '方案卡要显示首段公交实时到站');
+assert.ok(/function routePolylinePoints/.test(html) && /appendPoly\(seg\.polyline\)/.test(html),
+  '方案地图要使用接口返回的真实 polyline');
+assert.ok(/function renderRoutePlanDetailInto/.test(html) && /上一方案/.test(html) && /下一方案/.test(html) &&
+  /展开全部 " \+ names\.length \+ " 站/.test(html) && /seg\.alternatives/.test(html) && /seg\.entrance/.test(html),
+  '方案详情要支持方案翻页、线路可选、展开站点和地铁进出口');
+assert.ok(/if \(routePlacesState\.timeOpen\) \{ routeCloseTimeModal\(\); return true; \}/.test(html),
+  '返回键应先关闭时间选择弹窗');
+
+console.log('PASS 去哪儿规划 v2：cc-1/策略/时间/首段实时/短距离步行/真实折线/详情翻页');

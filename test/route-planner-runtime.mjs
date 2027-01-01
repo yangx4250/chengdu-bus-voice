@@ -1,0 +1,142 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
+const vc = new VirtualConsole();
+const errors = [];
+vc.on('jsdomError', (e) => { if (!/scrollTo/.test(e.message)) errors.push(e.message); });
+
+const payloads = new Map();
+let seq = 0;
+let transitMode = 'plans';
+const transitPayloads = [];
+const lineDetail = {
+  lineId: '028-16-0', name: '16', stations: [
+    { stationId: '028-1', order: 3, name: '武侯祠', lat: 30.646, lng: 104.048 },
+    { stationId: '028-2', order: 8, name: '天府广场', lat: 30.657, lng: 104.066 }
+  ]
+};
+
+const dom = new JSDOM(html, {
+  runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://local/', virtualConsole: vc,
+  beforeParse(w) {
+    w.localStorage.setItem('cdbus.routePlaces.v1', JSON.stringify({
+      home: { name: '武侯祠', address: '武侯祠大街', lat: 30.65, lng: 104.05 }, company: null
+    }));
+    w.AndroidBus = {
+      start(method, payload) {
+        const id = 'task-' + method + '-' + (++seq);
+        payloads.set(id, String(payload || '{}'));
+        return id;
+      },
+      poll(id) {
+        const method = String(id).split('-')[1];
+        let args = {};
+        try { args = JSON.parse(payloads.get(id) || '{}'); } catch (e) {}
+        if (method === 'transit') {
+          transitPayloads.push(args);
+          if (transitMode === 'short') return JSON.stringify({ state: 'ok', data: { transits: [], answer: '99', message: '终点距离较近，推荐步行前往' } });
+          return JSON.stringify({ state: 'ok', data: { transits: [
+            { cc: 2, transferCount: 1, duration: 2400, walkingDistance: 320, tag: '换乘少', showRefresh: '1', routeId: 'r1',
+              segments: [
+                { mode: 'walk', walkDistance: 220, duration: 180, polyline: '104.049,30.649;104.050,30.650',
+                  steps: [{ instruction: '沿武侯祠大街步行 220 米' }] },
+                { mode: 'bus', lineId: '028-16-0', name: '16路', from: '武侯祠', to: '天府广场', fromSId: '028-1',
+                  fromOrder: 3, viaNum: 5, duration: 900, finalStation: '火车南站公交站',
+                  fromLat: 30.646, fromLng: 104.048, polyline: '104.048,30.646;104.057,30.652',
+                  viaStops: [{ name: '武侯祠' }, { name: '人民公园' }, { name: '天府广场' }],
+                  alternatives: [{ name: '45路' }] },
+                { mode: 'metro', name: '地铁1号线', finalStation: '科学城', entrance: 'A口', exit: 'B口',
+                  viaNum: 2, duration: 600, polyline: '104.06,30.65;104.07,30.66',
+                  viaStops: [{ name: '天府广场' }, { name: '锦江宾馆' }] }
+              ] },
+            { cc: 1, transferCount: 0, duration: 1800, walkingDistance: 160, tag: '最快', showRefresh: '1', routeId: 'r2',
+              segments: [{ mode: 'bus', lineId: '028-45-0', name: '45路', from: '武侯祠', to: '天府广场',
+                fromSId: '028-9', fromOrder: 4, viaNum: 4, duration: 1500, finalStation: '双楠小区',
+                polyline: '104.048,30.646;104.066,30.657' }] }
+          ], answer: '', message: '' } });
+        }
+        if (method === 'detail') return JSON.stringify({ state: 'ok', data: lineDetail });
+        if (method === 'arrivals') {
+          return JSON.stringify({ state: 'ok', data: [
+            { arrived: false, etaSeconds: 300, stationsAway: 2 }
+          ] });
+        }
+        return JSON.stringify({ state: 'error', error: 'offline' });
+      },
+      status() { return '{}'; }, backend() { return 'none'; }, setView() {}, note() {}, speak() {},
+      navApps() { return '{"apps":[]}'; }, mapCall() {}, vibrate() {}
+    };
+  }
+});
+try {
+  await new Promise((r) => setTimeout(r, 250));
+  const w = dom.window, d = w.document;
+  w.cdBusSetFix({ lat: 30.646, lng: 104.048 });
+  d.getElementById('tabRoute').click();
+  await new Promise((r) => setTimeout(r, 120));
+  d.getElementById('routeHomeBtn').click();
+  await new Promise((r) => setTimeout(r, 450));
+  assert.equal(d.querySelectorAll('#routePlanResults .route-plan-card').length, 2, '应渲染两张方案卡');
+  const firstCard = d.querySelector('#routePlanResults .route-plan-card');
+  const txt = firstCard.textContent;
+  assert.match(txt, /换乘少/, '方案卡应显示服务端 tag');
+  assert.match(txt, /40 分钟/, '方案卡应显示总时长');
+  assert.match(txt, /1次换乘/, 'cc=2 应显示 1 次换乘');
+  assert.match(txt, /16路/, '方案卡应显示线路胶囊');
+  assert.match(txt, /地铁1号线/, '方案卡应显示地铁线路');
+  const live = firstCard.querySelector('.route-plan-live');
+  assert.ok(live && !live.classList.contains('hidden') && /16路/.test(live.textContent) && /武侯祠/.test(live.textContent),
+    '首段实时到站应回填线路/站名：' + (live && live.textContent));
+  assert.equal(transitPayloads[0].strategy, '4', '默认策略应请求 strategy=4 小车推荐');
+
+  /* 切换策略 */
+  d.querySelector('#routeStrategies [data-st="1"]').click();
+  await new Promise((r) => setTimeout(r, 350));
+  assert.equal(transitPayloads[transitPayloads.length - 1].strategy, '1', '切少步行应重新请求 strategy=1');
+
+  /* 时间选择 */
+  d.getElementById('routeTimeBtn').click();
+  assert.equal(d.getElementById('routeTimeModal').classList.contains('hidden'), false, '点出发时间应打开时间面板');
+  d.querySelector('#routeTimeModal [data-day="1"]').click();
+  d.getElementById('routeTimeHour').value = '8';
+  d.getElementById('routeTimeMinute').value = '30';
+  d.getElementById('routeTimeConfirm').click();
+  await new Promise((r) => setTimeout(r, 350));
+  const last = transitPayloads[transitPayloads.length - 1];
+  assert.equal(last.isSelectTime, true, '选时间后应传 isSelectTime=true');
+  assert.ok(Number(last.departureTime) > 0, '选时间后应传 departureTime');
+  assert.equal(d.getElementById('routeTimeBtn').textContent, '明天 08:30', '时间按钮应显示已选时间');
+
+  /* 点击方案进详情，翻页 + 展开站点 + 可选线路/进出口（少步行排序后 16 路是第 2 张） */
+  const card16 = Array.from(d.querySelectorAll('#routePlanResults .route-plan-card'))
+    .find((c) => /16路/.test(c.textContent));
+  assert.ok(card16, '应能找到 16 路方案卡');
+  card16.click();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(d.getElementById('routePlanDetailPage').classList.contains('hidden'), false, '应打开方案详情页');
+  assert.match(d.querySelector('#routePlanDetailBody .route-plan-pager-title').textContent, /方案 2 \/ 2/);
+  assert.match(d.getElementById('routePlanDetailBody').textContent, /A口 进 · B口 出/);
+  assert.match(d.getElementById('routePlanDetailBody').textContent, /或 45路/);
+  const stopsBtn = d.querySelector('#routePlanDetailBody .route-stops-toggle');
+  assert.ok(stopsBtn, '公交段应提供展开站点按钮');
+  stopsBtn.click();
+  assert.ok(d.querySelector('#routePlanDetailBody .route-stops-list') && !d.querySelector('#routePlanDetailBody .route-stops-list').classList.contains('hidden'),
+    '点击后应展开站点列表');
+  d.querySelector('#routePlanDetailBody .route-plan-pager-btn').click();
+  assert.match(d.querySelector('#routePlanDetailBody .route-plan-pager-title').textContent, /方案 1 \/ 2/);
+
+  /* 短距离答案 99：展示步行/骑行卡 */
+  d.getElementById('routePlanDetailBack').click();
+  transitMode = 'short';
+  d.querySelector('#routeStrategies [data-st="0"]').click();
+  await new Promise((r) => setTimeout(r, 350));
+  assert.ok(d.querySelector('#routePlanResults .route-trip-card'), 'answer=99 应渲染步行/骑行卡');
+  assert.match(d.getElementById('routePlanResults').textContent, /终点距离较近，推荐步行前往/);
+
+  assert.equal(errors.length, 0, '规划页不应抛错：' + errors.join('; '));
+  console.log('PASS 去哪儿规划运行时：策略/时间/方案卡/tag/首段实时/详情翻页/站点展开/短距离步行卡');
+} finally {
+  dom.window.close();
+}

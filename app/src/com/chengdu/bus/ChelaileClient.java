@@ -528,12 +528,18 @@ public final class ChelaileClient {
     }
 
     /** 公交/地铁换乘规划。起点是 WGS84（state.fix），内部转 GCJ-02；终点已是 GCJ-02。
-     *  返回 { transits:[{ duration,walkingDistance,transferCount,tag,
-     *                     segments:[{mode,name,lineId,lineType,from,to,viaNum,duration,walkDistance}] }] }
-     *  公交段 lineId 可直接进详情页；地铁段 lineId 为空、只有 name。 */
+     *  返回 { transits:[...], answer, message }。方案字段保留车来了的 tag/routeId/
+     *  showRefresh/outOpTime/cc 以及每段线路的 polyline、上下车站点、可选线路等。 */
     public JSONObject transit(double fromLat, double fromLng, String fromName,
                               double destLat, double destLng, String destName,
                               String strategy) throws Exception {
+        return transit(fromLat, fromLng, fromName, destLat, destLng, destName, strategy,
+                false, System.currentTimeMillis());
+    }
+
+    public JSONObject transit(double fromLat, double fromLng, String fromName,
+                              double destLat, double destLng, String destName,
+                              String strategy, boolean isSelectTime, long departureTime) throws Exception {
         // 起点 WGS84 → GCJ-02（换乘接口要求 gcj），终点 POI 已是 GCJ
         double[] fromGcj = Geo.wgsToGcj(fromLat, fromLng);
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
@@ -546,8 +552,8 @@ public final class ChelaileClient {
         extra.put("gpstype", "gcj");
         extra.put("geo_type", "gcj");
         extra.put("strategy", strategy == null ? "0" : strategy);
-        extra.put("isSelectTime", "0");
-        extra.put("departure_time", String.valueOf(System.currentTimeMillis()));
+        extra.put("isSelectTime", isSelectTime ? "1" : "0");
+        extra.put("departure_time", String.valueOf(departureTime > 0 ? departureTime : System.currentTimeMillis()));
 
         JSONObject data = call(TRANSIT_BASE, "transit!integrate.action", extra);
         JSONObject route = data.optJSONObject("route");
@@ -560,8 +566,25 @@ public final class ChelaileClient {
                     JSONObject plan = new JSONObject();
                     plan.put("duration", tr.optInt("duration", 0));
                     plan.put("walkingDistance", tr.optInt("walking_distance", 0));
-                    plan.put("transferCount", tr.optInt("cc", 0));
+                    int cc = tr.optInt("cc", 0);
+                    /* 车来了 cc 是「乘车段数」：直达=1、一次换乘=2，前端展示的换乘次数要 -1 */
+                    plan.put("transferCount", Math.max(0, cc - 1));
+                    plan.put("cc", cc);
                     plan.put("tag", tr.optString("tag", ""));
+                    plan.put("routeId", tr.optString("routeId", ""));
+                    plan.put("routeIndex", tr.optInt("routeIndex", t));
+                    plan.put("showRefresh", tr.optString("showRefresh", ""));
+                    plan.put("outOpTime", tr.optInt("outOpTime", 0));
+                    plan.put("mappingStatus", tr.optString("mapping_status", ""));
+                    plan.put("viaNumTotal", tr.optInt("via_num_total", 0));
+                    plan.put("distance", tr.optInt("distance", 0));
+                    JSONObject emergency = tr.optJSONObject("emergency");
+                    if (emergency != null) {
+                        JSONObject em = new JSONObject();
+                        em.put("busname", emergency.optString("busname", ""));
+                        em.put("ldescription", emergency.optString("ldescription", ""));
+                        plan.put("emergency", em);
+                    }
                     JSONArray segsOut = new JSONArray();
                     JSONArray segs = tr.optJSONArray("segments");
                     if (segs != null) {
@@ -572,10 +595,32 @@ public final class ChelaileClient {
                             if (walk == null) walk = seg.optJSONObject("walk");
                             if (walk != null) {
                                 int wd = walk.optInt("distance", 0);
-                                if (wd > 0) {
+                                int wdur = walk.optInt("duration", 0);
+                                if (wd > 0 || wdur > 0) {
                                     JSONObject ws = new JSONObject();
                                     ws.put("mode", "walk");
                                     ws.put("walkDistance", wd);
+                                    ws.put("duration", wdur);
+                                    ws.put("origin", walk.optString("origin", ""));
+                                    ws.put("destination", walk.optString("destination", ""));
+                                    ws.put("polyline", transitPolyline(walk.opt("polyline")));
+                                    JSONArray steps = walk.optJSONArray("steps");
+                                    if (steps != null && steps.length() > 0) {
+                                        JSONArray stepsOut = new JSONArray();
+                                        for (int si = 0; si < steps.length(); si++) {
+                                            JSONObject st = steps.optJSONObject(si);
+                                            if (st == null) continue;
+                                            JSONObject so = new JSONObject();
+                                            so.put("distance", st.optInt("distance", 0));
+                                            so.put("road", st.optString("road", ""));
+                                            so.put("instruction", st.optString("instruction", ""));
+                                            so.put("action", st.optString("action", ""));
+                                            so.put("assistantAction", st.optString("assistant_action", ""));
+                                            so.put("polyline", transitPolyline(st.opt("polyline")));
+                                            stepsOut.put(so);
+                                        }
+                                        ws.put("steps", stepsOut);
+                                    }
                                     segsOut.put(ws);
                                 }
                             }
@@ -584,23 +629,21 @@ public final class ChelaileClient {
                             if (bus != null) {
                                 JSONArray lines = bus.optJSONArray("buslines");
                                 if (lines != null && lines.length() > 0) {
-                                    JSONObject ln = lines.getJSONObject(0);
-                                    JSONObject rs = new JSONObject();
-                                    int lineType = ln.optInt("lineType", 0);
-                                    rs.put("mode", lineType == 1 ? "metro" : "bus");
-                                    rs.put("name", ln.optString("name", ""));
-                                    rs.put("lineId", ln.optString("lineId", ""));
-                                    rs.put("lineType", lineType);
-                                    JSONObject from = ln.optJSONObject("departure_stop");
-                                    JSONObject to = ln.optJSONObject("arrival_stop");
-                                    rs.put("from", from == null ? "" : from.optString("name", ""));
-                                    rs.put("to", to == null ? "" : to.optString("name", ""));
-                                    /* 上下车坐标：规划结果里的「导航」按钮要用
-                                       （官方也是每段步行给一个导航入口） */
-                                    putTransitStopCoordinates(rs, "from", from);
-                                    putTransitStopCoordinates(rs, "to", to);
-                                    rs.put("viaNum", ln.optInt("via_num", 0));
-                                    rs.put("duration", ln.optInt("duration", 0));
+                                    JSONObject first = lines.optJSONObject(0);
+                                    if (first == null) continue;
+                                    JSONObject rs = transitBuslineJson(first);
+                                    rs.put("entrance", transitDoorName(seg.optJSONObject("entrance"),
+                                            first.optJSONObject("entrance"), "name", "door", "exitName"));
+                                    rs.put("exit", transitDoorName(seg.optJSONObject("exit"),
+                                            first.optJSONObject("exit"), "name", "door", "exitName"));
+                                    if (lines.length() > 1) {
+                                        JSONArray alts = new JSONArray();
+                                        for (int li = 1; li < lines.length(); li++) {
+                                            JSONObject l2 = lines.optJSONObject(li);
+                                            if (l2 != null) alts.put(transitBuslineJson(l2));
+                                        }
+                                        rs.put("alternatives", alts);
+                                    }
                                     segsOut.put(rs);
                                 }
                             }
@@ -613,7 +656,89 @@ public final class ChelaileClient {
         }
         JSONObject result = new JSONObject();
         result.put("transits", out);
+        result.put("answer", data.optString("answer", ""));
+        result.put("message", data.optString("msg", ""));
+        result.put("traceId", data.optString("traceId", ""));
         return result;
+    }
+
+    /** 把一条车来了 busline 转成前端换乘方案段，同时保留线路几何与站点。 */
+    private static JSONObject transitBuslineJson(JSONObject ln) throws Exception {
+        JSONObject rs = new JSONObject();
+        int lineType = ln.optInt("lineType", 0);
+        rs.put("mode", lineType == 1 ? "metro" : "bus");
+        rs.put("name", ln.optString("name", ""));
+        rs.put("lineId", ln.optString("lineId", ""));
+        rs.put("id", ln.optString("id", ""));
+        rs.put("lineType", lineType);
+        rs.put("type", ln.optString("type", ""));
+        rs.put("color", ln.optString("color", ""));
+        JSONObject from = ln.optJSONObject("departure_stop");
+        JSONObject to = ln.optJSONObject("arrival_stop");
+        rs.put("from", from == null ? "" : from.optString("name", ""));
+        rs.put("to", to == null ? "" : to.optString("name", ""));
+        if (from != null) {
+            rs.put("fromId", from.optString("id", ""));
+            rs.put("fromSId", from.optString("sId", from.optString("id", "")));
+            rs.put("fromOrder", from.optInt("order", 0));
+        }
+        if (to != null) {
+            rs.put("toId", to.optString("id", ""));
+            rs.put("toSId", to.optString("sId", to.optString("id", "")));
+            rs.put("toOrder", to.optInt("order", 0));
+        }
+        putTransitStopCoordinates(rs, "from", from);
+        putTransitStopCoordinates(rs, "to", to);
+        rs.put("viaNum", ln.optInt("via_num", 0));
+        rs.put("duration", ln.optInt("duration", 0));
+        rs.put("firstTime", ln.optString("start_time", ln.optString("firstTime", "")));
+        rs.put("lastTime", ln.optString("end_time", ln.optString("lastTime", "")));
+        rs.put("finalStation", ln.optString("final_station", ln.optString("endSn", "")));
+        rs.put("polyline", transitPolyline(ln.opt("polyline")));
+        JSONArray via = ln.optJSONArray("via_stops");
+        if (via != null && via.length() > 0) {
+            JSONArray viaOut = new JSONArray();
+            for (int vi = 0; vi < via.length(); vi++) {
+                JSONObject st = via.optJSONObject(vi);
+                if (st == null) continue;
+                JSONObject so = new JSONObject();
+                so.put("name", st.optString("name", ""));
+                so.put("id", st.optString("id", ""));
+                so.put("sId", st.optString("sId", ""));
+                putTransitStopCoordinates(so, "stop", st);
+                viaOut.put(so);
+            }
+            rs.put("viaStops", viaOut);
+        }
+        return rs;
+    }
+
+    private static String transitPolyline(Object raw) {
+        if (raw == null) return "";
+        if (raw instanceof String) return (String) raw;
+        if (raw instanceof JSONArray) {
+            JSONArray arr = (JSONArray) raw;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < arr.length(); i++) {
+                Object it = arr.opt(i);
+                String part = it == null ? "" : String.valueOf(it);
+                if (part.length() == 0) continue;
+                if (sb.length() > 0) sb.append(';');
+                sb.append(part);
+            }
+            return sb.toString();
+        }
+        return String.valueOf(raw);
+    }
+
+    private static String transitDoorName(JSONObject a, JSONObject b, String... keys) {
+        JSONObject src = a != null ? a : b;
+        if (src == null) return "";
+        for (String k : keys) {
+            String v = src.optString(k, "");
+            if (v.length() > 0) return v;
+        }
+        return "";
     }
 
     /** 规划接口请求 gcj，以下明确字段对返回的站点坐标也按 GCJ-02 使用。 */

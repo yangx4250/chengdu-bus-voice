@@ -2033,10 +2033,12 @@ public final class BusBridge {
                    外地会算错。高德只在车来了没结果时兜底。 */
                 Exception firstErr = null;
                 try {
+                    boolean selectTime = args.optBoolean("isSelectTime", false);
+                    long departureTime = args.optLong("departureTime", 0);
                     JSONObject r = clientFor(args).transit(
                             from.optDouble("lat"), from.optDouble("lng"), from.optString("name"),
                             dest.optDouble("lat"), dest.optDouble("lng"), dest.optString("name"),
-                            args.optString("strategy", "0"));
+                            args.optString("strategy", "0"), selectTime, departureTime);
                     if (r != null) return r;   // 空结果也原样给前端（显示「没查到方案」）
                 } catch (Exception e) { firstErr = e; Log.w(TAG, "车来了规划失败，回退高德", e); }
                 AmapBridge am = amap();
