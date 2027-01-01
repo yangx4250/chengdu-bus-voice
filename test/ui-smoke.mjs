@@ -2084,22 +2084,20 @@ const stage4 = [];
 /* 纯线路收藏没有站点，不挂 📌；📌 挂在站点收藏卡上（盯的就是那一站）。
    点一下验证能把上车提醒开起来，然后立刻清理 —— 否则这条外线路的上车提醒状态
    会污染后面「详情页上车提醒 → 芯片高亮」的前后依赖。 */
-/* 卡上不再放图标：上车提醒入口在收藏区标题旁的「上车提醒」按钮 */
-const favWatchBtn = findByClass(document.getElementById('favs'), 'favwatchbtn')[0];
-if (!favWatchBtn) stage4.push('收藏区没有「上车提醒」按钮');
-else {
-  /* 进「上车提醒」模式后点一张收藏卡 → 对那条线开上车提醒 */
-  favWatchBtn.onclick({ stopPropagation() {} });
-  await new Promise((r) => setTimeout(r, 200));
-  /* 进模式后卡片会重绘，要重新取；挑一条 nearby 里有的线路（P36），否则没有候车站 */
-  const favCardNow = findByClass(document.getElementById('favs'), 'favcard')
-    .find((c) => /P36路/.test(textOf(c)));
-  if (favCardNow && typeof favCardNow.onclick === 'function') {
-    favCardNow.onclick({ stopPropagation() {} });
+/* 收藏区不再有上车提醒按钮（用户要求改成展开/收起）：直接用公开入口开提醒 */
+if (findByClass(document.getElementById('favs'), 'favwatchbtn').length) {
+  stage4.push('收藏区不应再有「上车提醒」按钮');
+}
+{
+  if (typeof window.cdBusStartWatch === 'function') {
+    window.cdBusStartWatch({
+      lineId: '028-p36-0', lineName: 'P36',
+      stationId: '028-2b', stationName: '龙溪村村委会', order: 3,
+      lat: 30.702, lng: 103.953, toward: '花园公交站',
+      firstTime: '06:30', lastTime: '19:30',
+    });
+    await new Promise((r) => setTimeout(r, 200));
   }
-  await new Promise((r) => setTimeout(r, 400));
-  const statusText = String(document.getElementById('status').textContent || '');
-  if (!/上车提醒|附近没找到/.test(statusText)) stage4.push('点收藏卡没有进入上车提醒：' + statusText);
   if (!/上车提醒中/.test(textOf(document.getElementById('watchcard')))) {
     stage4.push('上车提醒后首页没有出现上车提醒卡片');
   }

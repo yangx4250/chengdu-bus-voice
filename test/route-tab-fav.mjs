@@ -296,4 +296,17 @@ assert.ok(/setPoiBoxOpen\(false\)/.test(hideFn), '候选浮层收起时没有恢
 assert.ok(/var rscroll = \$\("routeScroll"\)/.test(html), '去哪儿内部滚动没绑底栏收起');
 assert.ok(/else if \(dy < -6 && !poiBoxOpen\)/.test(html), '待选地展开时回滚会错误露出底栏');
 
+/* 首页收藏区：不要上车提醒按钮，只有整行「展开/收起」气泡 */
+assert.ok(!/favwatchbtn/.test(html), '首页收藏区不应再有「上车提醒」按钮');
+assert.ok(/\.favlist \.favfold \{[^}]*width: 100%/.test(html), '收藏区展开/收起气泡应贯穿整行');
+
+/* 老人模式：收藏只显示 1 张，其余收起；附近站点每条线路只显示第一行，其余收起 */
+const elderFavFoldFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/box\.appendChild\(favItems\[0\]\)/.test(elderFavFoldFn) && /elderFold\.fav/.test(elderFavFoldFn),
+  '老人模式收藏应只显示第一张卡片，其余折叠');
+const elderHomeFoldFn = (html.match(/function renderElderHome\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/lines\.appendChild\(lineEls\[0\]\)/.test(elderHomeFoldFn) && /elderFold\[foldKey\]/.test(elderHomeFoldFn),
+  '老人模式附近站点线路应只显示第一条，其余折叠');
+assert.ok(/\.elder-fold \{[^}]*width: 100%/.test(html), '老人模式展开/收起气泡应贯穿整行');
+
 console.log('PASS 去哪儿：平级底栏 + 固定视口 + 方案收藏 + 我的位置→地址 + 收藏按钮不盖标题');
