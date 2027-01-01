@@ -56,4 +56,12 @@ assert.ok(/private void applyFollowCamera\(JSONObject o, LatLng mp, float target
 assert.ok(/CameraPosition cp = new CameraPosition\(new LatLng\(lat, lng\), z, 0f, bearing\);/.test(dmJava),
   '开始导航第二阶段应放大并转到路线前方方位（路线朝上）');
 
+/* 导航中米数/时间/转向方向实时刷新：每秒 tick 先画界面再轻量定位，进度按线段投影 */
+assert.ok(/navLastFixAt >= 1000/.test(html) && /navGuideTick\(false\); \}, 1000\)/.test(html),
+  '导航中应每秒刷新定位与 HUD');
+assert.ok(/var o2 = navOriginPoint\(\);[\s\S]{0,160}navRenderMap\(st\);[\s\S]{0,80}navPaintGuide\(st\);[\s\S]{0,80}if \(navGuideBusy\) return;/.test(html),
+  'navGuideTick 应先用当前坐标实时重画 HUD/地图，不能被定位请求阻塞');
+assert.ok(/var progressDist = acc\[bestSeg\] \+ segLen \* bestT;/.test(html) && /remaining: remaining, step: stepIdx/.test(html),
+  '导航进度应按当前所在线段投影计算，米数/时间/转向不按顶点跳变');
+
 console.log('PASS 应用内步行导航：导航页、路线规划桥、前端调用与原生高德 SDK 已接入');

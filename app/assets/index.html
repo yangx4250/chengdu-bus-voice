@@ -14641,21 +14641,41 @@
   function navProgressAt(st, p) {
     var path = (st.route && st.route.path) || [];
     if (!path.length || !p) return { remaining: st.route ? st.route.distance : 0, step: 0, arrived: false };
-    var bestI = 0, bestD = Infinity;
-    for (var i = 0; i < path.length; i++) {
-      var d = geoDistanceMeters(p.lat, p.lng, path[i].lat, path[i].lng);
-      if (d < bestD) { bestD = d; bestI = i; }
-    }
     var acc = navPathDistances(path);
-    var total = acc[acc.length - 1] || 0;
-    var remaining = Math.max(0, total - acc[bestI]);
+    var total = acc[path.length - 1] || 0;
+    var lat0 = Number(p.lat), lng0 = Number(p.lng);
+    var bestSeg = 0, bestT = 0, bestD = Infinity;
+    var cy = Math.cos((isFinite(lat0) ? lat0 : 0) * Math.PI / 180);
+    /* 按线段投影算进度：米数/时间随每秒定位连续变化，不再按路径顶点跳变 */
+    for (var i = 0; i + 1 < path.length; i++) {
+      var a = path[i], b = path[i + 1];
+      var ax = (Number(a.lng) - lng0) * cy, ay = Number(a.lat) - lat0;
+      var bx = (Number(b.lng) - lng0) * cy, by = Number(b.lat) - lat0;
+      var vx = bx - ax, vy = by - ay;
+      var len2 = vx * vx + vy * vy;
+      var t = 0;
+      if (len2 > 1e-18) {
+        t = -(ax * vx + ay * vy) / len2;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+      }
+      var qx = ax + vx * t, qy = ay + vy * t;
+      var d2 = qx * qx + qy * qy;
+      if (d2 < bestD) { bestD = d2; bestSeg = i; bestT = t; }
+    }
+    var segLen = geoDistanceMeters(Number(path[bestSeg].lat), Number(path[bestSeg].lng),
+      Number(path[bestSeg + 1].lat), Number(path[bestSeg + 1].lng));
+    if (!(segLen > 0)) segLen = Math.max(0, acc[bestSeg + 1] - acc[bestSeg]);
+    var progressDist = acc[bestSeg] + segLen * bestT;
+    var remaining = Math.max(0, total - progressDist);
     var sr = navStepRanges(st);
     var stepIdx = 0;
     for (var si = 0; si < sr.ranges.length; si++) {
-      if (acc[bestI] >= sr.ranges[si].start) stepIdx = si;
+      if (progressDist >= sr.ranges[si].start) stepIdx = si;
       else break;
     }
-    return { remaining: remaining, step: stepIdx, arrived: Boolean(st.destPoint && geoDistanceMeters(p.lat, p.lng, st.destPoint.lat, st.destPoint.lng) <= 18), nearest: bestI, pathDist: acc[bestI], total: total };
+    return { remaining: remaining, step: stepIdx,
+      arrived: Boolean(st.destPoint && geoDistanceMeters(p.lat, p.lng, st.destPoint.lat, st.destPoint.lng) <= 18),
+      nearest: bestSeg, pathDist: progressDist, total: total };
   }
   /* 方位角：a→b 的真北顺时针角度（按当地纬度折算经度米数） */
   function navBearingDeg(a, b) {
@@ -14757,17 +14777,22 @@
     if (btn) btn.textContent = "开始导航";
   }
   var navLastFixAt = 0;
-  /* 轻量 tick：只重画 HUD 与原生地图（拿到 state.fix 缓存值），不触发全量定位；
-     真实定位 5 秒一次，其余 tick 用缓存位置平滑推进。 */
+  /* 实时 tick：先用当前缓存位置立刻重画 HUD/地图（米数、时间、转向方向每 1 秒刷新），
+     同时每秒发一次轻量定位，新坐标回来立即再画一次；定位慢也不会卡住界面。 */
   function navGuideTick(forceLocate) {
     var st = navState;
-    if (!st || !st.guiding || navGuideBusy) return;
+    if (!st || !st.guiding) return;
+    var o2 = navOriginPoint();
+    if (o2) { st.me = o2; st.origin = o2; }
+    navRenderMap(st);
+    navPaintGuide(st);
+    if (navGuideBusy) return;
     var now = Date.now();
-    var needLocate = forceLocate || (now - navLastFixAt >= 5000);
+    var needLocate = forceLocate || (now - navLastFixAt >= 1000);
     if (needLocate && typeof relocate === "function") {
       navGuideBusy = true;
       navLastFixAt = now;
-      Promise.resolve(relocate(2500)).catch(function () {}).then(function () {
+      Promise.resolve(relocate(1200)).catch(function () {}).then(function () {
         navGuideBusy = false;
         if (!st.guiding || navState !== st) return;
         var o = navOriginPoint();
@@ -14775,11 +14800,6 @@
         navRenderMap(st);
         navPaintGuide(st);
       });
-    } else {
-      var o2 = navOriginPoint();
-      if (o2) { st.me = o2; st.origin = o2; }
-      navRenderMap(st);
-      navPaintGuide(st);
     }
   }
   function navStartGuide() {
@@ -14802,7 +14822,7 @@
     try {
       speak("开始导航，全程" + navFmtDist(st.route.distance) + "，预计" + navFmtDur(st.route.duration), true);
     } catch (e) {}
-    navGuideTimer = setInterval(function () { navGuideTick(false); }, 1200);
+    navGuideTimer = setInterval(function () { navGuideTick(false); }, 1000);
     /* 定位刚打开时先刷新一次当前位置 */
     setTimeout(navGuideTick, 800);
   }
