@@ -113,7 +113,7 @@ final class DetailMap {
     private float[] rotVecVals = new float[3];
     private float[] lastAccel, lastMag;
     private boolean headingInit;
-    private float lastMeHeading;
+    private float lastMeHeading = -1f;
     private float sensorHeadingDeg = -1f;   /* -1 = 还没采到朝向 */
     /* 开始导航过渡动画状态：navKey 换到 g（导航态）时播一次 */
     private String transitionDoneKey = "";
@@ -497,10 +497,13 @@ final class DetailMap {
                 @Override public void onCameraChange(CameraPosition position) {
                     cameraMoving = true;
                     updateStationLabelsVisibility(position != null ? position.zoom : 0f);
+                    /* 镜头方位变了 → 屏幕角变 → 定位图标要跟着重算 */
+                    refreshMeIconByCamera();
                 }
                 @Override public void onCameraChangeFinish(CameraPosition position) {
                     cameraMoving = false;
                     updateStationLabelsVisibility(position != null ? position.zoom : 0f);
+                    refreshMeIconByCamera();
                     schedulePendingDataApply();
                 }
             });
@@ -743,7 +746,7 @@ final class DetailMap {
                        未就绪时用路线方位角-镜头 bearing 兜底；setRotateAngle 取负 */
                     float meRot = sensorHeadingDeg >= 0 ? sensorHeadingDeg
                             : ((deg - (map.getCameraPosition() != null ? map.getCameraPosition().bearing : 0f)) + 360f) % 360f;
-                    try { navMeMarker.setRotateAngle(-meRot); } catch (Throwable ignored) {}
+                    try { navMeMarker.setIcon(loadLocArrowIcon(meRot, 46f)); } catch (Throwable ignored) {}
                 } catch (Throwable ignored) {}
                 if (o.optBoolean("follow", false) && !cameraTransitionRunning) {
                     try {
@@ -827,14 +830,13 @@ final class DetailMap {
         }
         if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
             LatLng mp = new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0));
-            /* 图标不烘焙旋转（始终 deg=0），旋转统一由 marker.setRotateAngle 控制，
-               否则增量每 tick 的 setRotateAngle 会和烤进位图的角叠加 → 乱跳 */
-            BitmapDescriptor meIcon = navMeBitmap(0f);
+            /* 图标按屏幕角预旋转进位图，marker 不再叠旋转 */
+            float camB = map.getCameraPosition() != null ? map.getCameraPosition().bearing : 0f;
+            float meDeg = sensorHeadingDeg >= 0 ? sensorHeadingDeg
+                    : (float) ((me.optDouble("deg", 0) - camB) + 360f) % 360f;
+            BitmapDescriptor meIcon = loadLocArrowIcon(meDeg, 46f);
             navMeMarker = map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
                     .anchor(0.5f, 0.5f).title("我的位置").zIndex(9));
-            if (sensorHeadingDeg >= 0) {
-                try { navMeMarker.setRotateAngle(-sensorHeadingDeg); } catch (Throwable ignored) {}
-            }
             if (o.optBoolean("follow", false)) {
                 try {
                     map.moveCamera(CameraUpdateFactory.newLatLngZoom(mp,
@@ -954,6 +956,18 @@ final class DetailMap {
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
 
+    /** 镜头方位变化后重算定位图标的屏幕角（真北方位 - 镜头bearing） */
+    private void refreshMeIconByCamera() {
+        if (navMeMarker == null || map == null) return;
+        float camB = 0f;
+        try {
+            if (map.getCameraPosition() != null) camB = map.getCameraPosition().bearing;
+        } catch (Throwable ignored) {}
+        if (!headingInit) return;   /* 还没有真北方位，不乱转 */
+        float screen = (lastMeHeading - camB + 360f) % 360f;
+        try { navMeMarker.setIcon(loadLocArrowIcon(screen, 46f)); } catch (Throwable ignored) {}
+    }
+
     /** 航向低通滤波（防罗盘抖动）→ 旋转定位图标 */
     private void applyHeading(float newBearing) {
         if (!headingInit) { headingInit = true; lastMeHeading = newBearing; }
@@ -963,8 +977,11 @@ final class DetailMap {
         float filtered = (Math.abs(delta) < 15f) ? (lastMeHeading + delta * 0.35f) : newBearing;
         if (filtered < 0) filtered += 360f;
         lastMeHeading = filtered;
-        /* 完全对齐高德导航（NavActivity）：相对屏幕角 = 真北方位 - 镜头方位，
-           marker 旋转取负（高德 setRotateAngle 逆时针为正） */
+        /* 屏幕角 = 真北方位 - 镜头方位（顺时针度量）。
+           镜头 bearing=90（屏幕上方指向真东）时，手机指北 H=0 → 屏幕角 = -90：
+           指北在屏幕正上方偏左 90°，对。
+           图标按屏幕角**预旋转进位图**，marker 自身不再旋转（setRotateAngle 语义
+           在不同高德版本里正负号不一致，预旋转是确定的）。 */
         float mapBearing = 0f;
         try {
             if (map != null && map.getCameraPosition() != null) {
@@ -973,7 +990,9 @@ final class DetailMap {
         } catch (Throwable ignored) {}
         sensorHeadingDeg = (filtered - mapBearing + 360f) % 360f;
         if (navMeMarker != null) {
-            try { navMeMarker.setRotateAngle(-sensorHeadingDeg); } catch (Throwable ignored) {}
+            try {
+                navMeMarker.setIcon(loadLocArrowIcon(sensorHeadingDeg, 46f));
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -1069,13 +1088,16 @@ final class DetailMap {
     }
 
     /** 从 assets 读 loc-arrow.png 生成定位图标；deg 为朝向（0=北）。 */
-    private BitmapDescriptor loadLocArrowIcon(float deg) {
+    private BitmapDescriptor loadLocArrowIcon(float deg) { return loadLocArrowIcon(deg, 34f); }
+
+    /** 定位图标：按屏幕角预旋转（顺时针为正，与 Matrix.setRotate 一致）。 */
+    private BitmapDescriptor loadLocArrowIcon(float deg, float dpSize) {
         try {
             java.io.InputStream in = activity.getAssets().open("nav-icons/loc-arrow.png");
             Bitmap raw = BitmapFactory.decodeStream(in);
             try { in.close(); } catch (Throwable ignored) {}
             if (raw != null) {
-                int side = Math.round(dp(34));
+                int side = Math.round(dp(dpSize));
                 Bitmap scaled = Bitmap.createScaledBitmap(raw, side, side, true);
                 Matrix m = new Matrix();
                 m.setRotate(deg, side / 2f, side / 2f);
