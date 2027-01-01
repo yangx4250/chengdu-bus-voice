@@ -110,6 +110,7 @@ final class DetailMap {
     private boolean lastMiniMode = false;
     private boolean miniMode = false;
     private boolean lastPathPending = false;
+    private String lastSelBusId = "";
     private int miniSnapshotToken = 0;
     private int miniSnapshotDone = -1;
     private int expectedMapWPx = 0;
@@ -1245,6 +1246,10 @@ final class DetailMap {
                     if (valid(blat, blng)) { selBusObj = bb; break; }
                 }
             }
+            String selBusId = selBusObj != null
+                    ? selBusObj.optString("busId", selBusObj.optString("plate", "")) : "";
+            boolean busSelChanged = !selBusId.equals(lastSelBusId);
+            lastSelBusId = selBusId;
             LatLng selBusPoint = selBusObj != null
                     ? new LatLng(selBusObj.optDouble("lat", 0), selBusObj.optDouble("lng", 0)) : null;
             int selBusOrder = selBusObj != null ? selBusObj.optInt("order", -1) : -1;
@@ -1398,7 +1403,7 @@ final class DetailMap {
             if (mini) {
                 /* 详情页小地图固定全路线全览：不进站聚焦、不跟随选中车辆，切回小地图立即重新适配 */
                 if (lineChanged || modeChanged) fitRouteOnUi(true);
-                if (lineChanged || modeChanged || selectedChanged || pathModeChanged) scheduleMiniSnapshot();
+                if (lineChanged || modeChanged || selectedChanged || pathModeChanged || busSelChanged) scheduleMiniSnapshot();
             } else if (lineChanged) {
                 fitRouteOnUi(false);
             } else if (selectedChanged && selectedPoint != null) {

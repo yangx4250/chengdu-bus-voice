@@ -11923,6 +11923,8 @@
            以前这里只重画车辆芯片和到站表，站名条要等下一次 30 秒刷新
            才变 —— 用户看到的就是「切换车辆不刷新到站信息」。 */
     renderLineStations({ busesOnly: true });
+    /* 车辆芯片切换后，下方线路小地图立刻联动高亮同一辆车并重拍快照 */
+    if (typeof renderLineMap === "function") renderLineMap();
     renderElderDetail();
         layoutLchipsTrack();               /* 文字宽度变了，圆点/连线先摆正 */
         renderBusChips();
@@ -17409,6 +17411,29 @@
     return hit;
   }
   /* 用户在大地图点选车辆（允许点已过站车辆）；手动选择后刷新不自动切回自动选择的车辆。 */
+  /* 进入大地图时沿用详情页车辆芯片/当前选中的车（包括用户手动选中的过站车）；
+     只有详情页没有有效选中车时才退回自动选最近车辆。 */
+  function lineMapUseDetailSelectedBus() {
+    var list = view.buses || [];
+    var want = String(view.highlightBusId || view.selectedBusId || "");
+    var manual = !!view.highlightBusId;
+    if (want) {
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        if (String(b.busId || b.plate || "") === want || lineMapBusKey(b) === want) {
+          bigMapSelBusId = lineMapBusKey(b);
+          bigMapSelAuto = !manual;
+          bigMapSelManual = manual;
+          view.index = i;
+          view.selectedBusId = b.busId;
+          view.pickedBusId = String(b.busId || b.plate || "");
+          view.highlightBusId = b.busId || b.plate;
+          return b;
+        }
+      }
+    }
+    return lineMapSelectNearestBus(true);
+  }
   function lineMapSelectBusById(busId) {
     var list = view.buses || [];
     var want = String(busId || "");
@@ -17766,8 +17791,8 @@
       document.body.classList.remove("dmap-dragging");
     }
     page.classList.remove("hidden");
-    /* 进入大地图：自动选离我最近的车辆（包括已过站的），并显示底部车辆信息卡 */
-    lineMapSelectNearestBus(true);
+    /* 进入大地图：沿用详情页当前选中的车辆（无选中才自动选最近），并显示底部车辆信息卡 */
+    lineMapUseDetailSelectedBus();
     bindDmapCardRestore();
     renderDmapBusCard();
     renderLineMap();

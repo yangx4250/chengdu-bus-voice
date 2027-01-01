@@ -51,6 +51,9 @@ assert.ok(/arm64-v8a/.test(build) && /lib\/arm64-v8a/.test(build), '构建脚本
 assert.ok(/\.dmap-page-head \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, auto\) minmax\(0, 1fr\)/.test(html) && /\.dmap-page-title \{[^}]*justify-self: center;/.test(html), '大地图标题要相对整屏居中，不被返回按钮挤偏');
 assert.ok(/html\[data-mode="dark"\] \.dmap-page-head \{[^}]*background: var\(--g-dmap-head\)/.test(html) && /--g-dmap-head: linear-gradient\(180deg, rgba\(13,21,32,\.96\)/.test(html) && /html\[data-mode="dark"\] \.dmap-page-title \{[^}]*color: var\(--c-eaf2ff\)/.test(html) && /--c-eaf2ff: #eaf2ff/.test(html), '深色模式大地图标题栏标题可见');
 assert.ok(/function lineMapBuildPayload/.test(html) && /wgs84ToGcj02\(lat, lng\)/.test(html), '站点/车辆 WGS84 坐标要转 GCJ-02');
+assert.ok(/view\.highlightBusId = hitBus\.busId;[\s\S]{0,1800}renderLineMap\(\)/.test(html), '点车辆芯片后小地图要联动同一辆车');
+assert.ok(/function lineMapUseDetailSelectedBus\(\)/.test(html) && /lineMapUseDetailSelectedBus\(\);/.test(html), '进入大地图要沿用详情页当前选中车辆');
+assert.ok(/String selBusId = selBusObj/.test(java) && /busSelChanged/.test(java) && /busSelChanged\) scheduleMiniSnapshot\(\)/.test(java), '选车变化后要重拍小地图快照高亮同一辆车');
 assert.ok(/renderLineMap\(\);/.test(html) && /function lineMapGetPath/.test(html) && /rpc\("linePath"/.test(html), '前端要拉取并缓存车来了道路几何');
 const chelaileJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/ChelaileClient.java', import.meta.url), 'utf8');
 const amapJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/AmapBridge.java', import.meta.url), 'utf8');
