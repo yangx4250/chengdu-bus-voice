@@ -11,6 +11,12 @@ assert.ok(/function navStartGuide\(/.test(html) && /function navPaintGuide\(/.te
 assert.ok(/function navGuideTick\(/.test(html) && /navGuideTick\(false\)/.test(html), '实时导航缺少定位跟随轮询');
 assert.ok(/body\.nav-guiding #navGuide \{ display: none;/.test(html) && /body\.nav-guiding #navGuideBottom \{ display: none; \}/.test(html),
   '导航中应取消顶部/底部黑色卡片，只保留地图');
+assert.ok(/body\.nav-guiding #navSheet \{ display: block; \}/.test(html) && /body\.nav-guiding #navStart \{ background: var\(--hot\); \}/.test(html),
+  '导航中保留底部浅色信息栏并显示红色结束导航按钮');
+assert.ok(/textContent = st\.guiding \? "结束导航" : "开始导航"/.test(html) && /if \(navState && navState\.guiding\) navStopGuide\(\);/.test(html),
+  '导航开始后按钮应变为可点击的结束导航');
+assert.ok(/planTimeEl\.textContent = prog\.arrived \? "已到达"/.test(html) && /navFmtDur\(remSec\) \+ "  " \+ navFmtDist\(prog\.remaining\)/.test(html),
+  '导航中底部左侧时间与米数应实时更新');
 assert.ok(/#navGuideCard \{/.test(html), '导航底部卡片 DOM/CSS 保留但导航中隐藏');
 assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#navGuideBar/.test(html), '缺少高德式规划卡与导航转向条');
 assert.ok(!/navm-route-arrow/.test(html) && /navm-cone/.test(html), '路线白色方向箭头已按用户要求移除，朝向扇形保留');

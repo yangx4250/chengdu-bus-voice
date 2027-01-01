@@ -2991,7 +2991,9 @@
   /* 地图已调试正常：恢复所有卡片。
      规划态 = 顶部目的地卡（图二顶部）+ 底部「时间/距离 + 开始导航」卡；
      导航态 = 深色转向条（图一顶部）+ 浅色底部信息卡，规划卡自动隐藏。 */
-  body.nav-guiding #navSheet { display: none; }
+  /* 导航中保留底部浅色信息栏：左侧实时时间/米数 + 右侧红色结束导航按钮 */
+  body.nav-guiding #navSheet { display: block; }
+  body.nav-guiding #navStart { background: var(--hot); }
   /* 用户要求：规划态也不要顶部目的地卡（哪到哪/搜索框），只留返回按钮；
      目的地信息在底部「开始导航」卡里。 */
   body.nav-page-open #navSummary { display: none !important; }
@@ -3030,7 +3032,7 @@
     color: var(--c-fff); white-space: nowrap; }
   #navGuideMeta { font-size: var(--fs-sm); color: var(--c-c6cfda); line-height: 1.3; }
   #navGuideRouteIco { flex: 0 0 auto; width: 30px; height: 30px; opacity: .9; }
-  body.nav-guiding #navMapCtrl { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+  body.nav-guiding #navMapCtrl { bottom: 250px; }
   html[data-mode="dark"] #navPage { background: var(--c-101a25); }
   html[data-mode="dark"] #navMapWrap { background: var(--c-101a25); }
   html[data-mode="dark"] #navMap .navm-tiles { filter: brightness(.86) saturate(.92); }
@@ -15099,6 +15101,14 @@
     var remSec = prog.remaining ? Math.max(60, prog.remaining / 1.25) : 0;
     /* 高德式两行：第一行「距离 + 时长」，第二行「到达时刻」（跨天加 明天/后天） */
     if (remain) remain.textContent = navFmtDist(prog.remaining) + "  " + navFmtDur(remSec);
+    /* 底部浅色信息栏左侧：导航中实时显示剩余时间与米数 */
+    if (st.guiding) {
+      var planTimeEl = $("navPlanTime");
+      if (planTimeEl) {
+        planTimeEl.textContent = prog.arrived ? "已到达" :
+          navFmtDur(remSec) + "  " + navFmtDist(prog.remaining);
+      }
+    }
     if (meta) {
       var eta = new Date(Date.now() + remSec * 1000);
       var dayDiff = Math.floor((new Date(eta.getFullYear(), eta.getMonth(), eta.getDate()).getTime()
@@ -15131,6 +15141,10 @@
     }
     var btn = $("navStart");
     if (btn) btn.textContent = "开始导航";
+    if (navState && navState.route) {
+      var pt = $("navPlanTime");
+      if (pt) pt.textContent = navFmtDur(navState.route.duration) + "  " + navFmtDist(navState.route.distance);
+    }
   }
   var navLastFixAt = 0;
   /* 实时 tick：先用当前缓存位置立刻重画 HUD/地图（米数、时间、转向方向每 1 秒刷新），
@@ -15170,7 +15184,7 @@
     navGuideLastStep = -1;
     if (document.body && document.body.classList) document.body.classList.add("nav-guiding");
     var btn = $("navStart");
-    if (btn) btn.textContent = "导航中…";
+    if (btn) btn.textContent = "结束导航";
     var o = navOriginPoint();
     if (o) { st.me = o; st.origin = o; st.center = o; st.zoom = 17; st.tileKey = ""; }
     navRenderMap(st);
@@ -15197,7 +15211,7 @@
       return;
     }
     if (hint) hint.classList.add("hidden");
-    if (startBtn) { startBtn.disabled = false; startBtn.style.display = ""; startBtn.textContent = st.guiding ? "导航中…" : "开始导航"; }
+    if (startBtn) { startBtn.disabled = false; startBtn.style.display = ""; startBtn.textContent = st.guiding ? "结束导航" : "开始导航"; }
     if (title) title.textContent = "步行路线 · " + steps.length + " 步";
     if (planTime) planTime.textContent = navFmtDur(st.route.duration) + "  " + navFmtDist(st.route.distance);
     /* 用户要求：底部卡不要「推荐方案 · 目的地 · N 步」副行 */
@@ -15283,8 +15297,9 @@
       if (b.width < 1 || b.height < 1) return null;
       return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
     };
-    var topBox = st.guiding ? tr(guideTop) : tr(topEl);
-    var botBox = st.guiding ? tr(guideBottom) : tr(sheetEl);
+    /* 导航态顶部黑色卡片已取消、底部改为浅色导航信息栏：触控区统一避开顶栏与底部信息栏 */
+    var topBox = tr(topEl);
+    var botBox = tr(sheetEl);
     var touchTop = r.top, touchBottom = r.bottom;
     if (topBox) touchTop = Math.max(touchTop, topBox.bottom);
     if (botBox) touchBottom = Math.min(touchBottom, botBox.top);
@@ -16252,7 +16267,11 @@
       if (o) { st.me = o; if (st.resolved || st.destPoint) { st.center = o; st.zoom = 16; st.tileKey = ""; navRenderMap(st); } }
     };
     var start = $("navStart");
-    if (start) start.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); navStartGuide(); };
+    if (start) start.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (navState && navState.guiding) navStopGuide();
+      else navStartGuide();
+    };
     var stop = $("navGuideStop");
     if (stop) stop.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
