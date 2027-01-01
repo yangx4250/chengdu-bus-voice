@@ -112,6 +112,8 @@ final class DetailMap {
     private boolean lastPathPending = false;
     private int miniSnapshotToken = 0;
     private int miniSnapshotDone = -1;
+    private int expectedMapWPx = 0;
+    private int expectedMapHPx = 0;
     /* 定位图标随手机朝向旋转（NavActivity 同款）：传感器航向 → 低通滤波 → 转 marker */
     private SensorManager sensorManager;
     private Sensor rotVecSensor;
@@ -488,7 +490,11 @@ final class DetailMap {
                 @Override public void onMapLoaded() {
                     activity.notifyDetailMapLoaded();
                     applyPendingFocusOnUi();
-                    if (miniMode) scheduleMiniSnapshot();
+                    if (miniMode) {
+                        /* 地图真正加载完成后按小地图尺寸重新全览一次，保证固定整条线路 */
+                        fitRouteOnUi(true);
+                        scheduleMiniSnapshot();
+                    }
                 }
             });
             map.setOnMarkerClickListener(new AMap.OnMarkerClickListener() {
@@ -711,6 +717,8 @@ final class DetailMap {
             mlp.leftMargin = 0;
             mlp.topMargin = childTop;
             mapView.setLayoutParams(mlp);
+            expectedMapWPx = wPx;
+            expectedMapHPx = mapHPx;
             /* 原生地图宿主始终放在 WebView 下方：小地图用原生 3D 截图显示在网页里，
                大地图/导航/去哪儿靠透明 WebView + touchProxy 交互。 */
             mapOriginX = xPx;
@@ -1409,7 +1417,9 @@ final class DetailMap {
         mapView.postDelayed(new Runnable() {
             @Override public void run() {
                 if (token != miniSnapshotToken || !miniMode || map == null || mapView == null) return;
-                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
+                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0 ||
+                        (expectedMapWPx > 0 && (Math.abs(mapView.getWidth() - expectedMapWPx) > 1 ||
+                                Math.abs(mapView.getHeight() - expectedMapHPx) > 1))) {
                     mapView.postDelayed(this, 90);
                     return;
                 }
@@ -1456,8 +1466,11 @@ final class DetailMap {
             @Override public void run() {
                 if (map == null || mapView == null) return;
                 if (!forceOverview && pendingFocus != null) { applyPendingFocusOnUi(); return; }
-                /* 页面刚把占位矩形传过来时 MapView 可能还没完成布局，等两帧再适配全览 */
-                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
+                /* 页面刚把占位矩形传过来时 MapView 可能还没完成布局（尤其从全屏预热直接切成小地图），
+                   必须等到 MapView 真正变成当前地图尺寸再按它算全览，否则会按旧全屏宽高算成放大视角 */
+                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0 ||
+                        (expectedMapWPx > 0 && (Math.abs(mapView.getWidth() - expectedMapWPx) > 1 ||
+                                Math.abs(mapView.getHeight() - expectedMapHPx) > 1))) {
                     mapView.postDelayed(this, 80);
                     return;
                 }
