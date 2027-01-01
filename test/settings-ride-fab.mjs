@@ -15,7 +15,9 @@ assert.ok(modeAt < rideAt && rideAt < diagAt, '乘车码开关应紧挨在外观
 assert.ok(/\.set-switch \{ flex: 0 0 auto; position: relative; width: 52px; height: 32px; \}/.test(html), '开关应右对齐、固定尺寸');
 /* 液态玻璃：磨砂渐变轨道 + backdrop-filter + 高光描边 + 磨砂噪点层 */
 assert.ok(/\.set-switch \.sw-track \{[^}]*backdrop-filter: var\(--g-blur\)/.test(html) && /--g-blur: blur\(18px\) saturate\(145%\)/.test(html), '开关轨道应有磨砂 backdrop-filter（统一 token --g-blur）');
-assert.ok(/\.set-switch \.sw-track \{[^}]*inset 0 1px 0 rgba\(255,255,255,\.98\)/.test(html), '开关轨道应有高光内描边');
+assert.ok(/\.set-switch \.sw-track \{[^}]*box-shadow: var\(--shadow-set-switch-sw-track\)/.test(html) &&
+  /--shadow-set-switch-sw-track: [^;]*inset 0 1px 0 rgba\(255,255,255,\.98\)/.test(html),
+  '开关轨道应有高光内描边（统一阴影 token）');
 assert.ok(/\.set-switch \.sw-track::after/.test(html), '开关轨道应有磨砂噪点层');
 assert.ok(/\.set-switch input:checked ~ \.sw-track \{[^}]*background: var\(--g-switch-on\)/.test(html) && /--g-switch-on: linear-gradient\(160deg, rgba\(93,163,240,\.95\), rgba\(47,125,225,\.92\)/.test(html), '开启态应用强调色渐变玻璃（统一 token --g-switch-on）');
 assert.ok(/html\[data-mode="dark"\] \.set-switch \.sw-track/.test(html), '深色模式应有对应玻璃样式');

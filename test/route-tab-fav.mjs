@@ -123,7 +123,7 @@ assert.ok(/id="elderStops"/.test(html) && /class="elder-head"/.test(html),
 assert.ok(/\.elder-head \{[^}]*border-bottom: 0;/.test(html), '老人首页头部不应有硬横线');
 assert.ok(/\.elder-head \{[^}]*position: sticky; top: 0; z-index: 30;/.test(html),
   '老人首页城市与设置按钮应吸顶，内容从下层滚动通过');
-assert.ok(/\.elder-city \{[^}]*border-radius: 999px[^}]*background: var\(--glass-surface\)/.test(html),
+assert.ok(/\.elder-city \{[^}]*border-radius: var\(--radius-999\)[^}]*background: var\(--glass-surface\)/.test(html),
   '城市按钮应和设置按钮一样浮空玻璃胶囊');
 assert.ok(/#elderRideFab \{[^}]*backdrop-filter: var\(--g-blur-strong\)/.test(html) &&
   /--glass-ride: linear-gradient\(155deg, rgba\(239,248,255,\.97\)/.test(html),
@@ -325,6 +325,6 @@ assert.ok(/var foldOpen = favFoldOpen;/.test(renderFavsFn) && /favFoldOpen = !fa
   'renderFavs 必须读写 favFoldOpen 保持展开状态');
 /* 收藏卡片改用统一玻璃面板 */
 assert.ok(/\.favcard \{[^}]*background: var\(--glass-panel\)/.test(html), '收藏卡应改用统一玻璃面板');
-assert.ok(/\.favcard \{[^}]*border-radius: 16px/.test(html), '收藏卡圆角应适配统一 UI');
+assert.ok(/\.favcard \{[^}]*border-radius: var\(--radius-16\)/.test(html), '收藏卡圆角应适配统一 UI');
 
 console.log('PASS 去哪儿：平级底栏 + 固定视口 + 方案收藏 + 我的位置→地址 + 收藏按钮不盖标题');

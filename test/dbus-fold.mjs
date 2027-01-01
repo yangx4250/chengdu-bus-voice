@@ -16,7 +16,7 @@ assert.ok(/dbusFoldBtn\.onclick = function[\s\S]{0,180}toggleBusChipsFold\(\)/.t
 
 /* 车辆信息行和同站其它头部都做成整行玻璃气泡 */
 assert.ok(/#detail #dbusinfo \{[\s\S]{0,500}background: var\(--liquid-btn-bg\);/.test(html),'车辆信息行要覆盖整行液态玻璃气泡');
-assert.ok(/#detail #dbusinfo \{[\s\S]{0,500}border-radius: 999px;/.test(html),'车辆信息行气泡要圆角整行');
+assert.ok(/#detail #dbusinfo \{[\s\S]{0,500}border-radius: var\(--radius-999\);/.test(html),'车辆信息行气泡要圆角整行');
 assert.ok(/#detail #dothers \.others-label \{[\s\S]{0,500}background: var\(--liquid-btn-bg\);/.test(html),'同站其它头部气泡也要覆盖整行');
 assert.ok(/#detail #dothers \.others-label \{[\s\S]{0,500}cursor: pointer;/.test(html),'同站其它整行气泡要可点击');
 assert.ok((html.match(/label\.onclick = function \(\) \{\s*othersFolded = !othersFolded;/g)||[]).length>=2,'两处同站其它渲染都要支持整行点击收起/展开');

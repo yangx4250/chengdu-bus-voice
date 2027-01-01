@@ -13,7 +13,7 @@ const dscroll = html.slice(html.indexOf('id="dscroll"'), html.indexOf('id="dscro
 assert.ok(/id="dscroll"[\s\S]*id="lnav"[\s\S]*id="dbusinfo"[\s\S]*id="dbuses"[\s\S]*id="dmapCard"[\s\S]*id="depbar"/.test(dscroll), '地图卡片应插在详情页车辆芯片 #dbuses 下方、发车预测条之前');
 assert.ok(!/id="dmapHint"/.test(html) && !/id="dmapLocate"/.test(html), '小地图卡片头部红框里的提示和车辆位置按钮应取消');
 assert.ok(!/id="dmapPageLocate"/.test(html), '取消大地图顶部车辆位置按钮');
-assert.ok(/#drefresh, #dfav \{[^}]*width:\s*38px[^}]*height:\s*38px[^}]*border-radius:\s*12px/.test(html), '详情页刷新和收藏按钮尺寸/圆角/图标要一致');
+assert.ok(/#drefresh, #dfav \{[^}]*width:\s*38px[^}]*height:\s*38px[^}]*border-radius:\s*var\(--radius-12\)/.test(html), '详情页刷新和收藏按钮尺寸/圆角/图标要一致');
 assert.ok(/#detail\.station-mode #dmapCard \{ display: none !important; \}/.test(html), '站点页应隐藏线路地图');
 assert.ok(/#dmap \{[\s\S]{0,300}touch-action: none/.test(html), '地图区域要接住自己的手势，不带动页面滚动');
 

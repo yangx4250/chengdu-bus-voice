@@ -17,7 +17,7 @@ assert.ok(d.querySelector('#searchCard #searchEntry'), '首页搜索入口应仍
 const s = html.slice(html.indexOf('  function openSearchPage()'), html.indexOf('  /* ------------------------------------------------------------ 交互 */'));
 assert.ok(/showView\("search"\)/.test(s) && /playSearchOpenTransition\(fromRect\)/.test(s), '点击入口应切到独立搜索页并播放铺满过渡');
 assert.ok(/function closeSearchPage\(/.test(html), '缺少搜索页关闭函数');
-assert.ok(/#searchEntry \{[\s\S]*?border-radius:\s*999px/.test(html), '首页搜索应改为可点击的搜索入口');
+assert.ok(/#searchEntry \{[\s\S]*?border-radius:\s*var\(--radius-999\)/.test(html), '首页搜索应改为可点击的搜索入口');
 assert.ok(/#searchPageCard \{[\s\S]*?background:\s*var\(--glass-surface\)/.test(html), '搜索页整条搜索栏（含放大镜）应使用与入口一致的液态玻璃背景');
 assert.ok(!/#searchPageCard\.search-input-lit \{[^}]*background:\s*linear-gradient\(160deg, #ffffff/.test(html), '搜索框焦点态不应使用突兀纯白背景');
 assert.ok(/#searchPageCard\.search-input-lit \{[^}]*background: var\(--glass-search-lit\)/.test(html) && /--glass-search-lit: linear-gradient\(160deg, rgba\(233,246,255/.test(html), '搜索框焦点态应是淡蓝玻璃（统一 token --glass-search-lit）而非纯白');

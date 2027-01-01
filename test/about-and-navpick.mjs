@@ -14,8 +14,8 @@ assert.ok(!/makeNavPickBtn\("geo"/.test(html),'不能再注入「系统地图」
 assert.ok(/if \(!apps\.length\)/.test(html),'没装地图 App 时要给提示，不能开空弹层');
 
 /* ③ 弹层按钮圆角 */
-assert.ok(/\.guidemodal #dnavpickList \.navbtn \{ border-radius: 14px; \}/.test(html),'地图按钮要圆角');
-assert.ok(/#dnavpick \.gmbtns button \{ border-radius: 999px; \}/.test(html),'取消键要圆角');
+assert.ok(/\.guidemodal #dnavpickList \.navbtn \{ border-radius: var\(--radius-14\); \}/.test(html),'地图按钮要圆角');
+assert.ok(/#dnavpick \.gmbtns button \{ border-radius: var\(--radius-999\); \}/.test(html),'取消键要圆角');
 
 /* ④ 换向芯片首末班：两方向都要能拿到 06:30/20:00 */
 assert.ok(/firstLast/.test(lib),'JS 侧要读 firstLast');

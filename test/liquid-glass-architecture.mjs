@@ -65,11 +65,21 @@ for (const m of outsideToken.matchAll(/backdrop-filter:\s*([^;}]+)/g)) {
   assert.ok(val.startsWith('var(') || val.startsWith('none'),
     `backdrop-filter 只能引用 token 或 none：${val}`);
 }
-/* 外部引用的玻璃/模糊 token 必须在唯一真源区块里有定义 */
-const definedGlassTokens = new Set([...tokenMatch[0].matchAll(/(--(?:g|glass)-[a-z0-9-]+)\s*:/g)].map((x) => x[1]));
-const usedGlassTokens = new Set([...outsideToken.matchAll(/var\((--(?:g|glass)-[a-z0-9-]+)/g)].map((x) => x[1]));
+/* 5c) 阴影与圆角同样必须来自唯一真源：裸 box-shadow / 数字 px 圆角一律禁止 */
+for (const m of outsideToken.matchAll(/box-shadow\s*:\s*([^;{}]+)/g)) {
+  const val = m[1].trim().replace(/\s+/g, ' ');
+  const ok = /^(none|inherit|initial|unset)(\s*!important)?$/.test(val) ||
+    /^var\(--[a-z0-9_-]+\)(\s*!important)?$/.test(val);
+  assert.ok(ok, `box-shadow 必须引用统一 token 或 none/inherit：${val}`);
+}
+assert.ok(!/border-radius\s*:[^;{}]*\d+(?:\.\d+)?px/.test(outsideToken),
+  'border-radius 数字 px 必须改用 var(--radius-*) token（百分比/0/inherit 除外）');
+
+/* 外部引用的玻璃/模糊/阴影/圆角 token 必须在唯一真源区块里有定义 */
+const definedGlassTokens = new Set([...tokenMatch[0].matchAll(/(--(?:g|glass|shadow|radius)-[a-z0-9_-]+)\s*:/g)].map((x) => x[1]));
+const usedGlassTokens = new Set([...outsideToken.matchAll(/var\((--(?:g|glass|shadow|radius)-[a-z0-9_-]+)/g)].map((x) => x[1]));
 for (const name of usedGlassTokens) {
-  assert.ok(definedGlassTokens.has(name), `引用了未定义的玻璃 token：${name}`);
+  assert.ok(definedGlassTokens.has(name), `引用了未定义的玻璃/阴影/圆角 token：${name}`);
 }
 
 /* 6) 代表性组件必须用统一 token，不允许再写裸渐变 */
@@ -140,4 +150,4 @@ if (JSDOM) {
   console.log('PASS 液态玻璃运行时探针：.g-glass.g-panel 浅/深色计算样式随主题切换');
 }
 
-console.log('PASS 液态玻璃架构：唯一真源 token、工具类、深色覆盖、CSS 配平、代表组件 token 化、按钮别名、运行时无裸渐变与站点收藏护栏');
+console.log('PASS 液态玻璃架构：唯一真源 token、工具类、深色覆盖、CSS 配平、代表组件 token 化、按钮别名、运行时无裸渐变/阴影/圆角与站点收藏护栏');
