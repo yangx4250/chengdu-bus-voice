@@ -45,6 +45,9 @@ assert.ok(/head\.onclick = function \(ev\) \{[\s\S]{0,500}lineMapSelectBusById\(
   '只有点击车辆编号那一行才触发选择并返回定位，整卡其他区域不响应');
 assert.ok(/#dmapPage \.dmap-page-head, \.dvp-head \{[^}]*background: transparent;/.test(html),
   '大地图和更多车辆页头部取消背景，文字和返回按钮浮空');
+assert.ok(/rect\.interactive = Boolean\(detailMapBigOpen\) && !overlayOpen && !dmapVehiclesOpen;/.test(html) &&
+  /page\.classList\.remove\("hidden"\)[\s\S]{0,220}syncLineMapNativeRect\(\);/.test(html),
+  '更多车辆页打开时必须关闭原生地图触控代理，否则点击车辆编号无反应');
 assert.ok(/id="dmapBusMore"[\s\S]{0,180}openDmapVehiclesPage\(\)/.test(html) || /var more = \$\("dmapBusMore"\)[\s\S]{0,260}openDmapVehiclesPage\(\)/.test(html),
   '点更多车辆应跳转新页');
 

@@ -17215,8 +17215,8 @@
     var overlayOpen = lineMapOverlayOpen();
     /* 小地图原生宿主在 WebView 上层：网页弹层打开时先藏起来，让弹层正常显示 */
     if (!detailMapBigOpen && overlayOpen) { hideLineMapNative(); return; }
-    /* 小地图不响应拖动/缩放（仅点击进大地图，竖向滑动用于滚动详情页）；只有大地图原生交互 */
-    rect.interactive = Boolean(detailMapBigOpen) && !overlayOpen;
+    /* 小地图不响应拖动/缩放；大地图在更多车辆页打开时必须关闭原生触控代理，否则会截走点击 */
+    rect.interactive = Boolean(detailMapBigOpen) && !overlayOpen && !dmapVehiclesOpen;
     var sig = JSON.stringify(rect);
     if (sig === lineMapNativeRectSig && lineMapNativeVisible) return;
     if (MapService.rect(rect)) {
@@ -17762,13 +17762,15 @@
     dmapVehiclesOpen = true;
     renderDmapVehiclesPage();
     page.classList.remove("hidden");
-    /* 更多车辆页盖满全屏：先藏掉原生地图触控层，避免它在页面中间截走手势 */
+    /* 更多车辆页盖满全屏：立即藏掉原生地图触控层，避免它在页面中间截走点击/手势 */
+    if (typeof syncLineMapNativeRect === "function") syncLineMapNativeRect();
     if (typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
   }
   function closeDmapVehiclesPage() {
     dmapVehiclesOpen = false;
     var page = $("dmapVehiclesPage");
     if (page) page.classList.add("hidden");
+    if (typeof syncLineMapNativeRect === "function") syncLineMapNativeRect();
     if (typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
   }
   function openDetailMapPage(focusMode) {

@@ -32,7 +32,7 @@ assert.ok(/focusPoint/.test(java) && /detailMapFocusPoint/.test(bridge), '进入
 assert.ok(/function lineMapFocusNearestStation/.test(html) && /MapService\.focusPoint\(/.test(html), '前端聚焦最近站点走 MapService');
 assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,400}view\.name === "detail"/.test(html), '详情小地图和大地图都启用原生 3D 矢量底图');
 assert.ok(/mini: !detailMapBigOpen/.test(html) && /lastMiniMode/.test(java) && /fitRouteOnUi\(true\)/.test(java), '小地图固定全路线全览');
-assert.ok(/var overlayOpen = lineMapOverlayOpen\(\);[\s\S]{0,260}rect\.interactive = Boolean\(detailMapBigOpen\) && !overlayOpen;/.test(html), '小地图必须不可滑动缩放，只有大地图才交互');
+assert.ok(/var overlayOpen = lineMapOverlayOpen\(\);[\s\S]{0,300}rect\.interactive = Boolean\(detailMapBigOpen\) && !overlayOpen && !dmapVehiclesOpen;/.test(html), '小地图必须不可滑动缩放，只有大地图才交互（更多车辆页时关闭触控代理）');
 assert.ok(/if \(!detailMapBigOpen && overlayOpen\) \{ hideLineMapNative\(\); return; \}/.test(html), '网页弹层打开时要隐藏原生小地图宿主');
 assert.ok(!/appmaptile|wprd0|lineMapTileUrl|dmapTiles|dmapSvg|dmapMarks|dmapStNames/.test(html), '2D 瓦片地图已从页面完全剔除');
 assert.ok(/root\.addView\(host, 0,/.test(java) && /touchProxy/.test(java) && /dispatchTouchEvent\(copy\)/.test(java), '全屏地图铺在 WebView 下方，并用透明触控层转发地图手势');
