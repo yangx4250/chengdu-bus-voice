@@ -40,9 +40,12 @@ echo "   android.jar: $SDK"
 
 # 液态玻璃架构护栏：CSS token/工具类缺失、CSS 花括号不配平、核心卡片绕过统一 token、
 # 站点收藏入口被带回——任一出现都终止打包，避免再出现「改一处全局 UI 变样」。
-echo "== 0/5 液态玻璃架构护栏"
+echo "== 0/5 架构护栏（UI token + 统一地图调用）"
 if ! node "$ROOT/test/liquid-glass-architecture.mjs"; then
   echo "!! 液态玻璃架构检查失败，终止打包"; exit 1
+fi
+if ! node "$ROOT/test/map-call-unified.mjs"; then
+  echo "!! 地图统一调用检查失败，终止打包"; exit 1
 fi
 
 rm -rf "$OUT"

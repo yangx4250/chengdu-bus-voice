@@ -1,0 +1,24 @@
+# 架构约束（后续修改必须保持）
+
+## 1. 统一调用规则
+
+- **原生地图唯一入口**：前端所有地图能力（详情小地图 / 大地图 / 步行导航 / 以后新增地图页面）必须经由 `MapService`（`window.cdBusMapService`）调用，不得在业务代码直接调用 `bridge.detailMap*` / `bridge.navMap*`。
+- **原生端唯一分发**：`BusBridge.mapCall(action, payload)` → `MainActivity.mapCall(action, payload)` → `DetailMap`。新增地图能力只能在 `mapCall` 的 action 表里扩展；旧桥方法只保留兼容并转调 `mapCall`。
+- **地图事件回传**：原生到前端的地图事件统一走 `MainActivity.postMapEvent(script)`。
+- **路线/POI/逆地理等服务**：统一走 `BusBridge.rpc(method, args)` 分派，前端用 `rpc()` / `rpcWithTimeout()`。
+- **页内瓦片地图**：统一复用 `lineMapProject` / `lineMapUnproject` / `lineMapTileUrl` / `lineMapGcj`，不要另写一套坐标/瓦片逻辑；以后接入原生页时同样只经 `MapService`。
+
+## 2. UI 材质统一
+
+- 渐变、模糊、`box-shadow`、数字 px 圆角、颜色全部只定义在 `app/assets/index.html` 的「液态玻璃统一架构（唯一真源）」token 块中。
+- 组件只写 `var(--glass-*)` / `var(--g-*)` / `var(--shadow-*)` / `var(--radius-*)` / `var(--c-*)`。
+- 核心玻璃元素同时挂 `g-glass` / `g-surface` / `g-panel` 等工具类。
+
+## 3. 构建门禁
+
+`./build-apk.sh` 第 0 步会强制运行：
+
+- `test/liquid-glass-architecture.mjs`：UI token / 工具类 / 裸渐变、模糊、阴影、圆角、颜色检查
+- `test/map-call-unified.mjs`：地图调用是否仍只有一个出口
+
+任一失败终止打包。新增相关能力时请同步扩展这两个护栏测试。

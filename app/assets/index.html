@@ -1302,6 +1302,19 @@
   body.tabbar-tucked #route {
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   #route.hidden { display: none; }
+  /* 去哪儿页已清空旧规划界面：现在只显示一张可拖动/缩放的地图 */
+  #route { padding: 0; background: var(--bg); }
+  #routeMap { position: absolute; inset: 0; overflow: hidden; background: var(--c-eef3f8);
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  #routeMap .rtm-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+  #routeMap .rtm-tile { position: absolute; width: 256px; height: 256px; display: block;
+    user-select: none; -webkit-user-drag: none; }
+  #routeMap .rtm-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #routeMap .rtm-me { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+    border-radius: var(--radius-999); background: var(--c-2f8cff); border: 3px solid var(--c-fff);
+    box-shadow: var(--shadow-navm-me); box-sizing: border-box; }
+  html[data-mode="dark"] #routeMap { background: var(--c-101a25); }
+  html[data-mode="dark"] #routeMap .rtm-tiles { filter: brightness(.86) saturate(.92); }
   #route #rtop { position: relative; top: auto; z-index: 2; margin: 0; padding: 0 0 9px;
     flex: 0 0 auto; }
   #routeScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
@@ -5565,35 +5578,39 @@
 </div>
 
 <div id="route" class="hidden">
-  <div id="rtop" style="position:relative">
-    <div class="detail-head">
-      <div class="titles">
-        <div id="rtitle">去哪儿</div>
-        <div id="rsub">起始地不填就用当前位置</div>
+  <div id="routeMap"></div>
+  <div id="routeLegacy" class="hidden" style="display:none">
+  
+    <div id="rtop" style="position:relative">
+      <div class="detail-head">
+        <div class="titles">
+          <div id="rtitle">去哪儿</div>
+          <div id="rsub">起始地不填就用当前位置</div>
+        </div>
       </div>
-    </div>
-    <!-- 上：起始地 ｜ 中：「到」 ｜ 下：目的地 + 规划（用户要求竖排三段） -->
-    <div class="routepair" style="margin-top:8px">
-      <input id="startInput" placeholder="起始地（不填用当前位置）" autocomplete="off">
-      <div class="routejoin">到</div>
-      <div class="routepair-bottom">
-        <input id="destInput" placeholder="目的地，如 武侯祠" autocomplete="off">
-        <button id="rplan" class="planbtn">规划</button>
+      <!-- 上：起始地 ｜ 中：「到」 ｜ 下：目的地 + 规划（用户要求竖排三段） -->
+      <div class="routepair" style="margin-top:8px">
+        <input id="startInput" placeholder="起始地（不填用当前位置）" autocomplete="off">
+        <div class="routejoin">到</div>
+        <div class="routepair-bottom">
+          <input id="destInput" placeholder="目的地，如 武侯祠" autocomplete="off">
+          <button id="rplan" class="planbtn">规划</button>
+        </div>
       </div>
+      <div id="strategyRow" class="chips" style="margin-top:8px">
+        <span class="chip on" data-st="0">推荐</span>
+        <span class="chip" data-st="2">少换乘</span>
+        <span class="chip" data-st="1">少步行</span>
+        <span class="chip" data-st="3">公交优先</span>
+        <span class="chip" data-st="4">地铁优先</span>
+      </div>
+      <!-- POI 候选悬浮层：放在 rtop 内，top:100% 锚定整个输入区下沿 -->
+      <div id="poiBox" class="hidden"></div>
     </div>
-    <div id="strategyRow" class="chips" style="margin-top:8px">
-      <span class="chip on" data-st="0">推荐</span>
-      <span class="chip" data-st="2">少换乘</span>
-      <span class="chip" data-st="1">少步行</span>
-      <span class="chip" data-st="3">公交优先</span>
-      <span class="chip" data-st="4">地铁优先</span>
+    <div id="routeScroll">
+      <div id="savedPlans" class="hidden"></div>
+      <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
     </div>
-    <!-- POI 候选悬浮层：放在 rtop 内，top:100% 锚定整个输入区下沿 -->
-    <div id="poiBox" class="hidden"></div>
-  </div>
-  <div id="routeScroll">
-    <div id="savedPlans" class="hidden"></div>
-    <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
   </div>
 </div>
 
@@ -8346,6 +8363,8 @@
     }
     view.name = name;
     view.open = name !== "home";
+    if (name === "route" && typeof routeMapOnShow === "function") routeMapOnShow();
+    else if (prevView === "route" && typeof routeMapOnHide === "function") routeMapOnHide();
     if (name === "home" && typeof scheduleMapPreload === "function") {
       var pfHome = state.fix || loadLastFix();
       if (pfHome) scheduleMapPreload(pfHome, true);
@@ -15459,6 +15478,197 @@
     if (st.me && !st.guiding) addMark("navm-me", st.me);
     else if (st.me) addMark("navm-me", st.me);
   }
+  /* ------------------------------------------------------------ 去哪儿页地图 */
+  var routeMapState = { center: null, zoom: 15, tilesEl: null, marksEl: null, tileKey: "", bound: false };
+
+  function routeMapDefaultCenter() {
+    var fx = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
+    if (fx && isFinite(Number(fx.lat)) && isFinite(Number(fx.lng))) {
+      var g = lineMapGcj(Number(fx.lat), Number(fx.lng));
+      if (g) return { lat: g.lat, lng: g.lng };
+    }
+    return { lat: 30.657, lng: 104.065 };
+  }
+
+  function routeMapRender() {
+    var el = $("routeMap");
+    if (!el) return;
+    var st = routeMapState;
+    if (!st.center) st.center = routeMapDefaultCenter();
+    var w = el.clientWidth || (el.getBoundingClientRect ? el.getBoundingClientRect().width : 0) || 360;
+    var h = el.clientHeight || (el.getBoundingClientRect ? el.getBoundingClientRect().height : 0) || 640;
+    var z = Math.max(4, Math.min(18, Number(st.zoom) || 15));
+    var zTile = Math.floor(z + 1e-9), scale = Math.pow(2, z - zTile), n = Math.pow(2, zTile);
+    var cw = lineMapProject(st.center.lat, st.center.lng, zTile);
+    var viewW = w / scale, viewH = h / scale;
+    var leftX = cw.x - viewW / 2, topY = cw.y - viewH / 2;
+    var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + viewW) / 256);
+    var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + viewH) / 256);
+    var tiles = st.tilesEl;
+    if (!tiles) {
+      tiles = document.createElement("div");
+      tiles.className = "rtm-tiles";
+      el.appendChild(tiles);
+      st.tilesEl = tiles;
+    }
+    var base = { x: Math.floor(leftX / 256) * 256, y: Math.floor(topY / 256) * 256 };
+    var key = zTile + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
+    if (st.tileKey !== key) {
+      st.tileKey = key;
+      tiles.innerHTML = "";
+      for (var yy = y0; yy <= y1; yy++) {
+        if (yy < 0 || yy >= n) continue;
+        for (var xx = x0; xx <= x1; xx++) {
+          var tx = ((xx % n) + n) % n;
+          var img = document.createElement("img");
+          img.className = "rtm-tile";
+          img.alt = "";
+          img.draggable = false;
+          img.referrerPolicy = "no-referrer";
+          img.setAttribute("data-tx", tx);
+          img.setAttribute("data-y", yy);
+          img.setAttribute("data-z", zTile);
+          img.onerror = function () {
+            if (this.getAttribute("data-fb") === "1") return;
+            this.setAttribute("data-fb", "1");
+            this.src = lineMapTileUrl(Number(this.getAttribute("data-tx")),
+              Number(this.getAttribute("data-y")), Number(this.getAttribute("data-z")), true);
+          };
+          img.src = lineMapTileUrl(tx, yy, zTile, false);
+          img.style.left = (xx * 256 - base.x) + "px";
+          img.style.top = (yy * 256 - base.y) + "px";
+          tiles.appendChild(img);
+        }
+      }
+    }
+    var txPx = (base.x - cw.x) * scale + w / 2;
+    var tyPx = (base.y - cw.y) * scale + h / 2;
+    tiles.style.transform = "translate(" + txPx + "px," + tyPx + "px) scale(" + scale + ")";
+    var marks = st.marksEl;
+    if (!marks) {
+      marks = document.createElement("div");
+      marks.className = "rtm-marks";
+      el.appendChild(marks);
+      st.marksEl = marks;
+    }
+    marks.innerHTML = "";
+    var fx = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
+    if (fx) {
+      var g = lineMapGcj(Number(fx.lat), Number(fx.lng));
+      if (g) {
+        var k = lineMapProject(g.lat, g.lng, z);
+        var sx = k.x - cw.x + w / 2, sy = k.y - cw.y + h / 2;
+        if (sx > -30 && sx < w + 30 && sy > -30 && sy < h + 30) {
+          var dot = document.createElement("div");
+          dot.className = "rtm-me";
+          dot.style.left = sx + "px";
+          dot.style.top = sy + "px";
+          marks.appendChild(dot);
+        }
+      }
+    }
+  }
+
+  function routeMapPan(dx, dy) {
+    var st = routeMapState;
+    if (!st.center) return;
+    var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
+    var np = lineMapUnproject(cw.x - dx, cw.y - dy, st.zoom);
+    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
+    st.tileKey = "";
+    routeMapRender();
+  }
+
+  function routeMapZoomBy(delta) {
+    var st = routeMapState;
+    if (!st.center) st.center = routeMapDefaultCenter();
+    var z = Math.max(4, Math.min(18, (Number(st.zoom) || 15) + delta));
+    var cw = lineMapProject(st.center.lat, st.center.lng, Number(st.zoom) || 15);
+    var np = lineMapUnproject(cw.x, cw.y, z);
+    st.zoom = z;
+    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
+    st.tileKey = "";
+    routeMapRender();
+  }
+
+  function routeMapBind() {
+    if (routeMapState.bound) return;
+    routeMapState.bound = true;
+    var el = $("routeMap");
+    if (!el) return;
+    var drag = null, pinch = null;
+    function dist(t) {
+      var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+      return Math.sqrt(dx * dx + dy * dy) || 1;
+    }
+    el.addEventListener("touchstart", function (ev) {
+      if (!ev.touches) return;
+      if (ev.touches.length === 1) {
+        drag = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+        pinch = null;
+      } else if (ev.touches.length >= 2) {
+        drag = null;
+        pinch = { d: dist(ev.touches), z: routeMapState.zoom };
+      }
+    }, { passive: true });
+    el.addEventListener("touchmove", function (ev) {
+      if (!ev.touches) return;
+      if (ev.touches.length === 1 && drag) {
+        if (ev.cancelable) ev.preventDefault();
+        var x = ev.touches[0].clientX, y = ev.touches[0].clientY;
+        routeMapPan(x - drag.x, y - drag.y);
+        drag.x = x; drag.y = y;
+      } else if (ev.touches.length >= 2 && pinch) {
+        if (ev.cancelable) ev.preventDefault();
+        var d = dist(ev.touches);
+        var nz = Math.max(4, Math.min(18, pinch.z + Math.log(d / pinch.d) / Math.LN2));
+        if (Math.abs(nz - routeMapState.zoom) > 0.01) {
+          routeMapState.zoom = nz;
+          routeMapState.tileKey = "";
+          routeMapRender();
+        }
+      }
+    }, { passive: false });
+    el.addEventListener("touchend", function (ev) {
+      if (!ev.touches || !ev.touches.length) { drag = null; pinch = null; }
+      else if (ev.touches.length === 1) {
+        pinch = null;
+        drag = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+      }
+    }, { passive: true });
+    el.addEventListener("touchcancel", function () { drag = null; pinch = null; }, { passive: true });
+    el.addEventListener("mousedown", function (ev) {
+      if (ev.button === 0) { drag = { x: ev.clientX, y: ev.clientY }; ev.preventDefault(); }
+    });
+    if (window.addEventListener) {
+      window.addEventListener("mousemove", function (ev) {
+        if (!drag) return;
+        var x = ev.clientX, y = ev.clientY;
+        routeMapPan(x - drag.x, y - drag.y);
+        drag.x = x; drag.y = y;
+      });
+      window.addEventListener("mouseup", function () { drag = null; });
+      window.addEventListener("wheel", function (ev) {
+        if (!view || view.name !== "route" || !ev.deltaY) return;
+        if (ev.cancelable) ev.preventDefault();
+        routeMapZoomBy(ev.deltaY < 0 ? 1 : -1);
+      }, { passive: false });
+      window.addEventListener("resize", function () {
+        if (view && view.name === "route") routeMapRender();
+      });
+    }
+  }
+
+  function routeMapOnShow() {
+    routeMapBind();
+    if (!routeMapState.center) routeMapState.center = routeMapDefaultCenter();
+    routeMapState.tileKey = "";
+    routeMapRender();
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(routeMapRender);
+  }
+
+  function routeMapOnHide() {}
+
   function navRender() { if (navState) navRenderMap(navState); }
   function navBindMap() {
     if (navMapBound) return;
@@ -26707,7 +26917,7 @@
 
   /* 输入行里的「规划」：目的地已经选好就直接规划，
      否则先把目的地文字搜成 POI（用户可能改了关键词） */
-  $("rplan").onclick = function () { run(planFromInputs); };
+  if ($("rplan")) $("rplan").onclick = function () { run(planFromInputs); };
 
   if ($("destInput")) {
     $("destInput").onkeydown = function (ev) {
