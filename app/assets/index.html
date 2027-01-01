@@ -5208,6 +5208,30 @@
   .rpx-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
     padding: 12px var(--pad) calc(24px + env(safe-area-inset-bottom, 0px)); }
   .rpp-searchrow { flex: 0 0 auto; display: flex; gap: 8px; padding: 10px var(--pad) 8px; background: var(--bg); }
+  /* 去哪儿空白搜索页：同一张卡里两行起终点输入 + 右侧交换按钮 */
+  .route-od-card { flex: 0 0 auto; display: flex; align-items: stretch; gap: 8px;
+    margin: 10px var(--pad) 0; padding: 6px 10px 6px 14px; box-sizing: border-box;
+    border-radius: var(--radius-20); background: var(--glass-panel);
+    border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); }
+  .route-od-fields { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .route-od-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .route-od-row + .route-od-row { border-top: 1px solid var(--line); }
+  .route-od-dot { width: 10px; height: 10px; flex: 0 0 auto; border-radius: 50%;
+    box-sizing: border-box; border: 2px solid var(--glass-border); }
+  .route-od-dot.origin { background: var(--ok); border-color: var(--ok-bg); }
+  .route-od-dot.dest { background: var(--accent); border-color: var(--accent-bg); }
+  .route-od-row input { flex: 1 1 auto; min-width: 0; height: 42px; border: 0; outline: none;
+    background: transparent; padding: 0; color: var(--text); font-size: calc(var(--fs) * 1.02);
+    font-weight: 600; }
+  .route-od-row input::placeholder { color: var(--muted); opacity: 1; font-weight: 500; }
+  .route-od-swap { flex: 0 0 auto; align-self: center; width: 44px; height: 44px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-999); border: 1px solid var(--glass-border);
+    background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text2); cursor: pointer; padding: 0; }
+  .route-od-swap:active { transform: scale(.94); }
+  .route-od-swap svg { width: 22px; height: 22px; display: block; }
+
   .rpp-input { flex: 1 1 auto; min-width: 0; height: 46px; border-radius: var(--radius-14);
     border: 1px solid var(--line); background: var(--card); color: var(--text);
     padding: 0 14px; font-size: calc(var(--fs) * 1.02); outline: none; }
@@ -6113,11 +6137,23 @@
     <div id="routePlacePickerTitle" class="rpx-title">选择地点</div>
     <span class="rpx-spacer" aria-hidden="true"></span>
   </div>
-  <div class="rpp-searchrow">
-    <input id="routePlacePickerInput" class="rpp-input" type="text" placeholder="搜索地点或小区名" autocomplete="off">
-    <button id="routePlacePickerSearch" class="rpp-go" type="button">搜索</button>
+  <div id="routeOdCard" class="route-od-card g-glass g-panel">
+    <div class="route-od-fields">
+      <div id="routeOdOriginRow" class="route-od-row">
+        <span class="route-od-dot origin" aria-hidden="true"></span>
+        <input id="routePlacePickerOrigin" type="text" placeholder="我的位置" autocomplete="off">
+      </div>
+      <div id="routeOdDestRow" class="route-od-row">
+        <span class="route-od-dot dest" aria-hidden="true"></span>
+        <input id="routePlacePickerInput" type="text" placeholder="你要去哪儿？" autocomplete="off">
+      </div>
+    </div>
+    <button id="routeOdSwap" class="route-od-swap" type="button" aria-label="交换起点和终点" title="交换起点和终点">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4 3 8l4 4V9h9V7H7V4zm10 16 4-4-4-4v3H8v2h9v3z"/></svg>
+    </button>
   </div>
-  <div id="routePlacePickerResults" class="rpx-body"><div class="rpl-empty">输入地点名或小区名搜索</div></div>
+  <button id="routePlacePickerSearch" class="hidden" type="button">搜索</button>
+  <div id="routePlacePickerResults" class="rpx-body"></div>
 </div>
 
 <!-- 去哪儿：出发时间选择 -->
@@ -16063,7 +16099,7 @@
   var routePlacesState = {
     loaded: false, bound: false, placesOpen: false, pickerOpen: false, detailOpen: false,
     pickerMode: "dest", pickerSeq: 0, searchTimer: null, planSeq: 0, selectedPlan: 0,
-    strategy: "4", selectedTime: null, timeOpen: false,
+    strategy: "4", selectedTime: null, timeOpen: false, pickerField: "dest",
     cache: {}, liveTimer: null, liveSeq: 0, expandedSegs: {}
   };
   var ROUTE_STRATEGIES = [
@@ -16252,6 +16288,51 @@
   }
 
   /* 方案卡：车来了风格 = 服务端 tag + 总时长/步行 + 线路胶囊（换乘箭头）+ 首段实时到站。 */
+  function routeMyLocationPlace() {
+    var fix = state.fix;
+    if (!fix || !routePlaceValidCoord(fix.lat, fix.lng)) return null;
+    return { name: "我的位置", address: "", lat: Number(fix.lat), lng: Number(fix.lng), coordType: "wgs84" };
+  }
+  function routeCurrentOrigin() {
+    if (routeState.origin && routePlaceValidCoord(routeState.origin.lat, routeState.origin.lng)) return routeState.origin;
+    return routeMyLocationPlace();
+  }
+  function routeSwapOdPoints() {
+    var origin = routeCurrentOrigin();
+    var dest = routeState.dest;
+    if (!origin || !dest || !routePlaceValidCoord(dest.lat, dest.lng)) {
+      showToast("先选好起点和终点再交换");
+      return false;
+    }
+    var newOrigin = {
+      name: dest.name || "目的地", address: dest.address || "",
+      lat: Number(dest.lat), lng: Number(dest.lng), coordType: dest.coordType || "gcj02"
+    };
+    var newDest = {
+      name: origin.name || "我的位置", address: origin.address || "",
+      lat: Number(origin.lat), lng: Number(origin.lng), coordType: origin.coordType || "wgs84"
+    };
+    routeState.origin = newOrigin;
+    routeState.dest = newDest;
+    var oi = $("routePlacePickerOrigin"), di = $("routePlacePickerInput");
+    if (oi) oi.value = newOrigin.name;
+    if (di) di.value = newDest.name;
+    var si = $("routeSearchInput");
+    if (si) si.value = newDest.name;
+    var marker = routePlaceMapCoord(newDest, newDest.coordType);
+    if (marker) {
+      routeMapState.dest = marker;
+      routeMapState.path = [];
+      routeMapState.center = marker;
+      routeMapState.zoom = 14;
+      routeMapState.seq = (routeMapState.seq || 0) + 1;
+      routeMapState.lastRectSig = "";
+      routeMapSyncNative(true);
+    }
+    closeRoutePlacePicker();
+    routePlanDestination(newDest);
+    return true;
+  }
   function routePlanFirstRide(plan) {
     var segs = (plan && plan.segments) || [];
     for (var i = 0; i < segs.length; i++) {
@@ -16723,18 +16804,19 @@
     routeSheetSetCollapsed(false);
     var seq = ++routePlacesState.planSeq;
     var strategy = String(routePlacesState.strategy || "4");
-    var fix = state.fix;
-    if (!fix || !routePlaceValidCoord(fix.lat, fix.lng)) {
-      if (plansBox) plansBox.innerHTML = '<div class="route-plan-empty">没拿到当前位置，无法规划路线</div>';
-      showToast("请先定位后再规划路线", true);
+    var origin = routeCurrentOrigin();
+    if (!origin) {
+      if (plansBox) plansBox.innerHTML = '<div class="route-plan-empty">没拿到当前位置，也没有填写起点，无法规划路线</div>';
+      showToast("请先定位或选择起点后再规划路线", true);
       return;
     }
-    var origin = { name: "我的位置", lat: Number(fix.lat), lng: Number(fix.lng), coordType: "wgs84" };
     routeState.origin = origin;
     routeState.dest = dest;
     var req = {
-      from: { lat: origin.lat, lng: origin.lng, name: origin.name },
-      dest: { lat: Number(dest.lat), lng: Number(dest.lng), name: dest.name },
+      from: { lat: Number(origin.lat), lng: Number(origin.lng), name: origin.name || "我的位置",
+        coordType: origin.coordType || "wgs84" },
+      dest: { lat: Number(dest.lat), lng: Number(dest.lng), name: dest.name || "目的地",
+        coordType: dest.coordType || "gcj02" },
       strategy: strategy
     };
     if (routePlacesState.selectedTime) {
@@ -17075,9 +17157,19 @@
     var page = $("routePlacePicker"), title = $("routePlacePickerTitle"), input = $("routePlacePickerInput");
     if (!page) return;
     routePlacesState.pickerMode = (mode === "home" || mode === "company") ? mode : "dest";
+    routePlacesState.pickerField = "dest";
+    var isAdd = routePlacesState.pickerMode === "home" || routePlacesState.pickerMode === "company";
     if (title) title.textContent = routePlacesState.pickerMode === "home" ? "设置家地址" :
       (routePlacesState.pickerMode === "company" ? "设置公司地址" : "搜索目的地");
-    if (input) input.value = query || "";
+    var originRow = $("routeOdOriginRow"), swapBtn = $("routeOdSwap"), originInput = $("routePlacePickerOrigin");
+    if (originRow && originRow.classList) originRow.classList.toggle("hidden", isAdd);
+    if (swapBtn && swapBtn.classList) swapBtn.classList.toggle("hidden", isAdd);
+    if (originInput) originInput.value = isAdd ? "" :
+      ((routeCurrentOrigin() && routeCurrentOrigin().name) || "我的位置");
+    if (input) {
+      input.value = query || "";
+      input.placeholder = isAdd ? "搜索小区或地点" : "你要去哪儿？";
+    }
     var box = $("routePlacePickerResults");
     if (box) box.innerHTML = query ? '<div class="rpl-empty">正在搜索…</div>' : "";
     routePlacesState.pickerOpen = true;
@@ -17092,9 +17184,12 @@
     routePlacesState.pickerSeq++;
   }
   function routePlaceSearchRun() {
-    var input = $("routePlacePickerInput"), box = $("routePlacePickerResults");
+    var field = routePlacesState.pickerField === "origin" ? "origin" : "dest";
+    var input = $(field === "origin" ? "routePlacePickerOrigin" : "routePlacePickerInput");
+    var box = $("routePlacePickerResults");
     if (!input || !box) return;
     var q = String(input.value || "").trim();
+    if (field === "origin" && q === "我的位置") q = "";
     if (!q) { box.innerHTML = ""; return; }
     var seq = ++routePlacesState.pickerSeq;
     box.innerHTML = '<div class="rpl-empty">正在搜索…</div>';
@@ -17137,6 +17232,26 @@
       closeRoutePlacePicker();
       if (routePlacesState.placesOpen) renderRoutePlacesPage();
       showToast("已设置" + (mode === "home" ? "家" : "公司") + "地址");
+      return;
+    }
+    if (routePlacesState.pickerField === "origin") {
+      var norm = routePlaceNormalize(place);
+      if (!norm) { showToast("该地点缺少坐标，换一个结果试试", true); return; }
+      routeState.origin = {
+        name: norm.name || "起点", address: norm.address || "",
+        lat: norm.lat, lng: norm.lng, coordType: "gcj02"
+      };
+      var oi = $("routePlacePickerOrigin");
+      if (oi) oi.value = routeState.origin.name;
+      if (routeState.dest && routePlaceValidCoord(routeState.dest.lat, routeState.dest.lng)) {
+        closeRoutePlacePicker();
+        routePlanDestination(routeState.dest);
+      } else {
+        routePlacesState.pickerField = "dest";
+        var di = $("routePlacePickerInput"), box = $("routePlacePickerResults");
+        if (di) { di.value = ""; if (di.focus) { try { di.focus(); } catch (e) {} } }
+        if (box) box.innerHTML = "";
+      }
       return;
     }
     closeRoutePlacePicker();
@@ -17221,19 +17336,27 @@
     if (pickerBack) pickerBack.onclick = closeRoutePlacePicker;
     var pickerSearch = $("routePlacePickerSearch");
     if (pickerSearch) pickerSearch.onclick = routePlaceSearchRun;
-    var pickerInput = $("routePlacePickerInput");
-    if (pickerInput) {
-      pickerInput.oninput = function () {
+    function bindOdSearchInput(input, field) {
+      if (!input) return;
+      input.onfocus = function () {
+        routePlacesState.pickerField = field;
+        if (field === "origin" && input.value === "我的位置" && input.select) {
+          try { input.select(); } catch (e) {}
+        }
+      };
+      input.oninput = function () {
+        routePlacesState.pickerField = field;
         if (routePlacesState.searchTimer) clearTimeout(routePlacesState.searchTimer);
-        var q = String(pickerInput.value || "").trim();
-        if (q.length < 2) {
-          var box = $("routePlacePickerResults");
-          if (box) box.innerHTML = '<div class="rpl-empty">输入地点名或小区名搜索</div>';
+        var q = String(input.value || "").trim();
+        if (field === "origin" && q === "我的位置") q = "";
+        if (!q) {
+          var box0 = $("routePlacePickerResults");
+          if (box0) box0.innerHTML = "";
           return;
         }
         routePlacesState.searchTimer = setTimeout(routePlaceSearchRun, 360);
       };
-      pickerInput.onkeydown = function (ev) {
+      input.onkeydown = function (ev) {
         if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {
           if (ev.preventDefault) ev.preventDefault();
           if (routePlacesState.searchTimer) { clearTimeout(routePlacesState.searchTimer); routePlacesState.searchTimer = null; }
@@ -17241,6 +17364,10 @@
         }
       };
     }
+    bindOdSearchInput($("routePlacePickerInput"), "dest");
+    bindOdSearchInput($("routePlacePickerOrigin"), "origin");
+    var odSwap = $("routeOdSwap");
+    if (odSwap) odSwap.onclick = routeSwapOdPoints;
     var detailBack = $("routePlanDetailBack");
     if (detailBack) detailBack.onclick = closeRoutePlanDetailPage;
     var detailMapBtn = $("routePlanDetailMapBtn");

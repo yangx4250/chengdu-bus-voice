@@ -15,6 +15,8 @@ assert.ok(/rs\.put\("polyline", transitPolyline/.test(java) && /rs\.put\("viaSto
   /rs\.put\("alternatives"/.test(java) && /rs\.put\("finalStation"/.test(java), '线路段应包含 polyline/viaStops/alternatives/finalStation');
 assert.ok(/result\.put\("answer", data\.optString\("answer"/.test(java) && /result\.put\("message", data\.optString\("msg"/.test(java),
   '短距离 answer=99 与提示文案要返回给前端');
+assert.ok(/fromCoordType/.test(java) && /destCoordType/.test(java) && /from\.optString\("coordType", "wgs84"\)/.test(bridge) && /dest\.optString\("coordType", "gcj02"\)/.test(bridge),
+  '规划接口要按起终点各自坐标类型转换');
 assert.ok(/boolean selectTime = args\.optBoolean\("isSelectTime", false\)/.test(bridge) &&
   /args\.optLong\("departureTime", 0\)/.test(bridge), 'BusBridge 应透传出发时间参数');
 
@@ -38,6 +40,11 @@ assert.ok(/function routePolylinePoints/.test(html) && /appendPoly\(seg\.polylin
 assert.ok(/function renderRoutePlanDetailInto/.test(html) && /上一方案/.test(html) && /下一方案/.test(html) &&
   /展开全部 " \+ names\.length \+ " 站/.test(html) && /seg\.alternatives/.test(html) && /seg\.entrance/.test(html),
   '方案详情要支持方案翻页、线路可选、展开站点和地铁进出口');
+assert.ok(/id="routeOdCard"/.test(html) && /id="routePlacePickerOrigin"[^>]*placeholder="我的位置"/.test(html) &&
+  /id="routePlacePickerInput"[^>]*placeholder="你要去哪儿？"/.test(html) && /id="routeOdSwap"/.test(html),
+  '空白搜索页顶部应有同一个卡片里的起点我的位置、终点你要去哪儿？以及右侧交换按钮');
+assert.ok(/function routeSwapOdPoints/.test(html) && /origin\.coordType \|\| "wgs84"/.test(html) &&
+  /dest\.coordType \|\| "gcj02"/.test(html), '交换起终点要交换坐标与坐标类型，并传给规划接口');
 assert.ok(/#routeSheet:not\(\.plans\) #routeSearchBox \{[^}]*background: var\(--glass-search-bg\)[^}]*backdrop-filter: var\(--g-blur\)/.test(html) &&
   /#routeSheet:not\(\.plans\) #routeSheetBody \{ display: none !important; \}/.test(html),
   '去哪儿搜索首页只显示悬浮圆角搜索框，半透明且隐藏主体');

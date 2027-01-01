@@ -143,6 +143,20 @@ try {
   assert.ok(d.querySelector('#routePlanResults .route-trip-card'), 'answer=99 应渲染步行/骑行卡');
   assert.match(d.getElementById('routePlanResults').textContent, /终点距离较近，推荐步行前往/);
 
+  /* 搜索页顶部的起终点交换：交换坐标类型并重新规划 */
+  transitMode = 'plans';
+  d.getElementById('routeSearchBox').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlacePickerOrigin').value, '我的位置', '搜索页第一行默认我的位置');
+  assert.equal(d.getElementById('routePlacePickerInput').value, '', '搜索页第二行默认空白');
+  d.getElementById('routeOdSwap').click();
+  await new Promise((r) => setTimeout(r, 350));
+  const swapReq = transitPayloads[transitPayloads.length - 1];
+  assert.equal(swapReq.from.name, '武侯祠', '交换后起点应为原目的地');
+  assert.equal(swapReq.from.coordType, 'gcj02', '原 POI 作为起点应标记 gcj02');
+  assert.equal(swapReq.dest.name, '我的位置', '交换后终点应为原我的位置');
+  assert.equal(swapReq.dest.coordType, 'wgs84', '原我的位置作为终点应标记 wgs84');
+
   assert.equal(errors.length, 0, '规划页不应抛错：' + errors.join('; '));
   console.log('PASS 去哪儿规划运行时：策略/时间/方案卡/tag/首段实时/详情翻页/站点展开/短距离步行卡');
 } finally {

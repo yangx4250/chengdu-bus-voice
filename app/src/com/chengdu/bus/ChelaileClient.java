@@ -540,15 +540,29 @@ public final class ChelaileClient {
     public JSONObject transit(double fromLat, double fromLng, String fromName,
                               double destLat, double destLng, String destName,
                               String strategy, boolean isSelectTime, long departureTime) throws Exception {
-        // 起点 WGS84 → GCJ-02（换乘接口要求 gcj），终点 POI 已是 GCJ
-        double[] fromGcj = Geo.wgsToGcj(fromLat, fromLng);
+        return transit(fromLat, fromLng, fromName, destLat, destLng, destName, strategy,
+                isSelectTime, departureTime, "wgs84", "gcj02");
+    }
+
+    /** 起点/终点坐标类型可指定：交换起终点后，起点可能是 GCJ-02 POI、终点是 WGS84 我的位置。 */
+    public JSONObject transit(double fromLat, double fromLng, String fromName,
+                              double destLat, double destLng, String destName,
+                              String strategy, boolean isSelectTime, long departureTime,
+                              String fromCoordType, String destCoordType) throws Exception {
+        boolean fromGcjAlready = "gcj02".equalsIgnoreCase(fromCoordType) || "gcj".equalsIgnoreCase(fromCoordType);
+        double[] fromGcj = fromGcjAlready ? new double[]{fromLat, fromLng} : Geo.wgsToGcj(fromLat, fromLng);
+        double destLatUse = destLat, destLngUse = destLng;
+        if ("wgs84".equalsIgnoreCase(destCoordType)) {
+            double[] destGcj = Geo.wgsToGcj(destLat, destLng);
+            destLatUse = destGcj[0]; destLngUse = destGcj[1];
+        }
         LinkedHashMap<String, String> extra = new LinkedHashMap<>();
         extra.put("origin_name", fromName == null ? "我的位置" : fromName);
         extra.put("origin_lat", fmt(fromGcj[0]));
         extra.put("origin_lng", fmt(fromGcj[1]));
         extra.put("dest_name", destName == null ? "目的地" : destName);
-        extra.put("dest_lat", fmt(destLat));
-        extra.put("dest_lng", fmt(destLng));
+        extra.put("dest_lat", fmt(destLatUse));
+        extra.put("dest_lng", fmt(destLngUse));
         extra.put("gpstype", "gcj");
         extra.put("geo_type", "gcj");
         extra.put("strategy", strategy == null ? "0" : strategy);
