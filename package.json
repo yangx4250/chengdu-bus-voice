@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "四川全省公交实时到站语音播报（车来了小程序接口，零依赖）",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "cd-bus": "./bin/cd-bus.mjs"
