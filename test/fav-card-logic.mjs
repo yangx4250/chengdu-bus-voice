@@ -40,4 +40,23 @@ assert.ok(!/\(prog\.nearest \|\| 0\) \+ 2\]/.test(html), '仍在用最近点+2 �
 assert.ok(/me\.has\("deg"\)/.test(java) && /aheadBearing = \(float\) \(\(\(me\.optDouble\("deg"/.test(java),
   '原生开始导航过渡应直接采用 JS 算好的当前路段方位角');
 
+
+/* 回归：最近站点 arrivals 为空但 lineNameList 有线路时，不能被更远站点抢走候车站 */
+{
+  const fns = (html.match(/function favGroupHasLine\(g, wantKey\) \{[\s\S]*?\n  \}\n  function favNearbyArrival[\s\S]*?\n  \}/) || [''])[0];
+  assert.ok(fns, '缺少 favNearbyArrival/favGroupHasLine');
+  const lineNameKey = (name) => String(name || '').trim().replace(/路$/, '');
+  const favNearbyArrival = new Function('state', 'lineNameKey', fns + '\nreturn favNearbyArrival;')({
+    groups: [
+      { name: '花园永泉', distance: 35, lineNameList: ['P02路', 'P10路'], arrivals: [] },
+      { name: '龙溪村委会', distance: 293, lineNameList: ['716路', 'P36路'], arrivals: [] },
+      { name: '招呼站', distance: 581, lineNameList: ['716路', 'P36路'], arrivals: [
+        { lineName: '716路', lineId: '028-716-0', toward: '花园公交站', etaSeconds: 600 }
+      ] }
+    ]
+  }, lineNameKey);
+  const hit = favNearbyArrival({ lineName: '716', lineId: '028-716-0' }, '028-716-0', '花园公交站');
+  assert.equal(hit && hit.group && hit.group.name, '龙溪村委会', '最近站点含线路但 arrivals 为空时也必须选最近站，不能被更远招呼站抢走');
+}
+
 console.log('PASS 站名吸顶遮罩/站名不可点击/收藏卡与线路卡同逻辑/导航方位取当前路段');

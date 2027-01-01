@@ -13523,9 +13523,9 @@
   }
 
   /* 收藏卡在附近站点里找这条线的到站：
-     站点匹配按「站点是否含这条线路」而不是只看 arrivals（附近站点卡里没有实时
-     线路的站点会异步补拉，state.groups 里 arrivals 可能为空，但 lineNameList 有）。
-     未选方向时取距离最近的含该线路站点；有方向偏好时优先偏好方向，其次同终点方向。 */
+     先按距离找最近的「含这条线路」站点（含异步补拉的 lineNameList/lineNameSet），
+     再用站内 arrival 匹配偏好方向；最近站没有 arrival 时返回 arrival=null，
+     由下方 getDetail + stationStatus 用这个最近站的站名/站序补齐方向与到站。 */
   function favGroupHasLine(g, wantKey) {
     var arrs = (g && g.arrivals) || [];
     for (var i = 0; i < arrs.length; i++) {
@@ -13551,36 +13551,28 @@
     var favId = String((fav && fav.lineId) || "");
     var prefId = String(wantId || "");
     var prefTow = String(prefToward || "");
-    var prefCand = null, prefDist = Infinity;
     var nearGroup = null, nearDist = Infinity, nearMatches = null;
     for (var gi = 0; gi < groups.length; gi++) {
       var g = groups[gi], arrs = g.arrivals || [];
       var matches = [];
       for (var ai = 0; ai < arrs.length; ai++) {
-        var a = arrs[ai];
-        if (lineNameKey(a.lineName) !== wantKey) continue;
-        matches.push(a);
-        if (prefId && (String(a.lineId || "") === prefId ||
-            (prefTow && String(a.toward || "") === prefTow))) {
-          if (d(gi) < prefDist) { prefDist = d(gi); prefCand = { group: g, arrival: a }; }
-        }
+        if (lineNameKey(arrs[ai].lineName) === wantKey) matches.push(arrs[ai]);
       }
       if (!matches.length && !favGroupHasLine(g, wantKey)) continue;
-      var dist = d(gi);
+      var dist = Number(g.distance);
+      if (!isFinite(dist)) dist = 1e9 + gi;
       if (dist < nearDist) { nearDist = dist; nearGroup = g; nearMatches = matches; }
     }
-    function d(idx) {
-      var n = Number(groups[idx] && groups[idx].distance);
-      return isFinite(n) ? n : 1e9 + idx;
-    }
-    if (prefId && prefCand) return prefCand;
     if (!nearGroup) return null;
     if (!nearMatches || !nearMatches.length) return { group: nearGroup, arrival: null };
-    /* 同站有多条同线路候选时，优先收藏原方向和实时数据 */
+    /* 同一最近站有多个方向时：偏好方向 > 收藏原方向 > 有实时数据 > 第一条 */
     var best = null;
     for (var i = 0; i < nearMatches.length; i++) {
       var cand = nearMatches[i];
-      if (favId && String(cand.lineId || "") === favId) { best = cand; break; }
+      var prefHit = prefId && (String(cand.lineId || "") === prefId ||
+        (prefTow && String(cand.toward || "") === prefTow));
+      if (prefHit) { best = cand; break; }
+      if (favId && String(cand.lineId || "") === favId && !best) { best = cand; continue; }
       if (!best || ((cand.etaSeconds !== null && cand.etaSeconds !== undefined) &&
           (best.etaSeconds === null || best.etaSeconds === undefined))) best = cand;
     }
