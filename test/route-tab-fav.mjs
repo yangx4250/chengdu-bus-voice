@@ -312,4 +312,18 @@ assert.ok(/lines\.appendChild\(lineEls\[0\]\)/.test(elderHomeFoldFn) && /elderFo
   '老人模式附近站点线路应只显示第一条，其余折叠');
 assert.ok(/\.elder-fold \{[^}]*width: 100%/.test(html), '老人模式展开/收起气泡应贯穿整行');
 
+/* 收藏标题行展开时吸在搜索栏下面；未展开不吸顶。站名行同理（站点卡展开时吸顶） */
+assert.ok(/\.favtitlerow\.favtitle-toggle\.fav-open \{[^}]*position: sticky; top: var\(--homeTopH, 0px\)/.test(html),
+  '收藏展开时标题行应吸在搜索栏下面');
+assert.ok(/\.bus\.stop-tappable:not\(\.collapsed\) \.head \{[^}]*position: sticky; top: var\(--homeTopH, 0px\)/.test(html),
+  '站点卡展开时站名行应吸在搜索栏下面');
+/* 展开状态必须存模块级，30 秒自动刷新重绘后不能自动收起 */
+assert.ok(/var favFoldOpen = false;/.test(html), '收藏展开状态应存在模块级变量里');
+const renderFavsFn = (html.match(/function renderFavs\(\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(/var foldOpen = favFoldOpen;/.test(renderFavsFn) && /favFoldOpen = !favFoldOpen/.test(renderFavsFn),
+  'renderFavs 必须读写 favFoldOpen 保持展开状态');
+/* 收藏卡片改用统一玻璃面板 */
+assert.ok(/\.favcard \{[^}]*background: var\(--glass-panel\)/.test(html), '收藏卡应改用统一玻璃面板');
+assert.ok(/\.favcard \{[^}]*border-radius: 16px/.test(html), '收藏卡圆角应适配统一 UI');
+
 console.log('PASS 去哪儿：平级底栏 + 固定视口 + 方案收藏 + 我的位置→地址 + 收藏按钮不盖标题');
