@@ -381,7 +381,7 @@
     font-size: var(--fs-sm); color: #175c98;
     cursor: pointer; white-space: nowrap; user-select: none; padding: 6px 12px;
     border-radius: 999px; border: 1px solid rgba(200,229,255,.76);
-    background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
+    background: var(--glass-surface);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
     box-shadow: 0 4px 12px rgba(49,107,167,.12), inset 0 1px 0 rgba(255,255,255,.82);
@@ -1834,7 +1834,7 @@
      默认位置由 JS 在首次显示时给（左下角），避免写死 bottom 与拖拽互相打架。 */
   #fabSpeak { position: fixed; left: 18px; top: 60vh; width: 58px; height: 58px;
     border-radius: 50%; font-size: 24px;
-    background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
+    background: var(--glass-surface);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
@@ -1930,7 +1930,7 @@
 #fabRide { position: fixed; left: 0; bottom: 96px; height: 52px;
     box-sizing: border-box; padding: 0 16px 0 13px;
     border-radius: 0 26px 26px 0;
-    background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
+    background: var(--glass-surface);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid rgba(200,229,255,.76); border-left: 0;
@@ -2917,7 +2917,7 @@
   #navMapCtrl { position: absolute; right: 14px; bottom: 250px; z-index: 7; display: flex; flex-direction: column; gap: 10px; }
   #navMapCtrl button { width: 48px; height: 48px; padding: 0; border-radius: 15px;
     border: 1px solid rgba(200,229,255,.76);
-    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
+    background: var(--glass-panel);
     box-shadow: 0 4px 15px rgba(49,107,167,.14); color: #122e4b;
     display: flex; align-items: center; justify-content: center; }
   #navMapCtrl button svg { width: 23px; height: 23px; display: block; fill: none;
@@ -2952,7 +2952,7 @@
     font-size: var(--fs); display: block; }
   #navSheet { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 9;
     max-height: 42vh; overflow-y: auto;
-    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
+    background: var(--glass-panel);
     border: 1px solid rgba(200,229,255,.76);
     padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
     box-shadow: 0 -8px 28px rgba(20,50,90,.18); border-radius: 22px 22px 0 0; }
@@ -2980,7 +2980,7 @@
   /* 返回按钮只保留自己的胶囊，下面不再垫大气泡 */
   #navPageTop #navTopBar { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0; }
   #navPageTop #navSummary { margin: 0 12px; padding: 12px 14px;
-    background: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
+    background: var(--glass-panel);
     border: 1px solid rgba(200,229,255,.76); border-radius: 16px;
     box-shadow: 0 4px 15px rgba(49,107,167,.14); }
   /* 地图已调试正常：恢复所有卡片。
@@ -2996,7 +2996,7 @@
     left: 14px; right: 14px; z-index: 10; pointer-events: none; }
   /* 深色液态玻璃（主 UI --glass-dark 同款）：转向条 */
   #navGuideBar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px;
-    background: linear-gradient(155deg, rgba(43,64,87,.82), rgba(22,36,53,.76) 55%, rgba(32,51,72,.86));
+    background: var(--glass-dark);
     border: 1px solid rgba(144,187,221,.22);
     color: #fff; box-shadow: 0 8px 24px rgba(10,30,60,.28); }
   #navGuideArrow { flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
@@ -3515,7 +3515,7 @@
   html[data-mode="dark"] .chip.vchip.on .v1,
   html[data-mode="dark"] .chip.vchip.on .v2 {
     color: #d8eeff;
-  }html[data-mode="dark"] .navrow .navbtn.stationwatch.on, html[data-mode="dark"] .navrow .navbtn.alightbtn.on {
+  }
   html[data-mode="dark"] .navrow .navbtn.stationwatch.on { color: #8ee2b9; border-color: #53a982; }
   html[data-mode="dark"] .navrow .navbtn.alightbtn.on { color: #ffb2b4; border-color: #d07b82; }
   html[data-mode="dark"] #line:focus,
@@ -3681,7 +3681,7 @@
   /* 搜索历史与实时候选沿用液态玻璃；候选保留较实的底色，避免透出正文干扰阅读。 */
   #history .chip {
     position: relative; border-radius: 999px;
-    background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
+    background: var(--glass-surface);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
@@ -3729,7 +3729,7 @@
   #setHome .setlist, #diag .setcard, #diag .fontopt, #diag .fontprev,
   #diag .seticon, #diag .setback, #modeSelect, #rideDefaultSelect,
   .pickbtn, #diag .btns button:not(.primary) {
-    background: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
+    background: var(--glass-surface);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid rgba(200,229,255,.76);
@@ -3853,19 +3853,55 @@
   html[data-mode="dark"] .guidemodal .gdemo { background: #22364a; color: var(--text2); border-color: #3a5570; box-shadow: none; }
   html[data-mode="dark"] .guidemodal .fontopt.on { border-color: #75b8ee; box-shadow: inset 0 0 0 1px rgba(117,184,238,.35); }
 
-  /* 全页遗漏补齐：路线结果、收藏/提醒、城市选择和轨道抽屉。 */
+  /* ============================================================
+     液态玻璃统一架构（唯一真源）
+     ------------------------------------------------------------
+     规则：以后新增任何界面元素，**只用下面这一套 class / token**，
+     不要自己再写 linear-gradient / backdrop-filter / box-shadow。
+     改玻璃质感 = 只改这一段，全 App 同步变，别的样式不会被碰坏。
+
+     层级：
+       .g-panel   卡片/面板（不透明玻璃底，用于内容块）
+       .g-surface 轻玻璃（用于按钮、胶囊、输入框等小件）
+       .g-bar     深色玻璃条（导航转向条这类压在地图上的深色条）
+       .g-glass   通用玻璃（不带尺寸）
+       修饰：.g-round 圆角胶囊 / .g-card 卡片圆角 / .g-flat 无阴影
+             .g-plain 无渐变（纯色玻璃）
+     ============================================================ */
   :root {
+    /* 浅色玻璃 */
     --glass-surface: linear-gradient(155deg, rgba(223,240,255,.78), rgba(190,220,250,.48) 55%, rgba(216,236,255,.66));
     --glass-panel: linear-gradient(155deg, rgba(237,247,255,.96), rgba(210,232,252,.90) 55%, rgba(229,244,255,.96));
     --glass-border: rgba(200,229,255,.76);
     --glass-shadow: 0 4px 15px rgba(49,107,167,.14), inset 0 1px 0 rgba(255,255,255,.82), inset 0 -1px 3px rgba(50,65,85,.06);
     --glass-rule: linear-gradient(to right, transparent, rgba(96,145,185,.24) 16%, rgba(96,145,185,.24) 84%, transparent);
+    /* 玻璃圆角/模糊/描边的统一档位 */
+    --g-radius-card: 20px;
+    --g-radius-pill: 999px;
+    --g-blur: blur(18px) saturate(145%);
+    --g-blur-strong: blur(30px) saturate(175%);
   }
   html[data-mode="dark"] {
     --glass-surface: var(--glass-dark); --glass-panel: var(--glass-dark-card);
     --glass-border: var(--glass-dark-edge); --glass-shadow: var(--glass-dark-shadow);
     --glass-rule: linear-gradient(to right, transparent, rgba(144,187,221,.2) 16%, rgba(144,187,221,.2) 84%, transparent);
   }
+  /* ---- 玻璃工具类：新增 UI 一律用这些，不要重写渐变 ---- */
+  .g-glass {
+    border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+    box-shadow: var(--glass-shadow); color: var(--text);
+  }
+  .g-panel { background: var(--glass-panel); }
+  .g-surface { background: var(--glass-surface); }
+  .g-bar { background: var(--glass-dark); border-color: var(--glass-dark-edge);
+    box-shadow: var(--glass-dark-shadow); color: #fff;
+    -webkit-backdrop-filter: var(--g-blur-strong); backdrop-filter: var(--g-blur-strong); }
+  html[data-mode="dark"] .g-bar { color: #d8eeff; }
+  .g-round { border-radius: var(--g-radius-pill); }
+  .g-card { border-radius: var(--g-radius-card); }
+  .g-flat { box-shadow: none; }
+  .g-plain { background-image: none; }
   .plan, .seg, .fav, .watchcard, .alightcard, .selbar:not(#routeEntry),
   .mcur, .mtr-line, .mtr-next, .marr-block, .srow, #toast, #diag .gdemo, #diag .gitem .gico {
     background: var(--glass-surface); border: 1px solid var(--glass-border);
@@ -4135,7 +4171,8 @@
   /* 老人模式线路详情：大字、少信息、按钮全部落在屏幕下半区。 */
   body.elder-detail #detail > *:not(#elderDetail) { display: none !important; }
   body.elder-detail #elderDetail { display: block; }
-  #elderDetail { display: none; position: fixed; inset: 0; z-index: 55;
+  /* z-index 要高于导航页(#navPage 62)，否则导航时打开老人详情会被盖住 */
+  #elderDetail { display: none; position: fixed; inset: 0; z-index: 70;
     overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     box-sizing: border-box; padding: 12px 12px calc(82px + env(safe-area-inset-bottom, 0px));
     background: var(--bg); color: var(--text); }
