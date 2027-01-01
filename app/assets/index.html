@@ -4072,6 +4072,8 @@
      语音播报 + 常用地点一键。底栏、城市头、普通列表都藏起来。 */
   body.elder-home #homeTop { display: none; }
   body.elder #tabbar { display: none !important; }
+  /* 设置二级页（使用说明/字体/诊断/关于）不显示底栏，给返回按钮让位 */
+  body.set-subpage #tabbar { display: none !important; }
   body.elder #diag > div { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
   body.elder-home #homeBar { display: none; }
   body.elder-home #elderHome { display: block; }
@@ -7776,6 +7778,9 @@
       resetRouteState();
     }
     var prevView = view.name;
+    if (name !== "diag" && document.body && document.body.classList) {
+      document.body.classList.remove("set-subpage");
+    }
     if (navPageOpen && name !== "search") { closeInAppNavigation(); }
     if (prevView === "search" && name !== "search" && typeof resetSearchPageMotion === "function") {
       searchAnimSeq++;
@@ -18450,6 +18455,10 @@
       var el = $(x);
       if (el) el.classList.toggle("hidden", x !== id);
     });
+    /* 二级页隐藏底栏（设置主页仍显示） */
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle("set-subpage", !!id && id !== "setHome");
+    }
   }
 
   function openDiag() {

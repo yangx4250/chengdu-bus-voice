@@ -913,14 +913,16 @@ final class DetailMap {
             if (ev == null || ev.values == null || map == null) return;
             try {
                 float az = -1f;
+                boolean hasAz = false;
                 if (ev.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
-                    /* 旋转向量（陀螺+加速+磁融合）：转 90° 也不会跳，走路平滑 */
+                    /* 旋转向量（陀螺+加速+磁融合）：转 90° 也不会跳，走路平滑。
+                       不 remap：getOrientation 的 azimuth 就是设备 Y 轴（手机顶部）的水平指向，
+                       直接就是手机朝向；之前用 (AXIS_Y, AXIS_MINUS_X) 取到的是手机左侧方向，
+                       和真实朝向差 90°，箭头自然对不上。 */
                     SensorManager.getRotationMatrixFromVector(rotVecMatrix, ev.values);
-                    float[] out = new float[9];
-                    /* 用户实测 (AXIS_Y, AXIS_MINUS_X) 方向准 */
-                    SensorManager.remapCoordinateSystem(rotVecMatrix, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, out);
-                    SensorManager.getOrientation(out, rotVecVals);
+                    SensorManager.getOrientation(rotVecMatrix, rotVecVals);
                     az = (float) Math.toDegrees(rotVecVals[0]);
+                    hasAz = true;
                 } else {
                     /* 老机型回退：加速+磁各自缓存，两个都到了才算一次 */
                     if (ev.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
@@ -930,22 +932,23 @@ final class DetailMap {
                         if (lastAccel != null) {
                             float[] r = new float[9];
                             if (SensorManager.getRotationMatrix(r, null, lastAccel, lastMag)) {
-                                float[] out = new float[9];
-                                SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, out);
                                 float[] ori = new float[3];
-                                SensorManager.getOrientation(out, ori);
+                                SensorManager.getOrientation(r, ori);
                                 az = (float) Math.toDegrees(ori[0]);
+                                hasAz = true;
                             }
                         }
                     }
-                    if (az < 0) return;
+                    if (!hasAz) return;
                     long now2 = android.os.SystemClock.elapsedRealtime();
                     if (now2 - lastEmit < 100) return;
                     lastEmit = now2;
                     applyHeading((az + 360f) % 360f);
                     return;
                 }
-                if (az < 0) return;
+                /* 之前用 az<0 当「未取到」哨兵，把 180°~360°（西到北）的朝向全丢了 →
+                   箭头在那半圈里不转/卡住。改用 hasAz 判断。 */
+                if (!hasAz) return;
                 /* 节流 100ms：事件几十毫秒一帧，UI 转太快反而视觉乱跳 */
                 long now = android.os.SystemClock.elapsedRealtime();
                 if (now - lastEmit < 100) return;

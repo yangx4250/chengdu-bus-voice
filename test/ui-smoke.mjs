@@ -1042,6 +1042,13 @@ else {
     if (String(document.getElementById('setPageDiag').className).includes('hidden')) {
       failures.push('点「后台诊断」没有进入二级页');
     }
+    /* 设置二级页不显示底栏（用户要求）：进入加类，返回设置主页去掉 */
+    if (!/body\.set-subpage #tabbar \{ display: none !important; \}/.test(html)) {
+      failures.push('缺少设置二级页隐藏底栏的样式规则');
+    }
+    if (!document.body.classList.contains('set-subpage')) {
+      failures.push('进入设置二级页后没有加 set-subpage 类');
+    }
     // 模拟系统返回键
     window.cdBusBackView && window.cdBusBackView();
     await new Promise((r) => setTimeout(r, 100));
@@ -1050,6 +1057,9 @@ else {
     }
     if (String(document.getElementById('setHome').className).includes('hidden')) {
       failures.push('二级页返回没有回到设置主页');
+    }
+    if (document.body.classList.contains('set-subpage')) {
+      failures.push('返回设置主页后底栏仍被隐藏（set-subpage 未清除）');
     }
   }
 

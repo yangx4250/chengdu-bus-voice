@@ -13,7 +13,13 @@ assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /#navGuideCard \{/.test
 assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#navGuideBar/.test(html), '缺少高德式规划卡与导航转向条');
 assert.ok(!/navm-route-arrow/.test(html) && /navm-cone/.test(html), '路线白色方向箭头已按用户要求移除，朝向扇形保留');
 assert.ok(/#navPlanSteps \{ display: none;/.test(html) && /#navHint \{ display: none;/.test(html), '规划态应隐藏文字步骤清单，只保留地图与底部开始导航卡');
-assert.ok(/navMapShow/.test(html) && /navMapUpdate/.test(html) && /applyNavData\(/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8')), '步行导航应使用原生高德 3D 矢量地图');
+const dmJava = fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8');
+assert.ok(/navMapShow/.test(html) && /navMapUpdate/.test(html) && /applyNavData\(/.test(dmJava), '步行导航应使用原生高德 3D 矢量地图');
+/* 定位图标朝向 = 手机顶部指向：旋转矢量直接 getOrientation，不要 remap 成左侧方向；
+   方位角用 hasAz 标记可用性（az<0 会丢掉西/北半圈） */
+assert.ok(/boolean hasAz/.test(dmJava) && /if \(!hasAz\) return;/.test(dmJava), '方位角可用性要用 hasAz 标记');
+assert.ok(!/remapCoordinateSystem\(rotVecMatrix/.test(dmJava) && !/remapCoordinateSystem\(r, SensorManager\.AXIS_Y/.test(dmJava),
+  '定位图标朝向不应 remap 成手机左侧方向（应与手机顶部一致）');
 assert.ok(/openNavActivity/.test(html) && /public boolean openNavActivity/.test(javaBridge) && fs.existsSync(new URL('../app/src/com/chengdu/bus/NavActivity.java', import.meta.url)), '导航入口应打开独立原生 3D 导航 Activity');
 assert.ok(/speak\(msg, true\)/.test(html), '导航引导应语音播报当前步骤');
 assert.ok(/function openInAppNavigation\(/.test(html) && /function closeInAppNavigation\(/.test(html), '缺少应用内导航开关');
