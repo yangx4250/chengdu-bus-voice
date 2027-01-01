@@ -2068,7 +2068,7 @@
     background: var(--bg); background-image: var(--glass-panel); }
   /* 吸顶时把气泡上方到屏幕顶整段也遮住：下层卡片滚到气泡这一行就消失，
      不能从气泡上方（搜索栏背后）穿过去 */
-  .favtitlerow.favtitle-toggle.fav-open::before {
+  .favtitlerow.favtitle-toggle.fav-open.stuck::before {
     content: ""; position: absolute; bottom: 100%;
     left: calc(-1 * var(--pad) - 2px); right: calc(-1 * var(--pad) - 2px);
     height: calc(var(--homeTopH, 64px) + 28px);
@@ -2087,7 +2087,7 @@
     z-index: 17; background: var(--card); background-image: var(--glass-panel); }
   /* 站名行吸顶时，它上方到屏幕顶的整段也要遮住：下层卡片滚到站名行就隐藏，
      不能从站名气泡上方（搜索栏背后）穿过去 */
-  .bus.stop-tappable:not(.collapsed) .head::before {
+  .bus.stop-tappable:not(.collapsed) .head.stuck::before {
     content: ""; position: absolute; bottom: 100%;
     left: calc(-1 * var(--pad) - 16px - 2px); right: calc(-1 * var(--pad) - 16px - 2px);
     height: calc(var(--homeTopH, 64px) + 34px);
@@ -7754,6 +7754,7 @@
           expandEl.textContent = group._expanded ? "收起 ▴" : "展开 ▾";
         }
         card.classList.toggle("collapsed", !group._expanded);
+        if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync();
       };
       if (expandEl) {
         expandEl.onclick = function (ev) {
@@ -7777,6 +7778,7 @@
     });
 
     swapIn(box, scrollY);
+    if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync();
   }
 
   function renderHomeDirections() {
@@ -7917,6 +7919,7 @@
     if (name === "home" && typeof syncHomeStickyTop === "function") {
       syncHomeStickyTop();
       if (typeof requestAnimationFrame === "function") requestAnimationFrame(syncHomeStickyTop);
+      if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync();
     }
     VIEWS.forEach(function (v) {
       var el = $(v);
@@ -12717,6 +12720,7 @@
         hiddenBox.style.display = foldOpen ? "" : "none";
         foldTextEl.textContent = foldOpen ? "收起 ▴" : "展开 ▾";
         titleRow.classList.toggle("fav-open", foldOpen);
+        if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync();
       };
     }
     box.appendChild(titleRow);
@@ -12745,6 +12749,7 @@
     box.appendChild(row);
 
     /* 站点收藏功能已按用户要求取消：收藏区只留线路收藏。 */
+    if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync();
   }
 
   /* 收藏卡方向/线路信息：与首页线路卡同一套「用户上次选的方向」记忆 */
@@ -24934,8 +24939,52 @@
     var measured = typeof top.offsetHeight === "number" ? top.offsetHeight : 0;
     if (measured > 0) document.documentElement.style.setProperty("--homeTopH", measured + "px");
   }
+
+  /* 吸顶标题/站名行只在真正贴住顶部时加 .stuck：
+     上方遮罩伪元素只在贴住时生效，否则展开态会把上方内容（如「附近站点」标题）盖成空白 */
+  var stickyHeaderRaf = 0;
+  function syncStickyHeaderState() {
+    stickyHeaderRaf = 0;
+    if (typeof view === "undefined" || view.name !== "home") return;
+    var threshold = 0;
+    try {
+      if (window.getComputedStyle) {
+        var raw = window.getComputedStyle(document.documentElement).getPropertyValue("--homeTopH");
+        threshold = parseFloat(raw) || 0;
+      }
+    } catch (e) {}
+    if (!(threshold > 0)) {
+      var ht = $("homeTop");
+      threshold = ht && ht.offsetHeight ? ht.offsetHeight : 0;
+    }
+    var nodes = document.querySelectorAll ? document.querySelectorAll(
+      ".favtitlerow.favtitle-toggle.fav-open, .bus.stop-tappable:not(.collapsed) .head, .head.stuck, .favtitlerow.stuck"
+    ) : [];
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var eligible = (el.classList && (el.classList.contains("favtitlerow") ||
+        (el.parentNode && el.parentNode.classList && el.parentNode.classList.contains("bus") &&
+         el.parentNode.classList.contains("stop-tappable") && !el.parentNode.classList.contains("collapsed")))) &&
+        !(el.classList.contains("favtitlerow") && !(el.classList.contains("favtitle-toggle") && el.classList.contains("fav-open")));
+      var stuck = false;
+      if (eligible && el.getBoundingClientRect) {
+        var r = el.getBoundingClientRect();
+        /* sticky top = threshold；只有正贴着 threshold 时才算 stuck */
+        stuck = Math.abs(r.top - threshold) <= 2 && r.bottom > threshold + 2;
+      }
+      el.classList.toggle("stuck", stuck);
+    }
+  }
+  function scheduleStickyHeaderSync() {
+    if (stickyHeaderRaf) return;
+    if (typeof requestAnimationFrame === "function") stickyHeaderRaf = requestAnimationFrame(syncStickyHeaderState);
+    else syncStickyHeaderState();
+  }
   window.addEventListener("resize", syncHomeStickyTop, { passive: true });
+  window.addEventListener("resize", scheduleStickyHeaderSync, { passive: true });
+  window.addEventListener("scroll", scheduleStickyHeaderSync, { passive: true });
   syncHomeStickyTop();
+  scheduleStickyHeaderSync();
   syncCityBtnCollapse();
 
 

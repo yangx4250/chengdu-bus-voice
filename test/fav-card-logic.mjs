@@ -5,8 +5,8 @@ const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url
 const java = fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8');
 
 /* 站名行吸顶：和收藏标题一样，气泡上方到屏幕顶整段不透明遮罩 */
-assert.ok(/\.bus\.stop-tappable:not\(\.collapsed\) \.head::before \{[^}]*bottom: 100%[^}]*height: calc\(var\(--homeTopH, 64px\) \+ 34px\)[^}]*background: var\(--bg\)/.test(html),
-  '站名行吸顶时上方必须整段遮住，不能让下层卡片穿过去');
+assert.ok(/\.bus\.stop-tappable:not\(\.collapsed\) \.head\.stuck::before \{[^}]*bottom: 100%[^}]*height: calc\(var\(--homeTopH, 64px\) \+ 34px\)[^}]*background: var\(--bg\)/.test(html),
+  '站名行吸顶（.stuck）时上方必须整段遮住，未吸顶时不遮上方内容');
 
 /* 首页站点卡：站名不可点击跳转，整卡（含站名）只能展开/收起 */
 const renderStopsFn = (html.match(/function renderStops\(stops, budget\) \{[\s\S]*?\n  \}/) || [''])[0];
