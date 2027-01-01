@@ -31,6 +31,9 @@ assert.ok(!/refreshFavLineEta|paintFavStatusFromHit|favEffectiveLine|favStationG
 assert.ok(/fav\.endSn/.test(cardFn + favBaseFn), '收藏卡要保留方向显示');
 assert.ok(/homeDirDirty\) \{[\s\S]{0,300}renderFavs\(\)/.test(html), '详情换向返回首页要立刻重画收藏卡');
 assert.ok(/\.favcard \.fav-cellbox \.gcell \{[^}]*background: transparent/.test(html), '收藏卡内线路行复用首页 .gcell 并去掉内层重复材质');
+assert.ok(/favSortByNearest\(loadFavs\(\)\.slice\(\)\)/.test(html), '老人模式收藏卡也要按最近候车站距离排序');
+assert.ok(/候车站 " \+ stationName/.test(html) && /fillElderRowDirection\(/.test(html),
+  '老人模式收藏卡要显示最近候车站并按当前位置补方向');
 
 /* 收藏卡按离我最近的候车站距离排序 */
 assert.ok(/favSortByNearest\(ordered\.filter/.test(html), 'renderFavs 必须按最近候车站排序');

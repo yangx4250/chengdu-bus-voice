@@ -19265,6 +19265,31 @@
   }
 
   /* 老人模式状态文案与普通首页保持一致：先看实时，再看首班前/收班/下一班发车预测。 */
+  /* 老人模式首页线路缺方向时的兜底：和普通首页 appendGridCell 一样按 lineId 查详情，
+     查不到再按站台位置反查方向。 */
+  function fillElderRowDirection(towardEl, a, group) {
+    if (!towardEl || !a || !a.lineId) return;
+    var ck = "elderdir@" + cityId() + "@" + String(a.lineId) + "@" +
+      String(a.stationId || (group && group.stationId) || "");
+    if (dirFillCache[ck]) {
+      towardEl.textContent = "往 " + dirFillCache[ck];
+      return;
+    }
+    getDetail(a.lineId).then(function (d) {
+      var t = (d && (d.endSn || d.toward || d.to)) || "";
+      if (t) return t;
+      return findDirectionForStop(a.lineName, group && group.name, a.lineId || null,
+        group && typeof group.lat === "number" ? group.lat : undefined,
+        group && typeof group.lng === "number" ? group.lng : undefined, 0).then(function (hit) {
+        return (hit && hit.dir && (hit.dir.toward || hit.dir.to || hit.dir.endSn)) || "";
+      });
+    }).then(function (t) {
+      if (!t) return;
+      dirFillCache[ck] = t;
+      towardEl.textContent = "往 " + t;
+    }).catch(function () {});
+  }
+
   function elderEtaText(a) {
     if (!a) return { text: "暂无到站时间", cls: "none" };
     if (a.arrived || a.stationsAway === 0) return { text: "已到站", cls: "live" };
@@ -19628,7 +19653,13 @@
 
   function renderElderHome() {
     if (!elderModeEnabled() || view.name !== "home") return;
-    var groups = state.groups || [];
+    var groups = (state.groups || []).map(function (g, i) { return { g: g, i: i }; })
+      .sort(function (a, b) {
+        var da = Number(a.g.distance), db = Number(b.g.distance);
+        da = isFinite(da) ? da : Infinity; db = isFinite(db) ? db : Infinity;
+        if (da !== db) return da < db ? -1 : 1;
+        return a.i - b.i;
+      }).map(function (x) { return x.g; });
     var box = $("elderStops"), city = $("elderCity");
     if (city) city.textContent = cityName();
     if (!box) return;
@@ -19666,6 +19697,7 @@
         var detail = document.createElement("div"); detail.className = "elder-line-detail";
         var toward = document.createElement("div"); toward.className = "elder-line-toward";
         toward.textContent = a.toward ? "往 " + a.toward : "方向信息暂无";
+        if (!a.toward) fillElderRowDirection(toward, a, group);
         var status = elderEtaText(a); var statusEl = document.createElement("div");
         statusEl.className = "elder-line-status " + status.cls; statusEl.textContent = status.text;
         if (status.cls === "none") {
@@ -19709,7 +19741,8 @@
     var box = $("elderFavList");
     if (!box) return;
     box.innerHTML = "";
-    var favs = loadFavs().slice();   /* 置顶功能已取消 */
+    /* 和普通首页一致：按离我最近的候车站距离排序 */
+    var favs = favSortByNearest(loadFavs().slice());
     if (!favs.length) {
       var empty = document.createElement("div");
       empty.className = "elder-fav-empty";
@@ -19728,16 +19761,31 @@
       var lineName = luName(fav.lineName || (arrival && arrival.lineName) || "公交线路");
       var stationName = isStation ? (fav.stationName || (match && match.group && match.group.name) || "当前站")
         : ((match && match.group && match.group.name) || fav.stationName || "");
+      var stationDist = match && match.group ? Number(match.group.distance) : NaN;
+      var clickLineId = (arrival && arrival.lineId) || fav.lineId;
+      var clickRouteDirId = (arrival && arrival.routeDirId) || fav.routeDirId || "";
+      var clickStationId = (arrival && arrival.stationId) || (match && match.group && match.group.stationId) || fav.stationId || null;
+      var clickStationName = stationName || "";
+      var clickStationOrder = (arrival && arrival.stationOrder) || fav.order || 0;
       var head = document.createElement("div"); head.className = "elder-fav-head";
       var badge = document.createElement("span"); badge.className = "elder-fav-badge";
       badge.textContent = lineName;
       var where = document.createElement("span"); where.className = "elder-fav-where";
-      where.textContent = stationName ? stationName + " 上车" : "查看线路";
+      where.textContent = stationName
+        ? (isStation ? stationName + " 上车" : "候车站 " + stationName +
+            (isFinite(stationDist) && stationDist > 0 ? " · " + Math.round(stationDist) + " 米" : ""))
+        : "查看线路";
       head.appendChild(badge); head.appendChild(where);
       var toward = (arrival && arrival.toward) || fav.toward || fav.endSn || fav.startSn || "";
       var dir = document.createElement("div"); dir.className = "elder-fav-toward";
       dir.textContent = toward ? "往 " + toward : "方向信息暂无";
-      var status = arrival ? elderEtaText(arrival) : { text: "暂无在途车辆", cls: "none" };
+      if (!toward && !isStation && clickLineId) {
+        fillElderRowDirection(dir, {
+          lineName: fav.lineName, lineId: clickLineId,
+          stationId: clickStationId, stationOrder: clickStationOrder
+        }, (match && match.group) || { name: stationName });
+      }
+      var status = arrival ? elderEtaText(arrival) : { text: "暂无到站时间", cls: "none" };
       var statusEl = document.createElement("div");
       statusEl.className = "elder-fav-status " + status.cls;
       statusEl.textContent = status.text;
@@ -19771,12 +19819,40 @@
         item.onclick = function () { openStationView(fav, cardPreview()); };
       } else {
         item.classList.add("station-clickable");
+        /* 没有 arrival 的最近站：按站台坐标补方向，与普通首页/收藏卡同步 */
+        if (match && match.group && !arrival) {
+          var groupRef = match.group;
+          var fx0 = state.fix || {};
+          findDirectionForStop(fav.lineName, groupRef.name, null,
+            (typeof groupRef.lat === "number" ? groupRef.lat : fx0.lat),
+            (typeof groupRef.lng === "number" ? groupRef.lng : fx0.lng), 0).then(function (hit) {
+            if (!hit || !hit.dir) return;
+            clickLineId = hit.dir.lineId || clickLineId;
+            clickRouteDirId = hit.dir.routeDirId || clickRouteDirId;
+            clickStationId = (hit.station && hit.station.stationId) || clickStationId;
+            clickStationOrder = (hit.station && hit.station.order) || clickStationOrder;
+            toward = hit.dir.toward || hit.dir.to || hit.dir.endSn || toward;
+            dir.textContent = toward ? "往 " + toward : "方向信息暂无";
+            var aLike = {
+              lineName: fav.lineName, lineId: clickLineId,
+              stationId: clickStationId, stationOrder: clickStationOrder,
+              toward: toward, stationsAway: null, etaSeconds: null, arrived: false,
+              firstTime: hit.dir.firstTime || (hit.detail && hit.detail.firstTime) || fav.firstTime || "",
+              lastTime: hit.dir.lastTime || (hit.detail && hit.detail.lastTime) || fav.lastTime || ""
+            };
+            var st0 = elderEtaText(aLike);
+            status = st0; statusEl.textContent = st0.text;
+            statusEl.className = "elder-fav-status " + st0.cls;
+            fillElderDeparture(statusEl, groupRef, aLike);
+          }).catch(function () {});
+        }
         item.onclick = function () {
           openLineView({
-            lineId: fav.lineId,
+            lineId: clickLineId,
+            routeDirId: clickRouteDirId || "",
             lineName: fav.lineName,
-            stationId: (arrival && arrival.stationId) || fav.stationId || null,
-            stationName: stationName || "",
+            stationId: clickStationId,
+            stationName: clickStationName,
             preview: cardPreview()
           });
         };
@@ -19826,6 +19902,11 @@
      找不到时按站点所属线路名再兜底一次。 */
   function elderFavoriteMatch(fav) {
     if (!fav) return null;
+    /* 线路收藏和普通首页一致：先取最近的含该线路站点（含无 arrival 的站点） */
+    if (favType(fav) !== "station") {
+      var near = favNearbyArrival(fav);
+      if (near) return near;
+    }
     var groups = state.groups || [];
     var wantId = String(fav.lineId || "");
     var wantKey = lineNameKey(fav.lineName || "");
