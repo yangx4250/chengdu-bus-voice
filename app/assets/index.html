@@ -5413,14 +5413,17 @@
   #routeMapPickPage > * { pointer-events: auto; }
   .rmp-head { position: absolute; left: 0; right: 0; top: 0; z-index: 2;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px;
-    background: var(--glass-panel); border-bottom: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); }
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px; }
   .rmp-title { flex: 1 1 auto; text-align: center; font-size: calc(var(--fs-xl) * 1.02);
     font-weight: 800; color: var(--text); }
-  .rmp-locate { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border-radius: var(--radius-999);
+  .rmp-spacer { flex: 0 0 auto; width: 40px; height: 40px; }
+  .rmp-locate { position: absolute; right: 14px; top: calc(74px + env(safe-area-inset-top, 0px)); z-index: 3;
+    width: 44px; height: 44px; padding: 0; border-radius: var(--radius-999);
     display: inline-flex; align-items: center; justify-content: center;
     background: var(--glass-btn-bg); border: 1px solid var(--glass-btn-border);
-    box-shadow: var(--glass-btn-shadow); color: var(--text); }
+    box-shadow: var(--glass-btn-shadow); color: var(--text);
+    -webkit-backdrop-filter: var(--glass-btn-blur); backdrop-filter: var(--glass-btn-blur); }
+  .rmp-locate:active { transform: scale(.94); }
   .rmp-pin { position: absolute; left: 50%; top: 50%; z-index: 2; width: 42px; height: 42px;
     margin-left: -21px; margin-top: -42px; color: var(--accent); pointer-events: none; }
   .rmp-pin svg { width: 42px; height: 42px; display: block; }
@@ -5458,6 +5461,15 @@
   #routeSheet:not(.plans) #routeSearchInput { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; outline: none;
     background: transparent; padding: 0; color: var(--text); font-size: calc(var(--fs) * 1.05); }
   #routeSheet:not(.plans) #routeSearchInput::placeholder { color: var(--c-5a6b7d); opacity: 1; }
+
+  /* 统一规则：去哪儿相关页面顶部取消蓝色玻璃背景，标题与返回按钮直接浮在页面上 */
+  .rpx-head, .rsp-head, .rmp-head {
+    background: transparent; border-bottom: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  html[data-mode="dark"] .rpx-head, html[data-mode="dark"] .rsp-head, html[data-mode="dark"] .rmp-head {
+    background: transparent; border-bottom: 0; box-shadow: none;
+  }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -6210,7 +6222,7 @@
 </div>
 
 <div id="routePlacesPage" class="hidden" aria-label="常用地点">
-  <div class="rpx-head g-glass g-panel">
+  <div class="rpx-head">
     <button id="routePlacesBack" class="rpx-back" type="button" aria-label="返回">‹</button>
     <div class="rpx-title">常用地点</div>
     <span class="rpx-spacer" aria-hidden="true"></span>
@@ -6219,7 +6231,7 @@
 </div>
 
 <div id="routePlacePicker" class="hidden" aria-label="选择地点">
-  <div class="rpx-head g-glass g-panel">
+  <div class="rpx-head">
     <button id="routePlacePickerBack" class="rpx-back" type="button" aria-label="返回">‹</button>
     <div id="routePlacePickerTitle" class="rpx-title">选择地点</div>
     <span class="rpx-spacer" aria-hidden="true"></span>
@@ -6245,7 +6257,7 @@
 
 <!-- 去哪儿：二级地点搜索页（输入起点/终点 → 我的位置 / 地图选点 / 搜索历史） -->
 <div id="routeSearchPickPage" class="hidden" aria-label="搜索地点">
-  <div class="rsp-head g-glass g-panel">
+  <div class="rsp-head">
     <button id="routeSearchPickBack" class="rsp-back" type="button" aria-label="返回">‹</button>
     <div class="rsp-inputwrap">
       <input id="routeSearchPickInput" type="text" placeholder="搜索地点或小区名" autocomplete="off">
@@ -6267,13 +6279,14 @@
 
 <!-- 去哪儿：地图选点页（原生 3D 地图拖动，中心 pin + 当前定位 + 确定） -->
 <div id="routeMapPickPage" class="hidden" aria-label="地图选点">
-  <div id="routeMapPickHead" class="rmp-head g-glass g-panel">
+  <div id="routeMapPickHead" class="rmp-head">
     <button id="routeMapPickBack" class="rpx-back" type="button" aria-label="返回">‹</button>
     <div id="routeMapPickTitle" class="rmp-title">选择起点</div>
-    <button id="routeMapPickLocate" class="rmp-locate" type="button" aria-label="回到我的位置" title="回到我的位置">
-      <svg class="route-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="8"/></svg>
-    </button>
+    <span class="rmp-spacer" aria-hidden="true"></span>
   </div>
+  <button id="routeMapPickLocate" class="rmp-locate" type="button" aria-label="回到我的位置" title="回到我的位置">
+    <svg class="route-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="8"/></svg>
+  </button>
   <div class="rmp-pin" aria-hidden="true">
     <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg>
   </div>
@@ -6307,7 +6320,7 @@
   </div>
 </div>
 <div id="routePlanDetailPage" class="hidden" aria-label="方案详情">
-  <div class="rpx-head g-glass g-panel">
+  <div class="rpx-head">
     <button id="routePlanDetailBack" class="rpx-back" type="button" aria-label="返回">‹</button>
     <div class="rpx-title">方案详情</div>
     <button id="routePlanDetailMapBtn" class="rpx-mapbtn" type="button">地图</button>

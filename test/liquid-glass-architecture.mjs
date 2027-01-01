@@ -52,8 +52,9 @@ for (const token of ['var(--glass-surface)', 'var(--glass-border)', 'var(--glass
 }
 
 /* 5a2) 新增大地图/更多车辆/去哪儿功能面板也必须走统一玻璃 token，不能另起扁平白卡 */
-assert.ok(/\.rpx-head \{[\s\S]{0,300}var\(--glass-panel\)[\s\S]{0,300}var\(--g-blur\)/.test(styles),
-  '去哪儿功能页头部必须使用统一玻璃面板 token');
+assert.ok(/\.rpx-head, \.rsp-head, \.rmp-head \{[^}]*background: transparent; border-bottom: 0; box-shadow: none;/.test(styles) &&
+  /html\[data-mode="dark"\] \.rpx-head, html\[data-mode="dark"\] \.rsp-head, html\[data-mode="dark"\] \.rmp-head \{[^}]*background: transparent;/.test(styles),
+  '去哪儿相关页面顶部必须取消蓝色玻璃背景，标题与返回按钮浮空');
 assert.ok(/#dmapPage \.dmap-page-head, \.dvp-head \{[^}]*background: transparent;[^}]*backdrop-filter: none;/.test(styles) &&
   /html\[data-mode="dark"\] #dmapPage \.dmap-page-head, html\[data-mode="dark"\] \.dvp-head \{[^}]*background: transparent;/.test(styles),
   '大地图/更多车辆页头部必须取消背景，文字和返回按钮浮空');
