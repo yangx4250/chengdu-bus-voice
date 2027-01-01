@@ -11,7 +11,9 @@ for (const name of ['nav','fav','board','alight']) {
 }
 assert.ok(/function makeNavBtn\(icon, label, extraClass\)[\s\S]{0,500}nav-icons\/" \+ icon \+ "\.png"/.test(html),'导航行按钮应统一用图片图标');
 assert.ok(/makeNavBtn\("nav", "导航"/.test(html),'导航按钮图标/文案');
-assert.ok(/makeNavBtn\("fav", isFav \? "已收藏" : "站点收藏"/.test(html),'收藏按钮改为站点收藏，图标用 star');
+/* 站点收藏已取消：导航行的收藏按钮改为「收藏线路」 */
+assert.ok(/makeNavBtn\("fav", isFav\(view\.lineName \|\| ""\) \? "已收藏" : "收藏线路"/.test(html),
+  '导航行收藏按钮应为「收藏线路」');
 assert.ok(/makeNavBtn\("board", on \? "已开启" : "上车提醒"/.test(html),'上车提醒按钮改为上车提醒，图标用向上箭头');
 assert.ok(/makeNavBtn\("alight", on \? "已开启" : "下车提醒"/.test(html),'提醒按钮改为下车提醒，图标用向下箭头');
 const navCss=(html.match(/\.navrow \.navbtn \{([^}]*)\}/)||[])[1]||'';
@@ -20,7 +22,7 @@ assert.ok(/min-height:\s*66px/.test(navCss),'按钮高度要适配双排');
 const icoCss=(html.match(/\.navrow \.navbtn \.navico \{([^}]*)\}/)||[])[1]||'';
 assert.ok(/width:\s*26px/.test(icoCss) && /height:\s*26px/.test(icoCss) && /object-fit:\s*contain/.test(icoCss),'四个图标大小统一');
 assert.ok(/\.navrow \.navbtn \.navlabel/.test(html),'文字应有独立标签层');
-assert.ok(/html\[data-mode="dark"\] \.navrow \.navbtn \.navico \{[^}]*content: url\("nav-icons\/nav-white\.png"\)/.test(html) && /html\[data-mode="dark"\] \.navrow \.navbtn\.stationfav \.navico \{ content: url\("nav-icons\/fav-white\.png"\)/.test(html) && /html\[data-mode="dark"\] \.tabbtn \.tbicon\.navimg \{ content: url\("nav-icons\/nav-white\.png"\)/.test(html),'深色模式导航行和底栏图标要在图片层换白色版本');
+assert.ok(/html\[data-mode="dark"\] \.navrow \.navbtn \.navico \{[^}]*content: url\("nav-icons\/nav-white\.png"\)/.test(html) && /html\[data-mode="dark"\] \.navrow \.navbtn\.linefav \.navico \{ content: url\("nav-icons\/fav-white\.png"\)/.test(html) && /html\[data-mode="dark"\] \.tabbtn \.tbicon\.navimg \{ content: url\("nav-icons\/nav-white\.png"\)/.test(html),'深色模式导航行和底栏图标要在图片层换白色版本');
 assert.ok(/\.navrow \.navbtn\.alightbtn \.navico \{ width: 30px; height: 30px; flex: 0 0 30px; \}/.test(html),'下车提醒图标单独放大一档');
 assert.ok(/\.navrow \.navbtn \.navlabel \{ display: block; max-width: 100%; \}\n  \/\* 大字模式/.test(html) || /overflow-wrap: anywhere; text-align: center;/.test(html),'大字模式导航行按钮文字要能换行，不截成省略号');
 assert.ok(/\.dbc-title \{[^}]*overflow-wrap: anywhere;/.test(html),'大字模式车辆卡标题要允许换行');

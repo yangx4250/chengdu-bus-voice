@@ -1165,7 +1165,8 @@ if (!favsHtml.includes('16路')) failures.push('收藏区域没有渲染线路�
   if (favCards.length > 2) failures.push('收藏线路默认显示了超过两条：' + favCards.length);
 }
 if (!/往\s*火车南站公交站/.test(favsHtml)) failures.push('收藏线路卡缺少「往方向」：' + favsHtml.slice(0, 120));
-if (!favsHtml.includes('花园永泉')) failures.push('收藏区域没有渲染站点收藏的站名');
+/* 站点收藏功能已取消：收藏区只渲染线路收藏 */
+if (/花园永泉/.test(favsHtml)) failures.push('收藏区还在渲染站点收藏卡（该功能已取消）');
 /* 收藏线路卡的状态行现在是**实时到站**（和首页线路行同源）：
    刷新中 / N 分钟 / 还有 N 站 / 预计 xx 发车 / 不在运营时段 */
 if (!/刷新中|分钟|到站|暂无到站时间|预计|不在运营时段|还有 \d+ 站/.test(favsHtml)) {
@@ -1186,7 +1187,8 @@ if (!/刷新中|分钟|到站|暂无到站时间|预计|不在运营时段|还�
   if (stationFav && /还有 \d+ 站/.test(textOf(stationFav))) {
     failures.push('站点收藏卡还在显示「xx路 还有 N 站」：' + textOf(stationFav).slice(0, 80));
   }
-  if (!stationFav) failures.push('没有找到站点收藏卡，无法验证');
+  /* 站点收藏功能已按用户要求取消：收藏区不再渲染站点收藏卡 */
+  if (stationFav) failures.push('站点收藏卡还在渲染（该功能已取消）');
 }
 
 // 播报文案也要过筛：收班的线路不能被念成「还有 N 站」
@@ -1727,7 +1729,13 @@ else {
     stage2.push('点线路页的车辆没有进详情页');
   }
   const before = JSON.parse(storage.get('cdbus.favorites') || '[]').length;
-  document.getElementById('dfav').onclick();
+  /* 顶栏收藏星已按用户要求移除：改点导航行里的「收藏线路」按钮 */
+  const lineFavBtn = findByClass(document.getElementById('lnav'), 'linefav')[0];
+  if (!lineFavBtn || typeof lineFavBtn.onclick !== 'function') {
+    stage2.push('导航行里没有「收藏线路」按钮');
+  } else {
+    lineFavBtn.onclick();
+  }
   const after = JSON.parse(storage.get('cdbus.favorites') || '[]').length;
   if (after !== before + 1) stage2.push(`点收藏没写入（${before} → ${after}）`);
   if (!String(document.getElementById('status').textContent).includes('已收藏')) stage2.push('状态栏没有提示已收藏');
@@ -1741,7 +1749,7 @@ const favCardsAll = findByClass(document.getElementById('favs'), 'fav');
 
 // 置顶：点卡片上的 ↑ → 该卡排到最前并带 pinned
 {
-  const pins2 = findByClass(document.getElementById('favs'), 'pin2');
+  const pins2 = findByClass(document.getElementById('favs'), 'fcard-pin');
   if (!pins2.length) {
     stage2.push('收藏卡没有置顶按钮');
   } else {
@@ -1749,8 +1757,8 @@ const favCardsAll = findByClass(document.getElementById('favs'), 'fav');
     // 置顶最后一张，验证会排到最前
     pins2[pins2.length - 1].onclick({ stopPropagation() {} });
     await new Promise((r) => setTimeout(r, 200));
-    const afterCards = findByClass(document.getElementById('favs'), 'fav');
-    const pinnedCard = afterCards.find((c) => String(c.className).includes('pinned'));
+    const afterCards = findByClass(document.getElementById('favs'), 'favcard');
+    const pinnedCard = afterCards.find((c) => String(c.className || '').includes('pinned'));
     if (!pinnedCard) stage2.push('置顶后卡片没有 pinned 状态');
     else if (afterCards[0] !== pinnedCard) stage2.push('置顶的卡片没有排到最前');
     if (!JSON.parse(storage.get('cdbus.favorites') || '[]').some((f) => f.pinned)) {
@@ -1760,9 +1768,9 @@ const favCardsAll = findByClass(document.getElementById('favs'), 'fav');
 }
 const hasClass2 = (el, cls) => String((el && el.className) || '').split(/\s+/).includes(cls);
 const stationCard = favCardsAll.find((c) => String(c.className || '').includes('stationfav'));
-if (!stationCard) {
-  stage2.push('没有渲染站点收藏卡片');
-} else {
+if (stationCard) {
+  stage2.push('站点收藏卡片还在渲染（该功能已按用户要求取消）');
+} else if (false) {
   stationCard.onclick();
   await new Promise((r) => setTimeout(r, 900));
   /* v1.0.30：收藏时记了线路 → 点回来直接回到「那条线的那一站」（线路详情页），
@@ -1803,7 +1811,15 @@ if (!String(document.getElementById('selbar').className).includes('hidden')) {
   const cards = findByClass(document.getElementById('list'), 'bus');
   const clickable = cards.filter((c) => typeof c.onclick === 'function');
   if (clickable.length) {
-    clickable[0].onclick();
+    /* 卡片整体点击是展开/收起；进站点页要点站名 */
+    /* 卡片整体点击是展开/收起；进站点页要走站名（或用页面暴露的钩子） */
+    if (typeof window.cdBusOpenStationPage === 'function') {
+      const stId = String(clickable[0].dataset && clickable[0].dataset.stationId || '');
+      await window.cdBusOpenStationPage(stId);
+    } else {
+      const nameEl = findByText(clickable[0], '花园永泉')[0];
+      clickable[0].onclick({ target: nameEl || clickable[0], stopPropagation() {} });
+    }
     await new Promise((r) => setTimeout(r, 900));
     if (String(document.getElementById('detail').className).includes('hidden')) {
       stage2.push('点首页站点卡没有进入站点页');
@@ -2481,8 +2497,7 @@ if (typeof window.cdBusStartBackgroundWatch === 'function') {
 
 // ------------------------------------------ 第五阶段：收藏进详情，芯片显示「距收藏站 / 已过」
 
-const favCards = findByClass(document.getElementById('favs'), 'fav')
-  .filter((c) => !textOf(c).includes('站点收藏'));   // 只挑线路收藏卡（置顶可能改变顺序）
+const favCards = findByClass(document.getElementById('favs'), 'favcard');  // 线路收藏卡（.favcard）
 /* 这一段验证的是「16 路 + 默认 matrix 桩」这套数据（3 辆车、距终点 28 站、发车间隔 12 分钟），
    所以必须明确挑 16 路那张卡，不能靠收藏顺序（前面阶段会新收藏 P36 并置顶）。 */
 const favCard16 = favCards.find((c) => /16路/.test(textOf(c))) || favCards[0];
@@ -2805,7 +2820,7 @@ if (stage5.length) {
 // 从二级页面返回：不应触发额外刷新
 {
   const callsBefore = calls.filter((c) => c === 'nearby').length;
-  const favCard = findByClass(document.getElementById('favs'), 'fav').find((c) => !textOf(c).includes('站点收藏'));
+  const favCard = findByClass(document.getElementById('favs'), 'favcard')[0];
   if (favCard) {
     favCard.onclick();
     await new Promise((r) => setTimeout(r, 900));
@@ -2823,7 +2838,7 @@ console.log('✓ 收藏进详情通过：芯片显示「已过收藏站 · 距�
 // ------------------------------------- 第五阶段附加：车辆二级页 / 下车提醒 / 返回栈
 {
   const stage5b = [];
-  const favCard = findByClass(document.getElementById('favs'), 'fav').find((c) => !textOf(c).includes('站点收藏'));
+  const favCard = findByClass(document.getElementById('favs'), 'favcard')[0];
   if (!favCard) stage5b.push('没有线路收藏卡，无法进入详情');
   else {
     favCard.onclick();
@@ -2900,7 +2915,7 @@ console.log('✓ 收藏进详情通过：芯片显示「已过收藏站 · 距�
 // -------------------------------------------------- 第五阶段附加：下车提醒
 {
   const stage5c = [];
-  const favCard = findByClass(document.getElementById('favs'), 'fav').find((c) => /16路/.test(textOf(c)))
+  const favCard = findByClass(document.getElementById('favs'), 'favcard').find((c) => /16路/.test(textOf(c)))
     || findByClass(document.getElementById('favs'), 'fav').find((c) => !textOf(c).includes('站点收藏'));
   if (!favCard) stage5c.push('没有线路收藏卡，无法进入详情');
   else {
@@ -7205,21 +7220,14 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
 {
   const fail = [];
   const h = String(html);
-  /* 站点收藏的唯一性必须带上 lineId（方向），否则同一站的反方向会互相覆盖 */
-  const sameFavFn = (h.match(/function sameFav\(a, b\)[\s\S]{0,600}/) || [''])[0];
-  const stationBranch = (sameFavFn.match(/favType\(a\) === "station"\) \{[\s\S]{0,300}/) || [''])[0];
-  if (!/String\(a\.lineId \|\| ""\) === String\(b\.lineId \|\| ""\)/.test(stationBranch)) {
-    fail.push('站点收藏没按方向区分（同站不同方向会互相覆盖）');
+  /* 站点收藏功能已按用户要求取消：不再有方向相关的站点收藏分支。
+     线路收藏保留「往哪个方向」显示。 */
+  if (/function makeStationFavBtn|function renderStationFavCard|function toggleStationFav/.test(h)) {
+    fail.push('站点收藏功能还有残留（应已整体取消）');
   }
-  /* 收藏按钮的「已收藏」状态也要带方向 */
-  const favBtn = (h.match(/function makeStationFavBtn\(target\)[\s\S]{0,900}/) || [''])[0];
-  if (!/String\(f\.lineId \|\| ""\) === favLineId/.test(favBtn)) {
-    fail.push('收藏按钮没按方向判断已收藏状态');
-  }
-  /* 首页收藏卡要显示「往哪个方向」 */
-  const cardFn = (h.match(/function renderStationFavCard\(fav, row\)[\s\S]{0,900}/) || [''])[0];
-  if (!/往 " \+ fav\.toward/.test(cardFn)) {
-    fail.push('站点收藏卡没有显示方向（往 XX）');
+  const cardFn = (h.match(/function renderFavLineCard\(fav\)[\s\S]{0,1400}/) || [''])[0];
+  if (!/fav\.endSn/.test(cardFn)) {
+    fail.push('线路收藏卡没有显示方向（往 XX）');
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（收藏方向）：');
