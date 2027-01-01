@@ -2078,6 +2078,14 @@
   .favtitlerow.favtitle-toggle.fav-open { position: sticky; top: var(--homeTopH, 0px); z-index: 18;
     /* 不透明底色 + 玻璃渐变：吸顶时下面的卡片必须被完全遮住，不能透出来 */
     background: var(--bg); background-image: var(--glass-panel); }
+  /* 吸顶时把气泡上方到屏幕顶整段也遮住：下层卡片滚到气泡这一行就消失，
+     不能从气泡上方（搜索栏背后）穿过去 */
+  .favtitlerow.favtitle-toggle.fav-open::before {
+    content: ""; position: absolute; bottom: 100%;
+    left: calc(-1 * var(--pad) - 2px); right: calc(-1 * var(--pad) - 2px);
+    height: calc(var(--homeTopH, 64px) + 28px);
+    background: var(--bg); pointer-events: none; z-index: -1;
+  }
   .favtitlerow.favtitle-toggle:active { background: var(--glass-border); }
   .favtitlerow .favfoldtext { flex: 0 0 auto; font-size: var(--fs); color: var(--accent-soft);
     font-weight: 700; white-space: nowrap; }
