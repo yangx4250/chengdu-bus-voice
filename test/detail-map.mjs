@@ -23,12 +23,15 @@ assert.ok(/addPolyline/.test(java) && /addMarker/.test(java) && /newLatLngBounds
 assert.ok(/optJSONArray\("path"\)/.test(java) && /pathPending/.test(java), '原生地图要优先用道路几何，等待几何时不画站点直线');
 assert.ok(/clickCatcher/.test(java) && /setScrollGesturesEnabled\(interactive\)/.test(java), '小地图要禁手势并盖透明点击层');
 assert.ok(/notifyDetailMapTapped/.test(java) && /cdBusDetailMapTapped/.test(mainJava), '点击小地图要回调前端打开大地图');
-assert.ok(/boolean overlayMode = !interactive && !fullscreen;/.test(java) && /hostOverlay/.test(java), '小地图原生宿主浮在 WebView 上方，大地图在 WebView 下方透明露出');
-assert.ok(/activity\.scrollDetailBy\(Math\.round\(dy\)\)/.test(java) && /void scrollDetailBy\(final int dy\)/.test(mainJava), '原生小地图竖向滑动转发详情页滚动');
-assert.ok(/window\.cdBusDetailScrollBy = function \(dy\)/.test(html), '前端提供小地图滚动转交函数');
+assert.ok(/getMapScreenShot/.test(java) && /pushMiniMapSnapshot/.test(mainJava) && /miniMode/.test(java), '小地图用原生 3D 渲染快照传回网页显示');
+assert.ok(!/hostOverlay/.test(java), '不要把原生小地图宿主浮在 WebView 上方（会晃动/拦截返回）');
+assert.ok(/window\.cdBusMiniMapSnapshot = function \(url\)/.test(html) && /id="dmapSnapshot"/.test(html), '网页用快照图片显示小地图');
+assert.ok(/body\.dmap-big-open #dmapSnapshot \{ display: none !important; \}/.test(html), '进入大地图时隐藏快照层');
+assert.ok(/window\.cdBusDetailScrollBy = function \(dy\)/.test(html), '前端保留滚动转交函数兼容旧桥');
 assert.ok(/focusPoint/.test(java) && /detailMapFocusPoint/.test(bridge), '进入大地图要能自动聚焦最近站点');
 assert.ok(/function lineMapFocusNearestStation/.test(html) && /MapService\.focusPoint\(/.test(html), '前端聚焦最近站点走 MapService');
 assert.ok(/function lineMapNativeAvailable\(\) \{[\s\S]{0,400}view\.name === "detail"/.test(html), '详情小地图和大地图都启用原生 3D 矢量底图');
+assert.ok(/mini: !detailMapBigOpen/.test(html) && /lastMiniMode/.test(java) && /fitRouteOnUi\(true\)/.test(java), '小地图固定全路线全览');
 assert.ok(/var overlayOpen = lineMapOverlayOpen\(\);[\s\S]{0,260}rect\.interactive = Boolean\(detailMapBigOpen\) && !overlayOpen;/.test(html), '小地图必须不可滑动缩放，只有大地图才交互');
 assert.ok(/if \(!detailMapBigOpen && overlayOpen\) \{ hideLineMapNative\(\); return; \}/.test(html), '网页弹层打开时要隐藏原生小地图宿主');
 assert.ok(!/appmaptile|wprd0|lineMapTileUrl|dmapTiles|dmapSvg|dmapMarks|dmapStNames/.test(html), '2D 瓦片地图已从页面完全剔除');

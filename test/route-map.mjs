@@ -23,10 +23,11 @@ assert.ok(/html\.dmap-native #route, html\.dmap-native #routeMap \{ background: 
   '原生地图模式下页面和占位容器必须透明');
 
 /* 底部卡片：搜索目的地 + 常用地点（家/公司）+ 历史目的地；可下滑收起 */
-for (const text of ['搜索目的地', '常用地点', '家', '公司', '去添加', '历史目的地', '鼓楼国际']) {
+for (const text of ['搜索目的地', '常用地点', '家', '公司', '去添加']) {
   assert.ok(routeBlock.includes(text), '去哪儿底部卡片缺少文案：' + text);
 }
 assert.ok(/id="routeSearchBox"/.test(routeBlock) && /id="routeSheetBody"/.test(routeBlock), '缺少搜索框或卡片主体');
+assert.ok(!/历史目的地/.test(routeBlock) && !/鼓楼国际/.test(routeBlock), '历史目的地卡片已去掉');
 assert.ok(/#routeSheet\.collapsed #routeSheetBody \{ max-height: 0;/.test(html), '卡片收起后应隐藏主体只保留搜索框');
 assert.ok(/bottom: max\(calc\(var\(--tabbar-reserve, 96px\) \+ 12px\), calc\(112px \+ env\(safe-area-inset-bottom, 0px\)\)\)/.test(html),
   '收起后搜索框必须位于底栏上方，不能被底栏盖住');

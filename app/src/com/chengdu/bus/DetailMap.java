@@ -39,6 +39,7 @@ import com.amap.api.maps.model.PolylineOptions;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -93,7 +94,6 @@ final class DetailMap {
     private String lastRectSig = "";
     private boolean liveRect = false;
     private boolean hiddenForBackground = false;
-    private boolean hostOverlay = false;
     private int preloadToken = 0;
     private int mapOriginX = 0;
     private int mapOriginY = 0;
@@ -107,6 +107,11 @@ final class DetailMap {
     private int quickBottomPx = 0;
 
     private String lastLineKey = "";
+    private boolean lastMiniMode = false;
+    private boolean miniMode = false;
+    private boolean lastPathPending = false;
+    private int miniSnapshotToken = 0;
+    private int miniSnapshotDone = -1;
     /* 定位图标随手机朝向旋转（NavActivity 同款）：传感器航向 → 低通滤波 → 转 marker */
     private SensorManager sensorManager;
     private Sensor rotVecSensor;
@@ -483,6 +488,7 @@ final class DetailMap {
                 @Override public void onMapLoaded() {
                     activity.notifyDetailMapLoaded();
                     applyPendingFocusOnUi();
+                    if (miniMode) scheduleMiniSnapshot();
                 }
             });
             map.setOnMarkerClickListener(new AMap.OnMarkerClickListener() {
@@ -512,6 +518,7 @@ final class DetailMap {
                     updateStationLabelsVisibility(position != null ? position.zoom : 0f);
                     refreshMeIconByCamera();
                     schedulePendingDataApply();
+                    if (miniMode) scheduleMiniSnapshot();
                 }
             });
             host.addView(mapView, new FrameLayout.LayoutParams(
@@ -704,24 +711,8 @@ final class DetailMap {
             mlp.leftMargin = 0;
             mlp.topMargin = childTop;
             mapView.setLayoutParams(mlp);
-            /* 小地图（不可交互、非全屏）：原生地图宿主浮到 WebView 上方，只盖住地图矩形；
-               大地图/导航/去哪儿全屏地图：宿主放回 WebView 下方，靠透明页面 + touchProxy 交互。 */
-            boolean overlayMode = !interactive && !fullscreen;
-            if (overlayMode && !hostOverlay) {
-                try {
-                    root.removeView(host);
-                    root.addView(host);
-                    host.setLayoutParams(hlp);
-                    hostOverlay = true;
-                } catch (Throwable ignored) {}
-            } else if (!overlayMode && hostOverlay) {
-                try {
-                    root.removeView(host);
-                    root.addView(host, 0);
-                    host.setLayoutParams(hlp);
-                    hostOverlay = false;
-                } catch (Throwable ignored) {}
-            }
+            /* 原生地图宿主始终放在 WebView 下方：小地图用原生 3D 截图显示在网页里，
+               大地图/导航/去哪儿靠透明 WebView + touchProxy 交互。 */
             mapOriginX = xPx;
             mapOriginY = yPx + childTop;
             touchLeftPx = Math.round((float) (o.optDouble("touchLeft", x) * density));
@@ -765,7 +756,7 @@ final class DetailMap {
                     ui.setTiltGesturesEnabled(interactive);
                 }
             }
-            if (clickCatcher != null) clickCatcher.setVisibility(overlayMode ? View.VISIBLE : View.GONE);
+            if (clickCatcher != null) clickCatcher.setVisibility(View.GONE);
             if (paused) {
                 try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
             }
@@ -777,6 +768,8 @@ final class DetailMap {
     /** 高德 3D 矢量步行导航渲染：蓝色带箭头路线 + 起终点 + 当前位置朝向。 */
     private void applyNavData(JSONObject o) {
         if (map == null) return;
+        miniMode = false;
+        miniSnapshotToken++;
         boolean navMode = o.optBoolean("navMode", false);
         /* 定位图标随手机朝向旋转：进导航页就采航向（规划态也要），退出导航页停掉 */
         if (navMode) startOrientationSensor(); else stopOrientationSensor();
@@ -1171,6 +1164,7 @@ final class DetailMap {
                 applyNavData(o);
                 return;
             }
+            boolean mini = o.optBoolean("mini", false);
             String lineKey = o.optString("lineKey", "");
             String selectedKey = o.optString("selectedKey", "");
             JSONArray stations = o.optJSONArray("stations");
@@ -1386,10 +1380,19 @@ final class DetailMap {
 
             boolean lineChanged = !lineKey.equals(lastLineKey);
             boolean selectedChanged = !selectedKey.equals(lastSelectedKey);
+            boolean modeChanged = mini != lastMiniMode;
             lastLineKey = lineKey;
             lastSelectedKey = selectedKey;
-            if (lineChanged) {
-                fitRouteOnUi();
+            lastMiniMode = mini;
+            miniMode = mini;
+            boolean pathModeChanged = (pathPending != lastPathPending);
+            lastPathPending = pathPending;
+            if (mini) {
+                /* 详情页小地图固定全路线全览：不进站聚焦、不跟随选中车辆，切回小地图立即重新适配 */
+                if (lineChanged || modeChanged) fitRouteOnUi(true);
+                if (lineChanged || modeChanged || selectedChanged || pathModeChanged) scheduleMiniSnapshot();
+            } else if (lineChanged) {
+                fitRouteOnUi(false);
             } else if (selectedChanged && selectedPoint != null) {
                 focusOn(selectedPoint);
             }
@@ -1398,12 +1401,61 @@ final class DetailMap {
         }
     }
 
-    private void fitRouteOnUi() {
+    /* ================= 小地图固定全路线：原生 3D 渲染后截图传回网页显示 =================
+       网页里用 <img> 跟着滚动，彻底避免原生 View 与 WebView 滚动不同步造成的晃动。 */
+    private void scheduleMiniSnapshot() {
+        if (!miniMode || map == null || mapView == null) return;
+        final int token = ++miniSnapshotToken;
+        mapView.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (token != miniSnapshotToken || !miniMode || map == null || mapView == null) return;
+                if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
+                    mapView.postDelayed(this, 90);
+                    return;
+                }
+                try {
+                    map.getMapScreenShot(new AMap.OnMapScreenShotListener() {
+                        @Override public void onMapScreenShot(Bitmap bitmap) {
+                            sendMiniSnapshot(bitmap, token);
+                        }
+                        @Override public void onMapScreenShot(Bitmap bitmap, int status) {
+                            sendMiniSnapshot(bitmap, token);
+                        }
+                    });
+                } catch (Throwable ignored) {}
+            }
+        }, 420);
+    }
+
+    private void sendMiniSnapshot(Bitmap bitmap, int token) {
+        if (bitmap == null || token != miniSnapshotToken || !miniMode) return;
+        if (miniSnapshotDone == token) return;
+        miniSnapshotDone = token;
+        try {
+            int w = bitmap.getWidth(), h = bitmap.getHeight();
+            if (w <= 0 || h <= 0) return;
+            Bitmap out = bitmap;
+            int maxW = 720;
+            if (w > maxW) {
+                int nh = Math.max(1, Math.round(h * (maxW / (float) w)));
+                out = Bitmap.createScaledBitmap(bitmap, maxW, nh, true);
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            out.compress(Bitmap.CompressFormat.JPEG, 76, bos);
+            String b64 = android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+            if (out != bitmap) { try { out.recycle(); } catch (Throwable ignored) {} }
+            activity.pushMiniMapSnapshot(b64);
+        } catch (Throwable ignored) {}
+    }
+
+    private void fitRouteOnUi() { fitRouteOnUi(false); }
+    private void fitRouteOnUi(final boolean forceOverview) {
         if (map == null || mapView == null) return;
+        if (forceOverview) pendingFocus = null;
         mapView.post(new Runnable() {
             @Override public void run() {
                 if (map == null || mapView == null) return;
-                if (pendingFocus != null) { applyPendingFocusOnUi(); return; }
+                if (!forceOverview && pendingFocus != null) { applyPendingFocusOnUi(); return; }
                 /* 页面刚把占位矩形传过来时 MapView 可能还没完成布局，等两帧再适配全览 */
                 if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
                     mapView.postDelayed(this, 80);

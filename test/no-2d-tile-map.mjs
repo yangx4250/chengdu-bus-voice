@@ -25,11 +25,12 @@ assert.ok(/function lineMapNativeAvailable\(\)[\s\S]{0,400}view\.name === "detai
 assert.ok(/return !lineMapNativeDisabled && MapService\.available\(\)/.test(html), '原生地图可用性判断统一走 MapService');
 
 /* 小地图由原生图层浮在 WebView 上方并可点击进大地图/拖动滚页 */
-assert.ok(/boolean overlayMode = !interactive && !fullscreen;/.test(detail) && /hostOverlay/.test(detail),
-  'DetailMap 需支持小地图原生宿主浮层与大地图底层切换');
-assert.ok(/activity\.scrollDetailBy\(Math\.round\(dy\)\)/.test(detail) && /void scrollDetailBy\(final int dy\)/.test(
+assert.ok(/getMapScreenShot/.test(detail) && /pushMiniMapSnapshot/.test(
   fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8')),
-  '小地图原生点击层应把竖向滑动转给详情页滚动');
-assert.ok(/window\.cdBusDetailScrollBy = function \(dy\)/.test(html), '前端缺少小地图滚动转交函数');
+  '小地图应使用原生 3D 截图回传网页显示');
+assert.ok(/getMapScreenShot/.test(detail) && /miniMode/.test(detail) && /lastMiniMode/.test(detail),
+  '小地图固定全路线全览并走原生 3D 渲染');
+assert.ok(/window\.cdBusMiniMapSnapshot = function \(url\)/.test(html) && /id="dmapSnapshot"/.test(html),
+  '前端应显示小地图快照图片且不拦截页面滚动/返回');
 
 console.log('PASS 2D瓦片地图已从APP完全剔除，所有地图统一原生高德3D矢量（MapService）');

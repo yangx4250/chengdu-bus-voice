@@ -587,7 +587,21 @@ public final class MainActivity extends Activity {
     void notifyDetailMapTapped() {
         postMapEvent("window.cdBusDetailMapTapped && window.cdBusDetailMapTapped()");
     }
-    /** 小地图原生宿主浮在 WebView 上方时，把竖向拖动转给详情页内部滚动容器。 */
+    /** 小地图 3D 渲染快照（JPEG Base64）回传网页显示，随页面滚动不抖动。 */
+    void pushMiniMapSnapshot(final String b64) {
+        if (web == null || b64 == null || b64.isEmpty()) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                try {
+                    web.evaluateJavascript(
+                            "window.cdBusMiniMapSnapshot && window.cdBusMiniMapSnapshot('data:image/jpeg;base64," + b64 + "')",
+                            null);
+                } catch (Throwable ignored) {}
+            }
+        });
+    }
+    /** 兼容旧接口：把竖向拖动转给详情页内部滚动容器。 */
     void scrollDetailBy(final int dy) {
         if (web == null || dy == 0) return;
         web.post(new Runnable() {

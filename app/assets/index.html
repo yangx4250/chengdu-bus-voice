@@ -1339,13 +1339,9 @@
     color: var(--text); font-size: calc(var(--fs) * 1.02); font-weight: 600; }
   .route-common-ico { width: 22px; height: 22px; flex: 0 0 auto; display: inline-flex; color: var(--accent); }
   .route-common-ico.work { color: var(--muted); }
-  .route-common-ico svg, .route-history-ico svg { width: 100%; height: 100%; display: block; }
+  .route-common-ico svg { width: 100%; height: 100%; display: block; }
   .route-common-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .route-common-more, .route-common-action { font-size: var(--fs-sm); color: var(--muted); font-weight: 500; white-space: nowrap; }
-  .route-history-row { display: flex; align-items: center; gap: 10px; padding: 14px 2px 2px; }
-  .route-history-ico { width: 22px; height: 22px; flex: 0 0 auto; color: var(--text2); display: inline-flex; }
-  .route-history-name { font-size: calc(var(--fs) * 1.05); font-weight: 600; color: var(--text);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html[data-mode="dark"] .route-sheet-card { background: var(--glass-dark-card);
     border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); }
   #route #rtop { position: relative; top: auto; z-index: 2; margin: 0; padding: 0 0 9px;
@@ -4962,6 +4958,13 @@
     backdrop-filter: var(--g-blur-tab-dark) !important; }
   #tabPill { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
+  /* 小地图用原生高德 3D 渲染快照显示，随页面滚动丝滑不抖动；点击仍进大地图 */
+  .dmap-snapshot { position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; pointer-events: none; border-radius: inherit; display: block;
+    user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+  .dmap-snapshot.hidden { display: none !important; }
+  body.dmap-big-open #dmapSnapshot { display: none !important; }
+
   /* ================= 线路大地图新版 UI（参考高德「即将乘坐」+ 更多车辆页） ================= */
   #dmapPage .dmap-page-head {
     background: var(--bg2);
@@ -5737,15 +5740,6 @@
           </div>
         </div>
       </section>
-      <section class="route-sheet-card g-glass g-panel">
-        <div class="route-sheet-head">
-          <span class="route-sheet-title">历史目的地</span>
-        </div>
-        <div class="route-history-row">
-          <span class="route-history-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 20V9a4 4 0 0 1 4-4h8m0 0-3-3m3 3-3 3M6 20l3-3m-3 3-3-3"/></svg></span>
-          <span class="route-history-name">鼓楼国际</span>
-        </div>
-      </section>
     </div>
   </div>
   <div id="routeLegacy" class="hidden" style="display:none">
@@ -5876,7 +5870,7 @@
       <div class="dmap-head">
         <span class="dmap-title">线路地图</span>
       </div>
-      <div id="dmap" class="dmap"></div>
+      <div id="dmap" class="dmap"><img id="dmapSnapshot" class="dmap-snapshot hidden" alt="" draggable="false"></div>
     </section>
     <div id="depbar" class="locbar depbar-line"><span class="dot"></span><span id="deptext">发车预测</span></div>
     <div id="dothers" class="chips hidden"></div>
@@ -16369,6 +16363,8 @@
       return p ? { lat: p.lat, lng: p.lng, name: p.name || "", order: p.order || 0 } : null;
     }
     return {
+      /* 小地图固定全路线全览（不跟随选中站/上次大图焦点的镜头） */
+      mini: !detailMapBigOpen,
       lineKey: payload.lineKey || "",
       selectedKey: payload.selectedKey || "",
       stations: payload.stations.map(function (p) {
@@ -17077,6 +17073,15 @@
     }
     return true;
   }
+  var miniMapSnapshotUrl = "";
+  window.cdBusMiniMapSnapshot = function (url) {
+    if (!url || typeof url !== "string") return;
+    miniMapSnapshotUrl = url;
+    var img = $("dmapSnapshot");
+    if (!img) return;
+    img.src = url;
+    if (img.classList) img.classList.remove("hidden");
+  };
   window.cdBusDetailMapTapped = function () {
     if (!detailMapBigOpen) openDetailMapPage();
   };
@@ -17184,6 +17189,12 @@
     var el = $("dmap");
     if (!el) return null;
     if (lineMapState && lineMapState.el === el) return lineMapState;
+    if (el.addEventListener && !el.__dmapClickBound) {
+      el.__dmapClickBound = true;
+      el.addEventListener("click", function () {
+        if (!detailMapBigOpen) openDetailMapPage();
+      });
+    }
     lineMapState = {
       el: el, cardEl: $("dmapCard"),
       width: 0, height: 0, zoom: 15, center: null,
