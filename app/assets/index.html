@@ -12694,29 +12694,15 @@
     }
     card.appendChild(top);
 
-    /* 状态行：首班前 → 首班时间；末班后 → 末班已过；否则首末班并排 */
+    /* 状态行：和首页同款——实时到站分钟 / 还有 N 站 / 预计发车 / 不在运营时段。
+       数据同源：stationStatus（和首页线路行用同一个接口与缓存）。 */
     var eta = document.createElement("div");
     eta.className = "fline-eta";
     var ft = String(fav.firstTime || "").trim(), lt = String(fav.lastTime || "").trim();
-    if (ft && beforeFirstWindow(ft)) {
-      var ne = document.createElement("span");
-      ne.className = "noeta prestart";
-      ne.textContent = firstDepartureText(ft);
-      eta.appendChild(ne);
-    } else if (lt && pastLastTime(lt)) {
-      var ne2 = document.createElement("span");
-      ne2.className = "noeta noservice";
-      ne2.textContent = noServiceText(ft, lt);
-      eta.appendChild(ne2);
-    } else {
-      var bits = [];
-      if (ft) bits.push("首班 " + ft);
-      if (lt) bits.push("末班 " + lt);
-      var ne3 = document.createElement("span");
-      ne3.className = "noeta";
-      ne3.textContent = bits.length ? bits.join(" · ") : "—";
-      eta.appendChild(ne3);
-    }
+    var ne = document.createElement("span");
+    ne.className = "noeta";
+    ne.textContent = "刷新中…";
+    eta.appendChild(ne);
     card.appendChild(eta);
 
     var pin = document.createElement("div");
@@ -12728,14 +12714,8 @@
     };
     card.appendChild(pin);
 
-    var del = document.createElement("div");
-    del.className = "del";
-    del.textContent = "✕";
-    del.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      toggleFav(fav);
-    };
-    card.appendChild(del);
+    /* 拉实时到站（和首页线路行同源：stationStatus + 60 秒缓存） */
+    refreshFavLineEta(fav, eta, ne, ft, lt);
 
     card.onclick = function () {
       /* 线路收藏：进线路详情，按定位挑最近的那一站 */
@@ -12747,7 +12727,98 @@
         });
       });
     };
+    /* 叉号取消后，取消收藏改成长按卡片（避免误触） */
+    var pressTimer = null;
+    card.addEventListener("contextmenu", function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      toggleFav(fav);
+    });
+    card.addEventListener("touchstart", function () {
+      pressTimer = setTimeout(function () {
+        pressTimer = null;
+        if (typeof showToast === "function") showToast("已取消收藏 " + luName(fav.lineName));
+        toggleFav(fav);
+      }, 800);
+    }, { passive: true });
+    ["touchend", "touchmove", "touchcancel"].forEach(function (evName) {
+      card.addEventListener(evName, function () {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      }, { passive: true });
+    });
     return card;
+  }
+
+  /* 收藏线路卡的实时到站：接口与缓存都复用首页线路行的那一份，
+     显示完全一致（N 分钟 / 还有 N 站 / 预计 xx 发车 / 不在运营时段）。 */
+  function refreshFavLineEta(fav, row, ne, firstTime, lastTime) {
+    var lineId = String(fav.lineId || "");
+    if (!lineId) { ne.textContent = "—"; return; }
+    var ck = cityId() + "@" + lineId + "@fav";
+    var now = Date.now();
+    var hit = etaFillCache[ck];
+    var paint = function (data) {
+      if (!data) return;
+      row.textContent = "";
+      if (data.eta !== null && data.eta !== undefined && data.eta > 0 || data.arrived) {
+        paintEtaRow(row, data.eta, data.away, data.arrived);
+        return;
+      }
+      var txt = data.pre || "";
+      if (!txt) {
+        var ft0 = String(data.firstTime || firstTime || "").trim();
+        var lt0 = String(data.lastTime || lastTime || "").trim();
+        if (ft0 && beforeFirstWindow(ft0)) txt = firstDepartureText(ft0);
+        else if (lt0 && pastLastTime(ft0, lt0)) txt = noServiceText(ft0, lt0);
+        else txt = "暂无到站时间";
+      }
+      paintPreStartRow(row, txt);
+    };
+    if (hit && now - hit.t < 60000) { paint(hit); return; }
+    etaFillCache[ck] = { t: now, eta: null, away: null, arrived: false, pre: "" };
+    /* 收藏是整条线，没有具体站：取这条线首站查发车预测 */
+    getDetail(lineId).then(function (d) {
+      var first = (d && d.stations && d.stations[0]) || null;
+      if (!first) throw new Error("没有站点");
+      return rpc("stationStatus", { lineId: lineId, station: {
+        stationId: String(first.stationId || ""),
+        order: Number(first.order || 0),
+        name: first.name || "",
+        lat: first.lat || 0, lng: first.lng || 0
+      }}).then(function (res) {
+        var buses = res && res.buses ? res.buses : (res && res.length ? res : []);
+        var b = buses && buses.length ? buses[0] : null;
+        var etaS = b ? b.etaSeconds : null;
+        var away = b ? b.stationsAway : null;
+        var arrived = b ? (b.arrived === true || b.stationsAway === 0) : false;
+        var pre = "";
+        var preRaw = res && (res.preStartTime || res.preArrivalTime) || "";
+        if (!(etaS !== null && etaS !== undefined && etaS > 0) && !arrived) {
+          if (predictionStillPending(preRaw)) pre = preStartText(preRaw);
+          else if (res) pre = (departureText(res) || {}).text || "";
+        }
+        var ft = res && res.firstTime ? res.firstTime : (d && d.firstTime) || "";
+        var lt = res && res.lastTime ? res.lastTime : (d && d.lastTime) || "";
+        var hasPending = Boolean(res && (
+          predictionStillPending(preRaw) ||
+          (Number(res.departLeft) > Date.now() &&
+           Number(res.departLeft) < Date.now() + 12 * 3600 * 1000)));
+        if (!(etaS !== null && etaS !== undefined && etaS > 0) && !arrived) {
+          if (ft && beforeFirstWindow(ft)) pre = firstDepartureText(ft);
+          else if (!hasPending && pastLastTime(ft, lt)) pre = noServiceText(ft, lt);
+        }
+        var data = { eta: etaS, away: away, arrived: arrived, pre: pre,
+          firstTime: ft, lastTime: lt };
+        etaFillCache[ck] = { t: now, eta: etaS, away: away, arrived: arrived, pre: pre,
+          firstTime: ft, lastTime: lt };
+        paint(data);
+      });
+    }).catch(function () {
+      var ft0 = String(firstTime || "").trim(), lt0 = String(lastTime || "").trim();
+      var txt = (ft0 && beforeFirstWindow(ft0)) ? firstDepartureText(ft0)
+        : (lt0 && pastLastTime(ft0, lt0)) ? noServiceText(ft0, lt0)
+        : "暂无到站时间";
+      paintPreStartRow(row, txt);
+    });
   }
 
   window.cdBusNearbyText = nearbyText;        // 供 ui-smoke 测试断言

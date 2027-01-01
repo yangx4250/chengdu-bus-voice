@@ -1166,7 +1166,17 @@ if (!favsHtml.includes('16路')) failures.push('收藏区域没有渲染线路�
 }
 if (!/往\s*火车南站公交站/.test(favsHtml)) failures.push('收藏线路卡缺少「往方向」：' + favsHtml.slice(0, 120));
 if (!favsHtml.includes('花园永泉')) failures.push('收藏区域没有渲染站点收藏的站名');
-if (!/首班|末班/.test(favsHtml)) failures.push('收藏线路卡缺少首末班状态行：' + favsHtml.slice(0, 160));
+/* 收藏线路卡的状态行现在是**实时到站**（和首页线路行同源）：
+   刷新中 / N 分钟 / 还有 N 站 / 预计 xx 发车 / 不在运营时段 */
+if (!/刷新中|分钟|到站|暂无到站时间|预计|不在运营时段|还有 \d+ 站/.test(favsHtml)) {
+  failures.push('收藏线路卡缺少实时到站状态行：' + favsHtml.slice(0, 160));
+}
+/* 叉号已从**收藏线路卡**上取消（站点收藏小卡的 ✕ 仍保留，两者结构不同） */
+{
+  const favCardList = findByClass(document.getElementById('favs'), 'favcard');
+  const withDel = favCardList.filter((c) => findByClass(c, 'del').length);
+  if (withDel.length) failures.push('收藏线路卡还残留叉号删除按钮');
+}
 
 /* v1.0.29：站点收藏卡不再显示「xx路 还有 N 站」——只有线路收藏卡才显示到站 */
 {
