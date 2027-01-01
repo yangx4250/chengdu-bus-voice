@@ -34,4 +34,26 @@ assert.ok(/case "walkRoute"/.test(javaBridge), 'BusBridge 未接入 walkRoute');
 assert.ok(/calculateWalkRoute\(query\)/.test(javaAmap) && /WalkRouteResult/.test(javaAmap), 'AmapBridge 未调用高德步行规划');
 assert.ok(/RouteSearch\.WalkRouteQuery/.test(javaAmap), '缺少 WalkRouteQuery');
 assert.ok(/walkRoute/.test(javaBridge) && /Routing|walk/i.test(javaBridge) === true);
+/* 导航页 UI：深色玻璃 token 在浅色根也要定义，转向条不能白底白字 */
+assert.ok(/--glass-dark:\s*linear-gradient/.test(html.slice(html.indexOf(':root {'), html.indexOf('html[data-mode="dark"] {', html.indexOf(':root {')))),
+  '--glass-dark 必须定义在 :root（浅色模式导航转向条/深色胶囊要用）');
+assert.ok(/#navGuideBar \{[^}]*background: var\(--glass-dark\)/.test(html), '导航转向条应使用深色玻璃 token');
+/* 规划全貌：最高 17 级，并扣掉顶部返回栏/底部路线卡 */
+assert.ok(/for \(var zz = 17; zz >= 9; zz--\)/.test(html), '规划全貌最高应 17 级（原来 18 放太大）');
+assert.ok(/var availH = Math\.max\(180, h - topInset - bottomInset\)/.test(html), '规划全貌要避开顶部栏与底部卡');
+/* 回到当前位置：必须回当前点而不是目的地，并通知原生地图聚焦 */
+assert.ok(/navState\.center = \{ lat: o\.lat, lng: o\.lng \};/.test(html) && !/navState\.center = navState\.destPoint; navState\.zoom = 16;/.test(html),
+  '回到当前位置按钮应始终以当前位置为中心');
+assert.ok(/bridge\.detailMapFocusPoint\(JSON\.stringify\(\{[\s\S]{0,120}lat: o\.lat, lng: o\.lng/.test(html),
+  '原生地图下回到当前位置要调用地图聚焦桥');
+/* 原生导航：规划全貌用 JS 算好的 center/zoom；开始导航放大朝上；增量刷新不重画、图标静默更新 */
+assert.ok(/center: st\.center \|\| null/.test(html), 'navNativeSync 应把 center 传给原生');
+assert.ok(/lastLineKey = navKey;/.test(dmJava), 'applyNavData 必须无条件更新 lastLineKey（否则导航中每 tick 整幅重画导致蓝点闪烁）');
+assert.ok(/private void updateNavMeIcon\(float deg\)/.test(dmJava) &&
+  /if \(bucket == lastMeIconBucket\) return;/.test(dmJava),
+  '定位箭头应按档位静默更新，不重复 setIcon');
+assert.ok(/private void applyFollowCamera\(JSONObject o, LatLng mp, float targetDeg\)/.test(dmJava), '导航跟随镜头应锁当前位置并按路线方位旋转');
+assert.ok(/CameraPosition cp = new CameraPosition\(new LatLng\(lat, lng\), z, 0f, bearing\);/.test(dmJava),
+  '开始导航第二阶段应放大并转到路线前方方位（路线朝上）');
+
 console.log('PASS 应用内步行导航：导航页、路线规划桥、前端调用与原生高德 SDK 已接入');

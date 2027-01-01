@@ -49,6 +49,13 @@
     --err-mid: #9a3b32;
     --err-strong: #c62828;
     --hot: #e5484d;
+    /* 深色玻璃统一材质（浅色模式下导航转向条/深色胶囊也会用，必须全局可用） */
+    --glass-dark: linear-gradient(155deg, rgba(43,64,87,.82), rgba(22,36,53,.76) 55%, rgba(32,51,72,.86));
+    --glass-dark-card: linear-gradient(155deg, rgba(29,45,64,.92), rgba(18,30,45,.90) 55%, rgba(25,40,58,.94));
+    --glass-dark-head: linear-gradient(155deg, rgba(52,74,98,.70), rgba(30,48,68,.60) 55%, rgba(41,62,84,.72));
+    --glass-dark-edge: rgba(144,187,221,.22);
+    --glass-dark-shadow: 0 5px 18px rgba(0,0,0,.24), inset 0 1px 0 rgba(196,225,246,.10), inset 0 -1px 2px rgba(0,0,0,.18);
+    --glass-dark-emboss: 0 1px 1px rgba(0,0,0,.65), 0 -1px 0 rgba(204,232,255,.08);
     color-scheme: light;
   }
   html[data-mode="dark"] {
@@ -2930,10 +2937,11 @@
     padding: 5px 9px; border-radius: 9px; background: #fff; color: #233b56;
     font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(20,50,90,.25); }
   #navMapCtrl { position: absolute; right: 14px; bottom: 250px; z-index: 7; display: flex; flex-direction: column; gap: 10px; }
-  #navMapCtrl button { width: 48px; height: 48px; padding: 0; border-radius: 15px;
-    border: 1px solid rgba(200,229,255,.76);
-    background: var(--glass-panel);
-    box-shadow: 0 4px 15px rgba(49,107,167,.14); color: #122e4b;
+  #navMapCtrl button { width: 48px; height: 48px; padding: 0; border-radius: 16px;
+    border: 1px solid var(--glass-btn-border);
+    background: var(--glass-btn-bg);
+    -webkit-backdrop-filter: var(--glass-btn-blur); backdrop-filter: var(--glass-btn-blur);
+    box-shadow: var(--glass-btn-shadow); color: var(--text);
     display: flex; align-items: center; justify-content: center; }
   #navMapCtrl button svg { width: 23px; height: 23px; display: block; fill: none;
     stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -2943,8 +2951,10 @@
     padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; pointer-events: none; }
   #navTopBar { display: flex; align-items: center; gap: 10px; min-height: 44px; pointer-events: auto; }
   #navBack { flex: 0 0 auto; min-height: 42px; padding: 8px 16px; border-radius: 14px;
-    background: rgba(255,255,255,.94); border: 1px solid rgba(255,255,255,.8);
-    box-shadow: 0 4px 14px rgba(20,50,90,.14); color: #14304d; font-size: var(--fs); font-weight: 700; }
+    background: var(--glass-btn-bg); border: 1px solid var(--glass-btn-border);
+    box-shadow: var(--glass-btn-shadow); color: var(--text);
+    -webkit-backdrop-filter: var(--glass-btn-blur); backdrop-filter: var(--glass-btn-blur);
+    font-size: var(--fs); font-weight: 700; }
   #navTitle { display: none; }
   #navSummary { margin-top: 8px; padding: 12px 14px; border-radius: 20px;
     background: rgba(255,255,255,.96); border: 1px solid rgba(255,255,255,.85);
@@ -2968,9 +2978,10 @@
   #navSheet { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 9;
     max-height: 42vh; overflow-y: auto;
     background: var(--glass-panel);
-    border: 1px solid rgba(200,229,255,.76);
+    border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
     padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -8px 28px rgba(20,50,90,.18); border-radius: 22px 22px 0 0; }
+    box-shadow: var(--glass-shadow); border-radius: 22px 22px 0 0; }
   #navStepTitle { display: none; }
   #navSteps { display: none; }
   #navHint { display: none; }
@@ -3012,8 +3023,9 @@
   /* 深色液态玻璃（主 UI --glass-dark 同款）：转向条 */
   #navGuideBar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px;
     background: var(--glass-dark);
-    border: 1px solid rgba(144,187,221,.22);
-    color: #fff; box-shadow: 0 8px 24px rgba(10,30,60,.28); }
+    border: 1px solid var(--glass-dark-edge);
+    -webkit-backdrop-filter: var(--g-blur-strong); backdrop-filter: var(--g-blur-strong);
+    color: #fff; box-shadow: var(--glass-dark-shadow); }
   #navGuideArrow { flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
     width: 54px; height: 54px; border-radius: 16px; background: #1677ff; color: #fff;
     font-size: 34px; font-weight: 900; line-height: 1; }
@@ -3027,8 +3039,9 @@
     padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
   body.nav-guiding #navGuideBottom { display: block; }
   #navGuideCard { display: flex; align-items: center; padding: 10px 20px; border-radius: 999px;
-    background: rgba(16,24,34,.94); border: 1px solid rgba(255,255,255,.10);
-    color: #fff; box-shadow: 0 8px 26px rgba(5,15,30,.4); }
+    background: var(--glass-dark); border: 1px solid var(--glass-dark-edge);
+    -webkit-backdrop-filter: var(--g-blur-strong); backdrop-filter: var(--g-blur-strong);
+    color: #fff; box-shadow: var(--glass-dark-shadow); }
   #navGuideStop { flex: 0 0 auto; background: none; border: 0; color: #fff; font-size: 22px;
     line-height: 1; padding: 6px 8px; pointer-events: auto; }
   #navGuideInfo { flex: 1 1 auto; min-width: 0; text-align: center; }
@@ -3044,7 +3057,7 @@
   html[data-mode="dark"] #navGuideCard { background: rgba(24,38,56,.95); color: #eaf2ff; }
   html[data-mode="dark"] #navGuideMeta { color: #b5c9df; }
   html[data-mode="dark"] #navGuideStop { background: #392124; color: #ffb2b4; border-color: #6a3a3d; }
-  html[data-mode="dark"] #navSummary, html[data-mode="dark"] #navSheet { background: var(--card); color: var(--text); }
+  html[data-mode="dark"] #navSummary, html[data-mode="dark"] #navSheet { background: var(--glass-panel); color: var(--text); }
   body.nav-page-open #tabbar, body.nav-page-open #fabRide, body.nav-page-open #elderRideFab { display: none !important; }
   .dmap-page-title { justify-self: center; min-width: 0; max-width: 100%; text-align: center;
     font-size: var(--fs); font-weight: 700; color: var(--text);
@@ -14449,14 +14462,38 @@
       if (p.lng < minLng) minLng = p.lng; if (p.lng > maxLng) maxLng = p.lng;
     });
     var el = $("navMap"), w = Math.max(200, (el && el.clientWidth) || 360), h = Math.max(220, (el && el.clientHeight) || 420);
-    var z = 16;
-    for (var zz = 18; zz >= 9; zz--) {
+    /* 规划全貌要避开顶部返回栏、底部路线卡，并且别放得太大：最高 17 级 */
+    var topInset = 64, bottomInset = 170;
+    try {
+      var mr = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      var topEl = $("navPageTop"), sheetEl = $("navSheet"), guideEl = $("navGuide"), gbEl = $("navGuideBottom");
+      if (mr) {
+        if (st.guiding) {
+          var gr = guideEl && guideEl.getBoundingClientRect ? guideEl.getBoundingClientRect() : null;
+          if (gr && gr.height > 0) topInset = Math.max(topInset, gr.bottom - mr.top + 10);
+          var gb = gbEl && gbEl.getBoundingClientRect ? gbEl.getBoundingClientRect() : null;
+          if (gb && gb.height > 0) bottomInset = Math.max(bottomInset, mr.bottom - gb.top + 10);
+        } else {
+          var tr = topEl && topEl.getBoundingClientRect ? topEl.getBoundingClientRect() : null;
+          if (tr && tr.height > 0) topInset = Math.max(0, tr.bottom - mr.top) + 10;
+          var sr = sheetEl && sheetEl.getBoundingClientRect ? sheetEl.getBoundingClientRect() : null;
+          if (sr && sr.height > 0 && sr.top > mr.top) bottomInset = Math.max(0, mr.bottom - sr.top) + 12;
+        }
+      }
+    } catch (e) {}
+    var availW = Math.max(160, w - 56);
+    var availH = Math.max(180, h - topInset - bottomInset);
+    var z = 12;
+    for (var zz = 17; zz >= 9; zz--) {
       var nw = lineMapProject(maxLat, minLng, zz), se = lineMapProject(minLat, maxLng, zz);
-      if (Math.abs(se.x - nw.x) <= w - 44 && Math.abs(se.y - nw.y) <= h - 120) { z = zz; break; }
+      if (Math.abs(se.x - nw.x) <= availW && Math.abs(se.y - nw.y) <= availH) { z = zz; break; }
     }
     var nw2 = lineMapProject(maxLat, minLng, z), se2 = lineMapProject(minLat, maxLng, z);
     st.zoom = z;
-    st.center = lineMapUnproject((nw2.x + se2.x) / 2, (nw2.y + se2.y) / 2, z);
+    /* 路线中线落在可见区域（顶部栏与底部卡片之间）的中心，而不是整屏中心 */
+    var visCenterY = topInset + (h - topInset - bottomInset) / 2;
+    st.center = lineMapUnproject((nw2.x + se2.x) / 2,
+      (nw2.y + se2.y) / 2 + h / 2 - visCenterY, z);
   }
   function navNativeAvailable() {
     return !!(bridge && typeof bridge.navMapShow === "function" &&
@@ -14532,6 +14569,7 @@
       dest: destMark,
       me: st.me ? { lat: st.me.lat, lng: st.me.lng, deg: deg } : null,
       follow: Boolean(st.guiding),
+      center: st.center || null,
       zoom: st.zoom || 17
     };
     try { bridge.navMapUpdate(JSON.stringify(data)); } catch (e) {}
@@ -16613,9 +16651,20 @@
         if (!o || !navState) return;
         navState.me = o;
         navState.origin = o;
-        if (navState.destPoint) { navState.center = navState.destPoint; navState.zoom = 16; }
-        else { navState.center = o; navState.zoom = 16; }
+        /* 回到当前位置：中心永远是当前定位点，不是目的地 */
+        navState.center = { lat: o.lat, lng: o.lng };
+        navState.zoom = navState.guiding ? 17 : 16;
         navState.tileKey = "";
+        /* 原生地图在页面下面，必须单独让它把镜头挪到当前位置；
+           规划态原生是增量更新，不会因为 center 变化自动移动镜头。 */
+        if (navNativeAvailable() && document.body.classList.contains("nav-native-map") &&
+            bridge && typeof bridge.detailMapFocusPoint === "function") {
+          try {
+            bridge.detailMapFocusPoint(JSON.stringify({
+              lat: o.lat, lng: o.lng, zoom: navState.zoom
+            }));
+          } catch (e) {}
+        }
         navRenderMap(navState);
       };
       apply();
