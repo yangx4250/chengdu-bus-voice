@@ -38,8 +38,9 @@ assert.ok(/function routePolylinePoints/.test(html) && /appendPoly\(seg\.polylin
 assert.ok(/function renderRoutePlanDetailInto/.test(html) && /上一方案/.test(html) && /下一方案/.test(html) &&
   /展开全部 " \+ names\.length \+ " 站/.test(html) && /seg\.alternatives/.test(html) && /seg\.entrance/.test(html),
   '方案详情要支持方案翻页、线路可选、展开站点和地铁进出口');
-assert.ok(/class="route-point-row origin"/.test(html) && /id="routeLandingHint"/.test(html),
-  '去哪儿首页要显示起点我的位置/终点搜索双行卡与规划引导');
+assert.ok(/#routeSheet:not\(\.plans\) #routeSearchBox \{[^}]*background: var\(--glass-search-bg\)[^}]*backdrop-filter: var\(--g-blur\)/.test(html) &&
+  /#routeSheet:not\(\.plans\) #routeSheetBody \{ display: none !important; \}/.test(html),
+  '去哪儿搜索首页只显示悬浮圆角搜索框，半透明且隐藏主体');
 assert.ok(/if \(routePlacesState\.timeOpen\) \{ routeCloseTimeModal\(\); return true; \}/.test(html),
   '返回键应先关闭时间选择弹窗');
 

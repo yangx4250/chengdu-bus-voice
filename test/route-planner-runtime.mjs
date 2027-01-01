@@ -76,6 +76,14 @@ try {
   w.cdBusSetFix({ lat: 30.646, lng: 104.048 });
   d.getElementById('tabRoute').click();
   await new Promise((r) => setTimeout(r, 120));
+  /* 点击悬浮搜索框 → 新的空白搜索页 */
+  d.getElementById('routeSearchBox').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '点击搜索框应进入搜索页');
+  assert.equal(d.getElementById('routePlacePickerInput').value, '', '搜索页输入框应为空白');
+  assert.equal(String(d.getElementById('routePlacePickerResults').innerHTML || '').trim(), '', '搜索页初始内容应为空白');
+  d.getElementById('routePlacePickerBack').click();
+  await new Promise((r) => setTimeout(r, 60));
   d.getElementById('routeHomeBtn').click();
   await new Promise((r) => setTimeout(r, 450));
   assert.equal(d.querySelectorAll('#routePlanResults .route-plan-card').length, 2, '应渲染两张方案卡');

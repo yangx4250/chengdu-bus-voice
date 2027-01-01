@@ -98,7 +98,11 @@ try {
   assert.equal(rectAfterCollapse.touchBottom, 700, '卡片收起后原生地图触控区应恢复到底部');
   sheetTop = 500;
   d.getElementById('routeSearchBox').click();
-  assert.equal(sheet.classList.contains('collapsed'), false, '点击搜索框应重新展开卡片');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false,
+    '点击搜索框应跳转到新的搜索页');
+  assert.equal(d.getElementById('routePlacePickerInput').value, '', '新的搜索页输入框应为空白');
+  assert.equal(String(d.getElementById('routePlacePickerResults').innerHTML || '').trim(), '',
+    '新的搜索页结果区应为空白');
   assert.equal(errors.length, 0, '去哪儿地图初始化不应抛错：' + errors.join('; '));
   console.log('PASS 去哪儿页使用原生 3D 矢量地图（MapService），无 2D 瓦片；底部卡片可下滑隐藏只留搜索框');
 } finally {
