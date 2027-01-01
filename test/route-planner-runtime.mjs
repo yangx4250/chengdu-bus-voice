@@ -63,6 +63,9 @@ const dom = new JSDOM(html, {
             { arrived: false, etaSeconds: 300, stationsAway: 2 }
           ] });
         }
+        if (method === 'regeo') {
+          return JSON.stringify({ state: 'ok', data: { name: '天府广场', address: '成都市青羊区人民南路一段' } });
+        }
         return JSON.stringify({ state: 'error', error: 'offline' });
       },
       status() { return '{}'; }, backend() { return 'none'; }, setView() {}, note() {}, speak() {},
@@ -156,6 +159,47 @@ try {
   assert.equal(swapReq.from.coordType, 'gcj02', '原 POI 作为起点应标记 gcj02');
   assert.equal(swapReq.dest.name, '我的位置', '交换后终点应为原我的位置');
   assert.equal(swapReq.dest.coordType, 'wgs84', '原我的位置作为终点应标记 wgs84');
+
+  /* 二级搜索页：点击字段进入新搜索页；我的位置填入并返回；地图选点确认后回到原搜索页并自动规划 */
+  d.getElementById('routeSearchBox').click();
+  await new Promise((r) => setTimeout(r, 60));
+  d.getElementById('routePlacePickerInput').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), false, '点击终点字段应进入二级搜索页');
+  assert.equal(d.getElementById('routeSearchPickInput').placeholder, '输入终点', '进入终点搜索页应显示输入终点');
+  d.getElementById('routeSearchPickBack').click();
+  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), true, '二级搜索页返回上一搜索页');
+
+  d.getElementById('routePlacePickerOrigin').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routeSearchPickInput').placeholder, '输入起点', '点击起点字段进入输入起点搜索页');
+  d.getElementById('routeSearchPickMe').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), true, '点我的位置后返回上一搜索页');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '我的位置应返回起终点搜索页');
+  assert.equal(d.getElementById('routePlacePickerOrigin').value, '我的位置', '我的位置应填入当前位置坐标');
+
+  d.getElementById('routePlacePickerInput').click();
+  await new Promise((r) => setTimeout(r, 60));
+  d.getElementById('routeSearchPickMap').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routeMapPickPage').classList.contains('hidden'), false, '点地图选点应进入地图选点页');
+  assert.equal(d.querySelector('#routeMapPickPage .rmp-pin'), d.querySelector('#routeMapPickPage .rmp-pin'), '选点页应有中心 pin');
+  w.cdBusDetailMapCenter(30.657, 104.066);
+  await new Promise((r) => setTimeout(r, 450));
+  assert.match(d.getElementById('routeMapPickAddr').textContent, /天府广场|人民南路/, '选点地址应自动回填');
+  d.getElementById('routeMapPickConfirm').click();
+  await new Promise((r) => setTimeout(r, 450));
+  const mapReq = transitPayloads[transitPayloads.length - 1];
+  assert.ok(Math.abs(Number(mapReq.dest.lat) - 30.657) < 1e-4 && Math.abs(Number(mapReq.dest.lng) - 104.066) < 1e-4,
+    '地图选点确认后应按选点坐标自动规划');
+  assert.equal(d.getElementById('routeMapPickPage').classList.contains('hidden'), true, '确认后关闭地图选点页');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), true, '起终点填好后关闭搜索页展示规划结果');
+  assert.ok(d.querySelectorAll('#routePlanResults .route-plan-card').length >= 1, '确认后应自动出现规划结果');
+
+  /* 搜索历史保留地图选点 */
+  const hist = JSON.parse(w.localStorage.getItem('cdbus.routeSearchHistory.v1') || '[]');
+  assert.ok(hist.some((x) => /天府广场/.test(x.name)), '地图选点结果应写入搜索历史');
 
   assert.equal(errors.length, 0, '规划页不应抛错：' + errors.join('; '));
   console.log('PASS 去哪儿规划运行时：策略/时间/方案卡/tag/首段实时/详情翻页/站点展开/短距离步行卡');

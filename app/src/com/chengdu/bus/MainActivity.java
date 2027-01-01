@@ -624,6 +624,12 @@ public final class MainActivity extends Activity {
     void notifyDetailMapDragging(final boolean dragging) {
         postMapEvent("window.cdBusDetailMapDragging && window.cdBusDetailMapDragging(" + (dragging ? "true" : "false") + ")");
     }
+    /** 地图选点：镜头中心坐标回传网页（拖动/缩放结束后）。 */
+    void notifyDetailMapCenter(double lat, double lng) {
+        if (Double.isNaN(lat) || Double.isNaN(lng) || Double.isInfinite(lat) || Double.isInfinite(lng)) return;
+        postMapEvent("window.cdBusDetailMapCenter && window.cdBusDetailMapCenter("
+                + Double.toString(lat) + "," + Double.toString(lng) + ")");
+    }
 
     @Override
     public void onLowMemory() {

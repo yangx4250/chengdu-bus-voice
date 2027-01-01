@@ -526,6 +526,14 @@ final class DetailMap {
                     refreshMeIconByCamera();
                     schedulePendingDataApply();
                     if (miniMode) scheduleMiniSnapshot();
+                    /* 地图选点：把镜头中心回传网页，网页据此更新地址与确定坐标 */
+                    CameraPosition cpNow = position != null ? position
+                            : (map != null ? map.getCameraPosition() : null);
+                    if (cpNow != null && cpNow.target != null) {
+                        try {
+                            activity.notifyDetailMapCenter(cpNow.target.latitude, cpNow.target.longitude);
+                        } catch (Throwable ignored) {}
+                    }
                 }
             });
             host.addView(mapView, new FrameLayout.LayoutParams(

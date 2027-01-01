@@ -43,6 +43,17 @@ assert.ok(/function renderRoutePlanDetailInto/.test(html) && /上一方案/.test
 assert.ok(/id="routeOdCard"/.test(html) && /id="routePlacePickerOrigin"[^>]*placeholder="我的位置"/.test(html) &&
   /id="routePlacePickerInput"[^>]*placeholder="你要去哪儿？"/.test(html) && /id="routeOdSwap"/.test(html),
   '空白搜索页顶部应有同一个卡片里的起点我的位置、终点你要去哪儿？以及右侧交换按钮');
+assert.ok(/id="routeSearchPickPage"/.test(html) && /id="routeSearchPickMe"/.test(html) && /id="routeSearchPickMap"/.test(html) &&
+  /id="routeSearchPickBody"/.test(html), '二级搜索页应有搜索框、我的位置、地图选点与历史结果区');
+assert.ok(/id="routeLocateMe"/.test(html) && /function routeLocateMe/.test(html) && /routeLocateMe/.test(html),
+  '去哪儿地图首页要有快速回到当前位置按钮');
+assert.ok(/id="routeMapPickPage"/.test(html) && /id="routeMapPickLocate"/.test(html) && /id="routeMapPickConfirm"/.test(html) &&
+  /id="routeMapPickAddr"/.test(html), '地图选点页应有中心选点、地址、回到当前位置和确定按钮');
+assert.ok(/window\.cdBusDetailMapCenter/.test(html) &&
+  /notifyDetailMapCenter/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8')) &&
+  /notifyDetailMapCenter/.test(fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8')),
+  '地图拖动结束后原生应回传镜头中心坐标供逆地理与确认选点');
+assert.ok(/function routeMapPickFetchAddress/.test(html) && /rpcWithTimeout\("regeo"/.test(html), '地图选点要自动逆地理地址');
 assert.ok(/function routeSwapOdPoints/.test(html) && /origin\.coordType \|\| "wgs84"/.test(html) &&
   /dest\.coordType \|\| "gcj02"/.test(html), '交换起终点要交换坐标与坐标类型，并传给规划接口');
 assert.ok(/#routeSheet:not\(\.plans\) #routeSearchBox \{[^}]*background: var\(--glass-search-bg\)[^}]*backdrop-filter: var\(--g-blur\)/.test(html) &&
