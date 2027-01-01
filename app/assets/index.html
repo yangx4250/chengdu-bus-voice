@@ -5236,6 +5236,16 @@
   }
   .rpl-btn.primary { color: var(--accent-soft); border-color: var(--accent); background: var(--accent-bg); }
   .rpl-btn.danger { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
+
+  /* 收藏卡：外框保留统一玻璃面板，内部线路行直接复用首页 .gcell，只额外插候车站 */
+  .favcard { padding: 0; overflow: hidden; }
+  .favcard .fav-cellbox .gcell {
+    background: transparent; border: 0; box-shadow: none; margin: 0;
+    padding: 12px 14px; border-radius: 0;
+  }
+  .favcard .fav-cellbox .gcell::after { display: none; }
+  .favcard .fav-cellbox .gcell:active { background: transparent; }
+  .favcard .fav-cellbox .gcell .fline-stop { margin: 4px 0 0; }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -13444,8 +13454,9 @@
 
     /* 线路收藏：车来了同款「线路行卡片」（线路号胶囊 + 往方向 + 首末班状态），
        最多显示两条，多余的收在「展开 ▾」后面。 */
-    var ordered = favs.slice();   /* 置顶功能已取消，按加入顺序显示 */
-    var lineFavs = ordered.filter(function (f) { return favType(f) === "line"; });
+    var ordered = favs.slice();
+    /* 线路收藏卡按「离我最近的候车站距离」升序排列；不在附近的排最后，距离相同保持加入顺序 */
+    var lineFavs = favSortByNearest(ordered.filter(function (f) { return favType(f) === "line"; }));
     var stationFavs = ordered.filter(function (f) { return favType(f) === "station"; });
     var showCount = Math.min(2, lineFavs.length);
     var hiddenBox = null;
@@ -13507,21 +13518,9 @@
     if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync();
   }
 
-  /* 收藏卡方向/线路信息：与首页线路卡同一套「用户上次选的方向」记忆 */
-  function favEffectiveLine(fav) {
-    var pref = getLineDirPref(fav && fav.lineName);
-    return {
-      pref: pref,
-      lineId: (pref && pref.lineId) || (fav && fav.lineId) || "",
-      routeDirId: (pref && pref.routeDirId) || "",
-      toward: (pref && pref.toward) || (fav && fav.endSn) || ""
-    };
-  }
-
-  /* 收藏卡在附近站点里找这条线的到站：
+  /* 收藏卡在附近站点里找这条线的候车站：
      先按距离找最近的「含这条线路」站点（含异步补拉的 lineNameList/lineNameSet），
-     再用站内 arrival 匹配偏好方向；最近站没有 arrival 时返回 arrival=null，
-     由下方 getDetail + stationStatus 用这个最近站的站名/站序补齐方向与到站。 */
+     再用站内 arrival；线路行本身完全调用首页同一套 appendArrivalCell / appendLineCell / appendGridCell。 */
   function favGroupHasLine(g, wantKey) {
     var arrs = (g && g.arrivals) || [];
     for (var i = 0; i < arrs.length; i++) {
@@ -13561,110 +13560,202 @@
     }
     if (!nearGroup) return null;
     if (!nearMatches || !nearMatches.length) return { group: nearGroup, arrival: null };
-    /* 同一最近站有多个方向时：偏好方向 > 收藏原方向 > 有实时数据 > 第一条 */
     var best = null;
     for (var i = 0; i < nearMatches.length; i++) {
       var cand = nearMatches[i];
-      var prefHit = prefId && (String(cand.lineId || "") === prefId ||
-        (prefTow && String(cand.toward || "") === prefTow));
-      if (prefHit) { best = cand; break; }
       if (favId && String(cand.lineId || "") === favId && !best) { best = cand; continue; }
+      if (prefId && (String(cand.lineId || "") === prefId || (prefTow && String(cand.toward || "") === prefTow))) {
+        best = cand; break;
+      }
       if (!best || ((cand.etaSeconds !== null && cand.etaSeconds !== undefined) &&
           (best.etaSeconds === null || best.etaSeconds === undefined))) best = cand;
     }
     return { group: nearGroup, arrival: best || nearMatches[0] };
   }
-
-  function favStationGroup(lineId, station, fallbackGroup, lineName) {
-    var groups = state.groups || [];
-    var wantKey = lineNameKey(lineName || "");
-    /* 先按站名找：详情里定位到的站名最准，不能被别的同名线路更远的站抢走 */
-    if (station && station.name) {
-      for (var k = 0; k < groups.length; k++) {
-        var g = groups[k];
-        if (String(g.name || "") !== String(station.name)) continue;
-        if (!wantKey || favGroupHasLine(g, wantKey)) return g;
-      }
+  function favNearestDistance(fav) {
+    var local = favNearbyArrival(fav);
+    if (!local || !local.group) return Infinity;
+    var d = Number(local.group.distance);
+    return isFinite(d) ? d : Infinity;
+  }
+  function favSortByNearest(list) {
+    return (list || []).map(function (f, i) {
+      return { f: f, i: i, d: favNearestDistance(f) };
+    }).sort(function (a, b) {
+      if (a.d !== b.d) return a.d < b.d ? -1 : 1;
+      return a.i - b.i;
+    }).map(function (x) { return x.f; });
+  }
+  function favStopLineText(group) {
+    var stopName = (group && group.name) || "";
+    if (!stopName) return "候车站 —";
+    var d = Number(group && group.distance);
+    return "候车站 " + stopName + (isFinite(d) && d > 0 ? " · " + Math.round(d) + " 米" : "");
+  }
+  /* 线路行本身直接复用首页 appendGridCell：方向、到站、stationStatus 补拉缓存、
+     收班判断、点击进详情全部同一套实现；收藏卡只额外插一行候车站。 */
+  function favPlaceStopLine(cell, stopLine) {
+    if (!cell) return;
+    var top = cell.querySelector ? cell.querySelector(".sline-top") : null;
+    if (top && top.parentNode && typeof top.parentNode.insertBefore === "function") {
+      top.parentNode.insertBefore(stopLine, top.nextSibling);
+    } else if (cell.appendChild) {
+      cell.appendChild(stopLine);
     }
-    if (lineId) {
-      for (var i = 0; i < groups.length; i++) {
-        var arrs = groups[i].arrivals || [];
-        for (var j = 0; j < arrs.length; j++) {
-          if (String(arrs[j].lineId || "") === String(lineId)) return groups[i];
+  }
+  function favBaselineGroup(fav) {
+    var fx = state.fix || {};
+    var g = {
+      name: (fav && fav.stationName) || "", stationId: (fav && fav.stationId) || "",
+      lat: fx.lat, lng: fx.lng, arrivals: [], lineSources: {}
+    };
+    var gk = lineNameKey(fav && fav.lineName);
+    g.lineSources[gk] = {
+      stationId: (fav && fav.stationId) || "", stationName: (fav && fav.stationName) || "",
+      distance: 0
+    };
+    return g;
+  }
+  function favAppendBaselineCell(fav, card, box, stopLine) {
+    var g = favBaselineGroup(fav);
+    var ft = String((fav && fav.firstTime) || "");
+    var lt = String((fav && fav.lastTime) || "");
+    appendGridCell(box, g, {
+      lineId: (fav && fav.lineId) || "",
+      routeDirId: (fav && fav.routeDirId) || "",
+      lineName: fav.lineName,
+      stationId: (fav && fav.stationId) || "",
+      stationOrder: (fav && fav.order) || 0,
+      toward: (fav && (fav.endSn || fav.toward)) || "",
+      ended: Boolean(lt && pastLastTime(ft, lt) && !beforeFirstWindow(ft)),
+      arrived: false, away: null, eta: null, preStart: "",
+      firstTime: ft, lastTime: lt
+    });
+    var cell = box.querySelector ? box.querySelector(".gcell") : (box.children && box.children[0]);
+    card._favCell = cell || null;
+    stopLine.textContent = "候车站 —";
+    favPlaceStopLine(cell, stopLine);
+  }
+  async function resolveFavLineCell(fav, card, box, stopLine) {
+    var local = favNearbyArrival(fav);
+    if (!local || !local.group) {
+      /* 收藏线不在附近站点里：仍然走首页同一个 appendGridCell，用线路详情找回离我最近的站 */
+      try {
+        var detail = await getDetail(fav.lineId);
+        if (!detail) return;
+        var fx = state.fix || {};
+        var stn = findStation(detail, fav.stationId, fav.stationName, fx.lat, fx.lng);
+        if (!stn) {
+          var list0 = (detail.stations || []).slice().sort(function (a, b) {
+            return Number(a.order) - Number(b.order);
+          });
+          stn = nearestStation(list0);
         }
-      }
+        if (!stn) return;
+        var g = favBaselineGroup(fav);
+        g.stationId = stn.stationId;
+        g.name = stn.name;
+        g.lineSources[lineNameKey(fav.lineName)] = {
+          stationId: stn.stationId, stationName: stn.name, distance: 0
+        };
+        var ft0 = String(detail.firstTime || fav.firstTime || "");
+        var lt0 = String(detail.lastTime || fav.lastTime || "");
+        /* 详情返回的线路名与收藏线不一致时（缓存/旧接口串线），保留收藏自己的方向和首末班 */
+        var sameLine0 = lineNameKey(detail.name || fav.lineName) === lineNameKey(fav.lineName);
+        var toward0 = sameLine0
+          ? (detail.endSn || fav.endSn || fav.toward || "")
+          : (fav.endSn || fav.toward || detail.endSn || "");
+        var temp0 = document.createElement("div");
+        appendGridCell(temp0, g, {
+          lineId: detail.lineId || fav.lineId,
+          routeDirId: detail.routeDirId || fav.routeDirId || "",
+          lineName: fav.lineName,
+          stationId: stn.stationId,
+          stationOrder: stn.order,
+          toward: toward0,
+          ended: Boolean(lt0 && pastLastTime(ft0, lt0) && !beforeFirstWindow(ft0)),
+          arrived: false, away: null, eta: null, preStart: "",
+          firstTime: ft0, lastTime: lt0
+        });
+        var newCell0 = temp0.querySelector ? temp0.querySelector(".gcell") : (temp0.children && temp0.children[0]);
+        if (!newCell0) return;
+        if (box.innerHTML !== undefined) box.innerHTML = "";
+        if (box.appendChild) box.appendChild(newCell0);
+        card._favCell = newCell0;
+        stopLine.textContent = "候车站 —";
+        favPlaceStopLine(newCell0, stopLine);
+      } catch (e) {}
+      return;
     }
-    return fallbackGroup || null;
+    var group = local.group, arrival = local.arrival;
+    var temp = document.createElement("div");
+    var ok = false;
+    try {
+      if (arrival) ok = appendArrivalCell(temp, group, arrival);
+      else ok = await appendLineCell(temp, group, fav.lineName);
+    } catch (e) { ok = false; }
+    if (!ok) return;
+    var newCell = temp.querySelector ? temp.querySelector(".gcell") : (temp.children && temp.children[0]);
+    if (!newCell) return;
+    if (box.innerHTML !== undefined) box.innerHTML = "";
+    if (box.appendChild) box.appendChild(newCell);
+    card._favCell = newCell;
+    stopLine.textContent = favStopLineText(group);
+    favPlaceStopLine(newCell, stopLine);
+  }
+  function renderFavLineCell(fav, card, box, stopLine) {
+    var local = favNearbyArrival(fav);
+    if (local && local.group && local.arrival) {
+      stopLine.textContent = favStopLineText(local.group);
+      try {
+        if (appendArrivalCell(box, local.group, local.arrival)) {
+          var cell0 = box.querySelector ? box.querySelector(".gcell") : (box.children && box.children[0]);
+          card._favCell = cell0 || null;
+          favPlaceStopLine(cell0, stopLine);
+          return;
+        }
+      } catch (e) {}
+    }
+    /* 先用收藏保存的信息同步画一行（保持首屏立即有内容），再等附近站点解析后替换为完全相同的首页线路卡 */
+    favAppendBaselineCell(fav, card, box, stopLine);
+    resolveFavLineCell(fav, card, box, stopLine);
   }
 
-  /* 收藏线路卡：和下面附近线路卡同一套逻辑——方向跟用户上次在详情页选的方向一致，
-     点击进详情带 lineId / routeDirId / stationId / fromOrder / nearLat / nearLng。 */
+  /* 收藏线路卡：与首页线路卡完全同一套渲染，只多一行候车站 */
   function renderFavLineCard(fav) {
     var card = document.createElement("div");
     card.className = "favcard g-panel";
-    var eff0 = favEffectiveLine(fav);
-
-    var top = document.createElement("div");
-    top.className = "fline-top";
-    var chip = document.createElement("span");
-    chip.className = "gname schip";
-    chip.textContent = luName(fav.lineName);
-    top.appendChild(chip);
-    var ar = document.createElement("span");
-    ar.className = "sarrow";
-    ar.textContent = "往";
-    var tw = document.createElement("span");
-    tw.className = "stoward";
-    tw.textContent = eff0.toward || fav.endSn || "";
-    ar.style.display = (eff0.toward || fav.endSn) ? "" : "none";
-    tw.style.display = (eff0.toward || fav.endSn) ? "" : "none";
-    top.appendChild(ar);
-    top.appendChild(tw);
-    card.appendChild(top);
-
-    /* 候车站：这条线在我附近停靠的站（跟着定位走，定位变了就变） */
+    var box = document.createElement("div");
+    box.className = "fav-cellbox";
+    card.appendChild(box);
     var stopLine = document.createElement("div");
     stopLine.className = "fline-stop";
     stopLine.textContent = "候车站 —";
     card.appendChild(stopLine);
+    renderFavLineCell(fav, card, box, stopLine);
 
-    /* 状态行：和首页线路行同源（stationStatus + 同一个缓存） */
-    var eta = document.createElement("div");
-    eta.className = "fline-eta";
-    var ne = document.createElement("span");
-    ne.className = "noeta";
-    ne.textContent = "刷新中…";
-    eta.appendChild(ne);
-    card.appendChild(eta);
-
-    card._favInfo = {
-      lineId: eff0.lineId, routeDirId: eff0.routeDirId, toward: eff0.toward,
-      stationId: (fav && fav.stationId) || "", stationName: (fav && fav.stationName) || "",
-      stationOrder: 0
-    };
-
-    refreshFavLineEta(fav, { row: eta, stopLine: stopLine, toward: tw, arrow: ar, card: card });
-
-    card.onclick = function () {
-      var info = card._favInfo || {};
+    card.onclick = function (ev) {
+      var cell = card._favCell || (box.querySelector ? box.querySelector(".gcell") : null);
+      if (cell && typeof cell.onclick === "function") {
+        if (ev && ev.target && cell.contains && cell.contains(ev.target)) return;
+        try { cell.onclick.call(cell, ev); } catch (e) {}
+        return;
+      }
+      if (!fav.lineId) return;
       var fx1 = state.fix || {};
-      var sid = info.stationId || null;
-      var sname = info.stationName || "";
-      var lineId = info.lineId || fav.lineId;
-      if (!lineId) return;
       openDetail({
-        lineId: lineId,
-        routeDirId: info.routeDirId || "",
+        lineId: fav.lineId,
+        routeDirId: fav.routeDirId || "",
         lineName: fav.lineName,
-        stationId: sid,
-        stationName: sname,
-        fromOrder: info.stationOrder || 0,
+        stationId: fav.stationId || null,
+        stationName: fav.stationName || "",
+        fromOrder: fav.order || 0,
         nearLat: fx1.lat,
         nearLng: fx1.lng,
-        title: luName(fav.lineName) + (sname ? " · " + sname : "")
+        title: luName(fav.lineName) + (fav.stationName ? " · " + fav.stationName : "")
       });
     };
-    /* 卡上不放图标了：长按 = 取消收藏；置顶改在「我的收藏」区外层管理 */
+    /* 长按 = 取消收藏 */
     var pressTimer = null;
     card.addEventListener("contextmenu", function (ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
@@ -13683,190 +13774,6 @@
       }, { passive: true });
     });
     return card;
-  }
-
-  /* 收藏线路卡：候车站 + 实时到站，逻辑与下面线路卡一致 */
-  function paintFavStatusFromHit(row, hit) {
-    if (hit && (hit.arrived || (hit.eta !== null && hit.eta !== undefined && hit.eta > 0))) {
-      paintEtaRow(row, hit.eta, hit.away, Boolean(hit.arrived));
-    } else if (hit && hit.pre) {
-      paintPreStartRow(row, hit.pre);
-    }
-  }
-
-  async function refreshFavLineEta(fav, ui) {
-    var fx = state.fix || {};
-    var pref = getLineDirPref(fav.lineName);
-    var preferId = (pref && pref.lineId) || "";
-    var local = favNearbyArrival(fav, preferId, pref && pref.toward);
-    var stopGroup = local ? local.group : null;
-    var arrival = local ? local.arrival : null;
-    /* 有附近方向数据时始终以当前位置站台方向为准；方向偏好不能再把方向钉到远处/对向 */
-    var prefMismatch = false;
-    var eff = {
-      lineId: preferId || (fav && fav.lineId) || "",
-      routeDirId: (pref && pref.routeDirId) || (fav && fav.routeDirId) || "",
-      toward: (pref && pref.toward) || (fav && fav.endSn) || "",
-      stationId: (fav && fav.stationId) || "",
-      stationName: (fav && fav.stationName) || "",
-      stationOrder: (fav && fav.order) || 0,
-      firstTime: (fav && fav.firstTime) || "",
-      lastTime: (fav && fav.lastTime) || ""
-    };
-    /* 用户没选方向，或 nearby 正好就是偏好方向：完全按下面线路卡的数据与方向走 */
-    if (arrival && !prefMismatch) {
-      eff.lineId = arrival.lineId || eff.lineId;
-      eff.routeDirId = arrival.routeDirId || eff.routeDirId || "";
-      eff.toward = (pref && pref.toward) || arrival.toward || eff.toward;
-      eff.stationId = arrival.stationId || eff.stationId;
-      eff.stationName = (stopGroup && stopGroup.name) || eff.stationName;
-      eff.stationOrder = arrival.stationOrder || eff.stationOrder;
-      eff.firstTime = arrival.firstTime || eff.firstTime;
-      eff.lastTime = arrival.lastTime || eff.lastTime;
-    }
-    var needDetail = prefMismatch || (!arrival && !eff.stationId && eff.lineId) ||
-      (!arrival && eff.lineId);
-    if (needDetail) {
-      var detail = null, locStn = null, locDir = null;
-      /* 最近站点没有 arrival：按该站坐标查这条线两个方向，选离站台最近的方向 */
-      if (stopGroup) {
-        try {
-          var locHit = await findDirectionForStop(fav.lineName, stopGroup.name, null,
-            (typeof stopGroup.lat === "number" ? stopGroup.lat : fx.lat),
-            (typeof stopGroup.lng === "number" ? stopGroup.lng : fx.lng), 0);
-          if (locHit) { detail = locHit.detail; locStn = locHit.station; locDir = locHit.dir; }
-        } catch (e) { detail = null; }
-      }
-      if (!detail) {
-        try { detail = await getDetail(prefMismatch ? ((pref && (pref.routeDirId || pref.lineId)) || eff.lineId) : eff.lineId); }
-        catch (e) { detail = null; }
-      }
-      if (detail) {
-        eff.lineId = detail.lineId || (locDir && locDir.lineId) || eff.lineId;
-        if (locDir) {
-          eff.toward = locDir.toward || locDir.to || locDir.endSn || detail.endSn || eff.toward;
-          eff.routeDirId = locDir.routeDirId || eff.routeDirId;
-        } else if (prefMismatch) {
-          eff.routeDirId = (pref && pref.routeDirId) || detail.routeDirId || "";
-          eff.toward = detail.endSn || eff.toward;
-        } else if (!eff.toward && detail.endSn) {
-          eff.toward = detail.endSn;
-        }
-        eff.firstTime = detail.firstTime || eff.firstTime;
-        eff.lastTime = detail.lastTime || eff.lastTime;
-        var stn = locStn || findStation(detail, (arrival && arrival.stationId) || eff.stationId || fav.stationId,
-          (stopGroup && stopGroup.name) || eff.stationName || fav.stationName, fx.lat, fx.lng);
-        if (!stn && !eff.stationId && !arrival) {
-          /* 收藏卡不在附近站点里（如 16 路）：和 openLineView 一样退回线上离我最近的站 */
-          var list0 = (detail.stations || []).slice().sort(function (a, b) {
-            return Number(a.order) - Number(b.order);
-          });
-          stn = nearestStation(list0);
-        }
-        if (stn) {
-          eff.stationId = stn.stationId;
-          eff.stationName = stn.name;
-          eff.stationOrder = stn.order;
-          var g2 = favStationGroup(eff.lineId, stn, stopGroup, fav.lineName);
-          if (g2) stopGroup = g2;
-        } else if (stopGroup) {
-          eff.stationName = stopGroup.name;
-        }
-      } else if (prefMismatch && arrival) {
-        /* 方向详情拿不到：退回 nearby 那条（和 appendPreferredArrival 兜底一致） */
-        eff.lineId = arrival.lineId || eff.lineId;
-        eff.routeDirId = arrival.routeDirId || "";
-        eff.toward = arrival.toward || eff.toward;
-        eff.stationId = arrival.stationId || eff.stationId;
-        eff.stationOrder = arrival.stationOrder || eff.stationOrder;
-        eff.firstTime = arrival.firstTime || eff.firstTime;
-        eff.lastTime = arrival.lastTime || eff.lastTime;
-      }
-      if (prefMismatch) {
-        arrival = null;
-        if (local && local.arrival && eff.lineId &&
-            String(local.arrival.lineId || "") === String(eff.lineId)) {
-          arrival = local.arrival;
-          stopGroup = local.group;
-        }
-      }
-    }
-    ui.card._favInfo = eff;
-    if (ui.toward) {
-      ui.toward.textContent = eff.toward || "";
-      if (ui.arrow) ui.arrow.style.display = eff.toward ? "" : "none";
-      ui.toward.style.display = eff.toward ? "" : "none";
-    }
-    if (ui.stopLine) {
-      /* 候车站名只展示「附近确实出现这条线」的站（和下面线路卡所在站一致）；
-         收藏线不在附近时保留旧行为「候车站 —」，不拿线上其他同名站凑数 */
-      var stopName = (stopGroup && stopGroup.name) || (prefMismatch ? eff.stationName : "") || "";
-      if (stopName) {
-        var d = Number(stopGroup && stopGroup.distance);
-        ui.stopLine.textContent = "候车站 " + stopName +
-          (isFinite(d) && d > 0 ? " · " + Math.round(d) + " 米" : "");
-      } else {
-        ui.stopLine.textContent = "候车站 —";
-      }
-    }
-    var row = ui.row;
-    row.textContent = "";
-    if (arrival && (arrival.arrived === true ||
-        (arrival.etaSeconds !== null && arrival.etaSeconds !== undefined && arrival.etaSeconds >= 0))) {
-      paintEtaRow(row, arrival.etaSeconds, arrival.stationsAway,
-        arrival.arrived === true || arrival.stationsAway === 0);
-      return;
-    }
-    var ft = String(eff.firstTime || "").trim(), lt = String(eff.lastTime || "").trim();
-    var preRaw = (arrival && (arrival.preStartTime || arrival.preArrivalTime)) || "";
-    var txt = "";
-    if (predictionStillPending(preRaw)) txt = preStartText(preRaw);
-    else if (ft && beforeFirstWindow(ft)) txt = firstDepartureText(ft);
-    else if (lt && pastLastTime(ft, lt)) txt = noServiceText(ft, lt);
-    else txt = "暂无到站时间";
-    paintPreStartRow(row, txt);
-    if (!eff.lineId || !eff.stationId) return;
-    /* 和 appendGridCell 同一套 stationStatus 补拉缓存（60 秒） */
-    var key = cityId() + "@" + eff.lineId + "@" + String(eff.stationId || "");
-    var now = Date.now(), hit = etaFillCache[key];
-    if (hit && now - hit.t < 60000) {
-      paintFavStatusFromHit(row, hit);
-      return;
-    }
-    etaFillCache[key] = { t: now, eta: null, away: null, pre: "" };
-    var res = null;
-    try {
-      res = await rpc("stationStatus", { lineId: eff.lineId, station: {
-        stationId: String(eff.stationId || ""),
-        order: Number(eff.stationOrder || 0),
-        name: eff.stationName || (stopGroup && stopGroup.name) || "",
-        lat: (stopGroup && stopGroup.lat) || fx.lat,
-        lng: (stopGroup && stopGroup.lng) || fx.lng
-      } });
-    } catch (e) { res = null; }
-    if (!res) return;
-    var buses = res.buses ? res.buses : (res.length ? res : []);
-    var b = buses && buses.length ? buses[0] : null;
-    var eta = b ? b.etaSeconds : null;
-    var away = b ? b.stationsAway : null;
-    var arrived = b ? (b.arrived === true || b.stationsAway === 0) : false;
-    var pre = "";
-    var preRaw2 = res.preStartTime || res.preArrivalTime || "";
-    var prePending = predictionStillPending(preRaw2);
-    if (!(eta !== null && eta !== undefined && eta > 0) && !arrived) {
-      if (prePending) pre = preStartText(preRaw2);
-      else pre = (departureText(res) || {}).text || "";
-    }
-    var ft2 = res.firstTime || eff.firstTime, lt2 = res.lastTime || eff.lastTime;
-    var hasPending = Boolean(prePending || (Number(res.departLeft) > Date.now() &&
-      Number(res.departLeft) < Date.now() + 12 * 3600 * 1000));
-    if (!(eta !== null && eta !== undefined && eta > 0) && !arrived) {
-      if (ft2 && beforeFirstWindow(ft2)) pre = firstDepartureText(ft2);
-      else if (!hasPending && pastLastTime(ft2, lt2)) pre = noServiceText(ft2, lt2);
-    }
-    var hitNew = { t: now, eta: eta, away: away, arrived: arrived, pre: pre };
-    etaFillCache[key] = hitNew;
-    paintFavStatusFromHit(row, hitNew);
   }
 
   window.cdBusNearbyText = nearbyText;        // 供 ui-smoke 测试断言

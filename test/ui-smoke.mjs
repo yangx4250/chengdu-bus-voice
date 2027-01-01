@@ -7229,8 +7229,12 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     fail.push('站点收藏功能还有残留（应已整体取消）');
   }
   const cardFn = (h.match(/function renderFavLineCard\(fav\)[\s\S]{0,1400}/) || [''])[0];
-  if (!/fav\.endSn/.test(cardFn)) {
+  const baseFn = (h.match(/function favAppendBaselineCell\([\s\S]*?\n  \}/) || [''])[0];
+  if (!/fav\.endSn/.test(cardFn + baseFn)) {
     fail.push('线路收藏卡没有显示方向（往 XX）');
+  }
+  if (!/appendGridCell\(/.test(baseFn) || !/appendArrivalCell\(box, local\.group, local\.arrival\)/.test(h)) {
+    fail.push('收藏线路卡应复用首页 appendGridCell/appendArrivalCell');
   }
   if (fail.length) {
     console.error('✗ UI 冒烟失败（收藏方向）：');

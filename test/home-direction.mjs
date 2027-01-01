@@ -36,7 +36,9 @@ assert.ok(arrivalFn && !/appendPreferredArrival\(box, group, a, pref\)/.test(arr
 const findDirFn = (html.match(/async function findDirectionForStop\([\s\S]*?\n  \}/) || [''])[0];
 assert.ok(findDirFn && /geoDistanceMeters\(refLat, refLng/.test(findDirFn) && /bestScore/.test(findDirFn),
   '同名站分方向时要按站点位置选最近方向，不能直接取第一个方向');
-assert.ok(/选离站台最近的方向/.test(html) && /findDirectionForStop\(fav\.lineName, stopGroup\.name, null/.test(html),
-  '收藏卡最近站点没有 arrival 时要按站台位置决定方向');
+assert.ok(/同名站可能在两个方向/.test(findDirFn) &&
+  /appendLineCell\(temp, group, fav\.lineName\)/.test(html) &&
+  /appendArrivalCell\(box, group, a\)/.test(html),
+  '收藏卡最近站点没有 arrival 时要复用首页 appendLineCell 按站台位置决定方向');
 
 console.log('PASS 首页方向：encryptedHomePage type=5 每站 lines.endSn + stnStates(value/travelTime)，旧接口兜底');
