@@ -60,12 +60,12 @@ assert.ok(/return \{ min: fit, max: fit \* 20 \}/.test(html), '缩放下限应�
 
 /* 站点样式：普通站白点、换乘站白底圆 + 双箭头换乘图标（和高德一致） */
 assert.ok(/'<circle class="mpst" data-name="' \+ esc\(n\)/.test(html), '普通站圆点应带 mpst 类和站名（可点）');
-assert.ok(/#mpMap \.mpst \{ fill: #fff;/.test(html), '普通站圆点应为白底（此前无类名默认黑）');
+assert.ok(/#mpMap \.mpst \{ fill: var\(--c-fff\);/.test(html) && /--c-fff: #fff/.test(html), '普通站圆点应为白底（此前无类名默认黑，统一颜色 token）');
 assert.ok(/class="mpxfer-arc"/.test(html) && /class="mpxfer-a"/.test(html), '换乘站缺少双箭头换乘图标');
 assert.ok(/<g data-name="' \+ esc\(n\) \+ '" transform="translate\('/.test(html), '换乘站图标组应带站名且平移到站位');
-assert.ok(/#mpMap \.mpxfer-arc \{ fill: none; stroke: #3c4650;/.test(html), '换乘图标弧线样式缺失');
+assert.ok(/#mpMap \.mpxfer-arc \{ fill: none; stroke: var\(--c-3c4650\);/.test(html) && /--c-3c4650: #3c4650/.test(html), '换乘图标弧线样式缺失（统一颜色 token）');
 assert.ok(!/fill="#333"/.test(html), '换乘站不应再用黑色内圆');
-assert.ok(/#mpMap \.mptransfer \{ fill: #fff; stroke: #8a97a5;/.test(html), '换乘站白底圆环样式缺失');
+assert.ok(/#mpMap \.mptransfer \{ fill: var\(--c-fff\); stroke: var\(--c-8a97a5\);/.test(html) && /--c-8a97a5: #8a97a5/.test(html), '换乘站白底圆环样式缺失（统一颜色 token）');
 
 /* 站名摆放：按轨道法线放，不再压在轨道上（旧算法按整图中心 8 方位） */
 assert.ok(/function rectHitsTrack\(/.test(html), '缺少站名压线检测');

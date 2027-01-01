@@ -5687,8 +5687,9 @@ console.log('✓ 站名条滚动通过：自动刷新保持原位、手动刷新
     if (document.documentElement.getAttribute('data-mode') !== null || storage.get('cdbus.theme') !== 'system') fail.push('跟随系统切浅色未生效或覆盖主题偏好');
   }
 
-  /* 样式表里除了这两块定义，不能再有写死的深蓝灰 */
-  const rest = cssAll.replace(lightBlock, '').replace(darkBlock, '');
+  /* 样式表里除了调色板/统一 token 块定义，不能再有写死的深蓝灰 */
+  const tokenBlockForTheme = (cssAll.match(/\/\* ={10,}[\s\S]*?液态玻璃统一架构[\s\S]*?\*\/[\s\S]*?\.g-plain\s*\{[\s\S]*?\}/) || [''])[0];
+  const rest = cssAll.replace(lightBlock, '').replace(darkBlock, '').replace(tokenBlockForTheme, '');
   const leftovers = ['#0e1626', '#1b2436', '#22304a', '#34415e', '#b9c6dd', '#16233d', '#16233a']
     .filter((c) => rest.includes(c));
   if (leftovers.length) fail.push('样式表里还有写死的深色：' + leftovers.join(' '));

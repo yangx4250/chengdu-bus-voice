@@ -75,11 +75,30 @@ for (const m of outsideToken.matchAll(/box-shadow\s*:\s*([^;{}]+)/g)) {
 assert.ok(!/border-radius\s*:[^;{}]*\d+(?:\.\d+)?px/.test(outsideToken),
   'border-radius 数字 px 必须改用 var(--radius-*) token（百分比/0/inherit 除外）');
 
-/* 外部引用的玻璃/模糊/阴影/圆角 token 必须在唯一真源区块里有定义 */
-const definedGlassTokens = new Set([...tokenMatch[0].matchAll(/(--(?:g|glass|shadow|radius)-[a-z0-9_-]+)\s*:/g)].map((x) => x[1]));
-const usedGlassTokens = new Set([...outsideToken.matchAll(/var\((--(?:g|glass|shadow|radius)-[a-z0-9_-]+)/g)].map((x) => x[1]));
+/* 5d) 颜色也必须来自 token：裸 hex/rgb/rgba 一律禁止（调色板定义块和动态 rgb(var(--badge-rgb)) 除外） */
+const lightPalette = (styles.match(/:root \{[\s\S]*?\n  \}/) || [''])[0];
+const darkPalette = (styles.match(/html\[data-mode="dark"\] \{[\s\S]*?\n  \}/) || [''])[0];
+let outsideColor = outsideToken.replace(lightPalette, '').replace(darkPalette, '');
+outsideColor = outsideColor.replace(/\/\*[\s\S]*?\*\//g, '');
+outsideColor = outsideColor.replace(/rgb\(\s*var\(--[a-z0-9_-]+(?:\s*,[^)]*)?\)\s*\)/g, '');
+assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(outsideColor), '唯一真源区块外仍有裸 hex 颜色');
+assert.ok(!/rgba?\(/.test(outsideColor), '唯一真源区块外仍有裸 rgb/rgba 颜色');
+
+/* 5e) 核心界面实际挂上 g-* 工具类（不再只是“定义未使用”的模板） */
+const body = html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '');
+const gUsage = (body.match(/\bg-(?:glass|panel|surface|bar|round|card)\b/g) || []).length;
+assert.ok(gUsage >= 10, '核心界面元素应实际使用 g-* 工具类（当前仅 ' + gUsage + ' 处）');
+for (const cls of ['g-glass', 'g-surface', 'g-panel']) {
+  assert.ok(new RegExp('class=[\\"\'][^\\"\']*\\b' + cls + '\\b').test(body) ||
+    new RegExp('className = \\"[^\\"]*\\b' + cls + '\\b').test(body),
+    `界面元素没有实际挂上工具类：${cls}`);
+}
+
+/* 外部引用的玻璃/模糊/阴影/圆角/颜色 token 必须在唯一真源区块里有定义 */
+const definedGlassTokens = new Set([...tokenMatch[0].matchAll(/(--(?:g|glass|shadow|radius|c)-[a-z0-9_-]+)\s*:/g)].map((x) => x[1]));
+const usedGlassTokens = new Set([...outsideToken.matchAll(/var\((--(?:g|glass|shadow|radius|c)-[a-z0-9_-]+)/g)].map((x) => x[1]));
 for (const name of usedGlassTokens) {
-  assert.ok(definedGlassTokens.has(name), `引用了未定义的玻璃/阴影/圆角 token：${name}`);
+  assert.ok(definedGlassTokens.has(name), `引用了未定义的玻璃/阴影/圆角/颜色 token：${name}`);
 }
 
 /* 6) 代表性组件必须用统一 token，不允许再写裸渐变 */
@@ -150,4 +169,4 @@ if (JSDOM) {
   console.log('PASS 液态玻璃运行时探针：.g-glass.g-panel 浅/深色计算样式随主题切换');
 }
 
-console.log('PASS 液态玻璃架构：唯一真源 token、工具类、深色覆盖、CSS 配平、代表组件 token 化、按钮别名、运行时无裸渐变/阴影/圆角与站点收藏护栏');
+console.log('PASS 液态玻璃架构：唯一真源 token、工具类实际挂载、深色覆盖、CSS 配平、颜色/渐变/阴影/圆角全 token 化与站点收藏护栏');

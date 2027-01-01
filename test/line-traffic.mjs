@@ -15,7 +15,7 @@ assert.ok(/o\.put\("TVL"/.test(java) && /o\.put\("TPC"/.test(java),'路况分级
 assert.ok(/traffic: Number\(data\.traffic\)/.test(lib) && /roads,/.test(lib),'lib lineDetail 没带 roads');
 
 /* CSS + 调用链 */
-assert.ok(/\.chip \.ltraffic \{/.test(html) && /\.tvl-1 \{ background: #2ea46e/.test(html) && /\.tvl-4 \{ background: #9b1c2c/.test(html),'路况条样式缺失');
+assert.ok(/\.chip \.ltraffic \{/.test(html) && /\.tvl-1 \{ background: var\(--c-2ea46e\)/.test(html) && /\.tvl-4 \{ background: var\(--c-9b1c2c\)/.test(html) && /--c-2ea46e: #2ea46e/.test(html) && /--c-9b1c2c: #9b1c2c/.test(html),'路况条样式缺失（统一颜色 token）');
 assert.ok(/if \(updateBusMarksOnly\(box\)\) \{ paintLineTraffic\(box\); scheduleTrackLayout\(\); return; \}/.test(html),'自动刷新轻量分支没更新路况');
 assert.ok(/paintLineTraffic\(box\);\s*\n\s*scheduleTrackLayout\(\);/.test(html),'完整重建后没画路况');
 assert.ok(/lv\.roads = Array\.isArray\(data\.roads\) \? data\.roads : \[\]/.test(html),'loadMatrix 没接 roads');

@@ -130,7 +130,7 @@
     border-radius: var(--radius-999); padding: 13px 20px; font-size: 15px; font-weight: 500;
   }
   button:active { transform: scale(.98); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; flex: 1; font-weight: 600; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--c-fff); flex: 1; font-weight: 600; }
   button:disabled { opacity: .5; }
 
   /* 搜索实时候选：**悬浮层**，浮在内容上方不撑开页面；限高可上下滚动 */
@@ -244,14 +244,14 @@
   }
   .chips.vertical .chip.traffic-on::after { display: none; }
   .chips.vertical .chip .ltraffic-seg { display: block; height: 100%; min-width: 1px; background: var(--line2); }
-  .chips.vertical .chip .ltraffic-seg.tvl-1 { background: #2ea46e; }
-  .chips.vertical .chip .ltraffic-seg.tvl-2 { background: #f0a020; }
-  .chips.vertical .chip .ltraffic-seg.tvl-3 { background: #e04b3a; }
-  .chips.vertical .chip .ltraffic-seg.tvl-4 { background: #9b1c2c; }
-  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-1 { background: #48c98a; }
-  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-2 { background: #f2b04a; }
-  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-3 { background: #f36b5a; }
-  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-4 { background: #d23c50; }
+  .chips.vertical .chip .ltraffic-seg.tvl-1 { background: var(--c-2ea46e); }
+  .chips.vertical .chip .ltraffic-seg.tvl-2 { background: var(--c-f0a020); }
+  .chips.vertical .chip .ltraffic-seg.tvl-3 { background: var(--c-e04b3a); }
+  .chips.vertical .chip .ltraffic-seg.tvl-4 { background: var(--c-9b1c2c); }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-1 { background: var(--c-48c98a); }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-2 { background: var(--c-f2b04a); }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-3 { background: var(--c-f36b5a); }
+  html[data-mode="dark"] .chips.vertical .chip .ltraffic-seg.tvl-4 { background: var(--c-d23c50); }
   /* 已过的站：圆点变淡，表示车已经过 */
   .chips.vertical .chip.passed::before { color: var(--muted2); }
 
@@ -266,7 +266,7 @@
     position: absolute; top: 0; left: var(--beat-x, 50%);
     transform: translateX(-50%);
     font-size: 14px; line-height: 1; margin: 0; letter-spacing: 0;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8));
+    filter: drop-shadow(0 1px 2px var(--c-rgba-0-0-0-8));
     pointer-events: none;
   }
   /* 🚌 默认车头朝左，用 scaleX(-1) 镜像成朝右（线路前进方向）。
@@ -371,21 +371,21 @@
     margin-right: 2px; }
   .others-toggle { flex: 0 0 auto; position: relative; display: inline-flex;
     align-items: center; justify-content: center; min-height: 34px;
-    font-size: var(--fs-sm); color: #175c98;
+    font-size: var(--fs-sm); color: var(--c-175c98);
     cursor: pointer; white-space: nowrap; user-select: none; padding: 6px 12px;
-    border-radius: var(--radius-999); border: 1px solid rgba(200,229,255,.76);
+    border-radius: var(--radius-999); border: 1px solid var(--c-rgba-200-229-255-76);
     background: var(--glass-surface);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
     box-shadow: var(--shadow-others-toggle);
-    text-shadow: 0 1px 0 rgba(255,255,255,.85), 0 1px 2px rgba(23,62,99,.16);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-85), 0 1px 2px var(--c-rgba-23-62-99-16);
     transition: transform .16s ease, box-shadow .16s ease;
   }
   .others-toggle::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
     pointer-events: none; background: var(--glass-sheen); }
   .others-toggle:active { transform: scale(.97); box-shadow: var(--shadow-others-toggle-active); }
   html[data-mode="dark"] .others-toggle {
-    background: var(--glass-dark); color: #d8eeff; border-color: var(--glass-dark-edge);
+    background: var(--glass-dark); color: var(--c-d8eeff); border-color: var(--glass-dark-edge);
     box-shadow: var(--glass-dark-shadow); text-shadow: var(--glass-dark-emboss);
   }
   html[data-mode="dark"] .others-toggle::after { opacity: .22; }
@@ -457,12 +457,12 @@
   /* 换乘标签：地铁/有轨线路，底色用官方线路色，站名下面一列 */
   /* 车站限流：地铁页顶部一条，平时隐藏；只有真的有限流才出现 */
   #mlimit { margin: 6px 0 2px; padding: 8px 10px; border-radius: var(--radius-10);
-    background: rgba(255,138,0,.12); border: 1px solid rgba(255,138,0,.35);
+    background: var(--c-rgba-255-138-0-12); border: 1px solid var(--c-rgba-255-138-0-35);
     font-size: 13px; line-height: 1.45; color: var(--fg); }
   #mlimit .mlimit-h { font-weight: 600; margin-bottom: 4px;
     display: flex; align-items: center; gap: 6px; }
   #mlimit .mlimit-h::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
-    background: #ff8a00; flex: 0 0 auto; }
+    background: var(--c-ff8a00); flex: 0 0 auto; }
   #mlimit .mlimit-row { padding: 2px 0; }
   #mlimit .mlimit-st { font-weight: 600; }
 
@@ -480,9 +480,9 @@
     border: 5px solid transparent;
     animation: mtBlink 1s ease-in-out infinite;
   }
-  .mt-arrow.down { top: 100%; margin-top: 1px; border-top-color: var(--rail, #1b2a7a);
+  .mt-arrow.down { top: 100%; margin-top: 1px; border-top-color: var(--rail, var(--c-1b2a7a));
     border-bottom-width: 0; transform: translateX(-50%); }
-  .mt-arrow.up { bottom: 100%; margin-bottom: 1px; border-bottom-color: var(--rail, #1b2a7a);
+  .mt-arrow.up { bottom: 100%; margin-bottom: 1px; border-bottom-color: var(--rail, var(--c-1b2a7a));
     border-top-width: 0; transform: translateX(-50%); }
   @keyframes mtBlink {
     0%, 100% { opacity: .18; }
@@ -641,7 +641,7 @@
   .tabbtn .tbicon { font-size: 20px; line-height: 1; }
   .tabbtn .tbicon.navimg { width: 20px; height: 20px; object-fit: contain; display: block; opacity: .86; }
   .tabbtn.on .tbicon.navimg { opacity: 1; }
-  html[data-mode="dark"] .tabbtn .tbicon.navimg { content: url("nav-icons/nav-white.png"); filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  html[data-mode="dark"] .tabbtn .tbicon.navimg { content: url("nav-icons/nav-white.png"); filter: drop-shadow(0 1px 2px var(--c-rgba-0-0-0-35)); }
   .tabbtn .tblabel { font-size: 12px; line-height: 1.1; letter-spacing: .5px;
     white-space: nowrap; }
   /* 窄屏（安卓小屏机如魅族16Pro，CSS 宽 < 380px）：
@@ -661,8 +661,8 @@
     .tabbtn .tbicon { font-size: 17px; }
   }
   /* 选中/未选中都不再画自己的底 —— 统一由 #tabPill 那块滑动玻璃表现 */
-  .tabbtn.on { color: #1c62a8; }   /* 选中用清爽的蓝，和白玻璃更搭 */
-  .tabbtn.on .tbicon { filter: drop-shadow(0 1px 2px rgba(40,110,180,.22)); }
+  .tabbtn.on { color: var(--c-1c62a8); }   /* 选中用清爽的蓝，和白玻璃更搭 */
+  .tabbtn.on .tbicon { filter: drop-shadow(0 1px 2px var(--c-rgba-40-110-180-22)); }
   .tabbtn:not(.on) { color: var(--fg); opacity: .72; }
   .tabbtn:active { transform: scale(.96); }
   /* 首页和地铁页底部留出底栏高度，不然滚到底会被浮层压住 */
@@ -688,7 +688,7 @@
   .mbranchR { right: 0; }
   /* 支线竖线：左支线贴在左边缘内侧 14px，右支线镜像 */
   .mb-line { position: absolute; width: 8px; margin-left: -4px;
-    top: 0; background: var(--rail, #1b2a7a); }
+    top: 0; background: var(--rail, var(--c-1b2a7a)); }
   .mbranchL .mb-line { left: 14px; }
   .mbranchR .mb-line { right: 14px; left: auto; margin-left: 0; margin-right: -4px; }
   /* 支线竖线上的白色方向箭头：左支线朝下、右支线朝上（和主线同侧一致） */
@@ -703,10 +703,10 @@
 
   /* 横向连接段：从主线圆点横到支线竖线 */
   .mb-hook { position: absolute; height: 8px; margin-top: -4px;
-    background: var(--rail, #1b2a7a); }
+    background: var(--rail, var(--c-1b2a7a)); }
   /* 支线圆点 */
   .mb-dot { position: absolute; width: 20px; height: 20px;
-    border-radius: 50%; background: #fff; border: 4px solid var(--rail, #1b2a7a);
+    border-radius: 50%; background: var(--c-fff); border: 4px solid var(--rail, var(--c-1b2a7a));
     box-sizing: border-box; transform: translate(-50%, -50%); }
   .mbranchL .mb-dot { left: 14px; }
   .mbranchR .mb-dot { right: 14px; left: auto; transform: translate(50%, -50%); }
@@ -730,9 +730,9 @@
   .mtrail { position: relative; flex: 0 0 32%; }
   /* 左轨的线贴自己右边（内侧），右轨贴左边（内侧） */
   .mtrail.left::before { content: ""; position: absolute; top: 0; bottom: 0;
-    right: 6px; width: 8px; background: var(--rail, #1b2a7a); }
+    right: 6px; width: 8px; background: var(--rail, var(--c-1b2a7a)); }
   .mtrail.right::before { content: ""; position: absolute; top: 0; bottom: 0;
-    left: 6px; width: 8px; background: var(--rail, #1b2a7a); }
+    left: 6px; width: 8px; background: var(--rail, var(--c-1b2a7a)); }
   /* 轨道上的白色方向箭头：左轨朝上（往终点站），右轨朝下（往起点站）。
      用 repeating-linear-gradient 沿竖线周期性画小三角不方便，
      改成在线上叠一层 SVG 背景，箭头是白色的。 */
@@ -757,14 +757,14 @@
      再整体往内偏移半个轨道列宽，和 ::before 的线心对齐。
      不用 right/left 硬偏移，避免小数像素导致的毛边。 */
   .mtdot { position: absolute; top: 50%; width: 20px; height: 20px;
-    border-radius: 50%; background: #fff; border: 4px solid var(--rail, #1b2a7a);
+    border-radius: 50%; background: var(--c-fff); border: 4px solid var(--rail, var(--c-1b2a7a));
     box-sizing: border-box; z-index: 3;
     transform: translate(-50%, -50%); }
   .mtrail.left .mtdot { left: calc(100% - 10px); }
   .mtrail.right .mtdot { left: 10px; }
   /* 有车的站点：圆点变实心 */
   /* 只有用户点过的那一侧圆点才实心（不再表示「这侧有车」） */
-  .mtrail.picked .mtdot { background: var(--rail, #1b2a7a); }
+  .mtrail.picked .mtdot { background: var(--rail, var(--c-1b2a7a)); }
 
   /* 站间距离行：两轨继续画线，中间只放数字 */
   .mtgap { min-height: 40px; }
@@ -785,14 +785,14 @@
   .mtov-left { right: 10px; }
   .mtov-right { left: 10px; }
   .mtov::before { content: ""; position: absolute; inset: 0;
-    border: 8px solid var(--rail, #1b2a7a); box-sizing: border-box;
+    border: 8px solid var(--rail, var(--c-1b2a7a)); box-sizing: border-box;
     background: transparent; }
   .mtov-left::before { border-right: none;
     clip-path: polygon(0 0, 100% 20%, 100% 80%, 0 100%); }
   .mtov-right::before { border-left: none;
     clip-path: polygon(100% 0, 0 20%, 0 80%, 100% 100%); }
 
-  .mtnoexit { font-size: 10px; color: var(--err, #d9534f); font-weight: 600;
+  .mtnoexit { font-size: 10px; color: var(--err, var(--c-d9534f)); font-weight: 600;
     margin-top: 2px; white-space: nowrap; }
   /* 站名点击块：热区贴合站名+编号，点行内空白不响应 */
   .mtnamebox { display: inline-flex; flex-direction: column; align-items: center;
@@ -801,7 +801,7 @@
   .mtname { font-size: 15px; color: var(--text); text-align: center; }
   .mtbadges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
   .mtno { font-size: 11px; padding: 1px 5px; border-radius: var(--radius-8);
-    border: 1px solid var(--rail, #1b2a7a); color: var(--rail, #1b2a7a); }
+    border: 1px solid var(--rail, var(--c-1b2a7a)); color: var(--rail, var(--c-1b2a7a)); }
   .mttr { font-size: 11px; padding: 1px 5px; border-radius: var(--radius-8);
     border: 1px solid var(--muted); color: var(--muted); }
 
@@ -855,15 +855,15 @@
   #mpMap svg { display: block; }
   #mpMap .mpline { fill: none; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
   /* 普通站：白底圆点灰描边（高德样式）；深浅色都用白底，深色下也看得清 */
-  #mpMap .mpst { fill: #fff; stroke: #8a97a5; stroke-width: 1.5; r: 4; }
-  #mpMap .mpname { fill: #9aa7b5; font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #mpMap .mpst { fill: var(--c-fff); stroke: var(--c-8a97a5); stroke-width: 1.5; r: 4; }
+  #mpMap .mpname { fill: var(--c-9aa7b5); font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
   #mpMap .mpname.on { fill: var(--text); font-weight: 700; }
   #mpMap .mpname.mptransfer-name { fill: var(--text); font-weight: 600; font-size: 13px; }
-  html[data-mode="dark"] #mpMap .mpname { fill: #7f8b98; }
+  html[data-mode="dark"] #mpMap .mpname { fill: var(--c-7f8b98); }
   /* 换乘站样式：白底圆环 + 深灰双向箭头换乘图标 */
-  #mpMap .mptransfer { fill: #fff; stroke: #8a97a5; stroke-width: 1.2; }
-  #mpMap .mpxfer-arc { fill: none; stroke: #3c4650; stroke-width: 1.5; stroke-linecap: round; }
-  #mpMap .mpxfer-a { fill: #3c4650; }
+  #mpMap .mptransfer { fill: var(--c-fff); stroke: var(--c-8a97a5); stroke-width: 1.2; }
+  #mpMap .mpxfer-arc { fill: none; stroke: var(--c-3c4650); stroke-width: 1.5; stroke-linecap: round; }
+  #mpMap .mpxfer-a { fill: var(--c-3c4650); }
   #mpMap .mphit { fill: transparent; stroke: none; cursor: pointer; }
   #mpMap .mpst.on { fill: var(--accent); }
   #mpMap .mptransfer.on { stroke: var(--accent); stroke-width: 3; }
@@ -891,21 +891,21 @@
   .mplegend-swatch { flex: 0 0 auto; width: 34px; height: 8px; border-radius: var(--radius-4); }
   /* 点站名/圆点弹出的操作气泡（和高德一致：设为起点 / 设为终点 / 详情） */
   #mpSPop { position: absolute; z-index: 9; min-width: 132px;
-    border-radius: var(--radius-12); background: rgba(28,32,40,.94); color: #fff;
+    border-radius: var(--radius-12); background: var(--c-rgba-28-32-40-94); color: var(--c-fff);
     box-shadow: var(--shadow-mpspop); overflow: hidden; }
   #mpSPop .mps-pop-name { padding: 8px 14px 6px; font-size: 13px; font-weight: 700;
-    border-bottom: 1px solid rgba(255,255,255,.14); }
+    border-bottom: 1px solid var(--c-rgba-255-255-255-14); }
   #mpSPop .mps-pop-item { display: flex; align-items: center; gap: 8px;
-    padding: 9px 14px; font-size: 13px; color: #fff; }
-  #mpSPop .mps-pop-item:active { background: rgba(255,255,255,.12); }
-  #mpSPop .mps-pop-item + .mps-pop-item { border-top: 1px solid rgba(255,255,255,.08); }
+    padding: 9px 14px; font-size: 13px; color: var(--c-fff); }
+  #mpSPop .mps-pop-item:active { background: var(--c-rgba-255-255-255-12); }
+  #mpSPop .mps-pop-item + .mps-pop-item { border-top: 1px solid var(--c-rgba-255-255-255-08); }
   .mpd-map { margin: 10px 14px 0; border-radius: var(--radius-10); overflow: hidden;
     border: 1px solid var(--line); }
   .mpd-map img { display: block; width: 100%; height: 120px; object-fit: cover; }
   .mpd-chips { display: flex; gap: 8px; padding: 12px 14px 4px; flex-wrap: wrap; }
   .mpd-chip { padding: 5px 12px; border-radius: var(--radius-999); border: 1.5px solid var(--line);
     font-size: 13px; font-weight: 600; color: var(--text); background: var(--card); }
-  .mpd-chip.on { color: #fff; border-color: transparent; }
+  .mpd-chip.on { color: var(--c-fff); border-color: transparent; }
   .mpd-dirs { padding: 8px 14px 0; display: flex; flex-direction: column; gap: 6px; }
   .mpd-dir { padding: 9px 12px; border-radius: var(--radius-10); background: var(--card2);
     font-size: 13px; color: var(--text2); display: flex; justify-content: space-between; gap: 8px; }
@@ -925,7 +925,7 @@
     flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
   .mpd-stop::before { content: ""; position: absolute; right: 0; bottom: 32.5px;
     height: 3px; width: 100%; border-radius: var(--radius-1_5);
-    background: var(--mpd-line, #1b2a7a); z-index: 0; }
+    background: var(--mpd-line, var(--c-1b2a7a)); z-index: 0; }
   .mpd-stop:first-child::before { left: 50%; width: 50%; right: auto; }
   .mpd-stop:last-child::before { right: 50%; width: 50%; }
   .mpd-stop .mpd-bubble { position: absolute; bottom: 48px; left: 50%;
@@ -936,14 +936,14 @@
   .mpd-stop .mpd-dotwrap { position: relative; z-index: 1; height: 20px;
     display: flex; align-items: center; justify-content: center; }
   .mpd-stop .mpd-dot { width: 10px; height: 10px; border-radius: 50%;
-    background: #fff; border: 2.5px solid #999; box-sizing: content-box; }
-  .mpd-stop.xfer .mpd-dot { width: 16px; height: 16px; background: #fff; border: 2px solid #556; }
-  .mpd-stop.cur .mpd-dot { background: var(--mpd-line, #1b2a7a); border-color: #fff;
+    background: var(--c-fff); border: 2.5px solid var(--c-999); box-sizing: content-box; }
+  .mpd-stop.xfer .mpd-dot { width: 16px; height: 16px; background: var(--c-fff); border: 2px solid var(--c-556); }
+  .mpd-stop.cur .mpd-dot { background: var(--mpd-line, var(--c-1b2a7a)); border-color: var(--c-fff);
     box-shadow: var(--shadow-mpd-stop-cur-mpd-dot); }
   .mpd-stop .mpd-nm { position: relative; z-index: 1; height: 20px; line-height: 18px;
     display: flex; align-items: center; font-size: 11px; color: var(--text2); max-width: 62px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mpd-stop.cur .mpd-nm { color: #fff; background: var(--mpd-line, #1b2a7a);
+  .mpd-stop.cur .mpd-nm { color: var(--c-fff); background: var(--mpd-line, var(--c-1b2a7a));
     padding: 0 7px; border-radius: var(--radius-5); font-weight: 700; }
   .mpd-near { padding: 0 14px 10px; }
   .mpd-nearrow { display: flex; align-items: baseline; justify-content: space-between;
@@ -973,15 +973,15 @@
   /* M-TR 没有到站数据时的提示 */
   .mpwarn { display: inline-flex; align-self: flex-start; margin-top: 5px;
     font-size: 11px; line-height: 1.3; padding: 2px 8px; border-radius: var(--radius-999);
-    color: #8a5a13; background: var(--glass-warn-bg);
-    border: 1px solid rgba(214,170,70,.55); }
-  html[data-mode="dark"] .mpwarn { color: #f4d895;
-    background: var(--glass-warn-bg); border-color: #7a6534; }
+    color: var(--c-8a5a13); background: var(--glass-warn-bg);
+    border: 1px solid var(--c-rgba-214-170-70-55); }
+  html[data-mode="dark"] .mpwarn { color: var(--c-f4d895);
+    background: var(--glass-warn-bg); border-color: var(--c-7a6534); }
   /* 线路原色作为玻璃染色层，高光与弧面阴影独立叠加，字号和点击区域不变。 */
   .mpbadge { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
     position: relative; isolation: isolate;
     white-space: nowrap; word-break: normal; line-height: 1; letter-spacing: 0;
-    color: var(--badge-ink, #fff); font-size: 17px; font-weight: 700;
+    color: var(--badge-ink, var(--c-fff)); font-size: 17px; font-weight: 700;
     display: flex; align-items: center; justify-content: center;
     /* 中心保持官方原色，仅顶部反光、下缘折射，避免白底稀释成粉彩。 */
     background: var(--mpbadge-hl),
@@ -989,23 +989,23 @@
       rgb(var(--badge-rgb,27,42,122));
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(255,255,255,.72);
+    border: 1px solid var(--c-rgba-255-255-255-72);
     box-shadow: var(--shadow-mpbadge);
-    text-shadow: var(--badge-text-shadow, 0 1px 2px rgba(0,0,0,.45));
+    text-shadow: var(--badge-text-shadow, 0 1px 2px var(--c-rgba-0-0-0-45));
   }
   .mpbadge::after { content: ""; position: absolute; inset: 3px; border-radius: inherit;
-    pointer-events: none; border-top: 1px solid rgba(255,255,255,.52);
-    border-bottom: 1px solid rgba(255,255,255,.16); }
+    pointer-events: none; border-top: 1px solid var(--c-rgba-255-255-255-52);
+    border-bottom: 1px solid var(--c-rgba-255-255-255-16); }
   html[data-mode="dark"] .mpbadge {
-    color: var(--badge-ink, #fff);
+    color: var(--badge-ink, var(--c-fff));
     background: var(--mpbadge-hl),
       var(--mpbadge-shade),
       rgb(var(--badge-rgb,27,42,122));
-    border-color: rgba(164,202,233,.28);
+    border-color: var(--c-rgba-164-202-233-28);
     box-shadow: var(--shadow-dark-mpbadge);
-    text-shadow: var(--badge-text-shadow, 0 1px 2px rgba(0,0,0,.45));
+    text-shadow: var(--badge-text-shadow, 0 1px 2px var(--c-rgba-0-0-0-45));
   }
-  html[data-mode="dark"] .mpbadge::after { border-top-color: rgba(206,232,255,.22); border-bottom-color: rgba(206,232,255,.06); }
+  html[data-mode="dark"] .mpbadge::after { border-top-color: var(--c-rgba-206-232-255-22); border-bottom-color: var(--c-rgba-206-232-255-06); }
   .mpinfo { flex: 1 1 auto; min-width: 0; }
   .mpname { font-size: 17px; font-weight: 600; color: var(--accent); }
   .mpsub { font-size: 13px; color: var(--muted); margin-top: 3px;
@@ -1037,10 +1037,10 @@
   .mtt-badge { position: absolute; bottom: 100%; left: 50%;
     transform: translateX(-50%); margin-bottom: 1px;
     font-size: 9px; line-height: 1; padding: 1px 3px; border-radius: var(--radius-4);
-    white-space: nowrap; font-weight: 700; color: #fff; pointer-events: none; }
-  .mtt-badge.express { background: #2f80ed; }
-  .mtt-badge.theme { background: #f2994a; }
-  .mtt-badge.themeExpress { background: #9b51e0; }
+    white-space: nowrap; font-weight: 700; color: var(--c-fff); pointer-events: none; }
+  .mtt-badge.express { background: var(--c-2f80ed); }
+  .mtt-badge.theme { background: var(--c-f2994a); }
+  .mtt-badge.themeExpress { background: var(--c-9b51e0); }
 
   /* 车标里的线路号小徽标：底色用该线官方色，白字 */
   .mtt-ico { display: block; font-size: 14px; line-height: 1; }
@@ -1048,7 +1048,7 @@
   .mtt-line.other { opacity: .75; }
   .mttrain:has(.mtt-line.other), .mttrain2:has(.mtt-line.other) { opacity: .7; }
 
-  .mtt-line { display: block; margin-top: 1px; font-size: 9px; color: #fff;
+  .mtt-line { display: block; margin-top: 1px; font-size: 9px; color: var(--c-fff);
     border-radius: var(--radius-4); padding: 0 3px; line-height: 1.4; font-weight: 700;
     text-align: center; white-space: nowrap; }
 
@@ -1069,7 +1069,7 @@
 
   /* ------------------------------- 地铁底部抽屉
      点圆点 = 到站信息；点车标 = 列车详情。都在底部弹出，不占顶部空间。 */
-  .msheet-mask { position: fixed; inset: 0; background: rgba(0,0,0,.35);
+  .msheet-mask { position: fixed; inset: 0; background: var(--c-rgba-0-0-0-35);
     z-index: 60; }
   .msheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61;
     background: var(--card); border-radius: var(--radius-18) var(--radius-18) 0 0;
@@ -1137,9 +1137,9 @@
   .mtr-seg { display: flex; margin-top: 8px; }
   /* 无障碍车厢：车厢格里加 ♿ 图标 */
   .mtr-acc { font-size: 10px; margin-right: 1px; }
-  .mtr-seg .mtr-cell { flex: 1; background: #4b2ea8; color: #fff;
+  .mtr-seg .mtr-cell { flex: 1; background: var(--c-4b2ea8); color: var(--c-fff);
     text-align: center; padding: 7px 0; font-size: 13px;
-    border-right: 1px solid rgba(255,255,255,.35); }
+    border-right: 1px solid var(--c-rgba-255-255-255-35); }
   .mtr-seg .mtr-cell:first-child { border-radius: var(--radius-8) 0 0 var(--radius-8); }
   .mtr-seg .mtr-cell:last-child { border-radius: 0 var(--radius-8) var(--radius-8) 0; border-right: none; }
   .mtr-next { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-12);
@@ -1153,7 +1153,7 @@
   .mtr-strip::-webkit-scrollbar { display: none; }
   .mtr-st { flex: 0 0 62px; text-align: center; }
   .mtr-st .mtr-dot { width: 14px; height: 14px; border-radius: 50%;
-    background: var(--card); border: 3px solid #4a90d9; margin: 0 auto 6px; }
+    background: var(--card); border: 3px solid var(--c-4a90d9); margin: 0 auto 6px; }
   .mtr-st.cur .mtr-dot { width: 18px; height: 18px; border-width: 4px;
     border-color: var(--accent); }
   .mtr-st .mtr-sn { font-size: 12px; color: var(--muted); writing-mode: vertical-rl;
@@ -1162,27 +1162,27 @@
   /* 换乘标记：官方是「换乘」小标签 + 下面各线路的彩色圆标 */
   .mtr-st .mtr-tr { display: flex; flex-direction: column; align-items: center;
     gap: 2px; margin-top: 5px; }
-  .mtr-trlabel { font-size: 9px; color: #fff; background: var(--accent);
+  .mtr-trlabel { font-size: 9px; color: var(--c-fff); background: var(--accent);
     border-radius: var(--radius-3); padding: 0 4px; line-height: 1.5; white-space: nowrap; }
-  .mtr-trpill { font-size: 10px; color: #fff; border-radius: var(--radius-9);
+  .mtr-trpill { font-size: 10px; color: var(--c-fff); border-radius: var(--radius-9);
     min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex;
     align-items: center; justify-content: center; font-weight: 700; line-height: 1; }
 
   /* 实时在途列车条 */
   #mtrain { margin: 4px 0 2px; padding: 7px 10px; border-radius: var(--radius-10);
-    background: rgba(46,164,110,.10); border: 1px solid rgba(46,164,110,.30);
+    background: var(--c-rgba-46-164-110-10); border: 1px solid var(--c-rgba-46-164-110-30);
     font-size: 13px; line-height: 1.45; }
   #mtrain .mtrain-h { font-weight: 600; margin-bottom: 3px;
     display: flex; align-items: center; gap: 6px; }
   #mtrain .mtrain-h::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
-    background: #2ea46e; flex: 0 0 auto; }
+    background: var(--c-2ea46e); flex: 0 0 auto; }
   #mtrain .mtrain-row { padding: 1px 0; display: flex; gap: 8px; }
   #mtrain .mtrain-no { font-weight: 600; flex: 0 0 auto; }
   #mtrain .mtrain-pos { color: var(--muted); font-size: 12px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 站点行上的车标 */
   .srow.has-train .sname { font-weight: 600; }
-  .mtrain-dot { color: #2ea46e; font-size: 12px; margin-left: 6px; flex: 0 0 auto; }
+  .mtrain-dot { color: var(--c-2ea46e); font-size: 12px; margin-left: 6px; flex: 0 0 auto; }
   #mlimit .mlimit-meta { color: var(--muted); margin-left: 6px; font-size: 12px; }
 
   .chips.vertical .chip .mlines { display: flex; flex-direction: column;
@@ -1190,7 +1190,7 @@
   .chips.vertical .chip .mtag { font-style: normal; font-weight: 700;
     font-size: calc(var(--fs-sm) * .68); line-height: 1.55; padding: 0 4px;
     border-radius: var(--radius-4); letter-spacing: 0; white-space: nowrap;
-    background: var(--muted2); color: #fff; }
+    background: var(--muted2); color: var(--c-fff); }
   /* cbody 是普通的横排容器：左列（序号+站名）、右列（时间）并排 */
   .chips.vertical .chip .cbody { display: flex; flex-direction: row;
     align-items: flex-start; justify-content: center; gap: 5px;
@@ -1265,7 +1265,7 @@
     gap: 10px; margin: 12px 0 8px; padding: 10px 12px; border-radius: var(--radius-14);
     background: var(--glass-card);
     -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(255, 255, 255, .92);
+    border: 1px solid var(--c-rgba-255-255-255-92);
     box-shadow: var(--shadow-others-toggle-pickgroup-province-gro);
     color: var(--text2); }
   .pickgroup.province-group:first-child { margin-top: 4px; }
@@ -1322,9 +1322,9 @@
     color: var(--muted); border-radius: var(--radius-999); padding: 3px 10px; font-size: 12px;
     line-height: 1.3; cursor: pointer; white-space: nowrap; flex: 0 0 auto;
     margin-left: auto; align-self: center; }
-  .plan-save-btn.saved { color: #d99a00; border-color: rgba(217,154,0,.55); }
+  .plan-save-btn.saved { color: var(--c-d99a00); border-color: var(--c-rgba-217-154-0-55); }
   html[data-mode="dark"] .plan-save-btn { background: var(--glass-dark-card); color: var(--fg); }
-  html[data-mode="dark"] .plan-save-btn.saved { color: #ffce4a; }
+  html[data-mode="dark"] .plan-save-btn.saved { color: var(--c-ffce4a); }
   .plan { position: relative; padding-right: 0; }
   /* 换乘概览卡（图二）：大字时长 + 步行距离 + 线路胶囊链 + 进站点摘要。
      点击整卡进入详情卡（图一）。 */
@@ -1339,10 +1339,10 @@
   .plan.summary .linepill { flex: 0 0 auto; max-width: 42%; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700;
     padding: 6px 14px; border-radius: var(--radius-8); line-height: 1.25; }
-  .plan.summary .linepill.bus { background: #eaf4ff; color: #1c62a8;
-    border: 1.5px solid #8fc1ee; }
-  .plan.summary .linepill.metro { background: #e8f7ef; color: #0f7a44;
-    border: 1.5px solid #7fcaa2; }
+  .plan.summary .linepill.bus { background: var(--c-eaf4ff); color: var(--c-1c62a8);
+    border: 1.5px solid var(--c-8fc1ee); }
+  .plan.summary .linepill.metro { background: var(--c-e8f7ef); color: var(--c-0f7a44);
+    border: 1.5px solid var(--c-7fcaa2); }
   .plan.summary .boardat { margin-top: 8px; color: var(--muted); font-size: 13px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 详情卡（图一）：时间轴布局 */
@@ -1356,10 +1356,10 @@
   .plan.detail .linepill { flex: 0 0 auto; max-width: 42%; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700;
     padding: 6px 14px; border-radius: var(--radius-8); line-height: 1.25; }
-  .plan.detail .linepill.bus { background: #eaf4ff; color: #1c62a8;
-    border: 1.5px solid #8fc1ee; }
-  .plan.detail .linepill.metro { background: #e8f7ef; color: #0f7a44;
-    border: 1.5px solid #7fcaa2; }
+  .plan.detail .linepill.bus { background: var(--c-eaf4ff); color: var(--c-1c62a8);
+    border: 1.5px solid var(--c-8fc1ee); }
+  .plan.detail .linepill.metro { background: var(--c-e8f7ef); color: var(--c-0f7a44);
+    border: 1.5px solid var(--c-7fcaa2); }
   .plan.detail .boardat { margin: 6px 0 10px; color: var(--muted); font-size: 13px; }
   .plan.detail .tl { display: flex; flex-direction: column; }
   .plan.detail .tlrow { display: grid; grid-template-columns: 34px minmax(0,1fr);
@@ -1368,10 +1368,10 @@
     border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font-size: 15px; font-weight: 700; position: relative; z-index: 2;
     background: var(--card); border: 1.5px solid var(--line); }
-  .plan.detail .tlicon.start { background: #eaf4ff; color: #1c62a8; border-color: #8fc1ee; }
-  .plan.detail .tlicon.bus { background: #eaf4ff; color: #1c62a8; border-color: #8fc1ee; }
-  .plan.detail .tlicon.metro { background: #e8f7ef; color: #0f7a44; border-color: #7fcaa2; }
-  .plan.detail .tlicon.walk { background: var(--warn-bg); color: var(--warn); border-color: rgba(232,194,95,.5); }
+  .plan.detail .tlicon.start { background: var(--c-eaf4ff); color: var(--c-1c62a8); border-color: var(--c-8fc1ee); }
+  .plan.detail .tlicon.bus { background: var(--c-eaf4ff); color: var(--c-1c62a8); border-color: var(--c-8fc1ee); }
+  .plan.detail .tlicon.metro { background: var(--c-e8f7ef); color: var(--c-0f7a44); border-color: var(--c-7fcaa2); }
+  .plan.detail .tlicon.walk { background: var(--warn-bg); color: var(--warn); border-color: var(--c-rgba-232-194-95-5); }
   .plan.detail .tlicon.end { background: var(--accent-bg); color: var(--accent-soft); border-color: var(--accent); }
   .plan.detail .tldots { grid-column: 1; justify-self: center; display: flex;
     flex-direction: column; align-items: center; padding: 2px 0; }
@@ -1383,7 +1383,7 @@
     overflow-wrap: anywhere; }
   .plan.detail .tlbody .tlsub { color: var(--muted); font-size: 13px; margin-top: 3px;
     overflow-wrap: anywhere; }
-  .plan.detail .tlbody .tlnav { color: #1c62a8; font-weight: 700; font-size: 13px;
+  .plan.detail .tlbody .tlnav { color: var(--c-1c62a8); font-weight: 700; font-size: 13px;
     justify-self: end; align-self: center; padding: 4px 2px; }
   #rtop { position: sticky; top: 0; z-index: 15; background: var(--bg);
     margin: 0 -14px; padding: 2px 14px 9px; border-bottom: 0; }
@@ -1402,19 +1402,19 @@
   #strategyRow .chip:active { transform: scale(.96); }
   html:not([data-mode="dark"]) body #strategyRow .chip.on {
     background: var(--glass-chip-on-soft) !important;
-    border-color: rgba(255, 255, 255, .95) !important;
+    border-color: var(--c-rgba-255-255-255-95) !important;
     box-shadow: var(--shadow-light-strategyrow-chip-on) !important;
-    color: #1c62a8 !important;
+    color: var(--c-1c62a8) !important;
     opacity: 1; }
   html[data-mode="dark"] #strategyRow .chip {
     background: var(--glass-dark-head);
-    border-color: rgba(146,199,241,.42);
-    box-shadow: var(--glass-dark-shadow); color: #b4c6d8; opacity: .72; }
+    border-color: var(--c-rgba-146-199-241-42);
+    box-shadow: var(--glass-dark-shadow); color: var(--c-b4c6d8); opacity: .72; }
   html[data-mode="dark"] #strategyRow .chip.on {
     background: var(--glass-dark-head);
-    border-color: rgba(146,199,241,.42);
+    border-color: var(--c-rgba-146-199-241-42);
     box-shadow: var(--glass-dark-shadow);
-    color: #d8eeff; opacity: 1; }
+    color: var(--c-d8eeff); opacity: 1; }
   .poiitem, .plan, .seg {
     display: flex; align-items: center; gap: 10px; padding: 12px;
     border: 1px solid var(--line); border-radius: var(--radius-12); margin: 8px 2px;
@@ -1469,10 +1469,10 @@
   .bus.collapsed .gcell:nth-child(n+5) { display: none; }
   /* 展开/收起：纯文字，不要气泡底 */
   .bus .expandBtn { flex: 0 0 auto; align-self: center; margin-left: 6px;
-    font-size: var(--fs-sm); color: #175c98; cursor: pointer;
+    font-size: var(--fs-sm); color: var(--c-175c98); cursor: pointer;
     white-space: nowrap; user-select: none; padding: 4px 2px;
     background: none; border: 0; box-shadow: none; }
-  html[data-mode="dark"] .bus .expandBtn { background: none; color: #d8eeff; border: 0; box-shadow: none; }
+  html[data-mode="dark"] .bus .expandBtn { background: none; color: var(--c-d8eeff); border: 0; box-shadow: none; }
   /* 点整张站点卡（含站名行）都能展开/收起 */
   .bus.stop-tappable { cursor: pointer; }
   .gcell {
@@ -1491,7 +1491,7 @@
     flex: 0 0 auto;
     max-width: 58%;
     box-sizing: border-box;
-    background: rgba(88, 156, 224, .16);
+    background: var(--c-rgba-88-156-224-16);
     color: var(--accent);
     border-radius: var(--radius-999);
     padding: 3px 10px;
@@ -1514,17 +1514,17 @@
     color: var(--text); white-space: normal; word-break: break-word; line-height: 1.35; }
   .sline-eta { display: flex; align-items: baseline; justify-content: flex-end;
     gap: 8px; margin-top: 4px; }
-  .etamin { color: #0a8f4c; font-weight: 800; font-size: var(--fs); }
-  .etamin.soon { color: #e8890c; }        /* ≤30 秒：即将到站 */
-  .etamin.arrived-tag { color: #0a8f4c; } /* 到站：已到站 */
+  .etamin { color: var(--c-0a8f4c); font-weight: 800; font-size: var(--fs); }
+  .etamin.soon { color: var(--c-e8890c); }        /* ≤30 秒：即将到站 */
+  .etamin.arrived-tag { color: var(--c-0a8f4c); } /* 到站：已到站 */
   .saway { color: var(--fg-soft); font-size: var(--fs-sm); }
   .noeta { color: var(--fg-soft); font-size: var(--fs-sm); }
   .stopmeta { color: var(--fg-soft); font-size: 12.5px; margin-top: 2px; }
   /* 已收班只提示「不在运营时段」，不再把整条线路灰掉（用户反馈线路变灰看不清） */
   .gcell.ended { opacity: 1; }
-  .gcell.ended .noeta, .noeta.noservice { color: #8b4c08; }
+  .gcell.ended .noeta, .noeta.noservice { color: var(--c-8b4c08); }
   html[data-mode="dark"] .gcell.ended .noeta,
-  html[data-mode="dark"] .noeta.noservice { color: #e6b26b; }
+  html[data-mode="dark"] .noeta.noservice { color: var(--c-e6b26b); }
   /* 地铁标题：大字模式下方向长，允许换行显示完整内容，不截断 */
   #metro .stop-title { font-size: var(--fs-lg); font-weight: 700;
     margin: 4px 2px 8px; white-space: normal; overflow-wrap: anywhere;
@@ -1540,7 +1540,7 @@
   .mtimes { margin: 0 2px 10px; }
   .mtrow { display: flex; align-items: baseline; gap: 8px;
     padding: 7px 10px; margin-bottom: 6px; border-radius: var(--radius-10);
-    background: var(--card, rgba(255,255,255,.05));
+    background: var(--card, var(--c-rgba-255-255-255-05));
     flex-wrap: wrap; }
   /* 大字模式：方向和时间放不下就换行成两行，不再溢出屏幕 */
   .mtrow .mdir { white-space: normal; overflow-wrap: anywhere;
@@ -1726,7 +1726,7 @@
   /* 城市切换面板（图二）：底部抽屉，省份列表 + 城市卡 */
   #cityPicker { position: fixed; inset: 0; z-index: 70; }
   #cityPicker.hidden { display: none; }
-  .cpshell { position: absolute; inset: 0; background: rgba(10,14,20,.42); }
+  .cpshell { position: absolute; inset: 0; background: var(--c-rgba-10-14-20-42); }
   .cpsheet { position: absolute; left: 0; right: 0; bottom: 0; top: 56px;
     background: var(--bg); border-radius: var(--radius-26) var(--radius-26) 0 0;
     display: flex; flex-direction: column; overflow: hidden;
@@ -1757,7 +1757,7 @@
   .cps-loc:active { background: var(--glass-border); }
   .cps-reloc { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
     border-radius: var(--radius-999); color: var(--text); font-size: 13px; }
-  .cpshot button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .cpshot button.on { background: var(--accent); border-color: var(--accent); color: var(--c-fff); }
   .cps-cols { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 2px 12px 12px; }
   /* 滚动容器不加 backdrop-filter：Android WebView 上带模糊的长列表一滚就卡。
      玻璃感用半透明渐变 + 描边 + 阴影表达。 */
@@ -1781,7 +1781,7 @@
   .cps-city .ctag { font-size: 10px; padding: 2px 7px; border-radius: var(--radius-999);
     background: var(--card2); color: var(--text2); border: 1px solid var(--line); }
   .cps-city .ctag.loc { color: var(--accent); border-color: var(--accent); }
-  .cps-city .ctag.cur { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cps-city .ctag.cur { background: var(--accent); color: var(--c-fff); border-color: var(--accent); }
   .cps-empty { padding: 18px 14px; font-size: 13px; color: var(--text2); }
 
   .switch { display: flex; align-items: center; gap: 6px; color: var(--text2); }
@@ -1789,9 +1789,9 @@
   .knob { width: 50px; height: 30px; border-radius: var(--radius-999); background: var(--line2);
     position: relative; transition: .18s; }
   .knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
-    border-radius: 50%; background: #fff; box-shadow: var(--shadow-knob-after); transition: .18s; }
+    border-radius: 50%; background: var(--c-fff); box-shadow: var(--shadow-knob-after); transition: .18s; }
   .switch input:checked + .knob { background: var(--accent); }
-  .switch input:checked + .knob::after { left: 23px; background: #fff; }
+  .switch input:checked + .knob::after { left: 23px; background: var(--c-fff); }
 
   #status { display: none; }
 
@@ -1805,10 +1805,10 @@
     background: var(--glass-surface);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
+    border: 1px solid var(--c-rgba-200-229-255-76); color: var(--c-1f2b3a);
     display: flex; align-items: center; justify-content: center;
     box-shadow: var(--shadow-left-top-bottom-js-localstorage-js-b);
-    text-shadow: 0 1px 1px rgba(255,255,255,.8), 0 2px 3px rgba(23,62,99,.2); z-index: 45;
+    text-shadow: 0 1px 1px var(--c-rgba-255-255-255-8), 0 2px 3px var(--c-rgba-23-62-99-2); z-index: 45;
     touch-action: none; user-select: none; cursor: grab;
     transition: box-shadow .16s ease; }
   #fabSpeak::after {
@@ -1831,7 +1831,7 @@
     align-items: flex-end; justify-content: center; }
   #rideSheet.hidden { display: none; }
   #rideSheet .sheet-backdrop { position: absolute; inset: 0;
-    background: rgba(20, 36, 56, .42); }
+    background: var(--c-rgba-20-36-56-42); }
   #rideSheet .sheet-panel { position: relative; z-index: 1; width: 100%;
     border-radius: var(--radius-24) var(--radius-24) 0 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom));
     background: var(--bg); box-shadow: var(--shadow-ridesheet-sheet-panel);
@@ -1861,7 +1861,7 @@
     width: 100%; min-height: 46px; padding: 10px 12px; border: 0; border-radius: var(--radius-12);
     background: transparent; color: var(--text); font-size: var(--fs-sm);
     text-align: left; cursor: pointer; }
-  .rm-item:active { background: rgba(120,175,225,.16); }
+  .rm-item:active { background: var(--c-rgba-120-175-225-16); }
   .rm-item + .rm-item, .rm-opts { border-top: 1px solid var(--line); }
   .rm-opts { margin-top: 2px; padding-top: 4px; }
   /* 复选框：方框 + 勾（未选中空心方框；选中蓝底白勾） */
@@ -1870,7 +1870,7 @@
     align-items: center; justify-content: center;
     font-size: 14px; font-weight: 800; line-height: 1;
     color: transparent; background: transparent; transition: all .15s ease; }
-  .rm-check.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .rm-check.on { background: var(--accent); border-color: var(--accent); color: var(--c-fff); }
   .rm-item > span:last-child { flex: 1 1 auto; }
   .rm-val { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap;
     margin-left: auto; text-align: right; }
@@ -1879,8 +1879,8 @@
     padding: 10px 12px; border: 0; border-radius: var(--radius-10); background: transparent;
     color: var(--text); font-size: var(--fs-sm); text-align: left; cursor: pointer;
     min-height: 42px; }
-  .rm-opt:active { background: rgba(120,175,225,.16); }
-  .rm-opt.on { color: var(--accent); font-weight: 700; background: rgba(88,156,224,.12); }
+  .rm-opt:active { background: var(--c-rgba-120-175-225-16); }
+  .rm-opt.on { color: var(--accent); font-weight: 700; background: var(--c-rgba-88-156-224-12); }
   .ride-opts { display: flex; flex-direction: column; gap: 10px; }
   .ride-opt { display: flex; align-items: center; gap: 14px; width: 100%;
     padding: 14px 16px; border-radius: var(--radius-16); border: 1px solid var(--glass-border);
@@ -1889,11 +1889,11 @@
   .ride-opt:active { background: var(--glass-border); }
   .ride-opt .ride-badge { flex: 0 0 44px; width: 44px; height: 44px; border-radius: var(--radius-12);
     display: flex; align-items: center; justify-content: center;
-    font-size: 22px; font-weight: 800; color: #fff; }
-  .ride-opt .b-alipay { background: #1677ff; }
-  .ride-opt .b-tft { background: #1aa36a; }
-  .ride-opt .b-cst { background: #07c160; }
-  .ride-opt .b-ask { background: #8a94a6; }
+    font-size: 22px; font-weight: 800; color: var(--c-fff); }
+  .ride-opt .b-alipay { background: var(--c-1677ff); }
+  .ride-opt .b-tft { background: var(--c-1aa36a); }
+  .ride-opt .b-cst { background: var(--c-07c160); }
+  .ride-opt .b-ask { background: var(--c-8a94a6); }
 
 #fabRide { position: fixed; left: 0; bottom: 96px; height: 52px;
     box-sizing: border-box; padding: 0 16px 0 13px;
@@ -1901,8 +1901,8 @@
     background: var(--glass-surface);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(200,229,255,.76); border-left: 0;
-    color: #1f2b3a;
+    border: 1px solid var(--c-rgba-200-229-255-76); border-left: 0;
+    color: var(--c-1f2b3a);
     display: flex; align-items: center; gap: 7px;
     box-shadow: var(--shadow-left-top-bottom-js-localstorage-js-b); z-index: 44;
     touch-action: manipulation; user-select: none; cursor: pointer;
@@ -1924,10 +1924,10 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23808a98' opacity='.20' filter='url(%23n)' d='M0 0h100v100H0z'/%3E%3C/svg%3E");
   }
   #fabRide .fabRideTxt {
-    text-shadow: 0 1px 0 rgba(255,255,255,.95), 0 -1px 0 rgba(23,62,99,.42), 0 2px 2px rgba(23,62,99,.22);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-95), 0 -1px 0 var(--c-rgba-23-62-99-42), 0 2px 2px var(--c-rgba-23-62-99-22);
   }
   #fabRide svg {
-    filter: drop-shadow(0 1px 0 rgba(255,255,255,.95)) drop-shadow(0 1px 2px rgba(23,62,99,.20));
+    filter: drop-shadow(0 1px 0 var(--c-rgba-255-255-255-95)) drop-shadow(0 1px 2px var(--c-rgba-23-62-99-20));
   }
   html[data-mode="dark"] #fabRide {
     background: var(--glass-dark);
@@ -1996,13 +1996,13 @@
   /* 按钮排里的下车提醒：开启时红色高亮，和上车提醒的蓝色区分开 */
   .navrow .navbtn.alightbtn.on { border-color: var(--hot); color: var(--err-soft); background: var(--err-2); }
   .navrow .navbtn.linefav.on { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
-  html[data-mode="dark"] .navrow .navbtn.linefav.on { color: #f4d28c; border-color: #b79754; }
+  html[data-mode="dark"] .navrow .navbtn.linefav.on { color: var(--c-f4d28c); border-color: var(--c-b79754); }
   #alightbar { border-color: var(--hot); }
   #malight { border-color: var(--hot); }
   /* 地铁站面板里的「到站提醒」按钮 */
   .mabtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .mabtn { flex: 0 0 auto; padding: 8px 12px; border-radius: var(--radius-10); font-size: var(--fs);
-    background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); }
+    background: var(--c-rgba-255-255-255-07); color: var(--text); border: 1px solid var(--line); }
   .mabtn .navico { width: 18px; height: 18px; object-fit: contain; vertical-align: -3px;
     margin-right: 4px; display: inline-block; }
   html[data-mode="dark"] .mabtn .navico { content: url("nav-icons/nav-white.png"); }
@@ -2015,14 +2015,14 @@
   .mexitwrap { display: flex; flex-direction: column; gap: 6px; }
   .mexit { display: flex; align-items: baseline; gap: 8px; }
   .mexit .mref { flex: 0 0 auto; min-width: 42px; text-align: center; font-style: normal;
-    font-size: 12px; font-weight: 700; color: var(--accent-soft); background: rgba(138,180,255,.12);
-    border: 1px solid rgba(138,180,255,.35); border-radius: var(--radius-7); padding: 2px 6px; }
+    font-size: 12px; font-weight: 700; color: var(--accent-soft); background: var(--c-rgba-138-180-255-12);
+    border: 1px solid var(--c-rgba-138-180-255-35); border-radius: var(--radius-7); padding: 2px 6px; }
   .mexit .mloc { flex: 1; min-width: 0; font-size: var(--fs); color: var(--text);
     line-height: 1.3; word-break: break-all; }
   .mexit .mtag { flex: 0 0 auto; font-style: normal; font-size: 11px; color: var(--muted);
     border: 1px solid var(--line); border-radius: var(--radius-6); padding: 1px 5px; }
   .mexit.closed { opacity: .55; }
-  .mexit.closed .mref { color: var(--muted); background: rgba(255,255,255,.05);
+  .mexit.closed .mref { color: var(--muted); background: var(--c-rgba-255-255-255-05);
     border-color: var(--line); }
   #alightbar .dot3 { width: 7px; height: 7px; border-radius: 50%; background: var(--hot); flex: 0 0 auto; }
   .alightcard { background: var(--err-bg); border: 1px solid var(--hot); border-radius: var(--radius-14);
@@ -2157,7 +2157,7 @@
     box-shadow: var(--glass-shadow); text-align: center; }
   .dl-kicker { font-size: var(--fs-sm); color: var(--muted); margin-bottom: 10px; }
   .dl-line { display: inline-flex; max-width: 100%; align-items: center; justify-content: center;
-    padding: 6px 16px; border-radius: var(--radius-999); background: rgba(88,156,224,.16); color: var(--accent);
+    padding: 6px 16px; border-radius: var(--radius-999); background: var(--c-rgba-88-156-224-16); color: var(--accent);
     font-size: var(--fs-xl); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; text-align: center; }
   .dl-station { margin-top: 10px; font-size: var(--fs); font-weight: 600; color: var(--text);
     white-space: normal; overflow-wrap: anywhere; min-height: 1.4em; }
@@ -2269,7 +2269,7 @@
     background: var(--glass-card);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(255, 255, 255, .92);
+    border: 1px solid var(--c-rgba-255-255-255-92);
     box-shadow: var(--shadow-others-toggle-pickgroup-province-gro);
   }
   html[data-mode="dark"] #dtimetable, html[data-mode="dark"] #dswitchDir { background: var(--glass-dark); color: var(--text);
@@ -2382,7 +2382,7 @@
 
   /* ------------------------------------------------------------ 使用说明 */
   /* 首次打开弹窗 */
-  .guidemodal { position: fixed; inset: 0; background: rgba(4,8,16,.78); z-index: 80;
+  .guidemodal { position: fixed; inset: 0; background: var(--c-rgba-4-8-16-78); z-index: 80;
     display: flex; align-items: center; justify-content: center; padding: 18px; }
   .guidemodal.hidden { display: none; }
   /* flex 列布局：头部固定、内容区滚动、按钮区普通块固定底部。
@@ -2405,7 +2405,7 @@
   .guidemodal .gmbox > .eulatext, .guidemodal .gmbox > .gmlist,
   .guidemodal .gmbox > .fontlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .guidemodal .gmbtns button { flex: 1; padding: 12px; font-size: var(--fs); }
-  .guidemodal .gmprimary { background: var(--accent); color: #fff; border-color: var(--accent);
+  .guidemodal .gmprimary { background: var(--accent); color: var(--c-fff); border-color: var(--accent);
     font-weight: 600; }
   .guidemodal .gmghost { background: transparent; color: var(--muted); border-color: var(--line); }
   /* 许可协议正文：可滚动，字号小一点，链接用主题色 */
@@ -2502,7 +2502,7 @@
   #optSheet { position: fixed; z-index: 95; min-width: 168px; max-width: 76vw;
     padding: 6px; border-radius: var(--radius-18);
     background: var(--glass-pop);
-    border: 1px solid rgba(226,238,250,.95);
+    border: 1px solid var(--c-rgba-226-238-250-95);
     box-shadow: var(--shadow-optsheet);
     display: flex; flex-direction: column; gap: 2px; }
   #optSheet.hidden { display: none; }
@@ -2510,9 +2510,9 @@
     width: 100%; padding: 12px 16px; border: 0; border-radius: var(--radius-12);
     background: transparent; color: var(--text); font-size: 15px;
     text-align: left; cursor: pointer; }
-  .opt-item:active { background: rgba(120,175,225,.16); }
+  .opt-item:active { background: var(--c-rgba-120-175-225-16); }
   .opt-item.on { color: var(--accent); font-weight: 600;
-    background: rgba(88,156,224,.14); }
+    background: var(--c-rgba-88-156-224-14); }
   /* 设置里的下拉不画任何聚焦框（蓝框/发光都不要）：焦点态保持原样外观 */
   #modeSelect:focus, #rideDefaultSelect:focus,
   #modeSelect:focus-visible, #rideDefaultSelect:focus-visible {
@@ -2535,7 +2535,7 @@
     cursor: pointer; z-index: 2; }
   .set-switch .sw-track { position: absolute; inset: 0; border-radius: var(--radius-999);
     background: var(--glass-card);
-    border: 1px solid rgba(255,255,255,.92);
+    border: 1px solid var(--c-rgba-255-255-255-92);
     -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
     box-shadow: var(--shadow-set-switch-sw-track);
     transition: background .2s ease, box-shadow .2s ease, border-color .2s ease; }
@@ -2546,12 +2546,12 @@
   .set-switch .sw-knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px;
     border-radius: 50%;
     background: var(--g-switch-knob);
-    border: 1px solid rgba(255,255,255,.95);
+    border: 1px solid var(--c-rgba-255-255-255-95);
     box-shadow: var(--shadow-set-switch-sw-knob);
     transition: transform .2s cubic-bezier(.3,.9,.3,1), background .2s ease; }
   .set-switch input:checked ~ .sw-track {
     background: var(--g-switch-on);
-    border-color: rgba(255,255,255,.72);
+    border-color: var(--c-rgba-255-255-255-72);
     box-shadow: var(--shadow-set-switch-input-checked-sw-track); }
   .set-switch input:checked ~ .sw-knob { transform: translateX(20px);
     background: var(--g-switch-knob-on); }
@@ -2561,7 +2561,7 @@
   html[data-mode="dark"] #optSheet {
     background: var(--glass-pop);
     border-color: var(--glass-dark-edge); box-shadow: var(--shadow-dark-optsheet); }
-  html[data-mode="dark"] .opt-item.on { background: rgba(117,184,238,.20); }
+  html[data-mode="dark"] .opt-item.on { background: var(--c-rgba-117-184-238-20); }
   html[data-mode="dark"] .ride-menu { background: var(--glass-dark);
     border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); }
   html[data-mode="dark"] #rideSheet .sheet-dots { background: var(--glass-dark);
@@ -2571,10 +2571,10 @@
     box-shadow: var(--glass-dark-shadow); }
   html[data-mode="dark"] .set-switch .sw-knob {
     background: var(--g-switch-knob);
-    border-color: rgba(196,225,246,.55); box-shadow: var(--shadow-dark-set-switch-sw-knob); }
+    border-color: var(--c-rgba-196-225-246-55); box-shadow: var(--shadow-dark-set-switch-sw-knob); }
   html[data-mode="dark"] .set-switch input:checked ~ .sw-track {
     background: var(--g-switch-on);
-    border-color: rgba(117,184,238,.55);
+    border-color: var(--c-rgba-117-184-238-55);
     box-shadow: var(--shadow-dark-set-switch-input-checked-sw-t); }
   #linkWebsite { overflow-wrap: anywhere; }
   .setpage .setbody { padding: 10px var(--pad) 24px; }
@@ -2729,11 +2729,11 @@
   .dmap-hint { flex: 1 1 auto; min-width: 0; text-align: right; font-size: var(--fs-sm);
     color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dmap { position: relative; height: clamp(200px, 58vw, 260px); border-radius: var(--radius-18);
-    overflow: hidden; background: #e9eff6; border: 1px solid var(--line);
+    overflow: hidden; background: var(--c-e9eff6); border: 1px solid var(--line);
     box-shadow: var(--shadow-dmap); touch-action: pan-y;
     user-select: none; -webkit-user-select: none; }
   body.dmap-big-open #dmap { touch-action: none; }
-  html[data-mode="dark"] #dmap { background: #182433; border-color: var(--line2);
+  html[data-mode="dark"] #dmap { background: var(--c-182433); border-color: var(--line2);
     box-shadow: var(--shadow-dark-dmap); }
   html[data-mode="dark"] #dmap .dmap-tiles { filter: brightness(.88) saturate(.92); }
   .dmap-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0;
@@ -2746,36 +2746,36 @@
   .dmap-stnames { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
   body:not(.dmap-big-open) .dmap-stnames { display: none; }
   .dmap-stname { position: absolute; transform: translateX(-50%); padding: 1px 4px; border-radius: var(--radius-4);
-    background: rgba(255,255,255,.82); color: #1a6b4a; font-size: 10px; font-weight: 600;
+    background: var(--c-rgba-255-255-255-82); color: var(--c-1a6b4a); font-size: 10px; font-weight: 600;
     line-height: 1.25; white-space: nowrap; box-shadow: var(--shadow-dmap-stname); }
-  .dmap-stname.passed { color: #8b98a8; }
-  html[data-mode="dark"] .dmap-stname { background: rgba(18,34,54,.82); color: #bfe3d1; }
-  html[data-mode="dark"] .dmap-stname.passed { color: #94a3b8; }
+  .dmap-stname.passed { color: var(--c-8b98a8); }
+  html[data-mode="dark"] .dmap-stname { background: var(--c-rgba-18-34-54-82); color: var(--c-bfe3d1); }
+  html[data-mode="dark"] .dmap-stname.passed { color: var(--c-94a3b8); }
   .dmap-ctrl { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column;
     gap: 4px; z-index: 4; }
   .dmap-ctrl button { width: 32px; height: 32px; padding: 0; border-radius: var(--radius-10);
     display: flex; align-items: center; justify-content: center; font-size: 19px;
-    line-height: 1; color: #1f3b5c; background: rgba(255,255,255,.92);
-    border: 1px solid rgba(255,255,255,.95); box-shadow: var(--shadow-dmap-ctrl-button); }
-  .dmap-ctrl button:active { background: #e8f2ff; }
+    line-height: 1; color: var(--c-1f3b5c); background: var(--c-rgba-255-255-255-92);
+    border: 1px solid var(--c-rgba-255-255-255-95); box-shadow: var(--shadow-dmap-ctrl-button); }
+  .dmap-ctrl button:active { background: var(--c-e8f2ff); }
   .dmap-locate { flex: 0 0 auto; padding: 6px 11px; border-radius: var(--radius-999);
     font-size: 12px; font-weight: 600; line-height: 1.2;
-    color: #fff; background: var(--g-blue);
-    border: 1px solid rgba(255,255,255,.65); box-shadow: var(--shadow-dmap-locate); }
+    color: var(--c-fff); background: var(--g-blue);
+    border: 1px solid var(--c-rgba-255-255-255-65); box-shadow: var(--shadow-dmap-locate); }
   .dmap-locate:active { filter: brightness(.94); }
   .dmap-attr { position: absolute; left: 8px; bottom: 8px; z-index: 3;
-    font-size: 10px; line-height: 1; color: #4d5f73; background: rgba(255,255,255,.72);
+    font-size: 10px; line-height: 1; color: var(--c-4d5f73); background: var(--c-rgba-255-255-255-72);
     padding: 4px 6px; border-radius: var(--radius-6); pointer-events: none; }
   /* 小地图车辆标记保持原来的蓝底圆标（不换图标） */
   .dmap-bus { position: absolute; width: 28px; height: 28px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    background: var(--g-blue); border: 2px solid #fff;
-    box-shadow: var(--shadow-dmap-bus); color: #fff; }
+    background: var(--g-blue); border: 2px solid var(--c-fff);
+    box-shadow: var(--shadow-dmap-bus); color: var(--c-fff); }
   .dmap-bus svg { width: 16px; height: 16px; display: block; }
   .dmap-bus.on { box-shadow: var(--shadow-dmap-bus-on); }
   /* 深色模式：小地图车标改白色圆底 + 深蓝车形，和站名条白色车标一致 */
   html[data-mode="dark"] .dmap-bus:not(.bigmap) {
-    background: #fff; border-color: #dbe7f5; color: #1f6fdc;
+    background: var(--c-fff); border-color: var(--c-dbe7f5); color: var(--c-1f6fdc);
     box-shadow: var(--shadow-dark-dmap-bus-not-bigmap); }
   html[data-mode="dark"] .dmap-bus:not(.bigmap).on {
     box-shadow: var(--shadow-dark-dmap-bus-not-bigmap-on); }
@@ -2784,37 +2784,37 @@
   .dmap-bus.bigmap { width: 44px; height: 15px; border-radius: 0; display: block;
     background: url("nav-icons/bus-map.png") center / contain no-repeat;
     border: 0; box-shadow: none; color: transparent; transform-origin: center center;
-    filter: drop-shadow(0 2px 3px rgba(15,49,100,.35)); z-index: 3; }
+    filter: drop-shadow(0 2px 3px var(--c-rgba-15-49-100-35)); z-index: 3; }
   .dmap-bus.bigmap svg { display: none; }
   .dmap-bus.bigmap.on { box-shadow: none;
-    filter: drop-shadow(0 0 4px rgba(52,130,255,.85)) drop-shadow(0 2px 4px rgba(15,49,100,.38)); }
+    filter: drop-shadow(0 0 4px var(--c-rgba-52-130-255-85)) drop-shadow(0 2px 4px var(--c-rgba-15-49-100-38)); }
   html[data-mode="dark"] .dmap-bus.bigmap {
-    filter: brightness(0) invert(1) drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+    filter: brightness(0) invert(1) drop-shadow(0 2px 3px var(--c-rgba-0-0-0-45)); }
   html[data-mode="dark"] .dmap-bus.bigmap.on {
-    filter: brightness(0) invert(1) drop-shadow(0 0 4px rgba(255,255,255,.75)) drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+    filter: brightness(0) invert(1) drop-shadow(0 0 4px var(--c-rgba-255-255-255-75)) drop-shadow(0 2px 4px var(--c-rgba-0-0-0-4)); }
   .dmap-bus.bigmap { pointer-events: auto; cursor: pointer; transition: opacity .2s ease; }
   .dmap-marks.has-sel .dmap-bus.bigmap:not(.on) { opacity: .68; }
   .dmap-busplate { position: absolute; transform: translateX(-50%); margin-top: 2px;
-    padding: 2px 5px; border-radius: var(--radius-6); background: rgba(255,255,255,.94);
-    color: #1f3b5c; font-size: 10px; font-weight: 700; white-space: nowrap;
+    padding: 2px 5px; border-radius: var(--radius-6); background: var(--c-rgba-255-255-255-94);
+    color: var(--c-1f3b5c); font-size: 10px; font-weight: 700; white-space: nowrap;
     box-shadow: var(--shadow-dmap-busplate); z-index: 4; }
   .dmap-me { position: absolute; width: 14px; height: 14px; border-radius: 50%;
-    background: #2f8cff; border: 2px solid #fff;
+    background: var(--c-2f8cff); border: 2px solid var(--c-fff);
     box-shadow: var(--shadow-dmap-me); }
   .dmap-end { position: absolute; width: 20px; height: 20px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    background: #fff; border: 1.5px solid #1aa260; color: #147a4a;
+    background: var(--c-fff); border: 1.5px solid var(--c-1aa260); color: var(--c-147a4a);
     font-size: 11px; font-weight: 800; box-shadow: var(--shadow-dmap-busplate); }
-  .dmap-end.end { border-color: #e05656; color: #b22c2c; }
+  .dmap-end.end { border-color: var(--c-e05656); color: var(--c-b22c2c); }
   .dmap-sel { position: absolute; width: 26px; height: 26px; z-index: 5; }
   .dmap-sel-label { position: absolute; left: 50%; top: 31px; transform: translateX(-50%);
-    padding: 3px 7px; border-radius: var(--radius-8); background: rgba(255,255,255,.96);
-    color: #17324f; font-size: 11px; font-weight: 700; white-space: nowrap;
+    padding: 3px 7px; border-radius: var(--radius-8); background: var(--c-rgba-255-255-255-96);
+    color: var(--c-17324f); font-size: 11px; font-weight: 700; white-space: nowrap;
     max-width: 44vw; overflow: hidden; text-overflow: ellipsis;
     box-shadow: var(--shadow-dmap-sel-label); }
   /* 点击小地图进入的大地图页：铺满全屏、上方返回栏，地图区域由原生 MapView 覆盖 */
   .dmap-page { position: fixed; inset: 0; z-index: 58; display: block;
-    background: #e9eff6; }
+    background: var(--c-e9eff6); }
   .dmap-page.hidden { display: none !important; }
   /* 大地图使用高德原生矢量底图（铺在 WebView 下方）：只把地图区域透明化，
      标题栏、快捷按钮、车辆信息卡仍在 WebView 上层，不会被地图盖住。 */
@@ -2832,7 +2832,7 @@
     pointer-events: none; }
   html[data-mode="dark"] .dmap-page-head {
     background: var(--g-dmap-head); }
-  html[data-mode="dark"] .dmap-page-title { color: #eaf2ff; }
+  html[data-mode="dark"] .dmap-page-title { color: var(--c-eaf2ff); }
   .dmap-page-head > * { pointer-events: auto; }
   #dmapPageBack { flex: 0 0 auto; justify-self: start; padding: 8px 12px; border-radius: var(--radius-999);
     font-size: var(--fs); font-weight: 600; color: var(--text);
@@ -2858,10 +2858,10 @@
   .dmap-quick-zoom { font-size: 28px; font-weight: 600; line-height: 1; }
   .dmap-quick-btn:active { transform: scale(.96); }
   /* 应用内步行导航页：高德地图式全屏路线页 + 开始导航态 */
-  #navPage { position: fixed; inset: 0; z-index: 62; background: #eef3f8; display: flex;
+  #navPage { position: fixed; inset: 0; z-index: 62; background: var(--c-eef3f8); display: flex;
     flex-direction: column; overflow: hidden; }
   #navPage.hidden { display: none !important; }
-  #navMapWrap { position: absolute; inset: 0; overflow: hidden; background: #eef3f8; }
+  #navMapWrap { position: absolute; inset: 0; overflow: hidden; background: var(--c-eef3f8); }
   #navMap { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
   /* 原生高德 3D 地图在 WebView 下面：导航页把地图区域透明，让矢量地图露出来 */
   body.nav-page-open.nav-native-map #navPage { background: transparent !important; }
@@ -2895,21 +2895,21 @@
   #navMap .navm-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .navm-route-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
   .navm-start { position: absolute; width: 20px; height: 20px; border-radius: 50%;
-    background: #1aa260; color: #fff; border: 2px solid #fff; font-size: 10px; font-weight: 800;
+    background: var(--c-1aa260); color: var(--c-fff); border: 2px solid var(--c-fff); font-size: 10px; font-weight: 800;
     display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);
     box-shadow: var(--shadow-navm-start); }
   .navm-end { position: absolute; width: 28px; height: 28px; border-radius: 50%;
-    background: #e8453c; color: #fff; border: 3px solid #fff; font-size: 12px; font-weight: 800;
+    background: var(--c-e8453c); color: var(--c-fff); border: 3px solid var(--c-fff); font-size: 12px; font-weight: 800;
     display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);
     box-shadow: var(--shadow-navm-end); }
   .navm-cone { position: absolute; width: 120px; height: 140px; transform-origin: 50% 100%;
     background: var(--g-nav-cone);
     clip-path: polygon(50% 0%, 100% 100%, 0% 100%); pointer-events: none; }
-  .navm-me { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: #2f8cff;
-    border: 3px solid #fff; transform: translate(-50%, -50%);
+  .navm-me { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--c-2f8cff);
+    border: 3px solid var(--c-fff); transform: translate(-50%, -50%);
     box-shadow: var(--shadow-navm-me); }
   .navm-bubble { position: absolute; transform: translate(-50%, -100%); margin-top: -8px;
-    padding: 5px 9px; border-radius: var(--radius-9); background: #fff; color: #233b56;
+    padding: 5px 9px; border-radius: var(--radius-9); background: var(--c-fff); color: var(--c-233b56);
     font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: var(--shadow-navm-bubble); }
   #navMapCtrl { position: absolute; right: 14px; bottom: 250px; z-index: 7; display: flex; flex-direction: column; gap: 10px; }
   #navMapCtrl button { width: 48px; height: 48px; padding: 0; border-radius: var(--radius-16);
@@ -2932,23 +2932,23 @@
     font-size: var(--fs); font-weight: 700; }
   #navTitle { display: none; }
   #navSummary { margin-top: 8px; padding: 12px 14px; border-radius: var(--radius-20);
-    background: rgba(255,255,255,.96); border: 1px solid rgba(255,255,255,.85);
-    box-shadow: var(--shadow-navsummary); color: #122e4b; font-size: var(--fs);
+    background: var(--c-rgba-255-255-255-96); border: 1px solid var(--c-rgba-255-255-255-85);
+    box-shadow: var(--shadow-navsummary); color: var(--c-122e4b); font-size: var(--fs);
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap; pointer-events: auto; }
   #navSummary:before { content: ""; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%;
-    background: #1aa260; box-shadow: var(--shadow-navsummary-before); }
+    background: var(--c-1aa260); box-shadow: var(--shadow-navsummary-before); }
   #navSummary:after { content: ""; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%;
-    background: #e8453c; box-shadow: var(--shadow-navsummary-after); order: 2; margin-left: -6px; }
+    background: var(--c-e8453c); box-shadow: var(--shadow-navsummary-after); order: 2; margin-left: -6px; }
   /* 顶部卡第一行：起点名 → 终点名 + 距离/时间（用户要求展示从哪到哪） */
   #navRouteLine { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
   #navOriginName { flex: 0 1 auto; min-width: 0; font-weight: 800; font-size: calc(var(--fs) * 1.05);
-    color: #122e4b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; }
-  #navRouteArrow { flex: 0 0 auto; font-style: normal; color: #1677ff; font-weight: 800; }
+    color: var(--c-122e4b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; }
+  #navRouteArrow { flex: 0 0 auto; font-style: normal; color: var(--c-1677ff); font-weight: 800; }
   #navSummary #navDestName { flex: 1 1 auto; min-width: 0; font-weight: 800; font-size: calc(var(--fs) * 1.05);
-    color: #122e4b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    color: var(--c-122e4b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #navSummary #navStats { flex: 0 0 auto; color: var(--muted); font-size: var(--fs-sm); margin-left: auto; }
   #navDestInput { flex: 1 1 100%; min-width: 0; margin-top: 4px; padding: 10px 14px; border-radius: var(--radius-999);
-    background: #f1f5fa; border: 1px solid #dce6f2; color: #122e4b;
+    background: var(--c-f1f5fa); border: 1px solid var(--c-dce6f2); color: var(--c-122e4b);
     font-size: var(--fs); display: block; }
   #navSheet { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 9;
     max-height: 42vh; overflow-y: auto;
@@ -2962,11 +2962,11 @@
   #navHint { display: none; }
   #navStartWrap { display: flex; align-items: center; gap: 12px; }
   #navPlanSummary { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  #navPlanTime { font-size: calc(var(--fs-xl) * 1.25); font-weight: 800; color: #122e4b; line-height: 1.15; }
+  #navPlanTime { font-size: calc(var(--fs-xl) * 1.25); font-weight: 800; color: var(--c-122e4b); line-height: 1.15; }
   #navPlanSub { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #navPlanSub:empty { display: none; }
-  #navStart { flex: 1 1 auto; min-height: 50px; border-radius: var(--radius-999); background: #1677ff;
-    color: #fff; border: 0; font-size: calc(var(--fs) * 1.05); font-weight: 800;
+  #navStart { flex: 1 1 auto; min-height: 50px; border-radius: var(--radius-999); background: var(--c-1677ff);
+    color: var(--c-fff); border: 0; font-size: calc(var(--fs) * 1.05); font-weight: 800;
     box-shadow: var(--shadow-navstart); }
   #navStart:disabled { opacity: .5; }
   #navPlanSteps { display: none; flex-direction: column; gap: 8px; margin-top: 12px;
@@ -2982,7 +2982,7 @@
   #navPageTop #navTopBar { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0; }
   #navPageTop #navSummary { margin: 0 12px; padding: 12px 14px;
     background: var(--glass-panel);
-    border: 1px solid rgba(200,229,255,.76); border-radius: var(--radius-16);
+    border: 1px solid var(--c-rgba-200-229-255-76); border-radius: var(--radius-16);
     box-shadow: var(--shadow-navpagetop-navsummary); }
   /* 地图已调试正常：恢复所有卡片。
      规划态 = 顶部目的地卡（图二顶部）+ 底部「时间/距离 + 开始导航」卡；
@@ -3000,13 +3000,13 @@
     background: var(--glass-dark);
     border: 1px solid var(--glass-dark-edge);
     -webkit-backdrop-filter: var(--g-blur-strong); backdrop-filter: var(--g-blur-strong);
-    color: #fff; box-shadow: var(--glass-dark-shadow); }
+    color: var(--c-fff); box-shadow: var(--glass-dark-shadow); }
   #navGuideArrow { flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
-    width: 54px; height: 54px; border-radius: var(--radius-16); background: #1677ff; color: #fff;
+    width: 54px; height: 54px; border-radius: var(--radius-16); background: var(--c-1677ff); color: var(--c-fff);
     font-size: 34px; font-weight: 900; line-height: 1; }
   #navGuideMain { flex: 1 1 auto; min-width: 0; font-size: calc(var(--fs-xl) * 1.08); font-weight: 800;
     line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
-  #navGuideSub { margin-top: 3px; font-size: var(--fs-sm); color: rgba(255,255,255,.78); }
+  #navGuideSub { margin-top: 3px; font-size: var(--fs-sm); color: var(--c-rgba-255-255-255-78); }
   /* 用户口径（按截图）：导航中底部换成高德式深色圆角条——
      左 ✕ 结束导航、中间「416米 6分钟 / 明天 00:02到达」、右侧路线概览图标。
      规划态不显示这条，规划态仍是「开始导航」卡。 */
@@ -3016,22 +3016,22 @@
   #navGuideCard { display: flex; align-items: center; padding: 10px 20px; border-radius: var(--radius-999);
     background: var(--glass-dark); border: 1px solid var(--glass-dark-edge);
     -webkit-backdrop-filter: var(--g-blur-strong); backdrop-filter: var(--g-blur-strong);
-    color: #fff; box-shadow: var(--glass-dark-shadow); }
-  #navGuideStop { flex: 0 0 auto; background: none; border: 0; color: #fff; font-size: 22px;
+    color: var(--c-fff); box-shadow: var(--glass-dark-shadow); }
+  #navGuideStop { flex: 0 0 auto; background: none; border: 0; color: var(--c-fff); font-size: 22px;
     line-height: 1; padding: 6px 8px; pointer-events: auto; }
   #navGuideInfo { flex: 1 1 auto; min-width: 0; text-align: center; }
   #navGuideRemain { font-size: calc(var(--fs-xl) * 1.06); font-weight: 800; line-height: 1.25;
-    color: #fff; white-space: nowrap; }
-  #navGuideMeta { font-size: var(--fs-sm); color: #c6cfda; line-height: 1.3; }
+    color: var(--c-fff); white-space: nowrap; }
+  #navGuideMeta { font-size: var(--fs-sm); color: var(--c-c6cfda); line-height: 1.3; }
   #navGuideRouteIco { flex: 0 0 auto; width: 30px; height: 30px; opacity: .9; }
   body.nav-guiding #navMapCtrl { bottom: 128px; }
-  html[data-mode="dark"] #navPage { background: #101a25; }
-  html[data-mode="dark"] #navMapWrap { background: #101a25; }
+  html[data-mode="dark"] #navPage { background: var(--c-101a25); }
+  html[data-mode="dark"] #navMapWrap { background: var(--c-101a25); }
   html[data-mode="dark"] #navMap .navm-tiles { filter: brightness(.86) saturate(.92); }
-  html[data-mode="dark"] #navGuideBar { background: rgba(18,35,58,.96); }
-  html[data-mode="dark"] #navGuideCard { background: rgba(24,38,56,.95); color: #eaf2ff; }
-  html[data-mode="dark"] #navGuideMeta { color: #b5c9df; }
-  html[data-mode="dark"] #navGuideStop { background: #392124; color: #ffb2b4; border-color: #6a3a3d; }
+  html[data-mode="dark"] #navGuideBar { background: var(--c-rgba-18-35-58-96); }
+  html[data-mode="dark"] #navGuideCard { background: var(--c-rgba-24-38-56-95); color: var(--c-eaf2ff); }
+  html[data-mode="dark"] #navGuideMeta { color: var(--c-b5c9df); }
+  html[data-mode="dark"] #navGuideStop { background: var(--c-392124); color: var(--c-ffb2b4); border-color: var(--c-6a3a3d); }
   html[data-mode="dark"] #navSummary, html[data-mode="dark"] #navSheet { background: var(--glass-panel); color: var(--text); }
   body.nav-page-open #tabbar, body.nav-page-open #fabRide, body.nav-page-open #elderRideFab { display: none !important; }
   .dmap-page-title { justify-self: center; min-width: 0; max-width: 100%; text-align: center;
@@ -3039,7 +3039,7 @@
     white-space: normal; overflow-wrap: anywhere; word-break: keep-all;
     line-height: 1.3; pointer-events: none; }
   .dmap-big-wrap { position: absolute; inset: 0; z-index: 1; overflow: hidden;
-    background: #e9eff6; }
+    background: var(--c-e9eff6); }
   /* 大地图底部车辆信息卡：占屏高三分之一，圆角白卡 + 候车站 + 上下车提醒 */
   .dmap-bus-card { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
     height: auto; min-height: 33.333vh; min-height: 33.333dvh;
@@ -3075,7 +3075,7 @@
   .dbc-stoplabel { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); }
   .dbc-stopico { width: 20px; height: 20px; border-radius: var(--radius-6); display: inline-flex;
     align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
-    color: var(--accent-soft); background: rgba(47,140,255,.14); }
+    color: var(--accent-soft); background: var(--c-rgba-47-140-255-14); }
   .dbc-stopname { margin-top: 6px; font-size: var(--fs-lg); font-weight: 800; line-height: 1.3;
     overflow-wrap: anywhere; }
   .dbc-stateright { flex: 0 1 auto; max-width: 54%; text-align: right; min-width: 0; }
@@ -3091,7 +3091,7 @@
   .dbc-row:active { opacity: .7; }
   .dbc-rowicon { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
     display: inline-flex; align-items: center; justify-content: center;
-    background: var(--g-blue); color: #fff;
+    background: var(--g-blue); color: var(--c-fff);
     font-size: 12px; font-weight: 700; }
   .dbc-rowtext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dbc-destmain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -3107,14 +3107,14 @@
   .dbc-actions { display: flex; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .dbc-action { flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0 12px; border-radius: var(--radius-18);
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    border: 1px solid var(--line); background: var(--glass-surface, rgba(255,255,255,.62));
+    border: 1px solid var(--line); background: var(--glass-surface, var(--c-rgba-255-255-255-62));
     color: var(--text); font-size: var(--fs); font-weight: 600; box-shadow: none; }
   .dbc-action:active { transform: scale(.98); }
   .dbc-action .dbc-ico { width: 24px; height: 24px; object-fit: contain; display: block; flex: 0 0 auto; }
   .dbc-action.on { color: var(--accent-soft); border-color: var(--accent); background: var(--accent-bg); }
   #dmapBusAlightBtn.on { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
-  html[data-mode="dark"] .dbc-badge { color: #d8eeff; background: rgba(52,130,255,.18);
-    border-color: rgba(120,180,255,.45); }
+  html[data-mode="dark"] .dbc-badge { color: var(--c-d8eeff); background: var(--c-rgba-52-130-255-18);
+    border-color: var(--c-rgba-120-180-255-45); }
   html[data-mode="dark"] .dbc-action .dbc-ico { filter: none; }
   html[data-mode="dark"] .dbc-action .dbc-ico[src="nav-icons/board.png"] { content: url("nav-icons/board-white.png"); }
   html[data-mode="dark"] .dbc-action .dbc-ico[src="nav-icons/alight.png"] { content: url("nav-icons/alight-white.png"); }
@@ -3144,9 +3144,9 @@
     background: var(--glass-card);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(255, 255, 255, .92);
+    border: 1px solid var(--c-rgba-255-255-255-92);
     box-shadow: var(--shadow-others-toggle-pickgroup-province-gro);
-    color: #1f2b3a;
+    color: var(--c-1f2b3a);
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   .chip.dirchip::after, .chip.vchip::after, .chip.otherline::after, .navrow .navbtn::after, .gcell::after, #openRoute::after,
@@ -3159,7 +3159,7 @@
   .chip.dirchip:not(.on) { opacity: .82; }
   .chip.dirchip.on, .chip.vchip.on, #strategyRow .chip.on {
     background: var(--glass-card);
-    border-color: #498ed0;
+    border-color: var(--c-498ed0);
     box-shadow: var(--shadow-chip-dirchip-on-chip-vchip-on-strate);
   }
   /* 所有“当前选中”的框：浅色下白玻璃+细描边几乎看不出选了哪一个。
@@ -3168,22 +3168,22 @@
      深色模式不匹配下面的选择器，保持原有样式。 */
   html:not([data-mode="dark"]) body #strategyRow .chip.on {
     background: var(--glass-chip-on) !important;
-    border-color: #498ed0 !important;
+    border-color: var(--c-498ed0) !important;
     box-shadow: var(--shadow-v8-important-on-important-light-str) !important;
-    color: #175c98 !important;
+    color: var(--c-175c98) !important;
   }
   html:not([data-mode="dark"]) body .chip.dirchip.on,
   html:not([data-mode="dark"]) body .chip.vchip.on {
-    border-color: #498ed0 !important;
+    border-color: var(--c-498ed0) !important;
     box-shadow: var(--shadow-light-chip-dirchip-on-light-chip-v) !important;
   }
   html:not([data-mode="dark"]) body .navrow .navbtn.stationwatch.on {
-    border-color: #278358 !important;
-    color: #12603d !important;
+    border-color: var(--c-278358) !important;
+    color: var(--c-12603d) !important;
   }
   html:not([data-mode="dark"]) body .navrow .navbtn.alightbtn.on {
-    border-color: #ca565b !important;
-    color: #a12832 !important;
+    border-color: var(--c-ca565b) !important;
+    color: var(--c-a12832) !important;
   }
   /* 文字浮雕：上方 1px 亮边受光，下方 1px 暗影沉入，配合浅蓝磨砂的立体感。
      只作用于控件里的文字/图标，不改行高、不改点击区域，也不影响正文。 */
@@ -3193,22 +3193,22 @@
   .bus .line-name, .bus .toward, #rplan, #strategyRow .chip,
   .mtrow .mdir, .mtrow .mspan,
   #back, #pback, #rback, #mback, #prefresh, #dfav {
-    text-shadow: 0 1px 0 rgba(255, 255, 255, .95),
-                 0 -1px 0 rgba(23, 62, 99, .42),
-                 0 2px 2px rgba(23, 62, 99, .22);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-95),
+                 0 -1px 0 var(--c-rgba-23-62-99-42),
+                 0 2px 2px var(--c-rgba-23-62-99-22);
   }
   /* 图标（emoji / SVG）不能吃 text-shadow，改用同款 drop-shadow 叠出凸起感 */
   .navrow .navbtn .navico, .chip .v1,
   #drefresh .btn-icon, #mrefresh .btn-icon {
-    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .95))
-            drop-shadow(0 -1px 0 rgba(23, 62, 99, .38))
-            drop-shadow(0 2px 2px rgba(23, 62, 99, .20));
+    filter: drop-shadow(0 1px 0 var(--c-rgba-255-255-255-95))
+            drop-shadow(0 -1px 0 var(--c-rgba-23-62-99-38))
+            drop-shadow(0 2px 2px var(--c-rgba-23-62-99-20));
   }
   /* 状态色文字也保留浮雕，避免选中的蓝色字变得扁平 */
   .chip.dirchip.on .dirname, .chip.vchip.on .v1, .chip.vchip.on .v2 {
-    text-shadow: 0 1px 0 rgba(255, 255, 255, .96),
-                 0 -1px 0 rgba(16, 74, 126, .46),
-                 0 2px 2px rgba(16, 74, 126, .24);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-96),
+                 0 -1px 0 var(--c-rgba-16-74-126-46),
+                 0 2px 2px var(--c-rgba-16-74-126-24);
   }
   html[data-mode="dark"] .chip.dirchip .dirname, html[data-mode="dark"] .chip.dirchip .dirtime,
   html[data-mode="dark"] .chip.vchip .v1, html[data-mode="dark"] .chip.vchip .v2,
@@ -3222,11 +3222,11 @@
   html[data-mode="dark"] #prefresh, html[data-mode="dark"] #dfav {
     text-shadow: var(--glass-dark-emboss);
   }
-  .chip.dirchip .dirname, .chip.vchip .v1, .gcell .gname { color: #1f2b3a; }
-  .chip.dirchip .dirtime, .chip.vchip .v2 { color: #40596f; }
-  .chip.dirchip.on .dirname, .chip.vchip.on .v1, .chip.vchip.on .v2 { color: #175c98; }
-  .navrow .navbtn.stationwatch.on { border-color: #278358; color: #12603d; }
-  .navrow .navbtn.alightbtn.on { border-color: #ca565b; color: #a12832; }
+  .chip.dirchip .dirname, .chip.vchip .v1, .gcell .gname { color: var(--c-1f2b3a); }
+  .chip.dirchip .dirtime, .chip.vchip .v2 { color: var(--c-40596f); }
+  .chip.dirchip.on .dirname, .chip.vchip.on .v1, .chip.vchip.on .v2 { color: var(--c-175c98); }
+  .navrow .navbtn.stationwatch.on { border-color: var(--c-278358); color: var(--c-12603d); }
+  .navrow .navbtn.alightbtn.on { border-color: var(--c-ca565b); color: var(--c-a12832); }
   .chip.dirchip:active, .chip.vchip:active, .chip.otherline:active, .navrow .navbtn:active, .gcell:active, #openRoute:active,
   .bus:active, .bus.tap:active, #rplan:active, #strategyRow .chip:active,
   #back:active, #pback:active, #rback:active, #mback:active, #drefresh:active, #mrefresh:active, #prefresh:active, #dfav:active {
@@ -3320,9 +3320,9 @@
   /* 蓝色焦点气泡用独立高亮态驱动，随搜索栏一起展开/收起（含放大镜） */
   #searchPageCard.search-input-lit {
     background: var(--glass-search-lit);
-    border-color: #498ed0;
+    border-color: var(--c-498ed0);
     box-shadow: var(--shadow-searchpagecard-search-input-lit);
-    color: #1f2b3a;
+    color: var(--c-1f2b3a);
   }
   #searchPageBody {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -3349,45 +3349,45 @@
     background: var(--glass-input);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(255, 255, 255, .92);
+    border: 1px solid var(--c-rgba-255-255-255-92);
     box-shadow: var(--shadow-others-toggle-pickgroup-province-gro);
-    color: #1f2b3a;
+    color: var(--c-1f2b3a);
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   #line:focus, .searchrow input:focus {
     background: var(--glass-input-focus);
-    border-color: #498ed0;
+    border-color: var(--c-498ed0);
     box-shadow: var(--shadow-light-chip-dirchip-on-light-chip-v);
-    color: #1f2b3a;
+    color: var(--c-1f2b3a);
   }
-  #line::placeholder, .searchrow input::placeholder { color: #5a6b7d; }
-  .searchrow input, #line { text-shadow: 0 1px 0 rgba(255, 255, 255, .95),
-    0 -1px 0 rgba(23, 62, 99, .34); }
+  #line::placeholder, .searchrow input::placeholder { color: var(--c-5a6b7d); }
+  .searchrow input, #line { text-shadow: 0 1px 0 var(--c-rgba-255-255-255-95),
+    0 -1px 0 var(--c-rgba-23-62-99-34); }
   .searchgo {
     background: var(--glass-card);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(255, 255, 255, .92);
+    border: 1px solid var(--c-rgba-255-255-255-92);
     box-shadow: var(--shadow-others-toggle-pickgroup-province-gro);
-    color: #1f2b3a;
+    color: var(--c-1f2b3a);
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   .searchgo:active { transform: scale(.98);
     box-shadow: var(--shadow-chip-dirchip-active-chip-vchip-act); }
   .searchgo .btn-icon {
-    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .95))
-      drop-shadow(0 -1px 0 rgba(23, 62, 99, .34))
-      drop-shadow(0 2px 2px rgba(23, 62, 99, .20)); }
+    filter: drop-shadow(0 1px 0 var(--c-rgba-255-255-255-95))
+      drop-shadow(0 -1px 0 var(--c-rgba-23-62-99-34))
+      drop-shadow(0 2px 2px var(--c-rgba-23-62-99-20)); }
   /* 去哪儿横条：整条磨砂，文字与「规划」按钮同款浮雕 */
   #routeEntry {
     background: var(--glass-card);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(255, 255, 255, .92);
+    border: 1px solid var(--c-rgba-255-255-255-92);
     box-shadow: var(--shadow-others-toggle-pickgroup-province-gro);
   }
-  #routeEntry .seltext { color: #1f2b3a;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, .95), 0 -1px 0 rgba(23, 62, 99, .42), 0 2px 2px rgba(23, 62, 99, .22); }
+  #routeEntry .seltext { color: var(--c-1f2b3a);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-95), 0 -1px 0 var(--c-rgba-23-62-99-42), 0 2px 2px var(--c-rgba-23-62-99-22); }
   #routeEntry:active { transform: scale(.99);
     box-shadow: var(--shadow-chip-dirchip-active-chip-vchip-act); }
   html[data-mode="dark"] #line, html[data-mode="dark"] .searchrow input {
@@ -3414,7 +3414,7 @@
      这两行原本是裸文字贴在卡/吸顶栏上，加一层淡渐变把它们托起来。 */
   .bus .head {
     background: var(--glass-head);
-    border: 1px solid rgba(214, 234, 252, .78);
+    border: 1px solid var(--c-rgba-214-234-252-78);
     border-radius: var(--radius-12);
     padding: 6px 10px;
     margin-bottom: 8px;
@@ -3422,7 +3422,7 @@
   }
   #mlegend .mlg-item {
     background: var(--glass-head);
-    border: 1px solid rgba(214, 234, 252, .78);
+    border: 1px solid var(--c-rgba-214-234-252-78);
     border-radius: var(--radius-999);
     padding: 3px 9px;
     box-shadow: var(--shadow-inline-b-bus-head);
@@ -3430,7 +3430,7 @@
   html[data-mode="dark"] .bus .head,
   html[data-mode="dark"] #mlegend .mlg-item {
     background: var(--glass-dark);
-    border-color: rgba(200, 229, 255, .76);
+    border-color: var(--c-rgba-200-229-255-76);
   }
 
   /* 深色玻璃的文字、边框及交互状态。只作用于 data-mode=dark，浅色保持原样。 */
@@ -3484,39 +3484,39 @@
   html[data-mode="dark"] .chip.vchip .v2,
   html[data-mode="dark"] .bus .toward,
   html[data-mode="dark"] .mtrow .mspan {
-    color: #b4c6d8;
+    color: var(--c-b4c6d8);
   }
   html[data-mode="dark"] .chip.dirchip:not(.on) { opacity: 1; }
   html[data-mode="dark"] .chip.dirchip.on,
   html[data-mode="dark"] .chip.vchip.on,
   html[data-mode="dark"] #strategyRow .chip.on {
     background: var(--glass-chip-on-dark);
-    border-color: #75b8ee;
+    border-color: var(--c-75b8ee);
     box-shadow: var(--shadow-dark-chip-dirchip-on-dark-chip-vch);
-    color: #d8eeff;
+    color: var(--c-d8eeff);
   }
   html[data-mode="dark"] .chip.dirchip.on .dirname,
   html[data-mode="dark"] .chip.vchip.on .v1,
   html[data-mode="dark"] .chip.vchip.on .v2 {
-    color: #d8eeff;
+    color: var(--c-d8eeff);
   }
-  html[data-mode="dark"] .navrow .navbtn.stationwatch.on { color: #8ee2b9; border-color: #53a982; }
-  html[data-mode="dark"] .navrow .navbtn.alightbtn.on { color: #ffb2b4; border-color: #d07b82; }
+  html[data-mode="dark"] .navrow .navbtn.stationwatch.on { color: var(--c-8ee2b9); border-color: var(--c-53a982); }
+  html[data-mode="dark"] .navrow .navbtn.alightbtn.on { color: var(--c-ffb2b4); border-color: var(--c-d07b82); }
   html[data-mode="dark"] #line:focus,
   html[data-mode="dark"] .searchrow input:focus {
     background: var(--glass-input-focus);
     color: var(--text);
-    border-color: #75b8ee;
+    border-color: var(--c-75b8ee);
     box-shadow: var(--shadow-dark-set-switch-input-checked-sw-t);
   }
   html[data-mode="dark"] #searchPageCard.search-input-lit {
     background: var(--glass-input-focus);
     color: var(--text);
-    border-color: #75b8ee;
+    border-color: var(--c-75b8ee);
     box-shadow: var(--shadow-dark-set-switch-input-checked-sw-t);
   }
   html[data-mode="dark"] #line::placeholder,
-  html[data-mode="dark"] .searchrow input::placeholder { color: #a9bfd2; opacity: 1; }
+  html[data-mode="dark"] .searchrow input::placeholder { color: var(--c-a9bfd2); opacity: 1; }
   html[data-mode="dark"] #line,
   html[data-mode="dark"] .searchrow input,
   html[data-mode="dark"] #routeEntry .seltext,
@@ -3533,12 +3533,12 @@
   html[data-mode="dark"] #mrefresh .btn-icon,
   html[data-mode="dark"] .searchgo .btn-icon,
   html[data-mode="dark"] #fabRide svg {
-    filter: drop-shadow(0 1px 1px rgba(0,0,0,.5));
+    filter: drop-shadow(0 1px 1px var(--c-rgba-0-0-0-5));
   }
   /* 深色模式：导航行图标换白色图片（WebView 对 img 的 filter: invert 不稳定） */
   html[data-mode="dark"] .navrow .navbtn .navico {
     content: url("nav-icons/nav-white.png");
-    filter: drop-shadow(0 1px 1px rgba(0,0,0,.5));
+    filter: drop-shadow(0 1px 1px var(--c-rgba-0-0-0-5));
   }
   html[data-mode="dark"] .navrow .navbtn.stationwatch .navico { content: url("nav-icons/board-white.png"); }
   html[data-mode="dark"] .navrow .navbtn.linefav .navico { content: url("nav-icons/fav-white.png"); }
@@ -3614,8 +3614,8 @@
   html[data-mode="dark"] #tabbar.pill-settle #tabPill {
     background: var(--glass-dark-head) !important;
   }
-  html[data-mode="dark"] .tabbtn.on { color: #d8eeff; }
-  html[data-mode="dark"] .tabbtn:not(.on) { color: #b4c6d8; }
+  html[data-mode="dark"] .tabbtn.on { color: var(--c-d8eeff); }
+  html[data-mode="dark"] .tabbtn:not(.on) { color: var(--c-b4c6d8); }
 
   html[data-mode="dark"] #fabSpeak {
     background: var(--glass-dark);
@@ -3641,22 +3641,22 @@
   .pick-endpoints .endpoint-name { min-width: 0; overflow-wrap: anywhere; }
   .routepair input {
     border-radius: var(--radius-999);
-    text-shadow: 0 1px 0 rgba(255,255,255,.95), 0 -1px 0 rgba(23,62,99,.34);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-95), 0 -1px 0 var(--c-rgba-23-62-99-34);
     background: var(--glass-surface-strong);
     -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
+    border: 1px solid var(--c-rgba-200-229-255-76); color: var(--c-1f2b3a);
     box-shadow: var(--shadow-routepair-input);
   }
-  .routepair input::placeholder { color: #5a6b7d; opacity: 1; }
-  .routepair input:focus { border-color: #498ed0;
+  .routepair input::placeholder { color: var(--c-5a6b7d); opacity: 1; }
+  .routepair input:focus { border-color: var(--c-498ed0);
     background: var(--glass-surface-stronger);
     box-shadow: var(--shadow-routepair-input-focus); }
   html[data-mode="dark"] .routepair input { background: var(--glass-dark);
     color: var(--text); border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow);
     text-shadow: var(--glass-dark-emboss); }
-  html[data-mode="dark"] .routepair input::placeholder { color: #a9bfd2; }
+  html[data-mode="dark"] .routepair input::placeholder { color: var(--c-a9bfd2); }
   html[data-mode="dark"] .routepair input:focus { background: var(--glass-dark-head);
-    border-color: #75b8ee; box-shadow: var(--shadow-dark-set-switch-input-checked-sw-t); }
+    border-color: var(--c-75b8ee); box-shadow: var(--shadow-dark-set-switch-input-checked-sw-t); }
 
   /* 搜索历史与实时候选沿用液态玻璃；候选保留较实的底色，避免透出正文干扰阅读。 */
   #history .chip {
@@ -3664,45 +3664,45 @@
     background: var(--glass-surface);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(200,229,255,.76); color: #1f2b3a;
+    border: 1px solid var(--c-rgba-200-229-255-76); color: var(--c-1f2b3a);
     box-shadow: var(--shadow-others-toggle);
-    text-shadow: 0 1px 0 rgba(255,255,255,.85), 0 1px 2px rgba(23,62,99,.16);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-85), 0 1px 2px var(--c-rgba-23-62-99-16);
     cursor: pointer;
   }
   #history .chip::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: var(--glass-sheen);
   }
-  #history .hclear { border-style: dashed; color: #526a80; }
+  #history .hclear { border-style: dashed; color: var(--c-526a80); }
   #history .chip:active { box-shadow: var(--shadow-others-toggle-active); }
   #lineSuggest {
     background: var(--glass-sheet);
     -webkit-backdrop-filter: var(--g-blur-mid);
     backdrop-filter: var(--g-blur-mid);
-    border: 1px solid rgba(200,229,255,.86); border-radius: var(--radius-18);
+    border: 1px solid var(--c-rgba-200-229-255-86); border-radius: var(--radius-18);
     box-shadow: var(--shadow-linesuggest);
   }
   #lineSuggest .sug { display: grid; grid-template-columns: auto minmax(0,1fr) auto;
-    gap: 6px 10px; min-height: 48px; border-bottom-color: rgba(105,150,188,.18); }
-  #lineSuggest .sug-name { color: #1f2b3a; }
-  #lineSuggest .sug-sub { color: #40596f; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
-  #lineSuggest .sug-kind { color: #175c98; font-size: 10px; padding: 2px 6px;
-    border: 1px solid rgba(73,142,208,.24); border-radius: var(--radius-999); background: rgba(255,255,255,.35); }
-  #lineSuggest .sug:active { background: rgba(119,174,220,.17); }
+    gap: 6px 10px; min-height: 48px; border-bottom-color: var(--c-rgba-105-150-188-18); }
+  #lineSuggest .sug-name { color: var(--c-1f2b3a); }
+  #lineSuggest .sug-sub { color: var(--c-40596f); white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+  #lineSuggest .sug-kind { color: var(--c-175c98); font-size: 10px; padding: 2px 6px;
+    border: 1px solid var(--c-rgba-73-142-208-24); border-radius: var(--radius-999); background: var(--c-rgba-255-255-255-35); }
+  #lineSuggest .sug:active { background: var(--c-rgba-119-174-220-17); }
   html[data-mode="dark"] #history .chip { background: var(--glass-dark); color: var(--text);
     border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); text-shadow: var(--glass-dark-emboss); }
   html[data-mode="dark"] #history .chip::after { opacity: .22; }
-  html[data-mode="dark"] #history .hclear { color: #b4c6d8; }
+  html[data-mode="dark"] #history .hclear { color: var(--c-b4c6d8); }
   html[data-mode="dark"] #history .chip:active { background: var(--glass-dark-head); }
   html[data-mode="dark"] #lineSuggest {
     background: var(--glass-sheet);
     border-color: var(--glass-dark-edge); box-shadow: var(--shadow-dark-linesuggest);
   }
-  html[data-mode="dark"] #lineSuggest .sug { border-bottom-color: rgba(144,187,221,.15); }
+  html[data-mode="dark"] #lineSuggest .sug { border-bottom-color: var(--c-rgba-144-187-221-15); }
   html[data-mode="dark"] #lineSuggest .sug-name { color: var(--text); }
-  html[data-mode="dark"] #lineSuggest .sug-sub { color: #b4c6d8; }
-  html[data-mode="dark"] #lineSuggest .sug-kind { color: #c5e4ff; background: rgba(99,156,205,.12); border-color: rgba(144,187,221,.24); }
-  html[data-mode="dark"] #lineSuggest .sug:active { background: rgba(117,184,238,.14); }
+  html[data-mode="dark"] #lineSuggest .sug-sub { color: var(--c-b4c6d8); }
+  html[data-mode="dark"] #lineSuggest .sug-kind { color: var(--c-c5e4ff); background: var(--c-rgba-99-156-205-12); border-color: var(--c-rgba-144-187-221-24); }
+  html[data-mode="dark"] #lineSuggest .sug:active { background: var(--c-rgba-117-184-238-14); }
 
   /* 地点结果与设置页沿用玻璃材质，名称/地址分两层，避免横排省略关键地点。 */
   .poiitem,
@@ -3712,7 +3712,7 @@
     background: var(--glass-surface);
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
-    border: 1px solid rgba(200,229,255,.76);
+    border: 1px solid var(--c-rgba-200-229-255-76);
     box-shadow: var(--shadow-left-top-bottom-js-localstorage-js-b);
     color: var(--text);
   }
@@ -3720,35 +3720,35 @@
     padding: 13px 14px; border-radius: var(--radius-18); }
   .poiitem .pname { flex: none; max-width: none; min-width: 0; font-size: var(--fs);
     line-height: 1.45; white-space: normal; overflow: visible; overflow-wrap: anywhere;
-    text-overflow: clip; color: #1f2b3a;
-    text-shadow: 0 1px 0 rgba(255,255,255,.85), 0 1px 2px rgba(23,62,99,.16); }
+    text-overflow: clip; color: var(--c-1f2b3a);
+    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-85), 0 1px 2px var(--c-rgba-23-62-99-16); }
   .poiitem .paddr { flex: none; font-size: var(--fs-sm); line-height: 1.5;
-    white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; color: #40596f; }
+    white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; color: var(--c-40596f); }
   /* 距离标签：按距离排序后让人一眼看出远近 */
   .poiitem .pdist { align-self: flex-start; flex: none; font-size: 12px; line-height: 1.4;
-    padding: 2px 9px; border-radius: var(--radius-999); color: #175c98;
+    padding: 2px 9px; border-radius: var(--radius-999); color: var(--c-175c98);
     background: var(--glass-poi-dist);
-    border: 1px solid rgba(110,168,222,.5); white-space: nowrap; }
+    border: 1px solid var(--c-rgba-110-168-222-5); white-space: nowrap; }
   /* 候选条目第二行：距离 + 地址同一行（地址跟在公里数后面），过长省略 */
   .poiitem .pmer { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .poiitem .pmer .pdist { align-self: center; flex: 0 0 auto; }
   .poiitem .pmer .paddr { flex: 1 1 auto; min-width: 0; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; }
-  html[data-mode="dark"] .poiitem .pdist { color: #c7e5ff;
-    background: var(--glass-poi-dist); border-color: #4a7aa8; }
+  html[data-mode="dark"] .poiitem .pdist { color: var(--c-c7e5ff);
+    background: var(--glass-poi-dist); border-color: var(--c-4a7aa8); }
   .poiitem:active { background: var(--glass-poi-active);
     box-shadow: var(--shadow-poiitem-active); }
-  .poiitem.on, #diag .fontopt.on { border-color: #498ed0;
+  .poiitem.on, #diag .fontopt.on { border-color: var(--c-498ed0);
     box-shadow: var(--shadow-poiitem-on-diag-fontopt-on); }
   #setHome .setlist { overflow: visible; }
   #diag .setitem { border-bottom: 0; position: relative; }
   #diag .setitem:not(:last-child)::after { content: ""; position: absolute;
     left: 58px; right: 12px; bottom: 0; height: 1px; pointer-events: none;
     background: var(--glass-rule); }
-  #diag .setitem:active { background: rgba(118,176,221,.12); border-radius: var(--radius-14); }
-  #diag .setname, #diag .settitle { text-shadow: 0 1px 0 rgba(255,255,255,.75); }
+  #diag .setitem:active { background: var(--c-rgba-118-176-221-12); border-radius: var(--radius-14); }
+  #diag .setname, #diag .settitle { text-shadow: 0 1px 0 var(--c-rgba-255-255-255-75); }
   #diag .setsub { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
-  #diag .kv { border-bottom-color: rgba(96,145,185,.18); align-items: baseline; }
+  #diag .kv { border-bottom-color: var(--c-rgba-96-145-185-18); align-items: baseline; }
   #diag .kv > span:last-child { min-width: 0; overflow-wrap: anywhere; word-break: normal; }
   #diag .kv > span:last-child span { width: auto; }
   #diag .aboutlinks { flex-wrap: wrap; justify-content: flex-end; min-width: 0; white-space: normal; }
@@ -3768,39 +3768,39 @@
   html[data-mode="dark"] #diag .btns button:not(.primary) { background: var(--glass-dark);
     color: var(--text); border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); }
   html[data-mode="dark"] .poiitem .pname { color: var(--text); text-shadow: var(--glass-dark-emboss); }
-  html[data-mode="dark"] .poiitem .paddr { color: #b4c6d8; }
+  html[data-mode="dark"] .poiitem .paddr { color: var(--c-b4c6d8); }
   html[data-mode="dark"] .poiitem:active,
   html[data-mode="dark"] #diag .setback:active,
   html[data-mode="dark"] #diag .btns button:not(.primary):active { background: var(--glass-dark-head); }
   html[data-mode="dark"] .poiitem.on,
-  html[data-mode="dark"] #diag .fontopt.on { border-color: #75b8ee;
+  html[data-mode="dark"] #diag .fontopt.on { border-color: var(--c-75b8ee);
     box-shadow: var(--shadow-dark-chip-dirchip-on-dark-chip-vch); }
   html[data-mode="dark"] #diag .setname,
   html[data-mode="dark"] #diag .settitle { text-shadow: var(--glass-dark-emboss); }
   html[data-mode="dark"] #diag .setitem:not(:last-child)::after {
     background: var(--glass-rule); }
-  html[data-mode="dark"] #diag .kv { border-bottom-color: rgba(144,187,221,.16); }
+  html[data-mode="dark"] #diag .kv { border-bottom-color: var(--c-rgba-144-187-221-16); }
 
   /* 首次许可/字号/引导及共用弹窗使用同一玻璃体系，底部操作区仍固定可见。 */
-  .guidemodal { background: rgba(20,44,66,.36);
+  .guidemodal { background: var(--c-rgba-20-44-66-36);
     -webkit-backdrop-filter: var(--g-blur-xs); backdrop-filter: var(--g-blur-xs); }
   .guidemodal .gmbox {
     /* 真机 WebView 对半透明+模糊+inset 高光渲染会在按钮区画出横线/阴影。
        弹窗统一用不透明实色，去掉模糊和所有内高光。 */
-    background: #edf7ff;
-    border: 1px solid #bcd9f0; border-radius: var(--radius-24);
+    background: var(--c-edf7ff);
+    border: 1px solid var(--c-bcd9f0); border-radius: var(--radius-24);
     overflow: hidden;
   }
-  .guidemodal .gmtitle { color: var(--text); text-shadow: 0 1px 0 rgba(255,255,255,.75); }
+  .guidemodal .gmtitle { color: var(--text); text-shadow: 0 1px 0 var(--c-rgba-255-255-255-75); }
   .guidemodal .gmsub { line-height: 1.45; overflow-wrap: anywhere; }
   .guidemodal .gmbtns { z-index: 3; gap: 8px; flex-wrap: wrap;
     background: transparent; }
   .guidemodal .gmbtns button { min-width: 0; flex: 1 1 100px; white-space: normal; line-height: 1.4;
     box-shadow: none; -webkit-box-shadow: none; }
   .guidemodal .gmprimary, .guidemodal .gmbtns button.primary {
-    background: #3d86c8; color: #fff; border: 1px solid #3d86c8; box-shadow: none; }
+    background: var(--c-3d86c8); color: var(--c-fff); border: 1px solid var(--c-3d86c8); box-shadow: none; }
   .guidemodal .gmghost, .guidemodal .gmbtns button.ghost {
-    background: #f4faff; color: #40596f; border: 1px solid #a9cbe4; box-shadow: none;
+    background: var(--c-f4faff); color: var(--c-40596f); border: 1px solid var(--c-a9cbe4); box-shadow: none;
     border-radius: var(--radius-999); }
   /* 导航弹层的选项按钮也走圆角（以前是直角方块，用户截图） */
   .guidemodal #dnavpickList .navbtn { border-radius: var(--radius-14); }
@@ -3815,23 +3815,23 @@
   }
   .guidemodal .fontopt, .guidemodal .fontprev, .guidemodal .gdemo {
     background: var(--glass-option);
-    border-color: rgba(141,185,220,.4); }
-  .guidemodal .fontopt.on { border-color: #498ed0; box-shadow: var(--shadow-guidemodal-fontopt-on); }
+    border-color: var(--c-rgba-141-185-220-4); }
+  .guidemodal .fontopt.on { border-color: var(--c-498ed0); box-shadow: var(--shadow-guidemodal-fontopt-on); }
   .guidemodal .fontopt .fname { min-width: 0; overflow-wrap: anywhere; }
   .guidemodal .fontopt .fscale { white-space: nowrap; }
-  html[data-mode="dark"] .guidemodal { background: rgba(3,9,17,.64); }
-  html[data-mode="dark"] .guidemodal .gmbox { background: #1c2c3d; border-color: #3a5570; box-shadow: none; }
+  html[data-mode="dark"] .guidemodal { background: var(--c-rgba-3-9-17-64); }
+  html[data-mode="dark"] .guidemodal .gmbox { background: var(--c-1c2c3d); border-color: var(--c-3a5570); box-shadow: none; }
   html[data-mode="dark"] .guidemodal .gmtitle { text-shadow: none; }
   html[data-mode="dark"] .guidemodal .gmbtns { background: transparent; }
   html[data-mode="dark"] .guidemodal .gmprimary,
   html[data-mode="dark"] .guidemodal .gmbtns button.primary {
-    background: #2f5f8c; color: #edf7ff; border-color: #2f5f8c; box-shadow: none; }
+    background: var(--c-2f5f8c); color: var(--c-edf7ff); border-color: var(--c-2f5f8c); box-shadow: none; }
   html[data-mode="dark"] .guidemodal .gmghost,
   html[data-mode="dark"] .guidemodal .gmbtns button.ghost,
   html[data-mode="dark"] .guidemodal .fontopt,
   html[data-mode="dark"] .guidemodal .fontprev,
-  html[data-mode="dark"] .guidemodal .gdemo { background: #22364a; color: var(--text2); border-color: #3a5570; box-shadow: none; }
-  html[data-mode="dark"] .guidemodal .fontopt.on { border-color: #75b8ee; box-shadow: var(--shadow-dark-guidemodal-fontopt-on); }
+  html[data-mode="dark"] .guidemodal .gdemo { background: var(--c-22364a); color: var(--text2); border-color: var(--c-3a5570); box-shadow: none; }
+  html[data-mode="dark"] .guidemodal .fontopt.on { border-color: var(--c-75b8ee); box-shadow: var(--shadow-dark-guidemodal-fontopt-on); }
 
   /* ============================================================
      液态玻璃统一架构（唯一真源）
@@ -4044,6 +4044,282 @@
     --radius-42: 42px;
     --radius-999: 999px;
 
+    /* ===== 颜色（组件禁止再写裸 hex / rgb / rgba，一律 var(--c-*) / 语义色） ===== */
+    --c-06130e: #06130e;
+    --c-07c160: #07c160;
+    --c-0a8f4c: #0a8f4c;
+    --c-0b5d38: #0b5d38;
+    --c-0d1520: #0d1520;
+    --c-0f7a44: #0f7a44;
+    --c-0f7a4a: #0f7a4a;
+    --c-10141c: #10141c;
+    --c-101a25: #101a25;
+    --c-121d2b: #121d2b;
+    --c-122e4b: #122e4b;
+    --c-12302a: #12302a;
+    --c-12603d: #12603d;
+    --c-147a4a: #147a4a;
+    --c-16233d: #16233d;
+    --c-1677ff: #1677ff;
+    --c-171b24: #171b24;
+    --c-17324f: #17324f;
+    --c-174d82: #174d82;
+    --c-175c98: #175c98;
+    --c-1766c2: #1766c2;
+    --c-182433: #182433;
+    --c-18a058: #18a058;
+    --c-1a5fd0: #1a5fd0;
+    --c-1a6b4a: #1a6b4a;
+    --c-1aa260: #1aa260;
+    --c-1aa36a: #1aa36a;
+    --c-1b2a7a: #1b2a7a;
+    --c-1c2c3d: #1c2c3d;
+    --c-1c62a8: #1c62a8;
+    --c-1f2b3a: #1f2b3a;
+    --c-1f3b5c: #1f3b5c;
+    --c-1f6fdc: #1f6fdc;
+    --c-20252f: #20252f;
+    --c-22364a: #22364a;
+    --c-233b56: #233b56;
+    --c-262c38: #262c38;
+    --c-278358: #278358;
+    --c-282e3a: #282e3a;
+    --c-2a1a1e: #2a1a1e;
+    --c-2a2413: #2a2413;
+    --c-2ea46e: #2ea46e;
+    --c-2f5f8c: #2f5f8c;
+    --c-2f80ed: #2f80ed;
+    --c-2f8cff: #2f8cff;
+    --c-3482ff: #3482ff;
+    --c-352025: #352025;
+    --c-364156: #364156;
+    --c-38d39f: #38d39f;
+    --c-392124: #392124;
+    --c-3a1f22: #3a1f22;
+    --c-3a4252: #3a4252;
+    --c-3a5570: #3a5570;
+    --c-3c4650: #3c4650;
+    --c-3d6f5b: #3d6f5b;
+    --c-3d86c8: #3d86c8;
+    --c-3d8f68: #3d8f68;
+    --c-3f6a94: #3f6a94;
+    --c-40596f: #40596f;
+    --c-48c98a: #48c98a;
+    --c-498ed0: #498ed0;
+    --c-4a7aa8: #4a7aa8;
+    --c-4a90d9: #4a90d9;
+    --c-4b2ea8: #4b2ea8;
+    --c-4d5f73: #4d5f73;
+    --c-4d8672: #4d8672;
+    --c-4f7fae: #4f7fae;
+    --c-526a80: #526a80;
+    --c-53a982: #53a982;
+    --c-556: #556;
+    --c-5a6b7d: #5a6b7d;
+    --c-5b6678: #5b6678;
+    --c-5b9cff: #5b9cff;
+    --c-5fd08a: #5fd08a;
+    --c-667287: #667287;
+    --c-6a3a3d: #6a3a3d;
+    --c-75b8ee: #75b8ee;
+    --c-79560e: #79560e;
+    --c-7a6534: #7a6534;
+    --c-7f1d1d: #7f1d1d;
+    --c-7f8b98: #7f8b98;
+    --c-7fcaa2: #7fcaa2;
+    --c-8a5a13: #8a5a13;
+    --c-8a6100: #8a6100;
+    --c-8a94a6: #8a94a6;
+    --c-8a97a5: #8a97a5;
+    --c-8b4c08: #8b4c08;
+    --c-8b98a8: #8b98a8;
+    --c-8ee2b9: #8ee2b9;
+    --c-8fc1ee: #8fc1ee;
+    --c-94a0b4: #94a0b4;
+    --c-94a3b8: #94a3b8;
+    --c-98a2b3: #98a2b3;
+    --c-999: #999;
+    --c-9a3b32: #9a3b32;
+    --c-9aa7b5: #9aa7b5;
+    --c-9b1c2c: #9b1c2c;
+    --c-9b51e0: #9b51e0;
+    --c-a12832: #a12832;
+    --c-a85a12: #a85a12;
+    --c-a8cbff: #a8cbff;
+    --c-a8eccb: #a8eccb;
+    --c-a9bfd2: #a9bfd2;
+    --c-a9cbe4: #a9cbe4;
+    --c-b22c2c: #b22c2c;
+    --c-b3261e: #b3261e;
+    --c-b4c6d8: #b4c6d8;
+    --c-b5c9df: #b5c9df;
+    --c-b79754: #b79754;
+    --c-b9dcff: #b9dcff;
+    --c-bcd9f0: #bcd9f0;
+    --c-bfe3d1: #bfe3d1;
+    --c-c2cbdb: #c2cbdb;
+    --c-c5e4ff: #c5e4ff;
+    --c-c62828: #c62828;
+    --c-c6cfda: #c6cfda;
+    --c-c6f5dd: #c6f5dd;
+    --c-c7e5ff: #c7e5ff;
+    --c-ca565b: #ca565b;
+    --c-ccd2dd: #ccd2dd;
+    --c-d07b82: #d07b82;
+    --c-d23c50: #d23c50;
+    --c-d27d00: #d27d00;
+    --c-d8ecff: #d8ecff;
+    --c-d8eeff: #d8eeff;
+    --c-d8fff1: #d8fff1;
+    --c-d9534f: #d9534f;
+    --c-d99a00: #d99a00;
+    --c-dbe7f5: #dbe7f5;
+    --c-dce6f2: #dce6f2;
+    --c-e04b3a: #e04b3a;
+    --c-e05656: #e05656;
+    --c-e3e8f0: #e3e8f0;
+    --c-e3f6ec: #e3f6ec;
+    --c-e5484d: #e5484d;
+    --c-e6b26b: #e6b26b;
+    --c-e6b3ad: #e6b3ad;
+    --c-e8453c: #e8453c;
+    --c-e8890c: #e8890c;
+    --c-e8f2ff: #e8f2ff;
+    --c-e8f7ef: #e8f7ef;
+    --c-e9eff6: #e9eff6;
+    --c-e9f0ff: #e9f0ff;
+    --c-eaf2ff: #eaf2ff;
+    --c-eaf4ff: #eaf4ff;
+    --c-eceff4: #eceff4;
+    --c-edf7ff: #edf7ff;
+    --c-eef1f7: #eef1f7;
+    --c-eef3f8: #eef3f8;
+    --c-eff3f8: #eff3f8;
+    --c-f0a020: #f0a020;
+    --c-f1f5fa: #f1f5fa;
+    --c-f2994a: #f2994a;
+    --c-f2b04a: #f2b04a;
+    --c-f36b5a: #f36b5a;
+    --c-f4d28c: #f4d28c;
+    --c-f4d895: #f4d895;
+    --c-f4f7fb: #f4f7fb;
+    --c-f4faff: #f4faff;
+    --c-f5d2ce: #f5d2ce;
+    --c-fadfdc: #fadfdc;
+    --c-fafdff: #fafdff;
+    --c-fdeceb: #fdeceb;
+    --c-fdf1d6: #fdf1d6;
+    --c-ff5b5b: #ff5b5b;
+    --c-ff6b5e: #ff6b5e;
+    --c-ff8a00: #ff8a00;
+    --c-ff8a65: #ff8a65;
+    --c-ff8a8a: #ff8a8a;
+    --c-ffb2b4: #ffb2b4;
+    --c-ffce4a: #ffce4a;
+    --c-ffd9d4: #ffd9d4;
+    --c-fff: #fff;
+    --c-ffffff: #ffffff;
+    --c-rgba-0-0-0-35: rgba(0,0,0,.35);
+    --c-rgba-0-0-0-4: rgba(0,0,0,.4);
+    --c-rgba-0-0-0-45: rgba(0,0,0,.45);
+    --c-rgba-0-0-0-5: rgba(0,0,0,.5);
+    --c-rgba-0-0-0-8: rgba(0,0,0,.8);
+    --c-rgba-10-14-20-42: rgba(10,14,20,.42);
+    --c-rgba-105-150-188-18: rgba(105,150,188,.18);
+    --c-rgba-110-168-222-5: rgba(110,168,222,.5);
+    --c-rgba-117-184-238-14: rgba(117,184,238,.14);
+    --c-rgba-117-184-238-20: rgba(117,184,238,.20);
+    --c-rgba-117-184-238-55: rgba(117,184,238,.55);
+    --c-rgba-118-176-221-12: rgba(118,176,221,.12);
+    --c-rgba-119-174-220-17: rgba(119,174,220,.17);
+    --c-rgba-120-175-225-16: rgba(120,175,225,.16);
+    --c-rgba-120-180-255-35: rgba(120,180,255,.35);
+    --c-rgba-120-180-255-45: rgba(120,180,255,.45);
+    --c-rgba-138-180-255-12: rgba(138,180,255,.12);
+    --c-rgba-138-180-255-35: rgba(138,180,255,.35);
+    --c-rgba-141-185-220-4: rgba(141,185,220,.4);
+    --c-rgba-144-187-221-15: rgba(144,187,221,.15);
+    --c-rgba-144-187-221-16: rgba(144,187,221,.16);
+    --c-rgba-144-187-221-24: rgba(144,187,221,.24);
+    --c-rgba-144-187-221-34: rgba(144,187,221,.34);
+    --c-rgba-146-199-241-42: rgba(146,199,241,.42);
+    --c-rgba-15-49-100-35: rgba(15,49,100,.35);
+    --c-rgba-15-49-100-38: rgba(15,49,100,.38);
+    --c-rgba-16-74-126-24: rgba(16,74,126,.24);
+    --c-rgba-16-74-126-46: rgba(16,74,126,.46);
+    --c-rgba-164-202-233-28: rgba(164,202,233,.28);
+    --c-rgba-18-34-54-82: rgba(18,34,54,.82);
+    --c-rgba-18-35-58-96: rgba(18,35,58,.96);
+    --c-rgba-196-225-246-55: rgba(196,225,246,.55);
+    --c-rgba-20-36-56-24: rgba(20,36,56,.24);
+    --c-rgba-20-36-56-42: rgba(20,36,56,.42);
+    --c-rgba-20-44-66-36: rgba(20,44,66,.36);
+    --c-rgba-200-229-255-76: rgba(200,229,255,.76);
+    --c-rgba-200-229-255-86: rgba(200,229,255,.86);
+    --c-rgba-206-232-255-06: rgba(206,232,255,.06);
+    --c-rgba-206-232-255-22: rgba(206,232,255,.22);
+    --c-rgba-214-170-70-55: rgba(214,170,70,.55);
+    --c-rgba-214-234-252-78: rgba(214,234,252,.78);
+    --c-rgba-217-154-0-55: rgba(217,154,0,.55);
+    --c-rgba-226-238-250-95: rgba(226,238,250,.95);
+    --c-rgba-23-62-99-16: rgba(23,62,99,.16);
+    --c-rgba-23-62-99-2: rgba(23,62,99,.2);
+    --c-rgba-23-62-99-20: rgba(23,62,99,.20);
+    --c-rgba-23-62-99-22: rgba(23,62,99,.22);
+    --c-rgba-23-62-99-34: rgba(23,62,99,.34);
+    --c-rgba-23-62-99-38: rgba(23,62,99,.38);
+    --c-rgba-23-62-99-42: rgba(23,62,99,.42);
+    --c-rgba-232-194-95-5: rgba(232,194,95,.5);
+    --c-rgba-24-38-56-95: rgba(24,38,56,.95);
+    --c-rgba-24-46-68-92: rgba(24,46,68,.92);
+    --c-rgba-255-138-0-12: rgba(255,138,0,.12);
+    --c-rgba-255-138-0-35: rgba(255,138,0,.35);
+    --c-rgba-255-255-255-05: rgba(255,255,255,.05);
+    --c-rgba-255-255-255-07: rgba(255,255,255,.07);
+    --c-rgba-255-255-255-08: rgba(255,255,255,.08);
+    --c-rgba-255-255-255-12: rgba(255,255,255,.12);
+    --c-rgba-255-255-255-14: rgba(255,255,255,.14);
+    --c-rgba-255-255-255-16: rgba(255,255,255,.16);
+    --c-rgba-255-255-255-35: rgba(255,255,255,.35);
+    --c-rgba-255-255-255-52: rgba(255,255,255,.52);
+    --c-rgba-255-255-255-62: rgba(255,255,255,.62);
+    --c-rgba-255-255-255-65: rgba(255,255,255,.65);
+    --c-rgba-255-255-255-72: rgba(255,255,255,.72);
+    --c-rgba-255-255-255-75: rgba(255,255,255,.75);
+    --c-rgba-255-255-255-76: rgba(255,255,255,.76);
+    --c-rgba-255-255-255-78: rgba(255,255,255,.78);
+    --c-rgba-255-255-255-8: rgba(255,255,255,.8);
+    --c-rgba-255-255-255-82: rgba(255,255,255,.82);
+    --c-rgba-255-255-255-85: rgba(255,255,255,.85);
+    --c-rgba-255-255-255-88: rgba(255,255,255,.88);
+    --c-rgba-255-255-255-92: rgba(255,255,255,.92);
+    --c-rgba-255-255-255-94: rgba(255,255,255,.94);
+    --c-rgba-255-255-255-95: rgba(255,255,255,.95);
+    --c-rgba-255-255-255-96: rgba(255,255,255,.96);
+    --c-rgba-27-59-48-9: rgba(27,59,48,.9);
+    --c-rgba-28-32-40-94: rgba(28,32,40,.94);
+    --c-rgba-3-9-17-64: rgba(3,9,17,.64);
+    --c-rgba-4-8-16-78: rgba(4,8,16,.78);
+    --c-rgba-40-110-180-22: rgba(40,110,180,.22);
+    --c-rgba-46-164-110-10: rgba(46,164,110,.10);
+    --c-rgba-46-164-110-30: rgba(46,164,110,.30);
+    --c-rgba-47-140-255-12: rgba(47,140,255,.12);
+    --c-rgba-47-140-255-14: rgba(47,140,255,.14);
+    --c-rgba-47-140-255-18: rgba(47,140,255,.18);
+    --c-rgba-47-140-255-24: rgba(47,140,255,.24);
+    --c-rgba-52-130-255-18: rgba(52,130,255,.18);
+    --c-rgba-52-130-255-85: rgba(52,130,255,.85);
+    --c-rgba-73-142-208-24: rgba(73,142,208,.24);
+    --c-rgba-88-150-214-6: rgba(88,150,214,.6);
+    --c-rgba-88-150-214-62: rgba(88,150,214,.62);
+    --c-rgba-88-156-224-12: rgba(88,156,224,.12);
+    --c-rgba-88-156-224-14: rgba(88,156,224,.14);
+    --c-rgba-88-156-224-16: rgba(88,156,224,.16);
+    --c-rgba-96-145-185-18: rgba(96,145,185,.18);
+    --c-rgba-96-190-150-55: rgba(96,190,150,.55);
+    --c-rgba-96-190-150-6: rgba(96,190,150,.6);
+    --c-rgba-99-156-205-12: rgba(99,156,205,.12);
+
   }
   html[data-mode="dark"] {
     --glass-surface: var(--glass-dark); --glass-panel: var(--glass-dark-card);
@@ -4139,17 +4415,17 @@
   .plan .segmode { padding: 3px 8px; margin: 0; min-width: 0; border-radius: var(--radius-999);
     font-size: 11px; line-height: 1.5; white-space: nowrap; box-shadow: var(--glass-shadow);
     border: 1px solid var(--glass-border); }
-  .plan .segmode.mode-bus { background: var(--g-seg-bus); color: #175c98; }
-  .plan .segmode.metro { background: var(--g-seg-metro); color: #12603d; }
-  .plan .segmode.walk { background: var(--g-seg-walk); color: #79560e; }
+  .plan .segmode.mode-bus { background: var(--g-seg-bus); color: var(--c-175c98); }
+  .plan .segmode.metro { background: var(--g-seg-metro); color: var(--c-12603d); }
+  .plan .segmode.walk { background: var(--g-seg-walk); color: var(--c-79560e); }
   /* 站内换乘提示：夹在两段地铁之间，浅绿强调「不用出站」 */
   .plan .segtransfer, .plan .segtransfer-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
     margin: 2px 0; padding: 6px 10px; border-radius: var(--radius-12);
     background: var(--g-seg-transfer);
-    border: 1px solid rgba(96,190,150,.55); color: #12603d; font-size: var(--fs-sm); }
+    border: 1px solid var(--c-rgba-96-190-150-55); color: var(--c-12603d); font-size: var(--fs-sm); }
   .plan .segtransfer .trtag, .plan .segtransfer-row .trtag { flex: 0 0 auto; font-weight: 700; font-size: 11px;
-    padding: 2px 7px; border-radius: var(--radius-999); background: rgba(255,255,255,.72);
-    border: 1px solid rgba(96,190,150,.6); }
+    padding: 2px 7px; border-radius: var(--radius-999); background: var(--c-rgba-255-255-255-72);
+    border: 1px solid var(--c-rgba-96-190-150-6); }
   .plan .segtransfer .trtext, .plan .segtransfer-row .trtext { min-width: 0; overflow-wrap: anywhere; }
   .segwalknav, .mabtn, .mcur-r, .msheet-x, .cityhead input, #cityClose,
   .mexit .mref, .mexit .mtag, .dwatchstop, .selbar button {
@@ -4197,22 +4473,22 @@
   .segwalknav, .mabtn, .mcur-r, .msheet-x { cursor: pointer; }
   .guidemodal .gitem .gico, .guidemodal #dnavpickList .navbtn {
     background: var(--glass-surface); border-color: var(--glass-border); box-shadow: var(--glass-shadow); color: var(--text); }
-  html[data-mode="dark"] .plan .segmode.mode-bus { background: var(--g-seg-bus); color: #c7e5ff; }
-  html[data-mode="dark"] .plan .segmode.metro { background: var(--g-seg-metro); color: #a8eccb; }
-  html[data-mode="dark"] .plan .segmode.walk { background: var(--g-seg-walk); color: #f4d895; }
+  html[data-mode="dark"] .plan .segmode.mode-bus { background: var(--g-seg-bus); color: var(--c-c7e5ff); }
+  html[data-mode="dark"] .plan .segmode.metro { background: var(--g-seg-metro); color: var(--c-a8eccb); }
+  html[data-mode="dark"] .plan .segmode.walk { background: var(--g-seg-walk); color: var(--c-f4d895); }
   html[data-mode="dark"] .plan .segtransfer, html[data-mode="dark"] .plan .segtransfer-row { background: var(--g-seg-transfer);
-    border-color: #3d6f5b; color: #a8eccb; }
+    border-color: var(--c-3d6f5b); color: var(--c-a8eccb); }
   /* 公交同站换乘：用蓝色区分地铁的绿色 */
   .plan .segtransfer-row.samespot { background: var(--g-seg-same);
-    border-color: rgba(88,150,214,.6); color: #175c98; }
-  .plan .segtransfer-row.samespot .trtag { background: rgba(255,255,255,.76);
-    border-color: rgba(88,150,214,.62); color: #175c98; }
+    border-color: var(--c-rgba-88-150-214-6); color: var(--c-175c98); }
+  .plan .segtransfer-row.samespot .trtag { background: var(--c-rgba-255-255-255-76);
+    border-color: var(--c-rgba-88-150-214-62); color: var(--c-175c98); }
   html[data-mode="dark"] .plan .segtransfer-row.samespot { background: var(--g-seg-same);
-    border-color: #3f6a94; color: #c7e5ff; }
-  html[data-mode="dark"] .plan .segtransfer-row.samespot .trtag { background: rgba(24,46,68,.92);
-    border-color: #4f7fae; color: #d8ecff; }
-  html[data-mode="dark"] .plan .segtransfer .trtag, html[data-mode="dark"] .plan .segtransfer-row .trtag { background: rgba(27,59,48,.9);
-    border-color: #4d8672; color: #c6f5dd; }
+    border-color: var(--c-3f6a94); color: var(--c-c7e5ff); }
+  html[data-mode="dark"] .plan .segtransfer-row.samespot .trtag { background: var(--c-rgba-24-46-68-92);
+    border-color: var(--c-4f7fae); color: var(--c-d8ecff); }
+  html[data-mode="dark"] .plan .segtransfer .trtag, html[data-mode="dark"] .plan .segtransfer-row .trtag { background: var(--c-rgba-27-59-48-9);
+    border-color: var(--c-4d8672); color: var(--c-c6f5dd); }
   @media (max-width: 360px) {
     .plan .segreq { grid-template-columns: auto minmax(0,1fr); }
     .plan .segcount, .plan .segwalknav { grid-column: 2; justify-self: end; }
@@ -4336,11 +4612,11 @@
     overflow-wrap: anywhere; }
   .elder-fav-toward { margin-top: 10px; color: var(--text); font-size: calc(var(--fs-lg) * .95);
     overflow-wrap: anywhere; }
-  .elder-fav-status { margin-top: 8px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.05);
+  .elder-fav-status { margin-top: 8px; color: var(--c-8b4c08); font-size: calc(var(--fs-xl) * 1.05);
     font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
-  .elder-fav-status.live { color: #0a8f4c; }
-  .elder-fav-status.soon { color: #d27d00; }
-  .elder-fav-status.noservice { color: #8b4c08; }
+  .elder-fav-status.live { color: var(--c-0a8f4c); }
+  .elder-fav-status.soon { color: var(--c-d27d00); }
+  .elder-fav-status.noservice { color: var(--c-8b4c08); }
   .elder-fav-speak { display: block; width: 100%; min-height: 52px; margin-top: 14px;
     border: 1px solid var(--glass-border); border-radius: var(--radius-999); background: var(--glass-surface);
     box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs-lg); font-weight: 700;
@@ -4381,16 +4657,16 @@
   .elder-line-toward { color: var(--text); font-size: calc(var(--fs-lg) * .95); line-height: 1.25;
     overflow-wrap: anywhere; }
   .elder-line-toward::first-letter { }
-  .elder-line-status { margin-top: 10px; color: #8b4c08; font-size: calc(var(--fs-lg) * .95);
+  .elder-line-status { margin-top: 10px; color: var(--c-8b4c08); font-size: calc(var(--fs-lg) * .95);
     font-weight: 700; line-height: 1.2; }
-  .elder-line-status.live { color: #0a8f4c; }
-  .elder-line-status.soon { color: #d27d00; }
-  .elder-line-status.noservice { color: #8b4c08; }
+  .elder-line-status.live { color: var(--c-0a8f4c); }
+  .elder-line-status.soon { color: var(--c-d27d00); }
+  .elder-line-status.noservice { color: var(--c-8b4c08); }
   .elder-empty { padding: 22px 18px; color: var(--muted); font-size: var(--fs); }
   .elder-pager, .elder-actions, #elderFavs, .elder-links { display: none !important; }
   #elderRideFab { display: none; position: fixed; left: 12px; right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 60; height: 62px;
-    align-items: center; justify-content: center; gap: 14px; border: 1px solid rgba(255,255,255,.88); border-radius: var(--radius-40);
+    align-items: center; justify-content: center; gap: 14px; border: 1px solid var(--c-rgba-255-255-255-88); border-radius: var(--radius-40);
     background: var(--glass-ride);
     -webkit-backdrop-filter: var(--g-blur-strong);
     backdrop-filter: var(--g-blur-strong);
@@ -4399,7 +4675,7 @@
     font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; cursor: pointer; }
   html[data-mode="dark"] #elderRideFab {
     background: var(--glass-ride);
-    border-color: rgba(144,187,221,.34);
+    border-color: var(--c-rgba-144-187-221-34);
   }
   #elderRideFab:active { background: var(--glass-border); }
 
@@ -4443,35 +4719,35 @@
   .elder-detail-switch { flex: 0 0 auto; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--glass-border);
     border-radius: var(--radius-999); background: var(--glass-surface); box-shadow: var(--glass-shadow);
     color: var(--text); font-size: var(--fs); cursor: pointer; }
-  .elder-detail-status { margin-top: 18px; color: #8b4c08; font-size: calc(var(--fs-xl) * 1.05);
+  .elder-detail-status { margin-top: 18px; color: var(--c-8b4c08); font-size: calc(var(--fs-xl) * 1.05);
     font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-  .elder-detail-status.live { color: #0a8f4c; }
-  .elder-detail-status.soon { color: #d27d00; }
-  .elder-detail-status.none { color: #8b4c08; }
+  .elder-detail-status.live { color: var(--c-0a8f4c); }
+  .elder-detail-status.soon { color: var(--c-d27d00); }
+  .elder-detail-status.none { color: var(--c-8b4c08); }
   .elder-detail-card-service { margin-top: 12px; font-size: var(--fs-lg); }
   .elder-detail-listen, .elder-detail-alert { width: 100%; min-height: 60px; margin-top: 10px;
     border: 1px solid var(--glass-border); border-radius: var(--radius-42); background: var(--glass-surface);
     box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs-lg);
     font-weight: 700; cursor: pointer; }
-  .elder-detail-alert { background: var(--glass-alert-bg); color: #174d82; }
-  html[data-mode="dark"] .elder-detail-alert { background: var(--glass-alert-bg); color: #d8eeff; }
+  .elder-detail-alert { background: var(--glass-alert-bg); color: var(--c-174d82); }
+  html[data-mode="dark"] .elder-detail-alert { background: var(--glass-alert-bg); color: var(--c-d8eeff); }
   .elder-detail-alert.active { background: var(--glass-alert-active);
-    border-color: var(--glass-border); box-shadow: var(--glass-shadow); color: #174d82; }
+    border-color: var(--glass-border); box-shadow: var(--glass-shadow); color: var(--c-174d82); }
   html[data-mode="dark"] .elder-detail-alert.active { background: var(--glass-dark);
-    border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); color: #d8eeff; }
+    border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); color: var(--c-d8eeff); }
   .elder-detail-actions { display: flex; gap: 10px; margin-top: 10px; }
   .elder-detail-alight { width: 100%; min-height: 58px; margin-top: 10px;
     border: 1px solid var(--glass-border); border-radius: var(--radius-40);
     background: var(--glass-surface); box-shadow: var(--glass-shadow);
     color: var(--text); font-size: var(--fs-lg); font-weight: 700; cursor: pointer; }
-  .elder-detail-alight.active { border-color: #ca565b; color: #a12832; background: var(--err-bg); }
+  .elder-detail-alight.active { border-color: var(--c-ca565b); color: var(--c-a12832); background: var(--err-bg); }
   html[data-mode="dark"] .elder-detail-alight.active {
-    border-color: #d07b82; color: #ffb2b4; background: var(--glass-dark); }
+    border-color: var(--c-d07b82); color: var(--c-ffb2b4); background: var(--glass-dark); }
   .elder-detail-action { flex: 1; min-height: 58px; border: 1px solid var(--glass-border); border-radius: var(--radius-40);
     background: var(--glass-surface); box-shadow: var(--glass-shadow);
     color: var(--text); font-size: var(--fs-lg); font-weight: 700; cursor: pointer; }
   #elderStationPicker { display: none; position: fixed; inset: 0; z-index: 70; padding: 12px;
-    box-sizing: border-box; background: rgba(20,36,56,.24); -webkit-backdrop-filter: var(--g-blur-overlay);
+    box-sizing: border-box; background: var(--c-rgba-20-36-56-24); -webkit-backdrop-filter: var(--g-blur-overlay);
     backdrop-filter: var(--g-blur-overlay); }
   body.elder-station-picker #elderStationPicker { display: block; }
   .elder-station-panel { height: 100%; box-sizing: border-box; overflow: hidden; padding: 16px 0;
@@ -4490,9 +4766,9 @@
     text-align: left; font-size: var(--fs-lg); cursor: pointer; }
   .elder-station-item.current { border-color: var(--accent); color: var(--accent); font-weight: 800; }
   .elder-station-here { margin-left: auto; flex: 0 0 auto; padding: 2px 8px; border-radius: var(--radius-999);
-    border: 1px solid #18a058; color: #0a8f4c; font-size: var(--fs-sm); font-weight: 600;
+    border: 1px solid var(--c-18a058); color: var(--c-0a8f4c); font-size: var(--fs-sm); font-weight: 600;
     line-height: 1.2; white-space: nowrap; }
-  html[data-mode="dark"] .elder-station-here { color: #5fd08a; border-color: #3d8f68; }
+  html[data-mode="dark"] .elder-station-here { color: var(--c-5fd08a); border-color: var(--c-3d8f68); }
 
 
   /* 详情页标题区字体放大：线路名用更大字号，副标题同步放大一档 */
@@ -4514,18 +4790,18 @@
     margin-top: 6px;
     padding: 5px 10px;
     border-radius: var(--radius-10);
-    border: 1px solid rgba(47,140,255,.24);
-    background: rgba(47,140,255,.12);
-    color: #1766c2;
+    border: 1px solid var(--c-rgba-47-140-255-24);
+    background: var(--c-rgba-47-140-255-12);
+    color: var(--c-1766c2);
     font-size: calc(var(--fs) * 1.1);
     font-weight: 700;
     line-height: 1.35;
     box-shadow: var(--shadow-n-detail-not-station-mode-detail-he);
   }
   html[data-mode="dark"] #detail:not(.station-mode) .detail-head #dsub {
-    border-color: rgba(120,180,255,.35);
-    background: rgba(47,140,255,.18);
-    color: #b9dcff;
+    border-color: var(--c-rgba-120-180-255-35);
+    background: var(--c-rgba-47-140-255-18);
+    color: var(--c-b9dcff);
     box-shadow: var(--shadow-dark-detail-not-station-mode-detai);
   }
 
@@ -4548,7 +4824,7 @@
     backdrop-filter: var(--glass-btn-blur);
     border: 1px solid var(--liquid-btn-border);
     box-shadow: var(--liquid-btn-shadow);
-    color: #1f2b3a;
+    color: var(--c-1f2b3a);
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
   }
   #detail #dswitchDir, #detail #dtimetable, #detail .others-toggle,
@@ -4565,10 +4841,10 @@
   }
   html[data-mode="dark"] #detail #dswitchDir, html[data-mode="dark"] #detail #dtimetable,
   html[data-mode="dark"] #detail .others-toggle, html[data-mode="dark"] #dmapPage #dmapPageLocate {
-    color: #d8eeff;
+    color: var(--c-d8eeff);
   }
-  html[data-mode="dark"] #detail .navrow .navbtn.stationwatch.on { color: #8ee2b9; border-color: #53a982; }
-  html[data-mode="dark"] #detail .navrow .navbtn.alightbtn.on { color: #ffb2b4; border-color: #d07b82; }
+  html[data-mode="dark"] #detail .navrow .navbtn.stationwatch.on { color: var(--c-8ee2b9); border-color: var(--c-53a982); }
+  html[data-mode="dark"] #detail .navrow .navbtn.alightbtn.on { color: var(--c-ffb2b4); border-color: var(--c-d07b82); }
   #detail .srow.current, #detail .srow.picked { border-color: var(--accent); }
   #detail .srow.nearest { border-color: var(--ok); }
   #detail .srow.picked { box-shadow: var(--shadow-detail-srow-picked); }
@@ -4615,7 +4891,7 @@
   }
   #detail #dbusinfo .others-toggle::after { display: none; }
   html[data-mode="dark"] #detail #dbusinfo .others-toggle {
-    color: #d8eeff; background: transparent; border-color: transparent;
+    color: var(--c-d8eeff); background: transparent; border-color: transparent;
     box-shadow: none; text-shadow: none;
   }
   #detail #dothers .others-label {
@@ -4635,7 +4911,7 @@
   }
   #detail #dothers .others-label .others-toggle::after { display: none; }
   html[data-mode="dark"] #detail #dothers .others-label .others-toggle {
-    color: #d8eeff; background: transparent; border-color: transparent;
+    color: var(--c-d8eeff); background: transparent; border-color: transparent;
     box-shadow: none; text-shadow: none;
   }
   /* 性能：首页/列表卡片背景本身接近不透明，毛玻璃几乎看不出来，却让每个卡片
@@ -4877,7 +5153,7 @@
   <div id="favs"></div>
   <div id="watchcard"></div>
   <div id="alightcard"></div>
-  <div id="selbar" class="selbar hidden">
+  <div id="selbar" class="selbar g-glass g-surface hidden">
     <span class="seltext" id="seltext"></span>
     <button id="hfav">☆ 收藏</button>
     <button id="exitSearch">← 退出</button>
@@ -4893,7 +5169,7 @@
 
 <!-- toast 必须放在 body 顶层：#home 在详情页会被 hidden，
      放里面的话详情页上永远看不到提示。 -->
-<div id="toast"></div>
+<div id="toast" class="g-glass g-surface"></div>
 
 <div id="cityPicker" class="hidden">
   <div class="cpshell"></div>
@@ -12478,7 +12754,7 @@
       var isNearest = nearestOrder !== null && Number(station.order) === Number(nearestOrder);
       html += '<div class="srow' + (isCurrent ? " current" : "") + (isNearest ? " nearest" : "") +
         (arrived ? " arrived" : "") + (passed ? " passed" : hot ? " hot" : "") +
-        '" data-order="' + station.order + '" data-name="' + station.name + '">' +
+        ' g-glass g-surface" data-order="' + station.order + '" data-name="' + station.name + '">' +
         '<span class="idx">' + station.order + "</span>" +
         '<span class="sname">' + station.name +
           (station.suspended ? '<em class="sustag">不停靠</em>' : "") +
@@ -12904,7 +13180,7 @@
      点击进详情带 lineId / routeDirId / stationId / fromOrder / nearLat / nearLng。 */
   function renderFavLineCard(fav) {
     var card = document.createElement("div");
-    card.className = "favcard";
+    card.className = "favcard g-panel";
     var eff0 = favEffectiveLine(fav);
 
     var top = document.createElement("div");
@@ -14048,7 +14324,7 @@
     if (!watch.on || !watch.target) return;
 
     var card = document.createElement("div");
-    card.className = "watchcard";
+    card.className = "watchcard g-glass g-surface";
 
     var main = document.createElement("div");
     main.className = "wc-main";
@@ -17435,7 +17711,7 @@
     box.innerHTML = "";
     if (!alightRunning || !alightDest) return;
     var card = document.createElement("div");
-    card.className = "alightcard";
+    card.className = "alightcard g-glass g-surface";
     var main = document.createElement("div");
     main.className = "ac-main";
     var title = document.createElement("div");
@@ -22645,7 +22921,7 @@
     if (dir === "01" && metroLine) dirText = " · 往 " + (metroLine.to || "");
     if (dir === "02" && metroLine) dirText = " · 往 " + (metroLine.from || "");
     openMetroSheet("到站信息",
-      '<div class="mcur">' +
+      '<div class="mcur g-glass g-surface">' +
         '<div class="mcur-top">' +
           '<div><div class="mcur-l">当前车站' + escHtml(dirText) + '</div>' +
           '<div class="mcur-n">' + escHtml(st.name) + '</div></div>' +
@@ -22782,7 +23058,7 @@
             (Number(c.duration) === 0 ? '已到站' : '预计 ' + Math.max(0.1, Number(c.duration) / 60).toFixed(1) + ' 分钟') +
             '</div><div class="marr-n">约 ' + Number(c.remainingStops) + ' 站</div></div>';
         }).join("");
-        return '<div class="marr-block"><div class="marr-dir">本站查看方向：往 ' + escHtml(g.endName) +
+        return '<div class="marr-block g-glass g-surface"><div class="marr-dir">本站查看方向：往 ' + escHtml(g.endName) +
           '</div><div class="marr-cols">' + cells + '</div></div>';
       }).join("");
       return blocks + '<div class="mtip">' + (blocks ? '预计时间按线路距离估算，受停站和路况影响；查看方向不代表车辆全程终点。' :
@@ -22833,7 +23109,7 @@
           eta + '</div></div>';
       });
       var dir = t_label(g, list);
-      blocks.push('<div class="marr-block"><div class="marr-dir">' + escHtml(dir) +
+      blocks.push('<div class="marr-block g-glass g-surface"><div class="marr-dir">' + escHtml(dir) +
         '</div><div class="marr-cols">' + cells + '</div></div>');
     });
     if (!blocks.length) {
@@ -23004,7 +23280,7 @@
         var endName2 = String(g.endStationName || "").trim();
         /* 记下「这个 direction 编号对应哪个终点」，后面给方向标签用 */
         rememberMetroDirEnd(dirs[i].code, endName2);
-        blocks.push('<div class="marr-block"><div class="marr-dir">' +
+        blocks.push('<div class="marr-block g-glass g-surface"><div class="marr-dir">' +
           (endName2 ? "往 " + endName2 : dirs[i].label) +
           '</div><div class="marr-cols">' + cells + '</div></div>');
       } catch (e) { }
@@ -23043,7 +23319,7 @@
             (n === 0 ? "下一班" : "下下班") + '</div><div class="marr-t" style="font-size:19px">' +
             escHtml(trip.text || "—") + '</div></div>';
         });
-        blocks.push('<div class="marr-block"><div class="marr-dir">往 ' +
+        blocks.push('<div class="marr-block g-glass g-surface"><div class="marr-dir">往 ' +
           escHtml(dir.toward) + '</div><div class="marr-cols">' + cells + '</div></div>');
       } catch (e) { /* 单个方向失败不影响另一个方向 */ }
     }
@@ -23264,7 +23540,7 @@
 
     var transfer = metroTransfersForLine(metroLine)[st.name];
     openMetroSheet("到站信息",
-      '<div class="mcur">' +
+      '<div class="mcur g-glass g-surface">' +
         '<div class="mcur-top">' +
           '<div><div class="mcur-l">当前车站</div>' +
           '<div class="mcur-n">' + escHtml(st.name) + '</div>' +
@@ -23290,7 +23566,7 @@
       if (!groups.length) return;
       var wrap = $("mnearWrap");
       if (!wrap || msheetStation !== st) return;
-      var html = '<div class="marr-block"><div class="marr-dir">附近公交</div>';
+      var html = '<div class="marr-block g-glass g-surface"><div class="marr-dir">附近公交</div>';
       groups.slice(0, 2).forEach(function (g) {
         html += '<div class="marr-col" style="text-align:left;padding:8px 16px">' +
           '<div class="marr-n">' + escHtml(g.name) + "（" + g.distance + " 米）</div>";
@@ -24251,7 +24527,7 @@
   /* 图二：概览卡（点整卡进详情） */
   function renderPlanSummary(plan, idx, detailCb) {
     var card = document.createElement("div");
-    card.className = "plan summary";
+    card.className = "plan summary g-glass g-surface";
     card.appendChild(planSummaryBlock(plan, true, idx + 1));
     card.onclick = function () { detailCb(plan, idx); };
     return card;
@@ -24260,7 +24536,7 @@
   /* 图一：详情卡（时间轴 + 收藏） */
   function renderPlanDetail(plan, idx, dest, origin) {
     var card = document.createElement("div");
-    card.className = "plan detail";
+    card.className = "plan detail g-glass g-surface";
     card.appendChild(planSummaryBlock(plan, true));
 
     var head = card.querySelector(".planhead");
