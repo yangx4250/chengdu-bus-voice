@@ -4672,13 +4672,20 @@
   .elder-meta { margin-top: 8px; color: var(--muted); font-size: var(--fs);
     white-space: normal; overflow-wrap: anywhere; }
   .elder-lines { display: block; }
-  /* 老人模式卧式展开/收起气泡：贯穿整行 */
-  .elder-fold { display: flex; width: 100%; box-sizing: border-box; align-items: center;
-    justify-content: center; min-height: 48px; margin: 10px 0 0; padding: 6px 14px;
+  /* 老人模式线路折叠：同步普通首页，按钮放在站名行右侧，折叠态显示线路名胶囊 */
+  .elder-fold { display: inline-flex; flex: 0 0 auto; box-sizing: border-box; align-items: center;
+    justify-content: center; min-height: 48px; padding: 0 16px; margin: 0;
     border: 1px solid var(--glass-border); border-radius: var(--radius-999);
     background: var(--glass-surface); box-shadow: var(--glass-shadow);
     color: var(--accent-soft); font-size: var(--fs); font-weight: 700; cursor: pointer; }
   .elder-fold:active { background: var(--glass-border); }
+  .elder-lines-collapsed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 16px 18px 18px; }
+  .elder-chip { padding: 8px 14px; border-radius: var(--radius-18);
+    background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: calc(var(--fs-lg) * 1.05); font-weight: 800; line-height: 1.1;
+    white-space: normal; overflow-wrap: anywhere; }
+  .elder-chip-more { color: var(--muted); font-size: var(--fs-lg); font-weight: 800; padding: 0 2px; }
   .elder-line { display: flex; align-items: flex-start; gap: 14px; min-height: 108px;
     padding: 20px 18px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
   .elder-line:last-child { border-bottom: 0; }
@@ -19670,7 +19677,7 @@
       empty.textContent = "正在查找附近站点…"; box.appendChild(empty);
       return;
     }
-    groups.forEach(function (group) {
+    groups.forEach(function (group, groupIndex) {
       var card = document.createElement("section"); card.className = "elder-card";
       var head = document.createElement("div"); head.className = "elder-card-head";
       var main = document.createElement("div"); main.className = "elder-card-head-main";
@@ -19682,16 +19689,42 @@
       meta.textContent = (isFinite(dist) && dist > 0 ? dist + "米 · " : "") + lineCount + "条线路" +
         (sameCount > 1 ? " · " + sameCount + "个同名站台" : "");
       main.appendChild(name); main.appendChild(meta); head.appendChild(main);
-       card.appendChild(head);
+      card.appendChild(head);
+
+      var foldKey = "stop:" + String(group.stationId || group.name || "");
+      /* 和普通首页同款：第一张站点卡默认展开，其余默认收起；折叠状态跨刷新保留 */
+      if (elderFold[foldKey] === undefined) elderFold[foldKey] = groupIndex === 0;
+      var expanded = Boolean(elderFold[foldKey]);
+      var fold = document.createElement("button");
+      fold.type = "button";
+      fold.className = "elder-fold";
+      fold.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        expanded = !expanded;
+        elderFold[foldKey] = expanded;
+        card.classList.toggle("collapsed", !expanded);
+        fold.textContent = expanded ? "收起 ▴" : "展开 ▾";
+        renderLines();
+      };
+      head.appendChild(fold);
+
       var lines = document.createElement("div"); lines.className = "elder-lines";
       var rows = (group.arrivals || []).slice().sort(function (a, b) {
         return String(a.lineName || "").localeCompare(String(b.lineName || ""), "zh");
       });
       var rendered = {};
       var lineEls = [];
+      var lineNames = [];
+      function addLineName(n) {
+        var k = lineNameKey(n || "");
+        if (!k) return;
+        for (var ni = 0; ni < lineNames.length; ni++) if (lineNameKey(lineNames[ni]) === k) return;
+        lineNames.push(String(n));
+      }
       rows.forEach(function (a) {
         var key = lineNameKey(a.lineName) + "|" + String(a.lineId || "");
         if (rendered[key]) return; rendered[key] = true;
+        addLineName(a.lineName);
         var row = document.createElement("div"); row.className = "elder-line";
         var ln = document.createElement("div"); ln.className = "elder-line-name"; ln.textContent = luName(a.lineName);
         var detail = document.createElement("div"); detail.className = "elder-line-detail";
@@ -19704,35 +19737,54 @@
           fillElderDeparture(statusEl, group, a);
         }
         detail.appendChild(toward); detail.appendChild(statusEl); row.appendChild(ln); row.appendChild(detail);
-        row.onclick = function () { elderOpenLine(group, a); };
+        row.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          elderOpenLine(group, a);
+        };
         lineEls.push(row);
       });
-      if (!lineEls.length) {
-        var noLines = document.createElement("div"); noLines.className = "elder-empty";
-        noLines.textContent = "当前站点暂无线路信息"; lines.appendChild(noLines);
-      } else {
-        lines.appendChild(lineEls[0]);
-        if (lineEls.length > 1) {
-          var foldKey = "stop:" + String(group.stationId || group.name || "");
-          var restBox = document.createElement("div");
-          restBox.className = "elder-lines-more";
-          restBox.style.display = elderFold[foldKey] ? "" : "none";
-          for (var li = 1; li < lineEls.length; li++) restBox.appendChild(lineEls[li]);
-          var fold = document.createElement("button");
-          fold.type = "button";
-          fold.className = "elder-fold";
-          fold.textContent = elderFold[foldKey] ? "收起 ▴" : "展开 ▾";
-          fold.onclick = function (ev) {
-            if (ev && ev.stopPropagation) ev.stopPropagation();
-            var keyHere = "stop:" + String(group.stationId || group.name || "");
-            elderFold[keyHere] = !elderFold[keyHere];
-            restBox.style.display = elderFold[keyHere] ? "" : "none";
-            fold.textContent = elderFold[keyHere] ? "收起 ▴" : "展开 ▾";
-          };
-          lines.appendChild(fold);
-          lines.appendChild(restBox);
+      /* 折叠时同步普通首页：显示线路名胶囊（最多 4 条，多出的用 …），展开后显示完整线路行 */
+      var set = (group.lineNameSet && group.lineNameSet.length)
+        ? group.lineNameSet.slice()
+        : String(group.lineNames || "").split("、").filter(function (n) { return n; });
+      set.forEach(addLineName);
+      function renderLines() {
+        lines.innerHTML = "";
+        lines.className = "elder-lines" + (expanded ? "" : " elder-lines-collapsed");
+        if (expanded) {
+          if (!lineEls.length) {
+            var noLines = document.createElement("div"); noLines.className = "elder-empty";
+            noLines.textContent = "当前站点暂无线路信息"; lines.appendChild(noLines);
+          } else {
+            lineEls.forEach(function (el) { lines.appendChild(el); });
+          }
+          return;
+        }
+        if (!lineNames.length) {
+          var noChips = document.createElement("div"); noChips.className = "elder-empty";
+          noChips.textContent = "当前站点暂无线路信息"; lines.appendChild(noChips);
+          return;
+        }
+        lineNames.slice(0, 4).forEach(function (n) {
+          var chip = document.createElement("span");
+          chip.className = "elder-chip";
+          chip.textContent = luName(n);
+          lines.appendChild(chip);
+        });
+        if (lineNames.length > 4) {
+          var more = document.createElement("span");
+          more.className = "elder-chip-more";
+          more.textContent = "…";
+          lines.appendChild(more);
         }
       }
+      card.classList.toggle("collapsed", !expanded);
+      fold.textContent = expanded ? "收起 ▴" : "展开 ▾";
+      card.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        fold.onclick(ev);
+      };
+      renderLines();
       card.appendChild(lines); box.appendChild(card);
     });
   }

@@ -309,9 +309,12 @@ const elderFavFoldFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?
 assert.ok(/box\.appendChild\(favItems\[0\]\)/.test(elderFavFoldFn) && /elderFold\.fav/.test(elderFavFoldFn),
   '老人模式收藏应只显示第一张卡片，其余折叠');
 const elderHomeFoldFn = (html.match(/function renderElderHome\(\) \{[\s\S]*?\n  \}/) || [''])[0];
-assert.ok(/lines\.appendChild\(lineEls\[0\]\)/.test(elderHomeFoldFn) && /elderFold\[foldKey\]/.test(elderHomeFoldFn),
-  '老人模式附近站点线路应只显示第一条，其余折叠');
-assert.ok(/\.elder-fold \{[^}]*width: 100%/.test(html), '老人模式展开/收起气泡应贯穿整行');
+assert.ok(/elderFold\[foldKey\]/.test(elderHomeFoldFn) && /lineEls\.forEach\(function \(el\) \{ lines\.appendChild\(el\); \}\)/.test(elderHomeFoldFn),
+  '老人模式附近站点展开后应显示全部线路，折叠状态跨刷新保留');
+assert.ok(/elder-lines-collapsed/.test(elderHomeFoldFn) && /lineNames\.slice\(0, 4\)/.test(elderHomeFoldFn) && /elder-chip/.test(elderHomeFoldFn),
+  '老人模式折叠态应同步普通首页，显示最多 4 条线路名胶囊与省略号');
+assert.ok(/\.elder-fold \{[^}]*display: inline-flex/.test(html) && /\.elder-lines-collapsed \{/.test(html) && /\.elder-chip \{/.test(html),
+  '老人模式展开/收起按钮应在站名行右侧，并配套折叠态线路名胶囊样式');
 
 /* 收藏标题行展开时吸在搜索栏下面；未展开不吸顶。站名行同理（站点卡展开时吸顶） */
 assert.ok(/\.favtitlerow\.favtitle-toggle\.fav-open \{[^}]*position: sticky; top: var\(--homeTopH, 0px\)/.test(html),
