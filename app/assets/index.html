@@ -16090,12 +16090,24 @@
       var sr = sheet.getBoundingClientRect();
       if (sr && sr.height > 0 && sr.top > r.top && sr.top < touchBottom) touchBottom = sr.top;
     }
+    /* 搜索页/常用地点/方案详情/时间弹窗打开时是 WebView 全屏覆盖层：
+       必须关闭原生触控代理，否则会截走搜索框/按钮的点击 */
+    var overlayOpen = Boolean(
+      (typeof routePlacesState !== "undefined" && routePlacesState &&
+        (routePlacesState.pickerOpen || routePlacesState.placesOpen ||
+         routePlacesState.detailOpen || routePlacesState.timeOpen)) ||
+      (typeof routeSearchPickState !== "undefined" && routeSearchPickState && routeSearchPickState.open)
+    );
+    var locBtn = $("routeLocateMe");
+    var lr = locBtn && locBtn.getBoundingClientRect ? locBtn.getBoundingClientRect() : null;
+    var hasLoc = !!(lr && lr.width > 1 && lr.height > 1);
     return {
       x: r.left, y: r.top, w: r.width, h: r.height,
       mapTop: r.top, mapH: r.height,
       touchLeft: r.left, touchTop: r.top, touchRight: r.right, touchBottom: touchBottom,
-      interactive: true, fullscreen: true,
-      quickLeft: 0, quickTop: 0, quickRight: 0, quickBottom: 0
+      interactive: !overlayOpen, fullscreen: true,
+      quickLeft: hasLoc ? lr.left : 0, quickTop: hasLoc ? lr.top : 0,
+      quickRight: hasLoc ? lr.right : 0, quickBottom: hasLoc ? lr.bottom : 0
     };
   }
 
@@ -16304,6 +16316,7 @@
     var results = $("routePlanResults");
     if (results) { results.classList.add("hidden"); results.innerHTML = ""; }
     if (typeof routeSheetMeasure === "function") routeSheetMeasure();
+    if (typeof routeRefreshMapTouch === "function") routeRefreshMapTouch();
   }
   function routeSheetShowPlans() {
     var sheet = $("routeSheet"), common = $("routeCommonCard"), results = $("routePlanResults");
@@ -16315,6 +16328,7 @@
     if (results) results.classList.remove("hidden");
     if (typeof routeSheetSetCollapsed === "function") routeSheetSetCollapsed(false);
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(function () { if (typeof routeSheetMeasure === "function") routeSheetMeasure(); });
+    if (typeof routeRefreshMapTouch === "function") routeRefreshMapTouch();
   }
 
   function routePlaceMapCoord(place, coordType) {
@@ -16793,11 +16807,13 @@
       if (days[di].classList) days[di].classList.toggle("on", Number(days[di].getAttribute("data-day")) === routeTimeState.day);
     }
     m.classList.remove("hidden");
+    routeRefreshMapTouch();
   }
   function routeCloseTimeModal() {
     routePlacesState.timeOpen = false;
     var m = $("routeTimeModal");
     if (m) m.classList.add("hidden");
+    routeRefreshMapTouch();
   }
   function routeTimeModalInit() {
     if (routeTimeState.bound) return;
@@ -17213,11 +17229,13 @@
     routePlacesState.detailOpen = true;
     routePlacesState.detailIdx = idx;
     page.classList.remove("hidden");
+    routeRefreshMapTouch();
   }
   function closeRoutePlanDetailPage() {
     var page = $("routePlanDetailPage");
     if (page) page.classList.add("hidden");
     routePlacesState.detailOpen = false;
+    routeRefreshMapTouch();
   }
 
   /* 常用地点页：家 / 公司 的设为目的地、修改、删除 */
@@ -17228,11 +17246,13 @@
     if (!page) return;
     routePlacesState.placesOpen = true;
     page.classList.remove("hidden");
+    routeRefreshMapTouch();
   }
   function closeRoutePlacesPage() {
     var page = $("routePlacesPage");
     if (page) page.classList.add("hidden");
     routePlacesState.placesOpen = false;
+    routeRefreshMapTouch();
   }
   function routePlaceIconSvg(slot) {
     if (slot === "company") {
@@ -17324,6 +17344,7 @@
     if (box) box.innerHTML = query ? '<div class="rpl-empty">正在搜索…</div>' : "";
     routePlacesState.pickerOpen = true;
     page.classList.remove("hidden");
+    routeRefreshMapTouch();
     if (query) routePlaceSearchRun();
     if (input && input.focus) { try { input.focus(); } catch (e) {} }
   }
@@ -17332,6 +17353,7 @@
     if (page) page.classList.add("hidden");
     routePlacesState.pickerOpen = false;
     routePlacesState.pickerSeq++;
+    routeRefreshMapTouch();
   }
   function routePlaceSearchRun() {
     var field = routePlacesState.pickerField === "origin" ? "origin" : "dest";
@@ -17476,6 +17498,7 @@
     if (routeSearchPickState.timer) { clearTimeout(routeSearchPickState.timer); routeSearchPickState.timer = null; }
     var page = $("routeSearchPickPage");
     if (page) page.classList.add("hidden");
+    routeRefreshMapTouch();
   }
   function routeSearchPickOpen(field) {
     var page = $("routeSearchPickPage"), input = $("routeSearchPickInput");
@@ -17492,6 +17515,7 @@
     }
     routeSearchPickRenderHistory();
     page.classList.remove("hidden");
+    routeRefreshMapTouch();
     if (input && input.focus) { try { input.focus(); } catch (e) {} }
   }
   function routeSearchPickSearch() {
@@ -17885,6 +17909,12 @@
         }
       };
     }
+  }
+  function routeRefreshMapTouch() {
+    if (view && view.name !== "route") return;
+    if (typeof routeMapSyncNative !== "function") return;
+    routeMapState.lastRectSig = "";
+    routeMapSyncNative(false);
   }
   function routeLocateMe() {
     var fx = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);

@@ -103,6 +103,9 @@ try {
   assert.equal(d.getElementById('routePlacePickerInput').value, '', '新的搜索页输入框应为空白');
   assert.equal(String(d.getElementById('routePlacePickerResults').innerHTML || '').trim(), '',
     '新的搜索页结果区应为空白');
+  const pickRect = [...calls].reverse().find((c) => c[0] === 'rect');
+  assert.ok(pickRect && JSON.parse(pickRect[1]).interactive === false,
+    '搜索/覆盖页打开时要关闭原生地图触控代理，避免截走搜索框点击');
   assert.equal(errors.length, 0, '去哪儿地图初始化不应抛错：' + errors.join('; '));
   console.log('PASS 去哪儿页使用原生 3D 矢量地图（MapService），无 2D 瓦片；底部卡片可下滑隐藏只留搜索框');
 } finally {
