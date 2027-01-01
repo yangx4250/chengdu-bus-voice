@@ -4994,6 +4994,9 @@
     background: var(--card);
   }
   .dmap-page-sub:empty { display: none; }
+  .dmap-page-dir { font-size: var(--fs-sm); color: var(--text2); line-height: 1.35;
+    text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+  .dmap-page-dir:empty { display: none; }
   #dmapPage .dmap-bus-card {
     border-radius: var(--radius-24) var(--radius-24) 0 0;
     background: var(--bg2);
@@ -5153,6 +5156,78 @@
   .rpl-btn.danger { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
   .rpl-btn:active { opacity: .75; }
   #routePlanDetailBody .plan { margin: 0; }
+
+  /* ================= 新页面统一到液态玻璃架构（大地图 / 更多车辆 / 去哪儿功能页） ================= */
+  #dmapPage .dmap-page-head, .dvp-head, .rpx-head {
+    background: var(--glass-panel);
+    border-bottom: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  }
+  html[data-mode="dark"] #dmapPage .dmap-page-head,
+  html[data-mode="dark"] .dvp-head, html[data-mode="dark"] .rpx-head {
+    background: var(--glass-panel); border-bottom-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  #dmapPage .dmap-bus-card {
+    background: var(--glass-panel);
+    border: 1px solid var(--glass-border); border-bottom: 0;
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  }
+  html[data-mode="dark"] #dmapPage .dmap-bus-card {
+    background: var(--glass-panel); border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  .dmap-quick-btn, #dmapPage .dbc-action, #routePage .route-common-btn,
+  .route-common-btn, .dvp-card, .rpl-card, .rpp-result, .route-plan-card, .rpp-input {
+    background: var(--glass-surface); border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--g-blur-soft); backdrop-filter: var(--g-blur-soft);
+  }
+  #dmapPage .dbc-action {
+    background: var(--glass-btn-bg); border-color: var(--glass-btn-border);
+    box-shadow: var(--glass-btn-shadow);
+    -webkit-backdrop-filter: var(--glass-btn-blur); backdrop-filter: var(--glass-btn-blur);
+  }
+  html[data-mode="dark"] .dmap-quick-btn, html[data-mode="dark"] #dmapPage .dbc-action,
+  html[data-mode="dark"] .route-common-btn, html[data-mode="dark"] .dvp-card,
+  html[data-mode="dark"] .rpl-card, html[data-mode="dark"] .rpp-result,
+  html[data-mode="dark"] .route-plan-card, html[data-mode="dark"] .rpp-input {
+    background: var(--glass-panel); border-color: var(--glass-border); box-shadow: var(--glass-shadow);
+  }
+  .dbc-more {
+    border: 1px solid var(--glass-border); border-radius: var(--radius-999);
+    background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--g-blur-soft); backdrop-filter: var(--g-blur-soft);
+    padding: 7px 12px;
+  }
+  .dmap-page-sub {
+    background: var(--glass-surface); border-color: var(--glass-border);
+    -webkit-backdrop-filter: var(--g-blur-soft); backdrop-filter: var(--g-blur-soft);
+  }
+  #dmapPage #dmapPageBack, .dvp-back, .rpx-back {
+    width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: var(--radius-999);
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--glass-btn-bg); border: 1px solid var(--glass-btn-border);
+    box-shadow: var(--glass-btn-shadow); color: var(--text);
+    -webkit-backdrop-filter: var(--glass-btn-blur); backdrop-filter: var(--glass-btn-blur);
+    font-size: 30px; line-height: 1;
+  }
+  #dmapPage #dmapPageBack:active, .dvp-back:active, .rpx-back:active {
+    box-shadow: var(--glass-btn-pressed); transform: scale(.96);
+  }
+  .rpp-go {
+    background: var(--g-blue); color: var(--c-fff); border: 1px solid var(--glass-btn-border);
+    box-shadow: var(--glass-btn-shadow);
+  }
+  .rpl-btn {
+    background: var(--glass-surface); border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--g-blur-soft); backdrop-filter: var(--g-blur-soft);
+  }
+  .rpl-btn.primary { color: var(--accent-soft); border-color: var(--accent); background: var(--accent-bg); }
+  .rpl-btn.danger { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -5800,12 +5875,12 @@
           <span id="routeCommonAll" class="route-sheet-all" role="button" tabindex="0">全部 ›</span>
         </div>
         <div class="route-common-row">
-          <div id="routeHomeBtn" class="route-common-btn" role="button" tabindex="0">
+          <div id="routeHomeBtn" class="route-common-btn g-glass g-surface" role="button" tabindex="0">
             <span class="route-common-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 3 10.5V21h6.2v-6.2h5.6V21H21V10.5z"/></svg></span>
             <span class="route-common-name">家</span>
             <span id="routeHomeAction" class="route-common-more" role="button" tabindex="0">···</span>
           </div>
-          <div id="routeCompanyBtn" class="route-common-btn" role="button" tabindex="0">
+          <div id="routeCompanyBtn" class="route-common-btn g-glass g-surface" role="button" tabindex="0">
             <span class="route-common-ico work"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 4h6a2 2 0 0 1 2 2v2h3a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1h3V6a2 2 0 0 1 2-2zm0 2v2h6V6H9zm-3 5v7h12v-7h-3v1.6a1 1 0 0 1-2 0V11H9zm3 0v1.6a1 1 0 0 1-2 0V11H9z"/></svg></span>
             <span class="route-common-name">公司</span>
             <span id="routeCompanyAction" class="route-common-action" role="button" tabindex="0">去添加</span>
@@ -5851,7 +5926,7 @@
 </div>
 
 <div id="routePlacesPage" class="hidden" aria-label="常用地点">
-  <div class="rpx-head">
+  <div class="rpx-head g-glass g-panel">
     <button id="routePlacesBack" class="rpx-back" type="button" aria-label="返回">‹</button>
     <div class="rpx-title">常用地点</div>
     <span class="rpx-spacer" aria-hidden="true"></span>
@@ -5860,7 +5935,7 @@
 </div>
 
 <div id="routePlacePicker" class="hidden" aria-label="选择地点">
-  <div class="rpx-head">
+  <div class="rpx-head g-glass g-panel">
     <button id="routePlacePickerBack" class="rpx-back" type="button" aria-label="返回">‹</button>
     <div id="routePlacePickerTitle" class="rpx-title">选择地点</div>
     <span class="rpx-spacer" aria-hidden="true"></span>
@@ -5873,7 +5948,7 @@
 </div>
 
 <div id="routePlanDetailPage" class="hidden" aria-label="方案详情">
-  <div class="rpx-head">
+  <div class="rpx-head g-glass g-panel">
     <button id="routePlanDetailBack" class="rpx-back" type="button" aria-label="返回">‹</button>
     <div class="rpx-title">方案详情</div>
     <span class="rpx-spacer" aria-hidden="true"></span>
@@ -5996,11 +6071,12 @@
 </div>
 
 <div id="dmapPage" class="dmap-page hidden" aria-label="线路大地图">
-  <div class="dmap-page-head">
+  <div class="dmap-page-head g-glass g-panel">
     <button id="dmapPageBack" type="button" aria-label="返回">‹</button>
     <div class="dmap-head-mid">
       <div id="dmapPageTitle" class="dmap-page-title">即将乘坐</div>
       <div id="dmapPageSub" class="dmap-page-sub"></div>
+      <div id="dmapPageDir" class="dmap-page-dir"></div>
     </div>
     <span class="dmap-head-spacer" aria-hidden="true"></span>
   </div>
@@ -6015,7 +6091,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="8"/></svg>
     </button>
   </div>
-  <section id="dmapBusCard" class="dmap-bus-card hidden" aria-label="车辆信息">
+  <section id="dmapBusCard" class="dmap-bus-card g-glass g-panel hidden" aria-label="车辆信息">
     <div class="dbc-head">
       <span class="dbc-avatar"><img src="nav-icons/bus-map.png" alt=""></span>
       <span id="dmapBusTitle" class="dbc-title">车辆信息</span>
@@ -6044,10 +6120,10 @@
         <span class="dbc-chev">›</span>
       </button>
       <div class="dbc-actions">
-        <button id="dmapBusBoard" class="dbc-action" type="button">
+        <button id="dmapBusBoard" class="dbc-action g-glass g-round" type="button">
           <img class="dbc-ico" src="nav-icons/board.png" alt=""><span id="dmapBusBoardText">上车提醒</span>
         </button>
-        <button id="dmapBusAlightBtn" class="dbc-action" type="button">
+        <button id="dmapBusAlightBtn" class="dbc-action g-glass g-round" type="button">
           <img class="dbc-ico" src="nav-icons/alight.png" alt=""><span id="dmapBusAlightText">下车提醒</span>
         </button>
       </div>
@@ -6056,7 +6132,7 @@
 </div>
 
 <div id="dmapVehiclesPage" class="hidden" aria-label="更多车辆">
-  <div class="dvp-head">
+  <div class="dvp-head g-glass g-panel">
     <button id="dmapVehiclesBack" class="dvp-back" type="button" aria-label="返回">‹</button>
     <div class="dvp-title">更多车辆</div>
     <span class="dmap-head-spacer" aria-hidden="true"></span>
@@ -15998,7 +16074,7 @@
     }
     plans.forEach(function (plan, idx) {
       var card = document.createElement("div");
-      card.className = "route-plan-card" + (idx === routePlacesState.selectedPlan ? " on" : "");
+      card.className = "route-plan-card g-glass g-panel" + (idx === routePlacesState.selectedPlan ? " on" : "");
       var top = document.createElement("div");
       top.className = "route-plan-top";
       var time = document.createElement("span");
@@ -16155,7 +16231,7 @@
       var slot = pair[0], label = pair[1];
       var place = routePlaces[slot];
       var card = document.createElement("div");
-      card.className = "rpl-card";
+      card.className = "rpl-card g-glass g-panel";
       var icon = document.createElement("span");
       icon.className = "rpl-card-icon" + (slot === "company" ? " work" : "");
       icon.innerHTML = routePlaceIconSvg(slot);
@@ -16251,7 +16327,7 @@
         if (!place) return;
         count++;
         var row = document.createElement("div");
-        row.className = "rpp-result";
+        row.className = "rpp-result g-glass g-panel";
         var nm = document.createElement("div");
         nm.className = "rpp-result-name";
         nm.textContent = place.name;
@@ -17426,6 +17502,14 @@
       if (rowBtn && rowBtn.classList) rowBtn.classList.add("empty");
     }
   }
+  function dmapLineDirectionText(lv) {
+    lv = lv || state.lineView || {};
+    var stations = lv.stations || [];
+    var startName = lv.startSn || (stations[0] && stations[0].name) || "";
+    var endName = lv.endSn || (stations[stations.length - 1] && stations[stations.length - 1].name) || "";
+    if (startName && endName) return startName + " → " + endName;
+    return startName || endName || "";
+  }
   function dmapBusDisplayLabel(bus) {
     if (!bus) return "";
     var p = String(bus.plate || bus.busId || "").trim();
@@ -17483,12 +17567,14 @@
     var lv = state.lineView || {};
     var lineLabel = typeof luName === "function" ? luName(lv.name || "") : String(lv.name || "线路");
     var pageTitle = $("dmapPageTitle"), pageSub = $("dmapPageSub");
+    var pageDir = $("dmapPageDir");
     var busTitle = $("dmapBusTitle");
     var plateEl = $("dmapBusPlate"), badgeEl = $("dmapBusBadge");
     var statusEl = $("dmapBusStatus"), metaEl = $("dmapBusMeta");
     var stationEl = $("dmapBusStation");
     var moreBtn = $("dmapBusMore");
     if (stationEl) stationEl.textContent = (state.station && state.station.name) || "—";
+    if (pageDir) pageDir.textContent = dmapLineDirectionText(lv);
     lineMapUpdateCardButtons();
     var bus = lineMapBigSelectedBus();
     if (!bus) {
@@ -17565,10 +17651,7 @@
     var lv = state.lineView || {};
     var lineEl = $("dmapVehiclesLine"), dirEl = $("dmapVehiclesDir"), stationEl = $("dmapVehiclesStation");
     if (lineEl) lineEl.textContent = (typeof luName === "function" ? luName(lv.name || "") : lv.name) || "线路";
-    var stations = lv.stations || [];
-    var startName = lv.startSn || (stations[0] && stations[0].name) || "";
-    var endName = lv.endSn || (stations[stations.length - 1] && stations[stations.length - 1].name) || "";
-    if (dirEl) dirEl.textContent = (startName && endName) ? (startName + " → " + endName) : (startName || endName || "—");
+    if (dirEl) dirEl.textContent = dmapLineDirectionText(lv) || "—";
     if (stationEl) stationEl.textContent = (state.station && state.station.name) || "—";
     list.innerHTML = "";
     var buses = (view.buses || []).slice();
@@ -17586,7 +17669,7 @@
     buses.forEach(function (bus) {
       var info = dmapBusVehicleInfo(bus);
       var card = document.createElement("div");
-      card.className = "dvp-card";
+      card.className = "dvp-card g-glass g-panel";
       var head = document.createElement("div");
       head.className = "dvp-card-head";
       var avatar = document.createElement("span");

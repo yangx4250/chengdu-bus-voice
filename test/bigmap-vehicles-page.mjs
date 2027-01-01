@@ -7,6 +7,8 @@ const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url
 assert.ok(/id="dmapPageSub"/.test(html) && /id="dmapBusTitle"/.test(html) && /id="dmapBusMore"/.test(html),
   '大地图缺少顶部编号徽标、车辆标题或更多车辆入口');
 assert.ok(/id="dmapPageTitle"[\s\S]{0,200}id="dmapPageSub"/.test(html), '顶部应为标题 + 编号两行结构');
+assert.ok(/id="dmapPageDir"/.test(html) && /function dmapLineDirectionText\(lv\)/.test(html) && /pageDir\.textContent = dmapLineDirectionText\(lv\)/.test(html),
+  '大地图顶部应显示线路方向说明（起点 → 终点）');
 assert.ok(/id="dmapBusMore"[^>]*>更多车辆/.test(html), '底部卡片应有「更多车辆」按钮');
 assert.ok(/更多车辆页/.test(html) && /id="dmapVehiclesPage"/.test(html) && /id="dmapVehiclesList"/.test(html),
   '缺少更多车辆新页面');

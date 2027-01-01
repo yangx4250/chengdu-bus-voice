@@ -51,6 +51,17 @@ for (const token of ['var(--glass-surface)', 'var(--glass-border)', 'var(--glass
   assert.ok(core[0].includes(token), `核心公共卡片未引用 ${token}`);
 }
 
+/* 5a2) 新增大地图/更多车辆/去哪儿功能面板也必须走统一玻璃 token，不能另起扁平白卡 */
+assert.ok(/#dmapPage \.dmap-page-head, \.dvp-head, \.rpx-head \{[\s\S]{0,300}var\(--glass-panel\)[\s\S]{0,300}var\(--g-blur\)/.test(styles),
+  '新页面头部必须使用统一玻璃面板 token');
+assert.ok(/#dmapPage \.dmap-bus-card \{[\s\S]{0,300}var\(--glass-panel\)[\s\S]{0,400}var\(--g-blur\)/.test(styles),
+  '大地图车辆卡必须使用统一玻璃面板 token');
+assert.ok(/\.dmap-quick-btn, #dmapPage \.dbc-action,[\s\S]{0,400}var\(--glass-surface\)[\s\S]{0,300}var\(--glass-border\)[\s\S]{0,300}box-shadow: var\(--glass-shadow\)/.test(styles),
+  '新页面卡片/按钮必须使用统一玻璃表面/边框/阴影 token');
+for (const cls of ['dvp-card g-glass g-panel', 'rpl-card g-glass g-panel', 'rpp-result g-glass g-panel', 'route-plan-card g-glass g-panel']) {
+  assert.ok(html.includes(cls), '新页面卡片缺少统一工具类：' + cls);
+}
+
 /* 5b) 全量迁移不变量：所有渐变与模糊只允许出现在唯一真源区块里。
    页面其余规则一律 var(--glass-*) / var(--g-*) 引用，不允许再有裸渐变/裸 blur。 */
 const tokenMatch = styles.match(/\/\* ={10,}[\s\S]*?液态玻璃统一架构[\s\S]*?\*\/[\s\S]*?\.g-plain\s*\{[\s\S]*?\}/);
