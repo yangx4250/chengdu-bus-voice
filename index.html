@@ -82,6 +82,14 @@ h1 .soft { color: var(--accent); }
 .cta:active { transform: translateY(3px); box-shadow: 0 2px 8px rgba(52,110,178,.3); }
 .cta:disabled { cursor: wait; opacity: .85; }
 .cta.ghost { background: var(--glass); color: var(--ink); box-shadow: var(--glass-shadow); }
+
+.cta-github { color: var(--ink); }
+.cta-github:hover { background: #fff; }
+.cta-svg { width: 18px; height: 18px; display: block; flex: 0 0 auto; }
+.cta-row.sponsor-row { margin-top: 12px; justify-content: center; }
+.cta.support { background: linear-gradient(160deg, #ffb020, #ff7a00); border-color: rgba(255,150,0,.35);
+  color: #fff; box-shadow: 0 8px 22px rgba(255,139,0,.32), inset 0 1px 0 rgba(255,255,255,.4); }
+.cta.support:active { transform: translateY(3px); box-shadow: 0 3px 10px rgba(255,139,0,.3); }
 .cta .ic { font-size: 17px; }
 .cta .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%;
   animation: spin .7s linear infinite; display: none; }
@@ -249,7 +257,16 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
           <span class="spinner" aria-hidden="true"></span><span class="ic dl-ic" aria-hidden="true">↓</span>
           <span id="dl-text">下载 Android 版</span>
         </button>
-        <a class="cta ghost" href="#features">了解功能</a>
+        <a class="cta ghost cta-github" href="https://github.com/yangx4250/chengdu-bus-voice" target="_blank" rel="noopener noreferrer" aria-label="GitHub 源码">
+          <svg class="cta-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+          <span>GitHub 源码</span>
+        </a>
+      </div>
+      <div class="cta-row sponsor-row">
+        <a class="cta support" href="https://afdian.com/a/yangx2580" target="_blank" rel="noopener noreferrer" aria-label="为我发电">
+          <svg class="cta-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13 2 4.5 13.5H11L9.5 22 20 9.5h-6.5L13 2z"/></svg>
+          <span>为我发电</span>
+        </a>
       </div>
       <p class="plat">Android 7.0+ · 覆盖安装即可升级 · iOS 未签名 IPA</p>
       <div class="verinfo" id="meta" role="status" aria-live="polite"><span class="sys">Android</span> 正在获取最新版本…</div>
