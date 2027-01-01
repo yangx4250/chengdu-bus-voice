@@ -8,6 +8,7 @@ assert.ok(!/id="linkGitee"/.test(html),'关于页不能再有 Gitee 链接');
 assert.ok(!/id="linkGithub"/.test(html),'关于页不能再有 GitHub 链接');
 assert.ok(!/>项目地址<\/span>/.test(html),'关于页不能再有「项目地址」这一行');
 assert.ok(/id="linkWebsite"/.test(html),'官网一行要保留');
+assert.ok(/<span>开源许可<\/span><span>MIT License<\/span>/.test(html),'关于页要显示 MIT 开源许可');
 
 /* ② 导航弹层里不再有「系统地图」选项 */
 assert.ok(!/makeNavPickBtn\("geo"/.test(html),'不能再注入「系统地图」兜底按钮');
