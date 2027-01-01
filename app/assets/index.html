@@ -1465,8 +1465,12 @@
   .bus.collapsed .sline-top { gap: 0; }
   .bus.collapsed .gname.schip { max-width: none; background: transparent; padding: 0;
     border: 0; font-weight: 600; color: var(--text); }
-  /* 收起时最多显示 4 个线路号，多余的隐藏（展开后全部可见） */
+  /* 收起时最多显示 4 个线路号，多余的隐藏（展开后全部可见）；超过 4 条在末尾显示省略号 */
   .bus.collapsed .gcell:nth-child(n+5) { display: none; }
+  .bus.collapsed .gridlines.has-more::after {
+    content: "…"; display: inline-flex; align-items: center; padding: 4px 4px;
+    color: var(--muted); font-size: var(--fs-sm); font-weight: 700; line-height: 1.3;
+  }
   /* 展开/收起：纯文字，不要气泡底 */
   .bus .expandBtn { flex: 0 0 auto; align-self: center; margin-left: 6px;
     font-size: var(--fs-sm); color: var(--c-175c98); cursor: pointer;
@@ -8088,9 +8092,10 @@
       });
       /* 反查补齐/通用站剪枝完成后，把「N 条线」的计数刷成实际行数 */
       var refreshMeta = function () {
+        var cnt = rowsBox.children.length;
+        if (rowsBox.classList) rowsBox.classList.toggle("has-more", cnt > 4);
         var meta = card.querySelector ? card.querySelector(".stopmeta") : null;
         if (!meta) return;
-        var cnt = rowsBox.children.length;
         meta.textContent = (meta.textContent.split(" · ")[0] || "") +
           (cnt ? " · " + cnt + " 条线" : "");
       };
