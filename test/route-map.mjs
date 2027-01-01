@@ -28,6 +28,11 @@ for (const text of ['搜索目的地', '常用地点', '家', '公司', '去添�
 }
 assert.ok(/id="routeSearchBox"/.test(routeBlock) && /id="routeSheetBody"/.test(routeBlock), '缺少搜索框或卡片主体');
 assert.ok(/#routeSheet\.collapsed #routeSheetBody \{ max-height: 0;/.test(html), '卡片收起后应隐藏主体只保留搜索框');
+assert.ok(/bottom: max\(calc\(var\(--tabbar-reserve, 96px\) \+ 12px\), calc\(112px \+ env\(safe-area-inset-bottom, 0px\)\)\)/.test(html),
+  '收起后搜索框必须位于底栏上方，不能被底栏盖住');
+assert.ok(/#routeSheetBody \{[^}]*transition: max-height \.36s cubic-bezier/.test(html) &&
+  /#routeSheetBody \{[^}]*transform: translateY\(0\)/.test(html),
+  '卡片收起/展开应有高度、位移、透明度过渡动画');
 assert.ok(/function routeSheetSetCollapsed\(on\)/.test(html) && /dy > 46 && !routeSheetState\.collapsed/.test(html) && /dy < -30 && routeSheetState\.collapsed/.test(html),
   '底部卡片应支持下滑收起、上滑/点击搜索框展开');
 

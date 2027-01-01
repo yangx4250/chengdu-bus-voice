@@ -1309,7 +1309,8 @@
   html.dmap-native #route, html.dmap-native #routeMap { background: transparent !important; }
   /* 去哪儿底部卡片：可下滑收起，收起后只保留搜索框 */
   #routeSheet { position: absolute; left: 12px; right: 12px; z-index: 6;
-    bottom: calc(var(--tabbar-reserve, calc(96px + env(safe-area-inset-bottom, 0px))) + 8px); }
+    /* 始终在底栏上方：用底栏实测高度和最小安全间距取较大值 */
+    bottom: max(calc(var(--tabbar-reserve, 96px) + 12px), calc(112px + env(safe-area-inset-bottom, 0px))); }
   #routeSheetGrip { height: 20px; display: flex; align-items: center; justify-content: center; }
   #routeSheetGrip span { width: 38px; height: 4px; border-radius: var(--radius-999);
     background: var(--c-b4c6d8); opacity: .92; display: block; }
@@ -1319,10 +1320,13 @@
   #routeSearchInput { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; outline: none;
     background: transparent; padding: 0; color: var(--text); font-size: calc(var(--fs) * 1.05); }
   #routeSearchInput::placeholder { color: var(--c-5a6b7d); opacity: 1; }
-  #routeSheetBody { max-height: 420px; margin-top: 8px; overflow: hidden; opacity: 1;
-    transform: translateY(0); transition: max-height .28s ease, opacity .2s ease, transform .28s ease, margin-top .28s ease; }
+  #routeSheetBody { max-height: var(--routeSheetH, 420px); margin-top: 8px; overflow: hidden; opacity: 1;
+    transform: translateY(0);
+    transition: max-height .36s cubic-bezier(.22,.8,.28,1), margin-top .36s cubic-bezier(.22,.8,.28,1),
+      opacity .28s ease, transform .36s cubic-bezier(.22,.8,.28,1);
+    will-change: max-height, opacity, transform; }
   #routeSheet.collapsed #routeSheetBody { max-height: 0; margin-top: 0; opacity: 0;
-    transform: translateY(16px); pointer-events: none; }
+    transform: translateY(22px); pointer-events: none; }
   .route-sheet-card { padding: 14px 16px; border-radius: var(--radius-18); margin-top: 8px; box-sizing: border-box; }
   .route-sheet-card:first-child { margin-top: 0; }
   #routeSheetBody > .route-sheet-card.g-glass.g-panel { border-radius: var(--radius-18); }
@@ -2781,11 +2785,6 @@
   body.dmap-big-open #dmap { touch-action: none; }
   html[data-mode="dark"] #dmap { background: var(--c-182433); border-color: var(--line2);
     box-shadow: var(--shadow-dark-dmap); }
-  html[data-mode="dark"] #dmap .dmap-tiles { filter: brightness(.88) saturate(.92); }
-  .dmap-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0;
-    transform-origin: 0 0; will-change: transform; }
-  .dmap-tiles img { position: absolute; width: 256px; height: 256px; display: block;
-    pointer-events: none; user-select: none; -webkit-user-drag: none; }
   .dmap-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
     pointer-events: none; overflow: hidden; }
   .dmap-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -2867,8 +2866,6 @@
   html.dmap-native, html.dmap-native body { background: transparent !important; }
   html.dmap-native .dmap-page, html.dmap-native .dmap-big-wrap,
   html.dmap-native #dmap { background: transparent !important; box-shadow: none !important; }
-  html.dmap-native #dmapTiles, html.dmap-native #dmapSvg,
-  html.dmap-native #dmapStNames, html.dmap-native #dmapMarks { display: none !important; }
   html.dmap-native body.dmap-big-open #detail { visibility: hidden !important; }
   .dmap-page-head { position: absolute; top: 0; left: 0; right: 0; z-index: 6;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
@@ -2930,15 +2927,6 @@
   body.nav-page-open.nav-native-map #optSheet,
   body.nav-page-open.nav-native-map #rideSheet,
   body.nav-page-open.nav-native-map #dnavpick { visibility: hidden !important; }
-  body.nav-page-open.nav-native-map #navMap .navm-tiles,
-  body.nav-page-open.nav-native-map #navMap .navm-svg,
-  body.nav-page-open.nav-native-map #navMap .navm-marks { display: none !important; }
-  #navMap .navm-tile { position: absolute; width: 256px; height: 256px; display: block;
-    pointer-events: none; user-select: none; -webkit-user-drag: none; }
-  #navMap .navm-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0;
-    transform-origin: 0 0; will-change: transform; }
-  #navMap .navm-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #navMap .navm-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .navm-route-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
   .navm-start { position: absolute; width: 20px; height: 20px; border-radius: 50%;
     background: var(--c-1aa260); color: var(--c-fff); border: 2px solid var(--c-fff); font-size: 10px; font-weight: 800;
@@ -3077,7 +3065,6 @@
   body.nav-guiding #navMapCtrl { bottom: 250px; }
   html[data-mode="dark"] #navPage { background: var(--c-101a25); }
   html[data-mode="dark"] #navMapWrap { background: var(--c-101a25); }
-  html[data-mode="dark"] #navMap .navm-tiles { filter: brightness(.86) saturate(.92); }
   html[data-mode="dark"] #navGuideBar { background: var(--c-rgba-18-35-58-96); }
   html[data-mode="dark"] #navGuideCard { background: var(--c-rgba-24-38-56-95); color: var(--c-eaf2ff); }
   html[data-mode="dark"] #navGuideMeta { color: var(--c-b5c9df); }
@@ -4974,6 +4961,123 @@
   html[data-mode="dark"] #tabbar { -webkit-backdrop-filter: var(--g-blur-tab-dark) !important;
     backdrop-filter: var(--g-blur-tab-dark) !important; }
   #tabPill { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+  /* ================= 线路大地图新版 UI（参考高德「即将乘坐」+ 更多车辆页） ================= */
+  #dmapPage .dmap-page-head {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--line);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px;
+    gap: 6px;
+  }
+  #dmapPage #dmapPageBack {
+    background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    justify-self: start; padding: 2px 12px 2px 0; min-width: 36px;
+    font-size: 34px; font-weight: 400; line-height: 1; color: var(--text); opacity: 1;
+    white-space: nowrap; word-break: keep-all;
+  }
+  #dmapPage #dmapPageBack:active { transform: scale(.94); }
+  .dmap-head-mid { display: flex; flex-direction: column; align-items: center; gap: 5px;
+    justify-self: center; min-width: 0; max-width: 100%; }
+  .dmap-head-spacer { justify-self: end; width: 1px; }
+  #dmapPage .dmap-page-title {
+    justify-self: center; font-size: calc(var(--fs-xl) * 1.05); font-weight: 800;
+    line-height: 1.25; color: var(--text); max-width: 100%;
+    white-space: normal; overflow-wrap: anywhere; word-break: keep-all;
+  }
+  .dmap-page-sub {
+    font-size: var(--fs-sm); font-weight: 600; color: var(--muted);
+    border: 1px solid var(--line); border-radius: var(--radius-8);
+    padding: 2px 10px; line-height: 1.25; white-space: nowrap;
+    background: var(--card);
+  }
+  .dmap-page-sub:empty { display: none; }
+  #dmapPage .dmap-bus-card {
+    border-radius: var(--radius-24) var(--radius-24) 0 0;
+    background: var(--bg2);
+  }
+  #dmapPage .dbc-head { padding: 16px var(--pad) 14px; gap: 12px; }
+  #dmapPage .dbc-avatar { width: 52px; height: 52px; background: var(--accent-bg); }
+  #dmapPage .dbc-avatar img { width: 40px; }
+  #dmapPage .dbc-title { font-size: calc(var(--fs-xl) * 1.02); font-weight: 800; }
+  #dmapPage .dbc-badge { display: none; }
+  .dbc-more {
+    margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px;
+    border: 0; background: transparent; padding: 8px 0 8px 10px;
+    color: var(--muted); font-size: var(--fs); font-weight: 600; white-space: nowrap;
+  }
+  .dbc-more .dbc-chev { margin-left: 0; font-size: 22px; }
+  .dbc-more:active { opacity: .7; }
+  #dmapPage .dbc-stoprow { border-top: 1px solid var(--line); padding: 16px 0 14px; align-items: center; }
+  #dmapPage .dbc-stoplabel { font-size: calc(var(--fs) * 1.02); color: var(--text2); gap: 8px; }
+  #dmapPage .dbc-stopico { width: 24px; height: 24px; font-size: 12px; }
+  #dmapPage .dbc-stopname { margin-top: 8px; font-size: calc(var(--fs-xl) * 1.08); font-weight: 800; }
+  #dmapPage .dbc-plate { font-size: calc(var(--fs-xl) * 1.12); font-weight: 800; color: var(--accent); }
+  #dmapPage .dbc-status { margin-top: 6px; font-size: var(--fs-sm); color: var(--muted); }
+  #dmapPage .dbc-meta { margin: 0 0 8px; }
+  #dmapPage .dbc-row { border-top: 1px solid var(--line); padding: 16px 0; gap: 12px; }
+  #dmapPage .dbc-rowicon { width: 28px; height: 28px; font-size: 13px; }
+  #dmapPage .dbc-destname { font-size: calc(var(--fs-xl) * 1.0); font-weight: 700; color: var(--text); }
+  #dmapPage .dbc-chev { font-size: 24px; color: var(--muted2); }
+  #dmapPage .dbc-actions { padding-top: 14px; gap: 12px; border-top: 1px solid var(--line); }
+  #dmapPage .dbc-action {
+    min-height: 56px; border-radius: var(--radius-999); border: 0;
+    background: var(--card2); color: var(--text); font-weight: 700; font-size: calc(var(--fs) * 1.03);
+  }
+
+  /* 更多车辆页 */
+  #dmapVehiclesPage {
+    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+  }
+  #dmapVehiclesPage.hidden { display: none !important; }
+  .dvp-head {
+    flex: 0 0 auto; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    align-items: center; gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) var(--pad) 10px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .dvp-back {
+    justify-self: start; border: 0; background: transparent; padding: 2px 12px 2px 0;
+    font-size: 34px; font-weight: 400; line-height: 1; color: var(--text);
+  }
+  .dvp-back:active { transform: scale(.94); }
+  .dvp-title { justify-self: center; font-size: calc(var(--fs-xl) * 1.05); font-weight: 800; color: var(--text); }
+  .dvp-body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    padding: 10px var(--pad) calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  .dvp-line { font-size: calc(var(--fs-xl) * 1.38); font-weight: 800; line-height: 1.2; color: var(--text); }
+  .dvp-dir { margin-top: 10px; font-size: var(--fs-lg); color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+  .dvp-station { margin: 20px 0 12px; font-size: calc(var(--fs) * 1.05); font-weight: 700; color: var(--text); }
+  .dvp-station span { color: var(--accent); }
+  .dvp-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-18);
+    padding: 15px var(--pad); margin-bottom: 12px; box-shadow: var(--glass-shadow);
+  }
+  .dvp-card:active { background: var(--card2); }
+  .dvp-card-head { display: flex; align-items: center; gap: 12px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
+  .dvp-card-avatar {
+    flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--accent-bg); display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .dvp-card-avatar img { width: 26px; height: auto; display: block; object-fit: contain; }
+  .dvp-card-title { flex: 1 1 auto; min-width: 0; font-size: calc(var(--fs-lg) * 1.15); font-weight: 800; color: var(--text);
+    overflow-wrap: anywhere; }
+  .dvp-card-chev { flex: 0 0 auto; color: var(--muted2); font-size: 22px; line-height: 1; }
+  .dvp-card-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 14px; }
+  .dvp-card-left { min-width: 0; }
+  .dvp-card-main { font-size: calc(var(--fs-lg) * 1.12); font-weight: 800; line-height: 1.3; color: var(--text);
+    overflow-wrap: anywhere; }
+  .dvp-card-next { margin-top: 6px; font-size: var(--fs-sm); color: var(--muted); }
+  .dvp-card-eta { flex: 0 0 auto; text-align: right; color: var(--accent); font-size: calc(var(--fs-lg) * 1.15);
+    font-weight: 800; white-space: nowrap; }
+  .dvp-empty { padding: 36px 0; text-align: center; color: var(--muted); font-size: var(--fs); }
+  .dvp-foot { margin-top: 22px; text-align: center; font-size: var(--fs-sm); color: var(--muted); }
+  .dvp-foot a { color: var(--accent); font-weight: 600; text-decoration: none; margin-left: 4px; }
+  html[data-mode="dark"] #dmapPage .dmap-page-head { background: var(--bg2); border-bottom-color: var(--line); }
+  html[data-mode="dark"] #dmapPage .dmap-bus-card { background: var(--bg2); }
+  html[data-mode="dark"] .dvp-card { background: var(--card); border-color: var(--line); }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -5772,13 +5876,7 @@
       <div class="dmap-head">
         <span class="dmap-title">线路地图</span>
       </div>
-      <div id="dmap" class="dmap">
-        <div id="dmapTiles" class="dmap-tiles"></div>
-        <svg id="dmapSvg" class="dmap-svg" aria-hidden="true"></svg>
-        <div id="dmapStNames" class="dmap-stnames"></div>
-        <div id="dmapMarks" class="dmap-marks"></div>
-        <span class="dmap-attr">高德地图</span>
-      </div>
+      <div id="dmap" class="dmap"></div>
     </section>
     <div id="depbar" class="locbar depbar-line"><span class="dot"></span><span id="deptext">发车预测</span></div>
     <div id="dothers" class="chips hidden"></div>
@@ -5801,8 +5899,12 @@
 
 <div id="dmapPage" class="dmap-page hidden" aria-label="线路大地图">
   <div class="dmap-page-head">
-    <button id="dmapPageBack" type="button">← 返回</button>
-    <div id="dmapPageTitle" class="dmap-page-title">线路地图</div>
+    <button id="dmapPageBack" type="button" aria-label="返回">‹</button>
+    <div class="dmap-head-mid">
+      <div id="dmapPageTitle" class="dmap-page-title">即将乘坐</div>
+      <div id="dmapPageSub" class="dmap-page-sub"></div>
+    </div>
+    <span class="dmap-head-spacer" aria-hidden="true"></span>
   </div>
   <div id="dmapBigWrap" class="dmap-big-wrap"></div>
   <div id="dmapQuick" class="dmap-quick" aria-label="地图快捷操作">
@@ -5818,8 +5920,9 @@
   <section id="dmapBusCard" class="dmap-bus-card hidden" aria-label="车辆信息">
     <div class="dbc-head">
       <span class="dbc-avatar"><img src="nav-icons/bus-map.png" alt=""></span>
-      <span class="dbc-title">车辆信息</span>
+      <span id="dmapBusTitle" class="dbc-title">车辆信息</span>
       <span id="dmapBusBadge" class="dbc-badge">离我最近</span>
+      <button id="dmapBusMore" class="dbc-more" type="button">更多车辆 <span class="dbc-chev">›</span></button>
     </div>
     <div class="dbc-body">
       <div class="dbc-stoprow">
@@ -5852,6 +5955,21 @@
       </div>
     </div>
   </section>
+</div>
+
+<div id="dmapVehiclesPage" class="hidden" aria-label="更多车辆">
+  <div class="dvp-head">
+    <button id="dmapVehiclesBack" class="dvp-back" type="button" aria-label="返回">‹</button>
+    <div class="dvp-title">更多车辆</div>
+    <span class="dmap-head-spacer" aria-hidden="true"></span>
+  </div>
+  <div class="dvp-body">
+    <div id="dmapVehiclesLine" class="dvp-line">—</div>
+    <div id="dmapVehiclesDir" class="dvp-dir">—</div>
+    <div class="dvp-station">候车站：<span id="dmapVehiclesStation">—</span></div>
+    <div id="dmapVehiclesList"></div>
+    <div class="dvp-foot">更多班次信息可参考<a id="dmapVehiclesTimetable" href="javascript:void(0)">发车时间</a></div>
+  </div>
 </div>
 
 <div id="elderDetail">
@@ -8550,6 +8668,7 @@
     /* 发车时刻表弹窗：返回键先关弹窗。 */
     if (timetableModalOpen) { closeTimetableModal(); return true; }
     /* 大地图页：返回键先收起大地图，回详情页 */
+    if (dmapVehiclesOpen) { closeDmapVehiclesPage(); return true; }
     if (detailMapBigOpen) { closeDetailMapPage(); return true; }
     /* 详情页里从「同站其它」等入口进了另一条线：返回键先回上一页详情，
        而不是直接回首页。走 closeDetail 让它弹 detailHistory。 */
@@ -14955,6 +15074,7 @@
   window.cdBusMapService = MapService;
 
   var lineMapNativeBackdropOn = false;
+  var dmapVehiclesOpen = false;
   /* 原生高德地图铺在 WebView 下面；切到全屏大地图时让 WebView 变透明，露出矢量底图。 */
   function lineMapSetNativeBackdrop(on) {
     on = Boolean(on) && MapService.supports("backdrop");
@@ -14968,9 +15088,9 @@
     MapService.backdrop(on);
   }
   function lineMapNativeAvailable() {
-    /* 大地图用高德原生矢量地图（MapView 在 WebView 底层，页面透明露出地图）；
-       小地图继续用页面内高德瓦片全貌预览，方便点击进大地图。 */
-    return detailMapBigOpen && !lineMapNativeDisabled && MapService.available();
+    /* 小地图/大地图都用原生高德 3D 矢量地图；小地图宿主浮在页面上方，点一下进大地图 */
+    return !lineMapNativeDisabled && MapService.available() &&
+      (detailMapBigOpen || (view.name === "detail" && !isStationPageMode() && !!state.lineView));
   }
   function lineMapValidCoord(lat, lng) {
     return isFinite(lat) && isFinite(lng) && !(lat === 0 && lng === 0) &&
@@ -15270,7 +15390,7 @@
     var btn = $("navStart");
     if (btn) btn.textContent = "结束导航";
     var o = navOriginPoint();
-    if (o) { st.me = o; st.origin = o; st.center = o; st.zoom = 17; st.tileKey = ""; }
+    if (o) { st.me = o; st.origin = o; st.center = o; st.zoom = 17; }
     navRenderMap(st);
     navPaintGuide(st);
     try {
@@ -15440,109 +15560,10 @@
   }
   function navRenderMap(st) {
     if (!st) return;
-    if (navNativeSync(st)) return;
-    var el = $("navMap");
-    if (!el) return;
-    var w = el.clientWidth || (el.getBoundingClientRect ? el.getBoundingClientRect().width : 0) || 360;
-    var h = el.clientHeight || (el.getBoundingClientRect ? el.getBoundingClientRect().height : 0) || 420;
-    st.width = w; st.height = h;
-    if (!st.center) navFitView(st);
-    var z = Math.max(8, Math.min(18, Number(st.zoom) || 15));
-    var zTile = Math.floor(z + 1e-9), scale = Math.pow(2, z - zTile), n = Math.pow(2, zTile);
-    var cw = lineMapProject(st.center.lat, st.center.lng, zTile);
-    var viewW = w / scale, viewH = h / scale;
-    var leftX = cw.x - viewW / 2, topY = cw.y - viewH / 2;
-    var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + viewW) / 256);
-    var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + viewH) / 256);
-    var tiles = st.tilesEl;
-    if (!tiles) {
-      tiles = document.createElement("div"); tiles.className = "navm-tiles"; el.appendChild(tiles); st.tilesEl = tiles;
-    }
-    var base = { x: Math.floor(leftX / 256) * 256, y: Math.floor(topY / 256) * 256 };
-    var key = zTile + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
-    if (st.tileKey !== key) {
-      st.tileKey = key; tiles.innerHTML = "";
-      for (var yy = y0; yy <= y1; yy++) {
-        if (yy < 0 || yy >= n) continue;
-        for (var xx = x0; xx <= x1; xx++) {
-          var tx = ((xx % n) + n) % n;
-          var img = document.createElement("img");
-          img.className = "navm-tile"; img.alt = ""; img.draggable = false;
-          img.referrerPolicy = "no-referrer";
-          img.setAttribute("data-tx", tx); img.setAttribute("data-y", yy); img.setAttribute("data-z", zTile);
-          img.onerror = function () {
-            if (this.getAttribute("data-fb") === "1") return;
-            this.setAttribute("data-fb", "1");
-            this.src = lineMapTileUrl(Number(this.getAttribute("data-tx")), Number(this.getAttribute("data-y")), Number(this.getAttribute("data-z")), true);
-          };
-          img.src = lineMapTileUrl(tx, yy, zTile, false);
-          img.style.left = (xx * 256 - base.x) + "px";
-          img.style.top = (yy * 256 - base.y) + "px";
-          tiles.appendChild(img);
-        }
-      }
-    }
-    var txPx = (base.x - cw.x) * scale + w / 2;
-    var tyPx = (base.y - cw.y) * scale + h / 2;
-    tiles.style.transform = "translate(" + txPx + "px," + tyPx + "px) scale(" + scale + ")";
-
-    var svgEl = st.svgEl, marks = st.marksEl;
-    if (!svgEl) {
-      try { svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg"); }
-      catch (e) { svgEl = document.createElement("div"); }
-      svgEl.setAttribute("class", "navm-svg"); el.appendChild(svgEl); st.svgEl = svgEl;
-    }
-    if (!marks) { marks = document.createElement("div"); marks.className = "navm-marks"; el.appendChild(marks); st.marksEl = marks; }
-    function screen(p) {
-      var k = lineMapProject(p.lat, p.lng, z);
-      return { x: k.x - cw.x + w / 2, y: k.y - cw.y + h / 2 };
-    }
-    var svg = "";
-    var path = (st.route && st.route.path) || [];
-    if (path.length >= 2) {
-      var pts = path.map(function (p) { var s = screen(p); return s.x.toFixed(1) + "," + s.y.toFixed(1); }).join(" ");
-      var guiding = Boolean(st.guiding);
-      svg += '<polyline class="navm-route-line" points="' + pts + '" stroke="' + (guiding ? "#eaf4ff" : "#ffffff") + '" stroke-width="' + (guiding ? 14 : 12) + '" stroke-opacity=".97"/>';
-      svg += '<polyline class="navm-route-line" points="' + pts + '" stroke="' + (guiding ? "#00b4ff" : "#00a6ff") + '" stroke-width="' + (guiding ? 10 : 8) + '" stroke-opacity=".98"/>';
-      if (guiding) {
-        svg += '<polyline class="navm-route-line" points="' + pts + '" stroke="#007dff" stroke-width="3" stroke-opacity=".65"/>';
-      }
-    }
-    svgEl.setAttribute("viewBox", "0 0 " + w + " " + h);
-    svgEl.innerHTML = svg;
-    marks.innerHTML = "";
-    function addMark(cls, p, text) {
-      if (!p) return;
-      var s = screen(p);
-      if (s.x < -60 || s.x > w + 60 || s.y < -60 || s.y > h + 60) return;
-      var d = document.createElement("div"); d.className = cls;
-      if (text) d.textContent = text;
-      d.style.left = s.x + "px"; d.style.top = s.y + "px";
-      marks.appendChild(d);
-    }
-    if (st.guiding && st.me) {
-      /* 导航态：当前位置画朝向扇形，不画终点以外的大起点标 */
-      var mp = screen(st.me);
-      var prog0 = navProgressAt(st, st.me);
-      var path0 = (st.route && st.route.path) || [];
-      var ahead = path0[Math.min(path0.length - 1, (prog0.nearest || 0) + 3)] || st.destPoint;
-      var deg = 0;
-      if (ahead) {
-        var ap = screen(ahead);
-        deg = Math.atan2(ap.y - mp.y, ap.x - mp.x) * 180 / Math.PI + 90;
-      }
-      var cone = document.createElement("div");
-      cone.className = "navm-cone";
-      cone.style.left = mp.x + "px"; cone.style.top = mp.y + "px";
-      cone.style.transform = "translate(-50%, -100%) rotate(" + deg.toFixed(1) + "deg)";
-      marks.appendChild(cone);
-    } else {
-      addMark("navm-start", st.origin, "起");
-    }
-    addMark("navm-end", st.destPoint, "终");
-    if (st.me && !st.guiding) addMark("navm-me", st.me);
-    else if (st.me) addMark("navm-me", st.me);
+    /* 原生高德 3D 矢量地图是唯一显示路径；页面内 2D 瓦片/SVG 兜底已删除 */
+    navNativeSync(st);
   }
+
   /* ------------------------------------------------------------ 去哪儿页原生 3D 矢量地图 */
   var routeMapState = { center: null, zoom: 16, seq: 0, lastRectSig: "", resizeBound: false };
 
@@ -15615,17 +15636,39 @@
     return true;
   }
 
-  var routeSheetState = { bound: false, collapsed: false, startY: 0, dragging: false, moved: false };
+  var routeSheetState = { bound: false, collapsed: false, startY: 0, dragging: false, moved: false, fullH: 0 };
+  function routeSheetMeasure() {
+    var sheet = $("routeSheet"), body = $("routeSheetBody");
+    if (!sheet || !body) return;
+    if (sheet.classList && sheet.classList.contains("collapsed")) return;
+    var h = body.scrollHeight || body.offsetHeight || 0;
+    if (h > 0) {
+      routeSheetState.fullH = h;
+      if (sheet.style && sheet.style.setProperty) sheet.style.setProperty("--routeSheetH", h + "px");
+    }
+  }
   function routeSheetSetCollapsed(on) {
     var sheet = $("routeSheet");
     if (!sheet) return;
     var next = !!on;
     if (routeSheetState.collapsed === next) return;
+    var body = $("routeSheetBody");
+    if (body && sheet.style && sheet.style.setProperty) {
+      var h = body.scrollHeight || body.offsetHeight || routeSheetState.fullH || 0;
+      if (h > 0) {
+        routeSheetState.fullH = h;
+        sheet.style.setProperty("--routeSheetH", h + "px");
+      }
+    }
     routeSheetState.collapsed = next;
     if (sheet.classList) sheet.classList.toggle("collapsed", routeSheetState.collapsed);
+    /* 等卡片高度过渡结束再刷新原生地图触控区 */
     if (typeof routeMapSyncNative === "function") routeMapSyncNative(false);
     if (typeof setTimeout === "function") {
-      setTimeout(function () { if (view && view.name === "route") routeMapSyncNative(false); }, 320);
+      setTimeout(function () {
+        if (view && view.name === "route") routeMapSyncNative(false);
+        if (!routeSheetState.collapsed) routeSheetMeasure();
+      }, 380);
     }
   }
   function routeSheetBind() {
@@ -15696,10 +15739,15 @@
     if (!routeMapState.resizeBound && window.addEventListener) {
       routeMapState.resizeBound = true;
       window.addEventListener("resize", function () {
-        if (view && view.name === "route") routeMapSyncNative(false);
+        if (view && view.name === "route") {
+          if (typeof syncTabbarReserve === "function") syncTabbarReserve();
+          routeSheetMeasure();
+          routeMapSyncNative(false);
+        }
       });
     }
     routeSheetInit();
+    if (typeof syncTabbarReserve === "function") syncTabbarReserve();
     routeMapState.seq = (routeMapState.seq || 0) + 1;
     routeMapState.center = routeMapDefaultCenter();
     routeMapState.zoom = 16;
@@ -15720,6 +15768,7 @@
     routeMapSyncNative(true);
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(function () {
+        routeSheetMeasure();
         if (view && view.name === "route") routeMapSyncNative(false);
       });
     }
@@ -15737,56 +15786,10 @@
   }
 
   function navRender() { if (navState) navRenderMap(navState); }
-  function navBindMap() {
-    if (navMapBound) return;
-    navMapBound = true;
-    var el = $("navMap");
-    if (!el) return;
-    var drag = null;
-    function pan(dx, dy) {
-      var st = navState;
-      if (!st || !st.center) return;
-      var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
-      var np = lineMapUnproject(cw.x - dx, cw.y - dy, st.zoom);
-      st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
-      st.tileKey = "";
-      navRenderMap(st);
-    }
-    el.addEventListener("touchstart", function (ev) {
-      if (ev.touches && ev.touches.length === 1) drag = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
-    }, { passive: true });
-    el.addEventListener("touchmove", function (ev) {
-      if (!drag || !ev.touches || ev.touches.length !== 1) return;
-      if (ev.cancelable) ev.preventDefault();
-      var x = ev.touches[0].clientX, y = ev.touches[0].clientY;
-      pan(x - drag.x, y - drag.y); drag.x = x; drag.y = y;
-    }, { passive: false });
-    el.addEventListener("touchend", function () { drag = null; }, { passive: true });
-    el.addEventListener("touchcancel", function () { drag = null; }, { passive: true });
-    el.addEventListener("mousedown", function (ev) { if (ev.button === 0) { drag = { x: ev.clientX, y: ev.clientY }; ev.preventDefault(); } });
-    if (window.addEventListener) {
-      window.addEventListener("mousemove", function (ev) {
-        if (!drag) return;
-        var x = ev.clientX, y = ev.clientY;
-        pan(x - drag.x, y - drag.y); drag.x = x; drag.y = y;
-      });
-      window.addEventListener("mouseup", function () { drag = null; });
-    }
-  }
   function navZoom(delta) {
     var st = navState;
     if (!st || !st.center) return;
-    if (navNativeAvailable() && document.body.classList.contains("nav-native-map")) {
-      MapService.zoom(delta);
-      return;
-    }
-    var z = Math.max(8, Math.min(18, (Number(st.zoom) || 15) + delta));
-    var cw = lineMapProject(st.center.lat, st.center.lng, Number(st.zoom) || 15);
-    var np = lineMapUnproject(cw.x, cw.y, z);
-    st.zoom = z;
-    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
-    st.tileKey = "";
-    navRenderMap(st);
+    MapService.zoom(delta);
   }
   function navRouteTo(st) {
     if (!st || !st.origin || !st.destPoint) {
@@ -15974,7 +15977,7 @@
     if (document.body && document.body.classList) document.body.classList.remove("nav-native-map");
     navState = { target: target, dest: dest, destPoint: destPoint, origin: origin, me: me,
       route: null, routeError: "", zoom: 15, center: origin || destPoint || { lat: 30.66, lng: 104.06 },
-      tilesEl: null, svgEl: null, marksEl: null, tileKey: "", seq: navSeq, resolved: !!destPoint, guiding: false };
+      seq: navSeq, resolved: !!destPoint, guiding: false };
     var title = $("navTitle");
     if (title) title.textContent = "步行导航";
     var dn = $("navDestName");
@@ -16006,7 +16009,6 @@
     }
     var mapEl = $("navMap");
     if (mapEl) mapEl.innerHTML = "";
-    navBindMap();
     if (destPoint) {
       /* 先居中到起点与终点中间，路线回来后再 fit 全线 */
       if (origin) {
@@ -16093,17 +16095,6 @@
     var lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
     return { lat: lat, lng: lng };
   }
-  function lineMapTileUrl(x, y, z, fallback) {
-    var sub = 1 + (Math.abs(Math.round(x + y)) % 4);
-    if (fallback) {
-      return "https://webrd0" + sub + ".is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=" +
-        x + "&y=" + y + "&z=" + z;
-    }
-    /* 保留高德底图的道路/地名文字标注（ltype=3 会去掉全部文字，地图看起来像空白） */
-    return "https://wprd0" + sub + ".is.autonavi.com/appmaptile?x=" +
-      x + "&y=" + y + "&z=" + z + "&lang=zh_cn&size=1&scl=1&style=7";
-  }
-
   function lineMapPathKey(lv) {
     return String(lv && lv.lineId || "") + "|" + String(lv && lv.routeDirId || "");
   }
@@ -16399,17 +16390,6 @@
   function lineMapNativeUpdate(payload, opts) {
     if (!lineMapNativeAvailable() || !payload) return;
     MapService.data(lineMapNativePayload(payload));
-    if (!lineMapNativeReady && !lineMapNativeTimer) {
-      lineMapNativeTimer = setTimeout(function () {
-        lineMapNativeTimer = null;
-        if (lineMapNativeReady || lineMapNativeDisabled) return;
-        /* 原生高德地图 7 秒还没加载出来：切回页面内高德瓦片兜底，别留空白 */
-        lineMapNativeDisabled = true;
-        hideLineMapNative();
-        lineMapSetNativeBackdrop(false);
-        renderLineMap();
-      }, 7000);
-    }
   }
 
   function lineMapVisibleRect() {
@@ -16424,6 +16404,7 @@
     if (!r || !sr || !(r.width > 0) || !(r.height > 0)) return null;
     var top = Math.max(r.top, sr.top), bottom = Math.min(r.bottom, sr.bottom);
     var mapTop = r.top, mapH = r.height;
+    var vehOpen = !!dmapVehiclesOpen;
     if (detailMapBigOpen && lineMapNativeAvailable()) {
       /* 原生地图铺满整屏，在 WebView 下面；标题栏、车辆卡和右侧快捷按钮
          仍由 WebView 绘制并响应点击。触控代理只在中间地图区域转发手势。 */
@@ -16442,7 +16423,7 @@
       var quick = $("dmapQuick");
       var qr = quick && quick.getBoundingClientRect ? quick.getBoundingClientRect() : null;
       return { x: r.left, y: r.top, w: r.width, h: r.height,
-        mapTop: r.top, mapH: r.height, interactive: true, fullscreen: true,
+        mapTop: r.top, mapH: r.height, interactive: !vehOpen, fullscreen: true,
         touchLeft: r.left, touchTop: touchTop, touchRight: r.left + r.width, touchBottom: touchBottom,
         quickLeft: qr ? qr.left : 0, quickTop: qr ? qr.top : 0,
         quickRight: qr ? qr.right : 0, quickBottom: qr ? qr.bottom : 0 };
@@ -16463,7 +16444,7 @@
     }
     if (bottom <= top + 0.5) return null;
     return { x: r.left, y: top, w: r.width, h: bottom - top, mapTop: mapTop, mapH: mapH,
-      interactive: detailMapBigOpen };
+      interactive: detailMapBigOpen && !vehOpen };
   }
   function hideLineMapNative() {
     MapService.hide();
@@ -16541,7 +16522,7 @@
       var st = navState;
       if (!st) return;
       var o = navOriginPoint();
-      if (o) { st.me = o; if (st.resolved || st.destPoint) { st.center = o; st.zoom = 16; st.tileKey = ""; navRenderMap(st); } }
+      if (o) { st.me = o; if (st.resolved || st.destPoint) { st.center = o; st.zoom = 16; navRenderMap(st); } }
     };
     var start = $("navStart");
     if (start) start.onclick = function (ev) {
@@ -16602,16 +16583,12 @@
     var quickZoomIn = $("dmapQuickZoomIn");
     if (quickZoomIn) quickZoomIn.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      if (lineMapNativeAvailable() && MapService.zoom(1)) return;
-      var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
-      if (st) lineMapZoomBy(st, 1);
+      if (lineMapNativeAvailable()) MapService.zoom(1);
     };
     var quickZoomOut = $("dmapQuickZoomOut");
     if (quickZoomOut) quickZoomOut.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      if (lineMapNativeAvailable() && MapService.zoom(-1)) return;
-      var st = (typeof lineMapEnsure === "function") ? lineMapEnsure() : lineMapState;
-      if (st) lineMapZoomBy(st, -1);
+      if (lineMapNativeAvailable()) MapService.zoom(-1);
     };
     var quickVehicle = $("dmapQuickVehicle");
     if (quickVehicle) quickVehicle.onclick = function (ev) {
@@ -16622,6 +16599,21 @@
     if (quickMe) quickMe.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       lineMapFocusMyLocation();
+    };
+    var more = $("dmapBusMore");
+    if (more) more.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      openDmapVehiclesPage();
+    };
+    var vBack = $("dmapVehiclesBack");
+    if (vBack) vBack.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      closeDmapVehiclesPage();
+    };
+    var vTime = $("dmapVehiclesTimetable");
+    if (vTime) vTime.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (typeof openTimetableModal === "function") openTimetableModal();
     };
   }
   function lineMapBusKey(b) {
@@ -16781,21 +16773,79 @@
       if (rowBtn && rowBtn.classList) rowBtn.classList.add("empty");
     }
   }
+  function dmapBusDisplayLabel(bus) {
+    if (!bus) return "";
+    var p = String(bus.plate || bus.busId || "").trim();
+    return p || "未知车辆";
+  }
+  function dmapBusVehicleInfo(bus) {
+    var st = state.station || {};
+    var order = (st.order !== undefined && st.order !== null) ? Number(st.order) : null;
+    var sl = (order !== null && typeof busSliceAt === "function") ? busSliceAt(bus, order) : null;
+    var eta = (sl && sl.etaSeconds !== null && sl.etaSeconds !== undefined) ? Number(sl.etaSeconds) : NaN;
+    var dist = (sl && sl.distanceMeters !== null && sl.distanceMeters !== undefined) ? Number(sl.distanceMeters) : NaN;
+    if ((!isFinite(dist) || dist < 0) && order !== null && typeof busDistToOrder === "function") {
+      var gd = busDistToOrder(bus, order);
+      if (gd !== null && gd !== undefined && isFinite(Number(gd)) && Number(gd) >= 0) dist = Number(gd);
+    }
+    var away = typeof busAwayFromSelected === "function" ? busAwayFromSelected(bus) : { passed: false, away: null };
+    var stops = (sl && sl.stationsAway !== null && sl.stationsAway !== undefined && isFinite(Number(sl.stationsAway)))
+      ? Number(sl.stationsAway)
+      : (away && away.away !== null && away.away !== undefined ? Number(away.away) : NaN);
+    if (!isFinite(stops) || stops < 0) stops = NaN;
+    var lv = state.lineView || {};
+    var stations = lv.stations || [];
+    var nextOrder = Number(bus.moveTo || bus.order || 0);
+    var nextName = "";
+    for (var i = 0; i < stations.length; i++) {
+      if (Number(stations[i].order) === nextOrder) { nextName = stations[i].name || ""; break; }
+    }
+    if (!nextName && nextOrder > 0) {
+      var bestOrder = Infinity;
+      for (var j = 0; j < stations.length; j++) {
+        var so = Number(stations[j].order);
+        if (so > nextOrder && so < bestOrder) { bestOrder = so; nextName = stations[j].name || ""; }
+      }
+    }
+    var etaText = "";
+    if (isFinite(eta) && eta >= 0) etaText = eta > 0 ? fmtEta(eta) : "即将到站";
+    if ((!isFinite(eta) || eta < 0) && away && away.passed) etaText = "已过站";
+    var distText = "";
+    if (isFinite(dist) && dist >= 0) {
+      distText = dist >= 1000 ? (dist / 1000).toFixed(1) + "千米" : Math.round(dist) + "米";
+    }
+    var clockText = "";
+    if (sl) {
+      var at = Number(sl.arrivalAt);
+      if (isFinite(at) && at > 0) clockText = fmtClock(at);
+      else if (isFinite(eta) && eta >= 0) clockText = fmtClock(Date.now() + eta * 1000);
+    }
+    return { sl: sl, eta: eta, dist: dist, stops: stops, away: away, nextName: nextName,
+      etaText: etaText, distText: distText, clockText: clockText };
+  }
   function renderDmapBusCard() {
     var card = $("dmapBusCard");
     if (!card) return;
     if (!detailMapBigOpen) { card.classList.add("hidden"); return; }
     var lv = state.lineView || {};
+    var lineLabel = typeof luName === "function" ? luName(lv.name || "") : String(lv.name || "线路");
+    var pageTitle = $("dmapPageTitle"), pageSub = $("dmapPageSub");
+    var busTitle = $("dmapBusTitle");
     var plateEl = $("dmapBusPlate"), badgeEl = $("dmapBusBadge");
     var statusEl = $("dmapBusStatus"), metaEl = $("dmapBusMeta");
     var stationEl = $("dmapBusStation");
+    var moreBtn = $("dmapBusMore");
     if (stationEl) stationEl.textContent = (state.station && state.station.name) || "—";
     lineMapUpdateCardButtons();
     var bus = lineMapBigSelectedBus();
     if (!bus) {
-      /* 没有可选车辆（全部已过站或暂无车辆）：不自动选过站车，卡片显示发班时间 */
+      /* 没车时：顶部线路号改成「车辆信息」，卡片显示等待发车/发班时间 */
+      if (pageTitle) pageTitle.textContent = "车辆信息";
+      if (pageSub) pageSub.textContent = (lineLabel ? lineLabel + " · " : "") + "暂无在途车辆";
+      if (busTitle) busTitle.textContent = "车辆信息";
       if (plateEl) plateEl.textContent = "等待发车";
       if (badgeEl) badgeEl.textContent = "暂无在途车辆";
+      if (moreBtn) moreBtn.style.display = "none";
       if (statusEl) statusEl.textContent = lineMapDepartureInfo();
       var wbits = [];
       if (state.station && state.station.name) wbits.push("候车站：" + state.station.name);
@@ -16806,51 +16856,33 @@
       card.classList.remove("hidden");
       try {
         if (document.documentElement && document.documentElement.style) {
-          var cardH = card.offsetHeight || 0;
-          document.documentElement.style.setProperty("--dmap-card-h", cardH + "px");
-          document.documentElement.style.setProperty("--dmap-card-half", Math.round(cardH / 2) + "px");
+          var cardH0 = card.offsetHeight || 0;
+          document.documentElement.style.setProperty("--dmap-card-h", cardH0 + "px");
+          document.documentElement.style.setProperty("--dmap-card-half", Math.round(cardH0 / 2) + "px");
         }
       } catch (e) {}
       try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
       return;
     }
-    if (plateEl) plateEl.textContent = bus.plate || String(bus.busId || "").slice(-4) || "未知车辆";
+    var label = dmapBusDisplayLabel(bus);
+    var info = dmapBusVehicleInfo(bus);
+    /* 有车时：顶部「即将乘坐P36路」+ 编号徽标；卡片头显示编号，右侧更多车辆 */
+    if (pageTitle) pageTitle.textContent = "即将乘坐" + (lineLabel || "线路");
+    if (pageSub) pageSub.textContent = "编号 " + label;
+    if (busTitle) busTitle.textContent = "编号 " + label;
+    if (plateEl) plateEl.textContent = info.etaText || (info.away && info.away.passed ? "已过站" : "—");
     if (badgeEl) badgeEl.textContent = bigMapSelAuto ? "离我最近" : "已选择";
-    var away = busAwayFromSelected(bus);
-    var label = view.fromFavorite ? "收藏站" : "本站";
-    var part;
-    if (away.passed) part = "已过" + label;
-    else if (away.away === 0) part = "即将到" + label;
-    else part = "距" + label + " " + away.away + " 站";
-    var toEnd = (bus.stationsToEnd === undefined || bus.stationsToEnd === null)
-      ? bus.stationsAway : bus.stationsToEnd;
-    if (toEnd !== null && toEnd !== undefined && isFinite(Number(toEnd))) {
-      part += " · 距终点 " + toEnd + " 站";
+    if (moreBtn) moreBtn.style.display = (view.buses && view.buses.length) ? "" : "none";
+    var parts = [];
+    if (isFinite(info.stops)) parts.push(info.stops + "站");
+    if (info.distText) parts.push(info.distText);
+    if (!parts.length) {
+      var away = info.away || {};
+      if (away.passed) parts.push("已过站");
+      else if (away.away !== null && away.away !== undefined) parts.push("距本站 " + away.away + " 站");
     }
-    if (statusEl) statusEl.textContent = part;
-    var bits = [];
-    var total = (lv.stations || []).length;
-    var curName = "";
-    for (var si = 0; si < (lv.stations || []).length; si++) {
-      if (Number(lv.stations[si].order) === Number(bus.order)) { curName = lv.stations[si].name || ""; break; }
-    }
-    if (bus.order !== undefined && bus.order !== null) {
-      bits.push("当前在第 " + bus.order + " 站" + (curName ? "（" + curName + "）" : ""));
-    }
-    if (total) bits.push("全程 " + total + " 站");
-    var st = state.station;
-    if (st && st.order !== undefined && st.order !== null && !away.passed) {
-      var sl = busSliceAt(bus, st.order);
-      if (sl) {
-        var eta = Number(sl.etaSeconds), dist = Number(sl.distanceMeters);
-        if (isFinite(eta) && eta > 0) {
-          bits.push("预计 " + fmtEta(eta) + " 到" + label);
-        } else if (isFinite(dist) && dist >= 0) {
-          bits.push(dist <= 50 ? "已到" + label : "距" + label + " " + Math.round(dist) + " 米");
-        }
-      }
-    }
-    if (metaEl) metaEl.textContent = bits.join(" · ") || "—";
+    if (statusEl) statusEl.textContent = parts.join(" / ") || "—";
+    if (metaEl) metaEl.textContent = "";
     card.classList.remove("hidden");
     try {
       if (document.documentElement && document.documentElement.style) {
@@ -16860,6 +16892,111 @@
       }
     } catch (e) {}
     try { if (detailMapBigOpen && typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect(); } catch (e) {}
+  }
+  function lineMapBusFocusPoint(bus) {
+    if (!bus) return null;
+    var g = lineMapGcj(Number(bus.lat), Number(bus.lng));
+    if (g) return g;
+    var lv = state.lineView || {};
+    var stations = lv.stations || [];
+    for (var i = 0; i < stations.length; i++) {
+      if (Number(stations[i].order) === Number(bus.order)) {
+        return lineMapGcj(Number(stations[i].lat), Number(stations[i].lng));
+      }
+    }
+    return null;
+  }
+  function renderDmapVehiclesPage() {
+    var list = $("dmapVehiclesList");
+    if (!list) return;
+    var lv = state.lineView || {};
+    var lineEl = $("dmapVehiclesLine"), dirEl = $("dmapVehiclesDir"), stationEl = $("dmapVehiclesStation");
+    if (lineEl) lineEl.textContent = (typeof luName === "function" ? luName(lv.name || "") : lv.name) || "线路";
+    var stations = lv.stations || [];
+    var startName = lv.startSn || (stations[0] && stations[0].name) || "";
+    var endName = lv.endSn || (stations[stations.length - 1] && stations[stations.length - 1].name) || "";
+    if (dirEl) dirEl.textContent = (startName && endName) ? (startName + " → " + endName) : (startName || endName || "—");
+    if (stationEl) stationEl.textContent = (state.station && state.station.name) || "—";
+    list.innerHTML = "";
+    var buses = (view.buses || []).slice();
+    buses.sort(function (a, b) {
+      var ia = dmapBusVehicleInfo(a), ib = dmapBusVehicleInfo(b);
+      var ea = (isFinite(ia.eta) && ia.eta >= 0) ? ia.eta : 1e9;
+      var eb = (isFinite(ib.eta) && ib.eta >= 0) ? ib.eta : 1e9;
+      if (ea !== eb) return ea - eb;
+      return (Number(a.order) || 0) - (Number(b.order) || 0);
+    });
+    if (!buses.length) {
+      list.innerHTML = '<div class="dvp-empty">暂无在途车辆</div>';
+      return;
+    }
+    buses.forEach(function (bus) {
+      var info = dmapBusVehicleInfo(bus);
+      var card = document.createElement("div");
+      card.className = "dvp-card";
+      var head = document.createElement("div");
+      head.className = "dvp-card-head";
+      var avatar = document.createElement("span");
+      avatar.className = "dvp-card-avatar";
+      var img = document.createElement("img");
+      img.src = "nav-icons/bus-map.png";
+      img.alt = "";
+      avatar.appendChild(img);
+      var title = document.createElement("span");
+      title.className = "dvp-card-title";
+      title.textContent = "编号 " + dmapBusDisplayLabel(bus);
+      var chev = document.createElement("span");
+      chev.className = "dvp-card-chev";
+      chev.textContent = "›";
+      head.appendChild(avatar); head.appendChild(title); head.appendChild(chev);
+      var row = document.createElement("div");
+      row.className = "dvp-card-row";
+      var left = document.createElement("div");
+      left.className = "dvp-card-left";
+      var main = document.createElement("div");
+      main.className = "dvp-card-main";
+      var bits = [];
+      if (info.etaText) bits.push(info.etaText);
+      if (isFinite(info.stops)) bits.push(info.stops + "站");
+      if (info.distText) bits.push(info.distText);
+      main.textContent = bits.join(" · ") || "暂无到站预测";
+      var next = document.createElement("div");
+      next.className = "dvp-card-next";
+      next.textContent = info.nextName ? ("下一站 " + info.nextName) : "";
+      left.appendChild(main); left.appendChild(next);
+      var eta = document.createElement("div");
+      eta.className = "dvp-card-eta";
+      eta.textContent = info.clockText ? (info.clockText + "到达") : "";
+      row.appendChild(left); row.appendChild(eta);
+      card.appendChild(head); card.appendChild(row);
+      card.onclick = function () {
+        try { lineMapSelectBusById(lineMapBusKey(bus)); } catch (e) {}
+        closeDmapVehiclesPage();
+        /* 返回地图后定位到这辆车（先选中再聚焦，信息卡同步变成这辆车） */
+        var g = lineMapBusFocusPoint(bus);
+        if (g && lineMapNativeAvailable()) {
+          MapService.focusPoint({ lat: g.lat, lng: g.lng, zoom: 17 });
+        } else if (typeof lineMapLocateVehicle === "function") {
+          lineMapLocateVehicle();
+        }
+      };
+      list.appendChild(card);
+    });
+  }
+  function openDmapVehiclesPage() {
+    var page = $("dmapVehiclesPage");
+    if (!page) return;
+    dmapVehiclesOpen = true;
+    renderDmapVehiclesPage();
+    page.classList.remove("hidden");
+    /* 更多车辆页盖满全屏：先藏掉原生地图触控层，避免它在页面中间截走手势 */
+    if (typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
+  }
+  function closeDmapVehiclesPage() {
+    dmapVehiclesOpen = false;
+    var page = $("dmapVehiclesPage");
+    if (page) page.classList.add("hidden");
+    if (typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
   }
   function openDetailMapPage(focusMode) {
     if (detailMapBigOpen) return;
@@ -16881,9 +17018,6 @@
       document.body.classList.remove("dmap-dragging");
     }
     page.classList.remove("hidden");
-    var title = $("dmapPageTitle");
-    if (title) title.textContent = (state.lineView.name || "线路") + " · 线路地图";
-    if (lineMapState) lineMapState.tileKey = "";
     /* 进入大地图：自动选离我最近的车辆（包括已过站的），并显示底部车辆信息卡 */
     lineMapSelectNearestBus(true);
     bindDmapCardRestore();
@@ -16905,12 +17039,11 @@
     if (lineMapState) {
       lineMapState.center = { lat: g.lat, lng: g.lng };
       lineMapState.zoom = zoom;
-      lineMapState.tileKey = "";
-      lineMapRender(lineMapState);
     }
   }
   function closeDetailMapPage(silent) {
     if (!detailMapBigOpen) return false;
+    if (typeof closeDmapVehiclesPage === "function") closeDmapVehiclesPage();
     detailMapBigOpen = false;
     if (document.body && document.body.classList) {
       document.body.classList.remove("dmap-big-open");
@@ -16933,7 +17066,6 @@
       lineMapState.lineKey = "";
       lineMapState.selectedKey = "";
       lineMapState.center = null;
-      lineMapState.tileKey = "";
     }
     if (!silent) {
       renderLineMap();
@@ -16943,6 +17075,12 @@
   }
   window.cdBusDetailMapTapped = function () {
     if (!detailMapBigOpen) openDetailMapPage();
+  };
+  /* 小地图原生宿主盖在 WebView 上方时，竖向滑动交给详情页滚动 */
+  window.cdBusDetailScrollBy = function (dy) {
+    var sc = $("dscroll");
+    if (!sc || !isFinite(Number(dy))) return;
+    sc.scrollTop -= Number(dy) || 0;
   };
   window.cdBusDetailMapBusSelected = function (busId) {
     if (!detailMapBigOpen) return;
@@ -16959,8 +17097,6 @@
       if (!st) return false;
       st.center = { lat: g.lat, lng: g.lng };
       st.zoom = Math.max(16, st.zoom || 15);
-      st.tileKey = "";
-      lineMapRender(st);
       return true;
     };
     /* 先用现有定位立即回中，再后台重新定位一次，回来后修正 */
@@ -16976,10 +17112,7 @@
       openDetailMapPage("vehicle");
       return;
     }
-    if (lineMapNativeAvailable()) {
-      if (MapService.focusVehicle()) return;
-    }
-    if (lineMapState) lineMapFocusVehicle(lineMapState);
+    if (lineMapNativeAvailable()) MapService.focusVehicle();
   }
 
   /* 原生高德 MapView 的回调（MainActivity 调过来） */
@@ -17048,146 +17181,13 @@
     if (!el) return null;
     if (lineMapState && lineMapState.el === el) return lineMapState;
     lineMapState = {
-      el: el, cardEl: $("dmapCard"), tilesEl: $("dmapTiles"), svgEl: $("dmapSvg"),
-      namesEl: $("dmapStNames"), marksEl: $("dmapMarks"),
+      el: el, cardEl: $("dmapCard"),
       width: 0, height: 0, zoom: 15, center: null,
       stations: [], buses: [], selected: null, nearest: null, fix: null, trafficSpans: [],
-      lineKey: "", selectedKey: "", tileKey: "", tileLeft: { x: 0, y: 0 }, tileEls: {},
-      bound: false, drag: null, pinch: null
+      lineKey: "", selectedKey: ""
     };
-    lineMapBind(lineMapState);
     bindLineMapControls();
     return lineMapState;
-  }
-  function lineMapBind(st) {
-    if (!st || st.bound || !st.el || !st.el.addEventListener) return;
-    st.bound = true;
-    var el = st.el;
-    function inButton(t) {
-      var n = t;
-      while (n && n !== el) {
-        if (n.tagName === "BUTTON") return true;
-        n = n.parentNode;
-      }
-      return false;
-    }
-    function pos(t) { return { x: t.clientX, y: t.clientY }; }
-    function startDrag(t) { st.drag = { x: t.clientX, y: t.clientY }; }
-    function startPinch(t0, t1) {
-      var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
-      st.pinch = { d: Math.sqrt(dx * dx + dy * dy) || 1,
-        x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2,
-        zoom: st.zoom };
-    }
-    el.addEventListener("touchstart", function (ev) {
-      if (inButton(ev.target)) return;
-      if (!detailMapBigOpen) {
-        /* 小地图：只记录本轮触摸是否发生纵向/横向滑动，让外层 #dscroll 正常滚动；
-           不 preventDefault、不 stopPropagation，滑动结束后浏览器若仍补发 click 就忽略它。 */
-        st._suppressMapClick = false;
-        if (ev.touches && ev.touches.length === 1) {
-          st._mapTouch = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, moved: false };
-        } else {
-          st._mapTouch = null;
-        }
-        return;
-      }
-      if (ev.stopPropagation) ev.stopPropagation();
-      if (ev.touches && ev.touches.length >= 2) {
-        st.drag = null; startPinch(ev.touches[0], ev.touches[1]);
-      } else if (ev.touches && ev.touches.length === 1) {
-        st.pinch = null; startDrag(ev.touches[0]);
-      }
-    }, { passive: true });
-    el.addEventListener("touchmove", function (ev) {
-      if (!detailMapBigOpen) {
-        if (st._mapTouch && ev.touches && ev.touches.length === 1) {
-          var ddx = ev.touches[0].clientX - st._mapTouch.x;
-          var ddy = ev.touches[0].clientY - st._mapTouch.y;
-          if (Math.abs(ddx) > 8 || Math.abs(ddy) > 8) st._mapTouch.moved = true;
-        }
-        return;
-      }
-      if (inButton(ev.target)) return;
-      if (ev.stopPropagation) ev.stopPropagation();
-      if (ev.cancelable) ev.preventDefault();
-      if (ev.touches && ev.touches.length >= 2) {
-        var t0 = ev.touches[0], t1 = ev.touches[1];
-        var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
-        var d = Math.sqrt(dx * dx + dy * dy) || 1;
-        if (!st.pinch) { startPinch(t0, t1); return; }
-        /* 无极缩放：按双指距离比例连续计算目标 zoom，不再按 1.25/0.8 档位跳整数级 */
-        var targetZoom = st.pinch.zoom + Math.log(d / st.pinch.d) / Math.LN2;
-        lineMapZoomTo(st, targetZoom, st.pinch.x, st.pinch.y);
-        return;
-      }
-      if (ev.touches && ev.touches.length === 1) {
-        var t = ev.touches[0];
-        if (!st.drag) { startDrag(t); return; }
-        var mx = t.clientX - st.drag.x, my = t.clientY - st.drag.y;
-        if (mx || my) { st.drag.x = t.clientX; st.drag.y = t.clientY; lineMapPanBy(st, mx, my); }
-      }
-    }, { passive: false });
-    function endTouch(ev) {
-      if (!detailMapBigOpen) {
-        if (st._mapTouch) st._suppressMapClick = st._mapTouch.moved;
-        st._mapTouch = null;
-        return;
-      }
-      st.drag = null;
-      if (!ev.touches || ev.touches.length < 2) st.pinch = null;
-      if (ev.stopPropagation) ev.stopPropagation();
-    }
-    el.addEventListener("touchend", endTouch, { passive: true });
-    el.addEventListener("touchcancel", endTouch, { passive: true });
-    el.addEventListener("mousedown", function (ev) {
-      if (!detailMapBigOpen || ev.button !== 0 || inButton(ev.target)) return;
-      startDrag(ev);
-      if (ev.preventDefault) ev.preventDefault();
-    });
-    if (window.addEventListener) {
-      window.addEventListener("mousemove", function (ev) {
-        if (!st.drag) return;
-        var mx = ev.clientX - st.drag.x, my = ev.clientY - st.drag.y;
-        st.drag.x = ev.clientX; st.drag.y = ev.clientY;
-        if (mx || my) lineMapPanBy(st, mx, my);
-      });
-      window.addEventListener("mouseup", function () { st.drag = null; });
-    }
-    el.addEventListener("wheel", function (ev) {
-      if (!detailMapBigOpen || inButton(ev.target)) return;
-      ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation();
-      var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0 };
-      /* 滚轮/触控板连续缩放，不再一滚一整级 */
-      var dz = -ev.deltaY * 0.0025;
-      if (dz > 0.75) dz = 0.75;
-      if (dz < -0.75) dz = -0.75;
-      lineMapZoomTo(st, st.zoom + dz, ev.clientX - rect.left, ev.clientY - rect.top);
-    }, { passive: false });
-    el.addEventListener("click", function (ev) {
-      if (detailMapBigOpen || inButton(ev.target)) return;
-      /* 手指刚在图上上下滑动过（滚动页面），浏览器补发的 click 不能当成点击跳大地图 */
-      if (st._suppressMapClick) { st._suppressMapClick = false; return; }
-      openDetailMapPage();
-    });
-    var marksBox = st.marksEl;
-    if (marksBox && marksBox.addEventListener) {
-      marksBox.addEventListener("click", function (ev) {
-        if (!detailMapBigOpen) return;
-        var node = ev.target;
-        while (node && node !== marksBox) {
-          if (node.classList && node.classList.contains("dmap-bus") && node.classList.contains("bigmap")) {
-            var bid = node.getAttribute ? (node.getAttribute("data-bus-id") || "") : "";
-            if (bid) {
-              if (ev.stopPropagation) ev.stopPropagation();
-              lineMapSelectBusById(bid);
-            }
-            return;
-          }
-          node = node.parentNode;
-        }
-      });
-    }
   }
   function lineMapFitZoom(st, pts) {
     if (!pts || !pts.length) return 15;
@@ -17214,365 +17214,8 @@
     var nw = lineMapProject(maxLat, minLng, z), se = lineMapProject(minLat, maxLng, z);
     return lineMapUnproject((nw.x + se.x) / 2, (nw.y + se.y) / 2, z);
   }
-  function lineMapRequestRender(st) {
-    if (!st) return;
-    if (st._rafPending) return;
-    st._rafPending = true;
-    var run = function () {
-      st._rafPending = false;
-      lineMapRender(st);
-    };
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
-    else run();
-  }
-  function lineMapPanBy(st, dx, dy) {
-    if (!st.center) return;
-    var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
-    var np = lineMapUnproject(cw.x - dx, cw.y - dy, st.zoom);
-    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
-    st.tileKey = "";
-    /* 拖动时按帧合并重绘，避免一次手指滑动触发多次整屏布局/重绘 */
-    lineMapRequestRender(st);
-  }
-  function lineMapZoomTo(st, targetZoom, anchorX, anchorY) {
-    if (!st.center) return;
-    var oldZ = st.zoom;
-    var z = Math.max(8, Math.min(18, Number(targetZoom)));
-    if (!isFinite(z) || Math.abs(z - oldZ) < 0.0005) return;
-    var cw = lineMapProject(st.center.lat, st.center.lng, oldZ);
-    var ax = (typeof anchorX === "number" && isFinite(anchorX)) ? anchorX : st.width / 2;
-    var ay = (typeof anchorY === "number" && isFinite(anchorY)) ? anchorY : st.height / 2;
-    var leftX = cw.x - st.width / 2, topY = cw.y - st.height / 2;
-    var scale = Math.pow(2, z - oldZ);
-    var awx = (leftX + ax) * scale, awy = (topY + ay) * scale;
-    var np = lineMapUnproject(awx - ax + st.width / 2, awy - ay + st.height / 2, z);
-    st.zoom = z;
-    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
-    st.tileKey = "";
-    lineMapRequestRender(st);
-  }
-  function lineMapZoomBy(st, delta, anchorX, anchorY) {
-    if (!st.center) return;
-    lineMapZoomTo(st, st.zoom + delta, anchorX, anchorY);
-  }
-  function lineMapFocusVehicle(st) {
-    if (!st) return;
-    var target = null;
-    for (var i = 0; i < st.buses.length; i++) {
-      if (st.buses[i].on) { target = st.buses[i]; break; }
-    }
-    if (!target && st.buses.length) target = st.buses[0];
-    if (!target) target = st.selected || st.nearest;
-    if (!target && st.stations.length) target = st.stations[0];
-    if (!target) return;
-    st.center = { lat: target.lat, lng: target.lng };
-    st.zoom = Math.max(st.zoom || 15, 15);
-    st.tileKey = "";
-    lineMapRender(st);
-  }
-  function lineMapRenderTiles(st) {
-    var el = st.tilesEl;
-    if (!el) return;
-    /* 地图 zoom 支持小数（无级缩放）：瓦片按整数级别取，再缩放整层容器匹配小数部分 */
-    var z = Math.max(8, Math.min(18, Number(st.zoom) || 15));
-    var zTile = Math.max(8, Math.min(18, Math.floor(z + 1e-9)));
-    var scale = Math.pow(2, z - zTile);
-    var n = Math.pow(2, zTile);
-    var cw = lineMapProject(st.center.lat, st.center.lng, zTile);
-    var viewW = st.width / scale, viewH = st.height / scale;
-    var leftX = cw.x - viewW / 2, topY = cw.y - viewH / 2;
-    var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + viewW) / 256);
-    var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + viewH) / 256);
-    if (!st.tileEls) st.tileEls = {};
-    var rebase = !st.tileLeft || st._tileZoom !== zTile ||
-      Math.abs(leftX - st.tileLeft.x) > 1024 || Math.abs(topY - st.tileLeft.y) > 1024;
-    if (rebase) {
-      st.tileLeft = { x: leftX, y: topY };
-      st._tileZoom = zTile;
-    }
-    var base = st.tileLeft;
-    var keep = {};
-    for (var y = y0; y <= y1; y++) {
-      if (y < 0 || y >= n) continue;
-      for (var x = x0; x <= x1; x++) {
-        var key = zTile + ":" + x + ":" + y;
-        keep[key] = true;
-        var tx = ((x % n) + n) % n;
-        var img = st.tileEls[key];
-        var isNew = false;
-        if (!img || img.parentNode !== el) {
-          img = document.createElement("img");
-          img.className = "dmap-tile";
-          img.alt = "";
-          img.draggable = false;
-          img.setAttribute("referrerpolicy", "no-referrer");
-          img.setAttribute("data-tx", tx);
-          img.setAttribute("data-y", y);
-          img.setAttribute("data-z", zTile);
-          img.onerror = function () {
-            if (this.getAttribute("data-fb") === "1") return;
-            this.setAttribute("data-fb", "1");
-            this.src = lineMapTileUrl(Number(this.getAttribute("data-tx")),
-              Number(this.getAttribute("data-y")), Number(this.getAttribute("data-z")), true);
-          };
-          img.src = lineMapTileUrl(tx, y, zTile, false);
-          st.tileEls[key] = img;
-          el.appendChild(img);
-          isNew = true;
-        }
-        if (isNew || rebase) {
-          img.style.left = (x * 256 - base.x) + "px";
-          img.style.top = (y * 256 - base.y) + "px";
-        }
-      }
-    }
-    for (var oldKey in st.tileEls) {
-      if (!Object.prototype.hasOwnProperty.call(st.tileEls, oldKey)) continue;
-      if (keep[oldKey]) continue;
-      var oldImg = st.tileEls[oldKey];
-      if (oldImg && oldImg.parentNode === el) el.removeChild(oldImg);
-      delete st.tileEls[oldKey];
-    }
-    st.tileKey = zTile + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
-    var txPx = (base.x - cw.x) * scale + st.width / 2;
-    var tyPx = (base.y - cw.y) * scale + st.height / 2;
-    el.style.transform = "translate(" + txPx + "px," + tyPx + "px) scale(" + scale + ")";
-  }
-  function lineMapRenderStationNames(st, pts, selOrder) {
-    var box = st.namesEl;
-    if (!box) return;
-    if (!detailMapBigOpen) {
-      box.innerHTML = "";
-      st._nameEls = {};
-      return;
-    }
-    if (!(Number(st.zoom) >= 11)) {
-      box.style.display = "none";
-      return;
-    }
-    box.style.display = "";
-    if (!st._nameEls) st._nameEls = {};
-    var seen = {};
-    pts.forEach(function (o) {
-      if (o.x < -60 || o.x > st.width + 60 || o.y < -30 || o.y > st.height + 30) return;
-      var label = String(o.p.name || "").trim();
-      if (!label) return;
-      /* 选中站的名称由 .dmap-sel-label 显示，固定站名不再重复画一份，避免两个站名叠在一起 */
-      if (st.selected && String(o.p.order) === String(st.selected.order) &&
-          String(o.p.name || "") === String(st.selected.name || "")) return;
-      var key = String(o.p.order !== undefined && o.p.order !== null ? o.p.order : label);
-      seen[key] = true;
-      var el = st._nameEls[key];
-      if (!el) {
-        el = document.createElement("div");
-        el.className = "dmap-stname";
-        box.appendChild(el);
-        st._nameEls[key] = el;
-      }
-      if (el.textContent !== label) el.textContent = label;
-      var passed = selOrder !== null && isFinite(selOrder) &&
-        isFinite(Number(o.p.order)) && Number(o.p.order) < selOrder;
-      var cls = "dmap-stname" + (passed ? " passed" : "");
-      if (el.className !== cls) el.className = cls;
-      el.style.left = o.x.toFixed(1) + "px";
-      el.style.top = (o.y + 8).toFixed(1) + "px";
-    });
-    Object.keys(st._nameEls).forEach(function (k) {
-      if (seen[k]) return;
-      try { box.removeChild(st._nameEls[k]); } catch (e) {}
-      delete st._nameEls[k];
-    });
-  }
-  function lineMapRenderOverlay(st) {
-    if (!st.svgEl) return;
-    var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
-    function screen(p) {
-      var w = lineMapProject(p.lat, p.lng, st.zoom);
-      return { x: w.x - cw.x + st.width / 2, y: w.y - cw.y + st.height / 2 };
-    }
-    var pts = st.stations.map(function (p) {
-      var s = screen(p); return { p: p, x: s.x, y: s.y };
-    });
-    var svg = "";
-    var routePts = [];
-    if (st.path && st.path.length >= 2) {
-      routePts = st.path.map(function (p) {
-        var s = screen(p); return { x: s.x, y: s.y };
-      });
-    } else if (!st.pathPending && pts.length >= 2) {
-      routePts = pts;
-    }
-    var selBus = null;
-    for (var sbi = 0; sbi < st.buses.length; sbi++) {
-      if (st.buses[sbi].on) { selBus = st.buses[sbi]; break; }
-    }
-    var selOrder = selBus && selBus.order !== undefined && selBus.order !== null
-      ? Number(selBus.order) : null;
-    var routeSplit = null;
-    if (selBus && routePts.length >= 2) {
-      var sb = screen(selBus);
-      var bestD = 1e9, bestI = 0, bx = 0, by = 0;
-      for (var ri = 0; ri + 1 < routePts.length; ri++) {
-        var ra = routePts[ri], rb = routePts[ri + 1];
-        var rdx = rb.x - ra.x, rdy = rb.y - ra.y, rlen2 = rdx * rdx + rdy * rdy;
-        if (rlen2 < 1e-6) continue;
-        var rt = ((sb.x - ra.x) * rdx + (sb.y - ra.y) * rdy) / rlen2;
-        if (rt < 0) rt = 0; else if (rt > 1) rt = 1;
-        var rpx = ra.x + rt * rdx, rpy = ra.y + rt * rdy;
-        var rdd = (sb.x - rpx) * (sb.x - rpx) + (sb.y - rpy) * (sb.y - rpy);
-        if (rdd < bestD) { bestD = rdd; bestI = ri; bx = rpx; by = rpy; }
-      }
-      if (bestD < 1e9) {
-        var passed = routePts.slice(0, bestI + 1);
-        passed.push({ x: bx, y: by });
-        var remain = [{ x: bx, y: by }].concat(routePts.slice(bestI + 1));
-        routeSplit = { passed: passed, remain: remain };
-      }
-    }
-    function polylineOf(arr) {
-      return arr.map(function (o) { return o.x.toFixed(1) + "," + o.y.toFixed(1); }).join(" ");
-    }
-    function trafficColor(tvl) {
-      return tvl === 1 ? "#2ea46e" : tvl === 2 ? "#f0a020"
-        : tvl === 3 ? "#e04b3a" : tvl === 4 ? "#9b1c2c" : "#18a058";
-    }
-    if (routePts.length >= 2) {
-      var linePts = polylineOf(routePts);
-      svg += '<polyline points="' + linePts + '" fill="none" stroke="#ffffff" stroke-opacity=".92" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
-      if (detailMapBigOpen && st.trafficSpans.length) {
-        svg += '<polyline points="' + linePts + '" fill="none" stroke="#9aa7b5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
-        st.trafficSpans.forEach(function (sp) {
-          svg += '<polyline points="' + polylineOf(sp.points.map(screen)) + '" fill="none" stroke="' + trafficColor(sp.tvl) +
-            '" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
-        });
-      } else if (routeSplit) {
-        if (routeSplit.passed.length >= 2) {
-          svg += '<polyline points="' + polylineOf(routeSplit.passed) + '" fill="none" stroke="#9aa7b5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
-        }
-        if (routeSplit.remain.length >= 2) {
-          svg += '<polyline points="' + polylineOf(routeSplit.remain) + '" fill="none" stroke="#18a058" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
-        }
-      } else {
-        svg += '<polyline points="' + linePts + '" fill="none" stroke="#18a058" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>';
-      }
-    }
-    pts.forEach(function (o) {
-      if (o.x < -30 || o.x > st.width + 30 || o.y < -30 || o.y > st.height + 30) return;
-      var isSel = st.selected && o.p.order === st.selected.order && o.p.name === st.selected.name;
-      var r = isSel ? 5.5 : 3.2;
-      var passedDot = selOrder !== null && isFinite(selOrder) &&
-        isFinite(Number(o.p.order)) && Number(o.p.order) < selOrder;
-      var col = (passedDot || o.p.suspended) ? "#9aa7b5" : "#1aa260";
-      svg += '<circle cx="' + o.x.toFixed(1) + '" cy="' + o.y.toFixed(1) + '" r="' + r +
-        '" fill="#fff" stroke="' + col + '" stroke-width="1.8"/>';
-    });
-    st.svgEl.setAttribute("viewBox", "0 0 " + st.width + " " + st.height);
-    st.svgEl.innerHTML = svg;
-    lineMapRenderStationNames(st, pts, selOrder);
-
-    var marks = st.marksEl;
-    if (!marks) return;
-    if (marks.classList) {
-      if (selBus) marks.classList.add("has-sel");
-      else marks.classList.remove("has-sel");
-    }
-    /* 自动刷新会反复调用这里：选中站圆点/站名标签和「离我最近」标签必须复用原节点，
-       不能每次 innerHTML="" 后重建，否则站名会闪一下（录屏里能看到一帧空白）。 */
-    var keepSel = st._selEl && st._selEl.parentNode === marks ? st._selEl : null;
-    var oldMarks = [];
-    for (var mki = 0; mki < marks.children.length; mki++) {
-      var mkChild = marks.children[mki];
-      if (mkChild !== keepSel) oldMarks.push(mkChild);
-    }
-    oldMarks.forEach(function (k) { try { marks.removeChild(k); } catch (e) {} });
-    function addEl(cls, x, y, html) {
-      if (x < -50 || x > st.width + 50 || y < -50 || y > st.height + 50) return null;
-      var d = document.createElement("div");
-      d.className = cls;
-      d.style.left = x + "px";
-      d.style.top = y + "px";
-      if (html) d.innerHTML = html;
-      marks.appendChild(d);
-      return d;
-    }
-    if (pts.length >= 2) {
-      var first = pts[0], last = pts[pts.length - 1];
-      if (first.p.order !== last.p.order) {
-        addEl("dmap-end", first.x - 10, first.y - 10, "起");
-        var endEl = addEl("dmap-end end", last.x - 10, last.y - 10, "终");
-        if (endEl) endEl.className = "dmap-end end";
-      }
-    }
-    var isBigMap = Boolean(detailMapBigOpen);
-    st.buses.forEach(function (bp) {
-      var s = screen(bp);
-      var cls = "dmap-bus" + (bp.on ? " on" : "") + (isBigMap ? " bigmap" : "");
-      var d;
-      if (isBigMap) {
-        d = addEl(cls, s.x, s.y, "");
-        if (d) {
-          var deg = Number(bp.deg) || 0;
-          var flip = !!bp.flip;
-          d.style.transform = "translate(-50%, -50%) rotate(" + deg.toFixed(1) + "deg)" + (flip ? " scaleX(-1)" : "");
-          d.setAttribute("data-bus-id", String(bp.busId || bp.plate || ""));
-          if (bp.plate) d.title = bp.plate;
-        }
-      } else {
-        /* 小地图保持原来的蓝底圆标，不用大图车标 */
-        d = addEl(cls, s.x - 14, s.y - 14, LINE_MAP_BUS_ICON);
-        if (d && bp.plate) d.title = bp.plate;
-      }
-      /* 小地图显示所有车辆号；大地图只显示当前选中车辆的号（其余信息在底部卡片） */
-      if (bp.plate && (!isBigMap || bp.on)) {
-        var pl = addEl("dmap-busplate", s.x, s.y + (isBigMap ? 13 : 16), "");
-        if (pl) { pl.textContent = bp.plate; pl.style.transform = "translateX(-50%)"; }
-      }
-    });
-    if (st.fix) {
-      var fs = screen(st.fix);
-      var me = addEl("dmap-me", fs.x - 7, fs.y - 7, "");
-      if (me) me.title = "我的位置";
-    }
-    if (st.selected) {
-      var ss = screen(st.selected);
-      if (ss.x >= -50 && ss.x <= st.width + 50 && ss.y >= -50 && ss.y <= st.height + 50) {
-        var sel = keepSel;
-        if (!sel) {
-          sel = document.createElement("div");
-          sel.className = "dmap-sel";
-          var lab = document.createElement("span");
-          lab.className = "dmap-sel-label";
-          sel.appendChild(lab);
-          marks.appendChild(sel);
-          st._selEl = sel;
-        } else {
-          var oldDot = sel.querySelector ? sel.querySelector(".dmap-sel-dot") : null;
-          if (oldDot) { try { sel.removeChild(oldDot); } catch (e) {} }
-        }
-        sel.style.left = (ss.x - 13) + "px";
-        sel.style.top = (ss.y - 13) + "px";
-        var lab2 = sel.querySelector ? sel.querySelector(".dmap-sel-label") : null;
-        if (lab2) {
-          var wantLabel = st.selected.name || "当前站";
-          if (lab2.textContent !== wantLabel) lab2.textContent = wantLabel;
-        }
-      } else if (keepSel) {
-        try { marks.removeChild(keepSel); } catch (e) {}
-        st._selEl = null;
-      }
-    } else if (keepSel) {
-      try { marks.removeChild(keepSel); } catch (e) {}
-      st._selEl = null;
-    }
-  }
-  function lineMapRender(st) {
-    if (!st || !st.el || !st.center) return;
-    if (st.el.clientWidth) st.width = st.el.clientWidth;
-    if (st.el.clientHeight) st.height = st.el.clientHeight;
-    lineMapRenderTiles(st);
-    lineMapRenderOverlay(st);
-  }
   function lineMapRenderPayload(st, payload, opts) {
+    payload = payload || {};
     st.stations = payload.stations || [];
     st.buses = payload.buses || [];
     st.selected = payload.selected || null;
@@ -17583,9 +17226,9 @@
     st.trafficSpans = detailMapBigOpen
       ? lineMapTrafficSpans(st.stations, st.path, payload.roads, st.pathPending) : [];
     var el = st.el;
-    var w = el.clientWidth || (el.getBoundingClientRect && el.getBoundingClientRect().width) || 340;
-    var h = el.clientHeight || 220;
-    if (w !== st.width || h !== st.height) { st.width = w; st.height = h; st.tileKey = ""; }
+    var w = (el && (el.clientWidth || (el.getBoundingClientRect && el.getBoundingClientRect().width))) || 340;
+    var h = (el && (el.clientHeight || (el.getBoundingClientRect && el.getBoundingClientRect().height))) || 220;
+    if (w !== st.width || h !== st.height) { st.width = w; st.height = h; }
     var lineKey = payload.lineKey || "";
     var selKey = payload.selectedKey || "";
     var changed = lineKey !== st.lineKey || !st.center;
@@ -17595,18 +17238,20 @@
       st.zoom = lineMapFitZoom(st, st.stations);
       st.center = lineMapFitCenter(st, st.stations, st.zoom);
       st.selectedKey = selKey;
-      st.tileKey = "";
     } else if (detailMapBigOpen && selKey && selKey !== st.selectedKey) {
       st.selectedKey = selKey;
       if (st.selected) {
         st.center = { lat: st.selected.lat, lng: st.selected.lng };
         if (st.zoom < 14) st.zoom = 15;
-        st.tileKey = "";
       }
     } else {
       st.selectedKey = selKey;
     }
-    lineMapRender(st);
+    /* 地图显示全部交给原生高德 3D 矢量地图（MapService），不再有页面内 2D 瓦片/SVG */
+    if (lineMapNativeAvailable()) {
+      syncLineMapNativeRect();
+      lineMapNativeUpdate(payload, opts);
+    }
   }
   function resetLineMap() {
     if (detailMapBigOpen) closeDetailMapPage(true);
@@ -17618,12 +17263,10 @@
       lineMapState.lineKey = "";
       lineMapState.selectedKey = "";
       lineMapState.center = null;
-      lineMapState.tileKey = "";
     }
   }
   function relayoutLineMap() {
-    if (lineMapNativeAvailable()) { scheduleLineMapNativeRect(); return; }
-    if (lineMapState && lineMapState.el) renderLineMap();
+    if (lineMapNativeAvailable()) scheduleLineMapNativeRect();
   }
   function renderLineMap(opts) {
     var card = $("dmapCard");
@@ -17646,30 +17289,25 @@
     card.classList.remove("hidden");
     if (detailMapBigOpen) renderDmapBusCard();
     if (!detailMapBigOpen && view.name === "detail" && state.lineView) {
-      /* 在详情页看小地图时就把线路附近的地图在后台准备好，点进大地图直接出图 */
       var preNear = nearestStation(state.lineView.stations || []) || state.station;
       var preG = preNear ? lineMapGcj(preNear.lat, preNear.lng) : null;
       if (preG) scheduleMapPreload(preG);
     }
-    if (lineMapNativeAvailable()) {
-      bindLineMapScroll();
-      card.classList.add("native-map");
-      /* 先让原生地图显示出来（rect 先于透明 WebView），再透明露出底图，避免闪一帧空白 */
-      syncLineMapNativeRect();
-      /* 原生地图还没加载完成时先用瓦片预览垫底，避免切过去一片空白；
-         加载回调到了再透明 WebView 露出原生矢量底图。 */
-      if (lineMapNativeReady) {
-        lineMapSetNativeBackdrop(true);
-      } else {
-        lineMapSetNativeBackdrop(false);
-        var stBg = lineMapEnsure();
-        if (stBg) lineMapRenderPayload(stBg, payload, opts);
-      }
-      lineMapNativeUpdate(payload, opts);
+    if (!lineMapNativeAvailable()) {
+      card.classList.add("hidden");
+      hideLineMapNative();
+      lineMapSetNativeBackdrop(false);
       return;
     }
-    lineMapSetNativeBackdrop(false);
-    card.classList.remove("native-map");
+    bindLineMapScroll();
+    card.classList.add("native-map");
+    if (detailMapBigOpen) {
+      syncLineMapNativeRect();
+      lineMapSetNativeBackdrop(true);
+    } else {
+      lineMapSetNativeBackdrop(false);
+      syncLineMapNativeRect();
+    }
     var st = lineMapEnsure();
     if (!st) return;
     lineMapRenderPayload(st, payload, opts);
@@ -17693,7 +17331,6 @@
         /* 回到当前位置：中心永远是当前定位点，不是目的地 */
         navState.center = { lat: o.lat, lng: o.lng };
         navState.zoom = navState.guiding ? 17 : 16;
-        navState.tileKey = "";
         /* 原生地图在页面下面，必须单独让它把镜头挪到当前位置；
            规划态原生是增量更新，不会因为 center 变化自动移动镜头。 */
         if (navNativeAvailable() && document.body.classList.contains("nav-native-map")) {

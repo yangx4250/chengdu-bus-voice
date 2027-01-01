@@ -93,6 +93,7 @@ final class DetailMap {
     private String lastRectSig = "";
     private boolean liveRect = false;
     private boolean hiddenForBackground = false;
+    private boolean hostOverlay = false;
     private int preloadToken = 0;
     private int mapOriginX = 0;
     private int mapOriginY = 0;
@@ -519,15 +520,35 @@ final class DetailMap {
                会露出一块块灰色方格。改成高德底图的主底色米白，加载间隙就和地图融为一体。 */
             applyMapBackdrop(mapView);
             /* 小地图模式盖一层透明点击层：地图自身手势关掉，点一下交给网页打开大地图页 */
-            clickCatcher = new View(activity);
+            clickCatcher = new View(activity) {
+                private float downY = 0f, lastY = 0f;
+                private boolean moved = false;
+                @Override public boolean onTouchEvent(MotionEvent ev) {
+                    if (ev == null) return false;
+                    int action = ev.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        downY = ev.getY(); lastY = downY; moved = false;
+                        return true;
+                    }
+                    if (action == MotionEvent.ACTION_MOVE) {
+                        if (!moved && Math.abs(ev.getY() - downY) > touchSlop) moved = true;
+                        if (moved) {
+                            float dy = ev.getY() - lastY;
+                            if (Math.abs(dy) >= 0.5f) activity.scrollDetailBy(Math.round(dy));
+                        }
+                        lastY = ev.getY();
+                        return true;
+                    }
+                    if (action == MotionEvent.ACTION_UP) {
+                        if (!moved) activity.notifyDetailMapTapped();
+                        return true;
+                    }
+                    return true;
+                }
+            };
             clickCatcher.setBackgroundColor(Color.TRANSPARENT);
             clickCatcher.setClickable(true);
             clickCatcher.setFocusable(false);
-            clickCatcher.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    activity.notifyDetailMapTapped();
-                }
-            });
             host.addView(clickCatcher, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             /* 原生地图放在 WebView 下面：大地图页只让 WebView 地图区域透明，
@@ -682,6 +703,24 @@ final class DetailMap {
             mlp.leftMargin = 0;
             mlp.topMargin = childTop;
             mapView.setLayoutParams(mlp);
+            /* 小地图（不可交互、非全屏）：原生地图宿主浮到 WebView 上方，只盖住地图矩形；
+               大地图/导航/去哪儿全屏地图：宿主放回 WebView 下方，靠透明页面 + touchProxy 交互。 */
+            boolean overlayMode = !interactive && !fullscreen;
+            if (overlayMode && !hostOverlay) {
+                try {
+                    root.removeView(host);
+                    root.addView(host);
+                    host.setLayoutParams(hlp);
+                    hostOverlay = true;
+                } catch (Throwable ignored) {}
+            } else if (!overlayMode && hostOverlay) {
+                try {
+                    root.removeView(host);
+                    root.addView(host, 0);
+                    host.setLayoutParams(hlp);
+                    hostOverlay = false;
+                } catch (Throwable ignored) {}
+            }
             mapOriginX = xPx;
             mapOriginY = yPx + childTop;
             touchLeftPx = Math.round((float) (o.optDouble("touchLeft", x) * density));
@@ -725,7 +764,7 @@ final class DetailMap {
                     ui.setTiltGesturesEnabled(interactive);
                 }
             }
-            if (clickCatcher != null) clickCatcher.setVisibility(View.GONE);
+            if (clickCatcher != null) clickCatcher.setVisibility(overlayMode ? View.VISIBLE : View.GONE);
             if (paused) {
                 try { mapView.onResume(); paused = false; } catch (Throwable ignored) {}
             }

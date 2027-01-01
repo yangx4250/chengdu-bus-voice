@@ -587,6 +587,19 @@ public final class MainActivity extends Activity {
     void notifyDetailMapTapped() {
         postMapEvent("window.cdBusDetailMapTapped && window.cdBusDetailMapTapped()");
     }
+    /** 小地图原生宿主浮在 WebView 上方时，把竖向拖动转给详情页内部滚动容器。 */
+    void scrollDetailBy(final int dy) {
+        if (web == null || dy == 0) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web == null) return;
+                try {
+                    web.evaluateJavascript(
+                            "window.cdBusDetailScrollBy && window.cdBusDetailScrollBy(" + dy + ")", null);
+                } catch (Throwable ignored) {}
+            }
+        });
+    }
     void notifyDetailMapBusSelected(final String busId) {
         if (busId == null) return;
         postMapEvent("window.cdBusDetailMapBusSelected && window.cdBusDetailMapBusSelected(" + JSONObject.quote(busId) + ")");

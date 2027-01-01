@@ -14,8 +14,9 @@ const outside = (html.slice(0, svcStart) + html.slice(svcEnd))
 assert.ok(!/bridge\.(?:detailMap|navMap)[A-Za-z]*/.test(outside),
   'MapService 之外仍有人直接调用 bridge.detailMap*/navMap*');
 assert.ok(/bridge\.mapCall\(action, argText\(action, arg\)\)/.test(html), 'MapService 应优先走统一桥 mapCall');
-assert.ok(/return detailMapBigOpen && !lineMapNativeDisabled && MapService\.available\(\)/.test(html),
-  '详情地图原生可用性应走 MapService');
+assert.ok(/return !lineMapNativeDisabled && MapService\.available\(\)/.test(html) &&
+  /detailMapBigOpen \|\| \(view\.name === "detail" && !isStationPageMode\(\) && !!state\.lineView\)/.test(html),
+  '详情小地图/大地图原生可用性应走 MapService');
 assert.ok(/function navNativeAvailable\(\) \{[\s\S]{0,200}return MapService\.navAvailable\(\);/.test(html),
   '导航地图原生可用性应走 MapService');
 for (const m of ['rect', 'data', 'hide', 'zoom', 'focusPoint', 'focusVehicle', 'preload', 'backdrop']) {
