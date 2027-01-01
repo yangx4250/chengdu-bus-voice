@@ -2077,6 +2077,10 @@
   .watchcard .wc-go { font-size: 12px; color: var(--accent); white-space: nowrap; }
 
   .favtitle { font-size: 12px; color: var(--muted); margin: 2px 2px 8px; letter-spacing: .5px; }
+  .favtitlerow { display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin: 2px 2px 8px; }
+  .favtitlerow .favtitle { margin: 0; }
+  .favwatchbtn { min-height: 28px; padding: 4px 12px; }
   .favrow { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
   .fav { flex: 0 0 auto; min-width: 168px; max-width: 82vw; background: var(--card);
     border: 1px solid var(--line); border-radius: 14px; padding: 12px 44px 12px 12px;
@@ -2113,10 +2117,6 @@
   .favcard .favfold { align-self: flex-start; margin-left: 0; }
   .favcard .fcard-watch { position: absolute; top: 8px; left: 26px; font-size: 12px;
     padding: 2px 3px; line-height: 1; }
-  .fav.pinned { border-color: var(--accent); }
-  .pin2 { display: inline-block; margin-right: 6px; font-size: 12px; color: var(--muted);
-    padding: 0 4px; }
-  .pin2.on { color: var(--accent); font-weight: 700; }
   .fav .pin { position: absolute; top: 6px; right: 26px; font-size: 12px; padding: 4px;
     line-height: 1; opacity: .85; }
   .fav .pin:active { opacity: 1; }
@@ -3917,7 +3917,6 @@
   .cityhead { position: relative; z-index: 1; background: var(--bg); border-bottom: 0; padding-bottom: 13px; }
   .cityhead input { color: var(--text); }
   .cityrow.on { background: var(--glass-surface); border-color: var(--accent); box-shadow: var(--glass-shadow); }
-  .fav.pinned { border-color: var(--accent); }
   .watchcard { border-color: var(--accent); }
   .alightcard, #alightbar, #malight, .mabtn.on, #mdrawerBtns .mabtn.on {
     border-color: var(--hot); color: var(--err); }
@@ -12507,31 +12506,11 @@
     }
   }
 
-  function toggleFavPin(fav) {
-    var list = loadFavs();
-    for (var i = 0; i < list.length; i++) {
-      if (sameFav(list[i], fav)) {
-        list[i].pinned = !list[i].pinned;
-        saveFavs(list);
-        renderFavs();
-        setStatus(list[i].pinned ? "已置顶：" + (fav.stationName || "") : "已取消置顶");
-        return;
-      }
-    }
-  }
 
-  function makePinButton(fav) {
-    var pin = document.createElement("span");
-    pin.className = "pin2" + (fav.pinned ? " on" : "");
-    pin.textContent = fav.pinned ? "↑" : "↑";
-    pin.title = fav.pinned ? "取消置顶" : "置顶";
-    pin.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      toggleFavPin(fav);
-    };
-    return pin;
-  }
 
+
+  /* 收藏区上车提醒模式：开启后点卡片即对那条线开上车提醒 */
+  var favWatchMode = false;
 
   function renderFavs() {
     var box = $("favs");
@@ -12540,18 +12519,28 @@
     box.innerHTML = "";
     if (!favs.length) return;
 
+    var titleRow = document.createElement("div");
+    titleRow.className = "favtitlerow";
     var title = document.createElement("div");
     title.className = "favtitle";
     title.textContent = "收藏线路（" + favs.length + "）";
-    box.appendChild(title);
+    titleRow.appendChild(title);
+    /* 置顶功能已取消；卡上不放图标，只留标题栏的「上车提醒」入口 */
+    /* 上车提醒：进入盯车模式后点卡片即对那条线开上车提醒 */
+    var watchBtn = document.createElement("span");
+    watchBtn.className = "others-toggle favwatchbtn";
+    watchBtn.textContent = favWatchMode ? "完成" : "上车提醒";
+    watchBtn.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      favWatchMode = !favWatchMode;
+      renderFavs();
+    };
+    titleRow.appendChild(watchBtn);
+    box.appendChild(titleRow);
 
     /* 线路收藏：车来了同款「线路行卡片」（线路号胶囊 + 往方向 + 首末班状态），
        最多显示两条，多余的收在「展开 ▾」后面；站点收藏仍走原来的横排卡。 */
-    var ordered = favs.slice().sort(function (a, b) {
-      var pa = a.pinned ? 0 : 1;
-      var pb = b.pinned ? 0 : 1;
-      return pa - pb;
-    });
+    var ordered = favs.slice();   /* 置顶功能已取消，按加入顺序显示 */
 
     var lineFavs = ordered.filter(function (f) { return favType(f) === "line"; });
     var stationFavs = ordered.filter(function (f) { return favType(f) === "station"; });
@@ -12596,7 +12585,7 @@
   /* 收藏线路卡（车来了同款线路行）：线路号胶囊 + 往终点 + 首末班状态，点击进线路详情 */
   function renderFavLineCard(fav) {
     var card = document.createElement("div");
-    card.className = "favcard" + (fav.pinned ? " pinned" : "");
+    card.className = "favcard";
 
     var top = document.createElement("div");
     top.className = "fline-top";
@@ -12633,30 +12622,18 @@
     eta.appendChild(ne);
     card.appendChild(eta);
 
-    var pin = document.createElement("div");
-    pin.className = "fcard-pin" + (fav.pinned ? " on" : "");
-    pin.textContent = "★";
-    pin.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      toggleFavPin(fav);
-    };
-    card.appendChild(pin);
-
-    /* 📌 上车提醒：盯这条线在我附近的站（跟着定位走） */
-    var watchPin = document.createElement("div");
-    watchPin.className = "fcard-watch";
-    watchPin.textContent = "📌";
-    watchPin.title = "盯这条线（在我附近这个站）";
-    watchPin.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      startFavLineWatch(fav);
-    };
-    card.appendChild(watchPin);
 
     /* 拉实时到站 + 候车站（和首页线路行同源：首页 nearby 的该线实时数据） */
     refreshFavLineEta(fav, eta, ne, ft, lt, stopLine);
 
     card.onclick = function () {
+      if (favWatchMode) {
+        /* 盯车模式：点卡片即对这条线开上车提醒 */
+        startFavLineWatch(fav);
+        favWatchMode = false;
+        renderFavs();
+        return;
+      }
       /* 线路收藏：进线路详情，按定位挑最近的那一站 */
       run(function () {
         return openLineView({
@@ -12666,7 +12643,7 @@
         });
       });
     };
-    /* 叉号取消后，取消收藏改成长按卡片（避免误触） */
+    /* 卡上不放图标了：长按 = 取消收藏；置顶改在「我的收藏」区外层管理 */
     var pressTimer = null;
     card.addEventListener("contextmenu", function (ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
@@ -18201,9 +18178,7 @@
     var box = $("elderFavList");
     if (!box) return;
     box.innerHTML = "";
-    var favs = loadFavs().slice().sort(function (a, b) {
-      return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
-    });
+    var favs = loadFavs().slice();   /* 置顶功能已取消 */
     if (!favs.length) {
       var empty = document.createElement("div");
       empty.className = "elder-fav-empty";
