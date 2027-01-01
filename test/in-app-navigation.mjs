@@ -44,8 +44,8 @@ assert.ok(/var availH = Math\.max\(180, h - topInset - bottomInset\)/.test(html)
 /* 回到当前位置：必须回当前点而不是目的地，并通知原生地图聚焦 */
 assert.ok(/navState\.center = \{ lat: o\.lat, lng: o\.lng \};/.test(html) && !/navState\.center = navState\.destPoint; navState\.zoom = 16;/.test(html),
   '回到当前位置按钮应始终以当前位置为中心');
-assert.ok(/bridge\.detailMapFocusPoint\(JSON\.stringify\(\{[\s\S]{0,120}lat: o\.lat, lng: o\.lng/.test(html),
-  '原生地图下回到当前位置要调用地图聚焦桥');
+assert.ok(/MapService\.focusPoint\(\{ lat: o\.lat, lng: o\.lng, zoom: navState\.zoom \}\)/.test(html),
+  '原生地图下回到当前位置要经 MapService 调用地图聚焦桥');
 /* 原生导航：规划全貌用 JS 算好的 center/zoom；开始导航放大朝上；增量刷新不重画、图标静默更新 */
 assert.ok(/center: st\.center \|\| null/.test(html), 'navNativeSync 应把 center 传给原生');
 assert.ok(/lastLineKey = navKey;/.test(dmJava), 'applyNavData 必须无条件更新 lastLineKey（否则导航中每 tick 整幅重画导致蓝点闪烁）');

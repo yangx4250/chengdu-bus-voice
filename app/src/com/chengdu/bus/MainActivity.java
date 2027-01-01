@@ -529,15 +529,37 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /* ------------------------------ 详情页原生高德地图（DetailMap） */
-    void setDetailMapRect(String json) { if (detailMap != null) detailMap.setRect(json); }
-    void setNavMapData(String json) { if (detailMap != null) detailMap.setData(json); }
-    void setDetailMapData(String json) { if (detailMap != null) detailMap.setData(json); }
-    void hideDetailMap() { if (detailMap != null) detailMap.hide(); }
-    void focusDetailMapVehicle() { if (detailMap != null) detailMap.focusVehicle(); }
-    void focusDetailMapPoint(String json) { if (detailMap != null) detailMap.focusPoint(json); }
-    void zoomDetailMap(int delta) { if (detailMap != null) detailMap.zoomBy(delta); }
-    void preloadDetailMap(String json) { if (detailMap != null) detailMap.preload(json); }
+    /* ------------------------------ 原生地图统一入口（DetailMap） */
+    void mapCall(String action, String payload) {
+        String act = action == null ? "" : action;
+        if ("backdrop".equals(act)) {
+            setDetailMapBackdrop("1".equals(payload) || "true".equalsIgnoreCase(payload));
+            return;
+        }
+        if (detailMap == null) return;
+        switch (act) {
+            case "rect": detailMap.setRect(payload == null ? "" : payload); break;
+            case "data": detailMap.setData(payload == null ? "" : payload); break;
+            case "hide": detailMap.hide(); break;
+            case "zoom":
+                try { detailMap.zoomBy(Integer.parseInt(payload == null ? "0" : payload.trim())); }
+                catch (Throwable ignored) {}
+                break;
+            case "focusPoint": detailMap.focusPoint(payload == null ? "" : payload); break;
+            case "focusVehicle": detailMap.focusVehicle(); break;
+            case "preload": detailMap.preload(payload == null ? "" : payload); break;
+            default: break;
+        }
+    }
+    /* 以下旧方法保留（热更/测试/旧桥兼容），全部委托 mapCall */
+    void setDetailMapRect(String json) { mapCall("rect", json); }
+    void setNavMapData(String json) { mapCall("data", json); }
+    void setDetailMapData(String json) { mapCall("data", json); }
+    void hideDetailMap() { mapCall("hide", null); }
+    void focusDetailMapVehicle() { mapCall("focusVehicle", null); }
+    void focusDetailMapPoint(String json) { mapCall("focusPoint", json); }
+    void zoomDetailMap(int delta) { mapCall("zoom", String.valueOf(delta)); }
+    void preloadDetailMap(String json) { mapCall("preload", json); }
     /** 大地图用高德原生矢量底图铺在 WebView 下面时，WebView 必须透明才能露出地图。 */
     void setDetailMapBackdrop(final boolean on) {
         detailMapBackdropOn = on;
@@ -549,52 +571,31 @@ public final class MainActivity extends Activity {
             }
         });
     }
-    void notifyDetailMapLoaded() {
-        if (web == null) return;
+    /** 所有原生地图事件回传网页的统一出口（主线程投递，避免各处重复 web.post） */
+    private void postMapEvent(final String script) {
+        if (web == null || script == null) return;
         web.post(new Runnable() {
             @Override public void run() {
-                if (web != null) web.evaluateJavascript(
-                        "window.cdBusDetailMapLoaded && window.cdBusDetailMapLoaded()", null);
+                if (web == null) return;
+                try { web.evaluateJavascript(script, null); } catch (Throwable ignored) {}
             }
         });
+    }
+    void notifyDetailMapLoaded() {
+        postMapEvent("window.cdBusDetailMapLoaded && window.cdBusDetailMapLoaded()");
     }
     void notifyDetailMapTapped() {
-        if (web == null) return;
-        web.post(new Runnable() {
-            @Override public void run() {
-                if (web != null) web.evaluateJavascript(
-                        "window.cdBusDetailMapTapped && window.cdBusDetailMapTapped()", null);
-            }
-        });
+        postMapEvent("window.cdBusDetailMapTapped && window.cdBusDetailMapTapped()");
     }
     void notifyDetailMapBusSelected(final String busId) {
-        if (web == null || busId == null) return;
-        final String quoted = JSONObject.quote(busId);
-        web.post(new Runnable() {
-            @Override public void run() {
-                if (web != null) web.evaluateJavascript(
-                        "window.cdBusDetailMapBusSelected && window.cdBusDetailMapBusSelected(" + quoted + ")", null);
-            }
-        });
+        if (busId == null) return;
+        postMapEvent("window.cdBusDetailMapBusSelected && window.cdBusDetailMapBusSelected(" + JSONObject.quote(busId) + ")");
     }
     void notifyDetailMapFailed() {
-        if (web == null) return;
-        web.post(new Runnable() {
-            @Override public void run() {
-                if (web != null) web.evaluateJavascript(
-                        "window.cdBusDetailMapFailed && window.cdBusDetailMapFailed()", null);
-            }
-        });
+        postMapEvent("window.cdBusDetailMapFailed && window.cdBusDetailMapFailed()");
     }
     void notifyDetailMapDragging(final boolean dragging) {
-        if (web == null) return;
-        web.post(new Runnable() {
-            @Override public void run() {
-                if (web != null) web.evaluateJavascript(
-                        "window.cdBusDetailMapDragging && window.cdBusDetailMapDragging(" +
-                                (dragging ? "true" : "false") + ")", null);
-            }
-        });
+        postMapEvent("window.cdBusDetailMapDragging && window.cdBusDetailMapDragging(" + (dragging ? "true" : "false") + ")");
     }
 
     @Override

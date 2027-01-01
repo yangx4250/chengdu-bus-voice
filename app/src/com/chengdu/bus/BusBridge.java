@@ -833,31 +833,25 @@ public final class BusBridge {
         }
     }
 
-    /* ---- 详情页原生高德地图：页面传占位矩形和数据，Java 盖一层 MapView ---- */
+    /* ---- 原生地图统一入口：详情小地图/大地图/步行导航只走 mapCall ---- */
     @JavascriptInterface
-    public void detailMapRect(String json) {
-        try { activity.setDetailMapRect(json); } catch (Throwable e) { Log.w(TAG, "detailMapRect", e); }
+    public void mapCall(String action, String payload) {
+        try { activity.mapCall(action, payload); } catch (Throwable e) { Log.w(TAG, "mapCall:" + action, e); }
     }
+
+    /* 以下旧桥方法保留给旧热更页面兼容，内部全部转给 mapCall 单点执行 */
     @JavascriptInterface
-    public void detailMapUpdate(String json) {
-        try { activity.setDetailMapData(json); } catch (Throwable e) { Log.w(TAG, "detailMapUpdate", e); }
-    }
+    public void detailMapRect(String json) { mapCall("rect", json); }
     @JavascriptInterface
-    public void detailMapHide() {
-        try { activity.hideDetailMap(); } catch (Throwable e) { Log.w(TAG, "detailMapHide", e); }
-    }
+    public void detailMapUpdate(String json) { mapCall("data", json); }
     @JavascriptInterface
-    public void detailMapFocusVehicle() {
-        try { activity.focusDetailMapVehicle(); } catch (Throwable e) { Log.w(TAG, "detailMapFocusVehicle", e); }
-    }
+    public void detailMapHide() { mapCall("hide", null); }
     @JavascriptInterface
-    public void detailMapFocusPoint(String json) {
-        try { activity.focusDetailMapPoint(json); } catch (Throwable e) { Log.w(TAG, "detailMapFocusPoint", e); }
-    }
+    public void detailMapFocusVehicle() { mapCall("focusVehicle", null); }
     @JavascriptInterface
-    public void detailMapBackdrop(boolean on) {
-        try { activity.setDetailMapBackdrop(on); } catch (Throwable e) { Log.w(TAG, "detailMapBackdrop", e); }
-    }
+    public void detailMapFocusPoint(String json) { mapCall("focusPoint", json); }
+    @JavascriptInterface
+    public void detailMapBackdrop(boolean on) { mapCall("backdrop", on ? "1" : "0"); }
     /** 打开独立原生全屏高德 3D 导航页：彻底脱离 WebView。 */
     @JavascriptInterface
     public boolean openNavActivity(String json) {
@@ -875,32 +869,19 @@ public final class BusBridge {
         }
     }
 
-    /** 应用内步行导航：显示/更新原生高德 3D 矢量导航地图。 */
+    /* 应用内步行导航旧入口（同样转给 mapCall） */
     @JavascriptInterface
-    public void navMapShow(String json) {
-        try { activity.setDetailMapRect(json); } catch (Throwable e) { Log.w(TAG, "navMapShow", e); }
-    }
+    public void navMapShow(String json) { mapCall("rect", json); }
     @JavascriptInterface
-    public void navMapUpdate(String json) {
-        try { activity.setNavMapData(json); } catch (Throwable e) { Log.w(TAG, "navMapUpdate", e); }
-    }
+    public void navMapUpdate(String json) { mapCall("data", json); }
     @JavascriptInterface
-    public void navMapHide() {
-        try { activity.hideDetailMap(); } catch (Throwable e) { Log.w(TAG, "navMapHide", e); }
-    }
+    public void navMapHide() { mapCall("hide", null); }
     @JavascriptInterface
-    public void navMapZoom(int delta) {
-        try { activity.zoomDetailMap(delta); } catch (Throwable e) { Log.w(TAG, "navMapZoom", e); }
-    }
-
+    public void navMapZoom(int delta) { mapCall("zoom", String.valueOf(delta)); }
     @JavascriptInterface
-    public void detailMapZoom(int delta) {
-        try { activity.zoomDetailMap(delta); } catch (Throwable e) { Log.w(TAG, "detailMapZoom", e); }
-    }
+    public void detailMapZoom(int delta) { mapCall("zoom", String.valueOf(delta)); }
     @JavascriptInterface
-    public void detailMapPreload(String json) {
-        try { activity.preloadDetailMap(json); } catch (Throwable e) { Log.w(TAG, "detailMapPreload", e); }
-    }
+    public void detailMapPreload(String json) { mapCall("preload", json); }
 
     /** 按钮震动反馈（全局按钮点击由页面统一调用）。 */
     @JavascriptInterface

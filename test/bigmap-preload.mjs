@@ -17,7 +17,7 @@ assert.ok(/700\)/.test(preloadFn) && /1400\)/.test(preloadFn), '相邻缩放级�
 assert.ok(/2800\)/.test(preloadFn) && /mapView\.onPause\(\)/.test(preloadFn) && !/host\.setVisibility\(View\.GONE\)/.test(preloadFn), '预热完成后保留 GL surface 并暂停渲染，打开时无需重建');
 assert.ok(/preloadToken\+\+/.test(java), '真正显示地图时要让预热定时任务失效');
 
-assert.ok(/function preloadDetailMap\(fix, force\)/.test(html) && /bridge\.detailMapPreload/.test(html), '网页缺少后台预热调用');
+assert.ok(/function preloadDetailMap\(fix, force\)/.test(html) && /MapService\.supports\("preload"\)/.test(html) && /MapService\.preload\(/.test(html), '网页缺少后台预热调用（统一走 MapService）');
 assert.ok(/function scheduleMapPreload\(fix, force\)/.test(html), '网页缺少预热调度');
 assert.ok(/if \(lineMapNativeDisabled \|\| detailMapBigOpen\) return;/.test(html), '大地图打开时不能背景预热');
 assert.ok(/scheduleMapPreload\(preG\)/.test(html), '详情页小地图渲染时就要预热线路附近地图');
