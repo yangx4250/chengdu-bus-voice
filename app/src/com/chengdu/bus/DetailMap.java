@@ -822,8 +822,11 @@ final class DetailMap {
             if (!transitionDoneKey.equals(navKey) && me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
                 float aheadBearing = -1f;
                 try {
-                    if (pathPts.size() >= 2) {
-                        LatLng a = pathPts.get(0), b = pathPts.get(Math.min(pathPts.size() - 1, 4));
+                    /* JS 已按「当前所在路段」算好方位角（不会提前取到转角后的路段） */
+                    if (me.has("deg")) {
+                        aheadBearing = (float) (((me.optDouble("deg", 0) % 360.0) + 360.0) % 360.0);
+                    } else if (pathPts.size() >= 2) {
+                        LatLng a = pathPts.get(0), b = pathPts.get(1);
                         double dLon = Math.toRadians(b.longitude - a.longitude);
                         double latR = Math.toRadians(a.latitude);
                         double y = Math.sin(dLon) * Math.cos(Math.toRadians(b.latitude));

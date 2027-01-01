@@ -1,0 +1,38 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
+const java = fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8');
+
+/* 站名行吸顶：和收藏标题一样，气泡上方到屏幕顶整段不透明遮罩 */
+assert.ok(/\.bus\.stop-tappable:not\(\.collapsed\) \.head::before \{[^}]*bottom: 100%[^}]*height: calc\(var\(--homeTopH, 64px\) \+ 34px\)[^}]*background: var\(--bg\)/.test(html),
+  '站名行吸顶时上方必须整段遮住，不能让下层卡片穿过去');
+
+/* 首页站点卡：站名不可点击跳转，整卡（含站名）只能展开/收起 */
+const renderStopsFn = (html.match(/function renderStops\(stops, budget\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(renderStopsFn.length > 0, '缺少 renderStops');
+assert.ok(!/classList\.contains\("stopname"\)/.test(renderStopsFn), '首页站名不应再触发跳转站点页');
+assert.ok(/card\.onclick = function \(ev\) \{\s*if \(ev && ev\.stopPropagation\) ev\.stopPropagation\(\);\s*toggleExpand\(\);\s*\};/.test(renderStopsFn),
+  '首页站点卡点击应只控制展开/收起');
+
+/* 收藏卡：方向、站点、点击参数与下面附近线路卡一致 */
+const cardFn = (html.match(/function renderFavLineCard\(fav\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(cardFn.length > 0, '缺少 renderFavLineCard');
+assert.ok(/openDetail\(\{[\s\S]*?lineId: lineId,[\s\S]*?routeDirId: info\.routeDirId \|\| "",[\s\S]*?stationId: sid,[\s\S]*?fromOrder: info\.stationOrder \|\| 0,[\s\S]*?nearLat: fx1\.lat,[\s\S]*?nearLng: fx1\.lng/.test(cardFn),
+  '收藏卡点击应和线路卡一样带 routeDirId/stationId/fromOrder/nearLat/nearLng 进详情');
+const etaFn = (html.match(/async function refreshFavLineEta\(fav, ui\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(etaFn.length > 0, '缺少 refreshFavLineEta');
+assert.ok(/getLineDirPref\(fav\.lineName\)/.test(etaFn), '收藏卡要读取用户上次选的方向偏好');
+assert.ok(/etaFillCache\[key\]/.test(etaFn) && /rpc\("stationStatus"/.test(etaFn), '收藏卡到站补拉要和线路卡同一套 stationStatus 缓存');
+assert.ok(/findStation\(detail/.test(etaFn) && /favStationGroup\(/.test(etaFn), '收藏卡方向与站点解析要与线路卡一致');
+assert.ok(/homeDirDirty\) \{[\s\S]{0,300}renderFavs\(\)/.test(html), '详情换向返回首页要立刻按新方向重画收藏卡');
+
+/* 导航镜头方位：取当前所在路段方向，不再用最近点+2 前瞻吃进转角后路段 */
+assert.ok(/function navBearingDeg\(a, b\)/.test(html) && /function navBearingAt\(path, p\)/.test(html), '缺少当前路段方位角计算');
+assert.ok(/var deg = st\.guiding \? navBearingAt\(path, st\.me \|\| st\.origin\) : 0;/.test(html),
+  '导航镜头方位应使用 navBearingAt（当前路段），不能用 +2 点前瞻');
+assert.ok(!/\(prog\.nearest \|\| 0\) \+ 2\]/.test(html), '仍在用最近点+2 前瞻，会提前转到转角后的路段');
+assert.ok(/me\.has\("deg"\)/.test(java) && /aheadBearing = \(float\) \(\(\(me\.optDouble\("deg"/.test(java),
+  '原生开始导航过渡应直接采用 JS 算好的当前路段方位角');
+
+console.log('PASS 站名吸顶遮罩/站名不可点击/收藏卡与线路卡同逻辑/导航方位取当前路段');
