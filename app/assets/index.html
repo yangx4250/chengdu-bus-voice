@@ -16477,7 +16477,11 @@
     if (!lineMapNativeAvailable()) return;
     var rect = lineMapVisibleRect();
     if (!rect) { hideLineMapNative(); return; }
-    rect.interactive = !lineMapOverlayOpen();
+    var overlayOpen = lineMapOverlayOpen();
+    /* 小地图原生宿主在 WebView 上层：网页弹层打开时先藏起来，让弹层正常显示 */
+    if (!detailMapBigOpen && overlayOpen) { hideLineMapNative(); return; }
+    /* 小地图不响应拖动/缩放（仅点击进大地图，竖向滑动用于滚动详情页）；只有大地图原生交互 */
+    rect.interactive = Boolean(detailMapBigOpen) && !overlayOpen;
     var sig = JSON.stringify(rect);
     if (sig === lineMapNativeRectSig && lineMapNativeVisible) return;
     if (MapService.rect(rect)) {

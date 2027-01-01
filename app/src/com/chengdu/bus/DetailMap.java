@@ -527,16 +527,17 @@ final class DetailMap {
                     if (ev == null) return false;
                     int action = ev.getActionMasked();
                     if (action == MotionEvent.ACTION_DOWN) {
-                        downY = ev.getY(); lastY = downY; moved = false;
+                        downY = ev.getRawY(); lastY = downY; moved = false;
                         return true;
                     }
                     if (action == MotionEvent.ACTION_MOVE) {
-                        if (!moved && Math.abs(ev.getY() - downY) > touchSlop) moved = true;
+                        float rawY = ev.getRawY();
+                        if (!moved && Math.abs(rawY - downY) > touchSlop) moved = true;
                         if (moved) {
-                            float dy = ev.getY() - lastY;
+                            float dy = rawY - lastY;
                             if (Math.abs(dy) >= 0.5f) activity.scrollDetailBy(Math.round(dy));
                         }
-                        lastY = ev.getY();
+                        lastY = rawY;
                         return true;
                     }
                     if (action == MotionEvent.ACTION_UP) {
