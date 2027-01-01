@@ -221,8 +221,9 @@ assert.ok(/setStatus\("上车提醒中 · " \+ \(target\.toward \? "往 " \+ tar
   '上车提醒 toast 应为 上车提醒中 + 方向 + 当前站点');
 assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
   '老人模式上车提醒按钮再次点击没有停止上车提醒');
-assert.ok(/\.elder-detail-alert \{ background: linear-gradient/.test(html),
-  '老人模式上车提醒按钮背景未加深');
+assert.ok(/\.elder-detail-alert \{ background: var\(--glass-alert-bg\)/.test(html) &&
+  /--glass-alert-bg: linear-gradient\(155deg, rgba\(83,137,196,\.42\)/.test(html),
+  '老人模式上车提醒按钮背景未加深（统一 token --glass-alert-bg）');
 assert.ok(/\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
   '上车提醒开启时按钮背景应为浅色玻璃');
 const elderDetailBlock = (html.match(/<div id="elderDetail">[\s\S]*?<div id="elderStationPicker">/) || [''])[0];

@@ -536,21 +536,12 @@
     width: min(360px, calc(100vw - 16px));
     max-width: calc(100vw - 16px); box-sizing: border-box;
     border-radius: 30px;
-    /* 三层叠加做「液态玻璃」：顶部亮 → 中部薄 → 底部回亮，模拟玻璃厚度 */
-    background:
-      linear-gradient(180deg,
-        rgba(255, 255, 255, .30) 0%,
-        rgba(255, 255, 255, .10) 42%,
-        rgba(255, 255, 255, .04) 70%,
-        rgba(255, 255, 255, .16) 100%);
-    -webkit-backdrop-filter: blur(28px) saturate(200%) brightness(1.08);
-    backdrop-filter: blur(28px) saturate(200%) brightness(1.08);
-    border: 1px solid rgba(255, 255, 255, .42);
-    box-shadow: 0 14px 44px rgba(0, 0, 0, .26),
-                inset 0 1px 0 rgba(255, 255, 255, .70),
-                inset 0 -1px 1px rgba(255, 255, 255, .18),
-                inset 1px 0 0 rgba(255, 255, 255, .22),
-                inset -1px 0 0 rgba(255, 255, 255, .22);
+    /* 液态玻璃条：全部来自唯一真源 token（--glass-bar-*） */
+    background: var(--glass-bar);
+    -webkit-backdrop-filter: var(--glass-bar-blur);
+    backdrop-filter: var(--glass-bar-blur);
+    border: 1px solid var(--glass-bar-border);
+    box-shadow: var(--glass-bar-shadow);
     transition: opacity .18s ease, transform .18s ease;
     /* 不能 hidden：选中的竖向液滴要上下鼓出长条（微信那种果冻效果），
        hidden 会把鼓出的部分裁平。水平限位由 bindTabbar 的 Math.min/max 保证，
@@ -566,15 +557,11 @@
     border-radius: 26px; pointer-events: none; z-index: 0;
     /* 干净亮白玻璃：高不透明白打底（不再半透明蓝混出灰），叠一层极淡蓝，
        去掉原来那条暗色内阴影——它就是浅色下发闷发灰的元凶。 */
-    background: linear-gradient(165deg,
-      rgba(255, 255, 255, .96) 0%, rgba(244, 250, 255, .94) 55%, rgba(253, 255, 255, .97) 100%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    backdrop-filter: blur(16px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, .95);
-    box-shadow: 0 4px 14px rgba(72, 130, 190, .13),
-                0 0 0 1px rgba(120, 175, 225, .14),
-                inset 0 1px 1px rgba(255, 255, 255, .98),
-                inset 0 -1px 1px rgba(150, 190, 225, .10);
+    background: var(--glass-pill-bg);
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+    border: 1px solid var(--glass-pill-border);
+    box-shadow: var(--glass-pill-shadow);
     transform-origin: center;
     /* 液体质感：滑动用带回弹的曲线，位移/宽度同时收口，
        避免先到位再变宽的「两段式」僵硬感。 */
@@ -1423,14 +1410,11 @@
      和悬浮底栏同款白玻璃胶囊 —— 底色/描边/阴影照搬 #tabPill，
      选中态文字用底栏同款蓝（#1c62a8）并加白玻璃高亮底。 */
   #strategyRow .chip { font-size: 13px; padding: 9px 18px; border-radius: 999px;
-    background: linear-gradient(165deg, rgba(255,255,255,.96), rgba(244,250,255,.94) 55%, rgba(253,255,255,.97));
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    backdrop-filter: blur(16px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, .95);
-    box-shadow: 0 4px 14px rgba(72,130,190,.13),
-                0 0 0 1px rgba(120,175,225,.14),
-                inset 0 1px 1px rgba(255,255,255,.98),
-                inset 0 -1px 1px rgba(150,190,225,.10);
+    background: var(--glass-pill-bg);
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+    border: 1px solid var(--glass-pill-border);
+    box-shadow: var(--glass-pill-shadow);
     color: var(--fg); opacity: .72; font-weight: 600;
     transition: transform .16s ease, color .18s ease, box-shadow .18s ease; }
   #strategyRow .chip:active { transform: scale(.96); }
@@ -1885,8 +1869,8 @@
   .ride-menu { position: static; margin: 0 0 12px 0;
     padding: 6px; border-radius: 18px;
     border: 1px solid var(--glass-border);
-    background: linear-gradient(165deg, rgba(255,255,255,.96), rgba(240,247,255,.92) 55%, rgba(252,254,255,.97));
-    box-shadow: 0 4px 14px rgba(20,36,56,.10);
+    background: var(--glass-panel);
+    box-shadow: var(--glass-shadow);
     display: flex; flex-direction: column; gap: 2px; }
   .ride-menu { min-width: 0; width: 100%; box-sizing: border-box; }
   .rm-item { display: flex; align-items: center; gap: 10px;
@@ -3604,11 +3588,11 @@
     box-shadow: inset 0 2px 5px rgba(0,0,0,.26), 0 2px 8px rgba(0,0,0,.18);
   }
   html[data-mode="dark"] #tabbar {
-    background: linear-gradient(180deg, rgba(40,59,79,.88), rgba(16,28,43,.84) 70%, rgba(31,48,67,.90));
-    border-color: var(--glass-dark-edge);
-    box-shadow: 0 12px 32px rgba(0,0,0,.38), inset 0 1px 0 rgba(196,225,246,.13);
-    -webkit-backdrop-filter: blur(28px) saturate(145%);
-    backdrop-filter: blur(28px) saturate(145%);
+    background: var(--glass-bar);
+    border-color: var(--glass-bar-border);
+    box-shadow: var(--glass-bar-shadow);
+    -webkit-backdrop-filter: var(--glass-bar-blur);
+    backdrop-filter: var(--glass-bar-blur);
   }
   html[data-mode="dark"] #tabbar::before { opacity: .18; }
   /* 兜底：如果深色玻璃变量因任何原因没解析到，用固定深色而不是白 */
@@ -3617,9 +3601,9 @@
      早前 v8 浅色热更用 !important 写死过白底，旧缓存可能还在生效，
      这里必须压过它，否则深色模式下滑动气泡会是一块白玻璃。 */
   html[data-mode="dark"] body #tabPill {
-    background: var(--glass-dark-head) !important;
-    border-color: rgba(146,199,241,.42) !important;
-    box-shadow: var(--glass-dark-shadow) !important;
+    background: var(--glass-pill-bg) !important;
+    border-color: var(--glass-pill-border) !important;
+    box-shadow: var(--glass-pill-shadow) !important;
   }
   html[data-mode="dark"] #tabPill::after { opacity: .14; }
   html[data-mode="dark"] #tabbar.pill-dragging #tabPill {
@@ -3880,11 +3864,40 @@
     --g-radius-pill: 999px;
     --g-blur: blur(18px) saturate(145%);
     --g-blur-strong: blur(30px) saturate(175%);
+    /* 底栏 / 转向条玻璃条 */
+    --glass-bar: linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.10) 42%, rgba(255,255,255,.04) 70%, rgba(255,255,255,.16) 100%);
+    --glass-bar-border: rgba(255,255,255,.42);
+    --glass-bar-shadow: 0 14px 44px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.70), inset 0 -1px 1px rgba(255,255,255,.18), inset 1px 0 0 rgba(255,255,255,.22), inset -1px 0 0 rgba(255,255,255,.22);
+    --glass-bar-blur: blur(28px) saturate(200%) brightness(1.08);
+    /* 选中气泡玻璃 */
+    --glass-pill-bg: linear-gradient(165deg, rgba(255,255,255,.96) 0%, rgba(244,250,255,.94) 55%, rgba(253,255,255,.97) 100%);
+    --glass-pill-border: rgba(255,255,255,.95);
+    --glass-pill-shadow: 0 4px 14px rgba(72,130,190,.13), 0 0 0 1px rgba(120,175,225,.14), inset 0 1px 1px rgba(255,255,255,.98), inset 0 -1px 1px rgba(150,190,225,.10);
+    /* 按钮玻璃（原 --liquid-btn-* 并入这里，单一真源） */
+    --glass-btn-bg: radial-gradient(130% 100% at 16% 0%, rgba(255,255,255,.96) 0%, rgba(255,255,255,0) 55%), linear-gradient(160deg, rgba(255,255,255,.80) 0%, rgba(232,246,255,.58) 46%, rgba(207,231,255,.50) 72%, rgba(255,255,255,.74) 100%);
+    --glass-btn-border: rgba(255,255,255,.86);
+    --glass-btn-shadow: 0 8px 22px rgba(49,107,167,.15), 0 1px 2px rgba(49,107,167,.08), inset 0 1px 0 rgba(255,255,255,.98), inset 0 -1px 2px rgba(96,145,185,.14), inset 0 0 18px rgba(255,255,255,.22);
+    --glass-btn-pressed: inset 0 2px 7px rgba(49,107,167,.18), 0 2px 8px rgba(49,107,167,.10);
+    --glass-btn-blur: blur(24px) saturate(190%);
+    /* 语义 tint（提醒按钮等加深玻璃），仍属于唯一真源 */
+    --glass-alert-bg: linear-gradient(155deg, rgba(83,137,196,.42), rgba(55,106,166,.32));
   }
   html[data-mode="dark"] {
     --glass-surface: var(--glass-dark); --glass-panel: var(--glass-dark-card);
     --glass-border: var(--glass-dark-edge); --glass-shadow: var(--glass-dark-shadow);
     --glass-rule: linear-gradient(to right, transparent, rgba(144,187,221,.2) 16%, rgba(144,187,221,.2) 84%, transparent);
+    --glass-bar: linear-gradient(180deg, rgba(40,59,79,.88), rgba(16,28,43,.84) 70%, rgba(31,48,67,.90));
+    --glass-bar-border: var(--glass-dark-edge);
+    --glass-bar-shadow: 0 12px 32px rgba(0,0,0,.38), inset 0 1px 0 rgba(196,225,246,.13);
+    --glass-bar-blur: blur(28px) saturate(145%);
+    --glass-pill-bg: var(--glass-dark-head);
+    --glass-pill-border: rgba(146,199,241,.42);
+    --glass-pill-shadow: var(--glass-dark-shadow);
+    --glass-btn-bg: radial-gradient(130% 100% at 16% 0%, rgba(180,220,255,.20) 0%, rgba(180,220,255,0) 55%), linear-gradient(155deg, rgba(70,105,140,.82) 0%, rgba(31,52,74,.74) 55%, rgba(52,82,112,.84) 100%);
+    --glass-btn-border: rgba(196,225,246,.28);
+    --glass-btn-shadow: 0 8px 24px rgba(0,0,0,.32), inset 0 1px 0 rgba(232,246,255,.20), inset 0 -1px 2px rgba(0,0,0,.24), inset 0 0 18px rgba(150,200,255,.06);
+    --glass-btn-pressed: inset 0 2px 8px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.18);
+    --glass-alert-bg: linear-gradient(155deg, rgba(53,102,150,.62), rgba(35,72,112,.58));
   }
   /* ---- 玻璃工具类：新增 UI 一律用这些，不要重写渐变 ---- */
   .g-glass {
@@ -4218,10 +4231,8 @@
     border: 1px solid var(--glass-border); border-radius: 42px; background: var(--glass-surface);
     box-shadow: var(--glass-shadow); color: var(--text); font-size: var(--fs-lg);
     font-weight: 700; cursor: pointer; }
-  .elder-detail-alert { background: linear-gradient(155deg, rgba(83,137,196,.42), rgba(55,106,166,.32));
-    border-color: rgba(65,112,166,.42); color: #174d82; }
-  html[data-mode="dark"] .elder-detail-alert { background: linear-gradient(155deg, rgba(53,102,150,.62), rgba(35,72,112,.58));
-    border-color: rgba(144,187,221,.32); color: #d8eeff; }
+  .elder-detail-alert { background: var(--glass-alert-bg); color: #174d82; }
+  html[data-mode="dark"] .elder-detail-alert { background: var(--glass-alert-bg); color: #d8eeff; }
   .elder-detail-alert.active { background: linear-gradient(155deg, rgba(255,255,255,.86), rgba(235,245,255,.66) 55%, rgba(252,254,255,.84));
     border-color: var(--glass-border); box-shadow: var(--glass-shadow); color: #174d82; }
   html[data-mode="dark"] .elder-detail-alert.active { background: var(--glass-dark);
@@ -4297,31 +4308,13 @@
   }
 
   /* ================= 详情页按钮统一液态玻璃 =================
-     与底栏/导航行同一套材质：多层高光渐变 + 高饱和背景模糊 + 白色亮边 + 内缘反光。 */
+     不再定义第二套材质：--liquid-btn-* 只是唯一真源 --glass-btn-* 的别名，
+     改按钮质感请改上面的统一架构块。 */
   :root {
-    --liquid-btn-bg:
-      radial-gradient(130% 100% at 16% 0%, rgba(255,255,255,.96) 0%, rgba(255,255,255,0) 55%),
-      linear-gradient(160deg, rgba(255,255,255,.80) 0%, rgba(232,246,255,.58) 46%, rgba(207,231,255,.50) 72%, rgba(255,255,255,.74) 100%);
-    --liquid-btn-border: rgba(255,255,255,.86);
-    --liquid-btn-shadow:
-      0 8px 22px rgba(49,107,167,.15),
-      0 1px 2px rgba(49,107,167,.08),
-      inset 0 1px 0 rgba(255,255,255,.98),
-      inset 0 -1px 2px rgba(96,145,185,.14),
-      inset 0 0 18px rgba(255,255,255,.22);
-    --liquid-btn-pressed: inset 0 2px 7px rgba(49,107,167,.18), 0 2px 8px rgba(49,107,167,.10);
-  }
-  html[data-mode="dark"] {
-    --liquid-btn-bg:
-      radial-gradient(130% 100% at 16% 0%, rgba(180,220,255,.20) 0%, rgba(180,220,255,0) 55%),
-      linear-gradient(155deg, rgba(70,105,140,.82) 0%, rgba(31,52,74,.74) 55%, rgba(52,82,112,.84) 100%);
-    --liquid-btn-border: rgba(196,225,246,.28);
-    --liquid-btn-shadow:
-      0 8px 24px rgba(0,0,0,.32),
-      inset 0 1px 0 rgba(232,246,255,.20),
-      inset 0 -1px 2px rgba(0,0,0,.24),
-      inset 0 0 18px rgba(150,200,255,.06);
-    --liquid-btn-pressed: inset 0 2px 8px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.18);
+    --liquid-btn-bg: var(--glass-btn-bg);
+    --liquid-btn-border: var(--glass-btn-border);
+    --liquid-btn-shadow: var(--glass-btn-shadow);
+    --liquid-btn-pressed: var(--glass-btn-pressed);
   }
   #detail #back, #detail #drefresh, #detail #dfav, #detail #dswitchDir, #detail #dtimetable,
   #detail #alightStop, #detail .navrow .navbtn, #detail .others-toggle,
@@ -4329,8 +4322,8 @@
   #detail .dmap-ctrl button, #dmapPage .dmap-ctrl button,
   #dmapPage #dmapPageBack, #dmapPage #dmapPageLocate {
     background: var(--liquid-btn-bg);
-    -webkit-backdrop-filter: blur(24px) saturate(190%);
-    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: var(--glass-btn-blur);
+    backdrop-filter: var(--glass-btn-blur);
     border: 1px solid var(--liquid-btn-border);
     box-shadow: var(--liquid-btn-shadow);
     color: #1f2b3a;
@@ -19204,33 +19197,20 @@
     var pill = $("tabPill");
     if (!pill) return;
     var dark = document.documentElement.getAttribute("data-mode") === "dark";
-    /* 主题没变就不重复写三条 !important 内联样式（切 tab / 拖动气泡时每次摆位都会调） */
+    /* 主题没变就不重复清内联样式（切 tab / 拖动气泡时每次摆位都会调） */
     if (pill._cdbusTheme === dark) return;
-    pill._cdbusTheme = dark;
-    if (dark) {
-      if (pill.style.setProperty) {
-        pill.style.setProperty("background",
-          "linear-gradient(155deg, rgba(52,74,98,.70), rgba(30,48,68,.60) 55%, rgba(41,62,84,.72))", "important");
-        pill.style.setProperty("border-color", "rgba(146,199,241,.42)", "important");
-        pill.style.setProperty("box-shadow",
-          "0 5px 18px rgba(0,0,0,.24), inset 0 1px 0 rgba(196,225,246,.10), inset 0 -1px 2px rgba(0,0,0,.18)", "important");
-      } else {
-        pill.style.background = "linear-gradient(155deg, rgba(52,74,98,.70), rgba(30,48,68,.60) 55%, rgba(41,62,84,.72))";
-        pill.style.borderColor = "rgba(146,199,241,.42)";
-        pill.style.boxShadow = "0 5px 18px rgba(0,0,0,.24), inset 0 1px 0 rgba(196,225,246,.10), inset 0 -1px 2px rgba(0,0,0,.18)";
-      }
-    } else {
-      /* 用 removeProperty 时先判断存在（旧 WebView / 测试桩可能只实现了部分 CSSStyleDeclaration） */
-      if (pill.style.removeProperty) {
-        pill.style.removeProperty("background");
-        pill.style.removeProperty("border-color");
-        pill.style.removeProperty("box-shadow");
-      } else {
-        pill.style.background = "";
-        pill.style.borderColor = "";
-        pill.style.boxShadow = "";
-      }
+    /* 主题切换由 CSS 的 html[data-mode="dark"] 规则接管（--glass-pill-* token），
+       这里只清掉旧版热更可能写死的内联材质，绝不再注入 literal gradient。 */
+    if (pill.style.removeProperty) {
+      pill.style.removeProperty("background");
+      pill.style.removeProperty("border-color");
+      pill.style.removeProperty("box-shadow");
+    } else if (pill.style) {
+      pill.style.background = "";
+      pill.style.borderColor = "";
+      pill.style.boxShadow = "";
     }
+    pill._cdbusTheme = dark;
   }
   window.cdBusSyncTabPillTheme = syncPillTheme;
 
