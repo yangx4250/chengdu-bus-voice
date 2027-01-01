@@ -123,9 +123,8 @@ function ruleOf(selector) {
   return m ? m[1] : '';
 }
 const MUST_USE_TOKEN = [
-  '#tabbar', '#tabPill', '#strategyRow .chip', '.ride-menu', '.elder-detail-alert',
+  '#tabbar', '#tabPill', '.ride-menu', '.elder-detail-alert',
   'html[data-mode="dark"] #tabbar', 'html[data-mode="dark"] body #tabPill',
-  'html[data-mode="dark"] #strategyRow .chip',
 ];
 for (const sel of MUST_USE_TOKEN) {
   const body = ruleOf(sel);

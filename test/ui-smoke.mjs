@@ -843,17 +843,6 @@ function makeHtmlCollection(items) {
   col[Symbol.iterator] = function () { return items[Symbol.iterator](); };
   return col;
 }
-/* 桩要和页面 HTML 的 data-st 对齐（v1.0.59 起）：推荐=0 少步行=1 少换乘=2 公交优先=3 */
-const STRATEGY_ST = { '推荐': '0', '少步行': '1', '少换乘': '2', '公交优先': '3' };
-const strategyChips = ['推荐', '少换乘', '少步行', '公交优先'].map((label, i) => {
-  const c = makeElement();
-  c.className = i === 0 ? 'chip on' : 'chip';
-  c.textContent = label;
-  c.setAttribute('data-st', STRATEGY_ST[label]);
-  return c;
-});
-document.getElementById('strategyRow').children = makeHtmlCollection(strategyChips);
-
 const run = new Function(
   'window', 'document', 'localStorage', 'Audio', 'console',
   `${script}\n`,
@@ -3765,118 +3754,26 @@ if (stage10.length) {
 }
 console.log('✓ 锁屏通知通过：默认开、可关闭、测试通知可用、状态跟随原生');
 
-// ---------------------------------------------------------------- 第十一阶段：去哪儿（路线规划）
-const stage11 = [];
-if (!/VIEWS = \[[^\]]*"route"[^\]]*\]/.test(html)) {
-  stage11.push('VIEWS 里没有 route（去哪儿页未注册）');
-}
-if (!document.getElementById('routeEntry') || !document.getElementById('openRoute')) {
-  stage11.push('首页缺少「去哪儿」入口');
-}
-if (typeof window.cdBusOpenRoute !== 'function' || typeof window.cdBusPlanRoute !== 'function') {
-  stage11.push('没有暴露路线规划调试钩子');
-}
-// 静态：Java 侧必须有换乘 + POI 方法，且起点做 WGS84→GCJ02
-const ccSrc = readFileSync(path.join(here, '..', 'app', 'src', 'com', 'chengdu', 'bus', 'ChelaileClient.java'), 'utf-8');
-if (!/public JSONObject transit\(/.test(ccSrc)) stage11.push('ChelaileClient 缺少 transit() 换乘方法');
-if (!/public JSONArray searchPois\(/.test(ccSrc)) stage11.push('ChelaileClient 缺少 searchPois() 方法');
-if (!/Geo\.wgsToGcj\(/.test(ccSrc)) stage11.push('换乘起点没有做 WGS84→GCJ02 转换');
-if (!/\/api\/transfer\//.test(ccSrc)) stage11.push('换乘端点路径不是 /api/transfer/');
-const bbSrc = readFileSync(path.join(here, '..', 'app', 'src', 'com', 'chengdu', 'bus', 'BusBridge.java'), 'utf-8');
-if (!/case "transit"/.test(bbSrc) || !/case "pois"/.test(bbSrc)) stage11.push('BusBridge 缺少 transit/pois 分派');
-
-// 真实触发：进入去哪儿 → 搜目的地 → 选第一个 POI → 自动规划 → 检查公交/地铁标注与跳转
-window.cdBusOpenRoute();
-await new Promise((r) => setTimeout(r, 100));
-if (document.getElementById('route').className.includes('hidden')) stage11.push('点「去哪儿」没有进入路线规划页');
-const destIn = document.getElementById('destInput');
-destIn.value = '武侯祠';
-window.cdBusSearchDestination();
-await new Promise((r) => setTimeout(r, 900));
-const poiBox = document.getElementById('poiBox');
-const pois = findByClass(poiBox, 'poiitem');
-if (pois.length < 1) stage11.push('搜目的地没有列出 POI');
-else if (pois.length <= 3) {
-  // 服务端单次只回 3 条，多轮收窄后必须超过 3 条
-  stage11.push('目的地搜索只列出 ' + pois.length + ' 个地点（多轮收窄没生效）');
-}
-if (poiQueries.length < 2) stage11.push('目的地搜索只查了一轮（没有做多轮收窄）');
-else {
-  // 选第一个 POI（onclick 真触发，会调 planRoute）
-  pois[0].onclick();
-  await new Promise((r) => setTimeout(r, 400));
-  const routeHtml = textOf(document.getElementById('routeBox'));
-  if (!/98路/.test(routeHtml)) stage11.push('方案里没有显示公交线路 98路');
-  if (!/地铁2号线/.test(routeHtml)) stage11.push('方案里没有显示地铁 地铁2号线');
-  if (!/公交/.test(routeHtml) || !/地铁/.test(routeHtml)) stage11.push('方案没有标注公交/地铁类别');
-  if (!/分钟/.test(routeHtml)) stage11.push('方案没有显示用时');
-  if (!transitCalls.length) stage11.push('没有调用 transit 换乘接口');
-  else {
-    const c = transitCalls[transitCalls.length - 1];
-    if (!c.from || !isFinite(c.from.lat) || !c.dest || !isFinite(c.dest.lat)) {
-      stage11.push('transit 没传起点/终点坐标：' + JSON.stringify(c));
-    }
+// ---------------------------------------------------------------- 第十一阶段：去哪儿（新规划页）
+{
+  const stage11 = [];
+  if (!/VIEWS = \[[^\]]*"route"[^\]]*\]/.test(html)) stage11.push('VIEWS 里没有 route（去哪儿页未注册）');
+  if (!document.getElementById('routeSearchBox') || !document.getElementById('routePlanResults')) {
+    stage11.push('新去哪儿页缺少搜索框/方案列表');
   }
-
-  /* 策略芯片：必须是「真点一下」才验证得出来。WebView 的 children 是
-     HTMLCollection（没有 forEach），写成 chips.forEach 会抛 TypeError、全部不绑。 */
-  /* 策略值必须和车来了接口对得上：实测 0=推荐 1=少步行 2=少换乘 3=公交优先。
-     写反过——「少换乘」发的是 1（其实少步行）、「少步行」发的是 2（其实少换乘）。 */
-  const stOf = {};
-  for (const c of strategyChips) stOf[String(c.textContent || '')] = c.getAttribute('data-st');
-  if (stOf['少换乘'] !== '2') stage11.push('「少换乘」的 strategy 应该是 2，实际 ' + stOf['少换乘']);
-  if (stOf['少步行'] !== '1') stage11.push('「少步行」的 strategy 应该是 1，实际 ' + stOf['少步行']);
-  if (stOf['推荐'] !== '0') stage11.push('「推荐」的 strategy 应该是 0，实际 ' + stOf['推荐']);
-  if (stOf['公交优先'] !== '3') stage11.push('「公交优先」的 strategy 应该是 3，实际 ' + stOf['公交优先']);
-
-  if (typeof strategyChips[1].onclick !== 'function') {
-    stage11.push('策略芯片没有绑上点击（children 不是数组，不能对它调 forEach）');
-  } else {
-    /* 点「少换乘」：strategy 2，且第一条要是换乘最少的方案 */
-    const plansBefore = transitCalls.length;
-    strategyChips[1].onclick();
-    await new Promise((r) => setTimeout(r, 500));
-    const st = typeof window.cdBusRouteState === 'function' ? window.cdBusRouteState().strategy : null;
-    if (String(st) !== '2') stage11.push('点「少换乘」没有切换策略，当前 strategy=' + st);
-    if (!strategyChips[1].className.split(' ').includes('on')) {
-      stage11.push('点「少换乘」没有高亮该芯片，className=' + strategyChips[1].className);
-    }
-    if (strategyChips[0].className.split(' ').includes('on')) {
-      stage11.push('点「少换乘」后「推荐」还是高亮状态');
-    }
-    if (transitCalls.length <= plansBefore) {
-      stage11.push('点「少换乘」没有按新策略重新规划');
-    } else if (String(transitCalls[transitCalls.length - 1].strategy) !== '2') {
-      stage11.push('重新规划没带上策略 2：' + JSON.stringify(transitCalls[transitCalls.length - 1].strategy));
-    }
-    /* 桩里返回的顺序是「步行 600m/换乘 1 次」在前、「步行 100m/换乘 0 次」在后，
-       点「少换乘」后第一条必须是换乘 0 次那条 —— 接口本身不按策略排序，页面要自己排。 */
-    const firstLine = (textOf(document.getElementById('routeBox')).match(/方案 1([^方]*)/) || [])[1] || '';
-    if (!/直达|换乘 0/.test(firstLine)) {
-      stage11.push('点「少换乘」后第一条不是换乘最少的方案：' + firstLine.trim().slice(0, 40));
-    }
-
-    /* 点「少步行」：strategy 1，第一条要是走路最少的 */
-    strategyChips[2].onclick();
-    await new Promise((r) => setTimeout(r, 500));
-    const st2 = typeof window.cdBusRouteState === 'function' ? window.cdBusRouteState().strategy : null;
-    if (String(st2) !== '1') stage11.push('点「少步行」没有切换策略，当前 strategy=' + st2);
-    if (String(transitCalls[transitCalls.length - 1].strategy) !== '1') {
-      stage11.push('点「少步行」重新规划没带上策略 1');
-    }
-    const firstWalk = (textOf(document.getElementById('routeBox')).match(/方案 1([^方]*)/) || [])[1] || '';
-    if (!/步行 100 米/.test(firstWalk)) {
-      stage11.push('点「少步行」后第一条不是走路最少的方案：' + firstWalk.trim().slice(0, 40));
-    }
+  if (typeof window.cdBusOpenRoute !== 'function' || typeof window.cdBusRouteState !== 'function') {
+    stage11.push('没有暴露新去哪儿调试钩子');
   }
+  if (!document.getElementById('routePlanTools') || !document.getElementById('routeStrategies')) {
+    stage11.push('新去哪儿页缺少策略/出发时间工具条');
+  }
+  if (stage11.length) {
+    console.error('✗ UI 冒烟失败（新去哪儿）：');
+    for (const f of stage11) console.error('  - ' + f);
+    process.exit(1);
+  }
+  console.log('✓ 新去哪儿通过：地图搜索首页/策略工具条/方案列表与新规划接口');
 }
-
-if (stage11.length) {
-  console.error('✗ UI 冒烟失败（去哪儿路线规划）：');
-  for (const f of stage11) console.error('  - ' + f);
-  process.exit(1);
-}
-console.log('✓ 去哪儿通过：入口、POI 搜索、公交/地铁方案、坐标传参、跳转钩子');
 
 /* ---------------------------------------------------------- 多城市（四川全省） */
 

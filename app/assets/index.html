@@ -150,16 +150,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .suggest .sug-kind { color: var(--accent); font-size: 11px; flex: 0 0 auto;
     margin-left: auto; }
-  /* 去哪儿的悬浮候选：同样浮起、限高滚动（复用 .suggest 的条目样式） */
-  /* 与输入框同宽（#rtop 内容区），浮在输入框正下方；之前 inset 12px，
-     比输入框窄一截、还露出后面策略芯片的边，看着不齐。 */
-  #poiBox.suggestfloat { position: absolute; left: 0; right: 0; z-index: 30;
-    top: 100%; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
-    /* 纵向手势留给候选自己滚，别穿透给下面的 #routeScroll */
-    touch-action: pan-y; overscroll-behavior: contain;
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-14);
-    box-shadow: var(--shadow-suggest); }
-
   .chips { display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 12px;
     overflow-x: auto;
     /* overflow-y 必须是 visible：🚌 画在圆点上方（负偏移）、节拍连线也要
@@ -674,7 +664,7 @@
      否则会和 #metro 自己的留白叠加出一大块空白。 */
   body.metro-open { padding-bottom: 24px; }
   /* 地铁页吸顶区：线路芯片 + 首末班那一块滚到顶就钉住，
-     下面的轨道继续滚。和公交详情页的 #dtop、去哪儿的 #rtop 一致。 */
+     下面的轨道继续滚。 */
   #mtop { position: sticky; top: 0; z-index: 18;
     background: var(--bg); margin: 0 -14px; padding: 0 14px 7px;
     border-bottom: 0; }
@@ -1277,33 +1267,13 @@
     box-shadow: var(--glass-dark-shadow);
     color: var(--text);
   }
-  /* 起始地（上）→ 到（中）→ 目的地 + 规划（下），竖排三段 */
-  .routepair { display: flex; flex-direction: column; gap: 6px; }
-  .routepair input { width: 100%; box-sizing: border-box; min-width: 0; }
-  .routepair .routejoin { color: var(--muted); font-size: 13px; line-height: 1;
-    padding-left: 10px; }
-  .routepair .routepair-bottom { display: flex; align-items: center; gap: 6px; }
-  .routepair .routepair-bottom input { flex: 1 1 0; width: auto; }
-  .routepair .planbtn { flex: 0 0 auto; white-space: nowrap; }
-
   /* 去哪儿（路线规划）页：与公交/轨道交通平级的主页面，自己占满视口，
-     顶部输入区固定，只有下面 #routeScroll 内部滚动 —— 整页不再跟着手指上下移动，
-     顶部输入也不会被滑走。 */
+     */
   #route { position: fixed; left: 0; right: 0; top: 0; bottom: 0;
     display: flex; flex-direction: column; height: 100vh; height: 100dvh;
-    overflow: hidden; background: var(--bg);
-    padding: var(--pad) var(--pad) calc(96px + env(safe-area-inset-bottom, 0px));
-    /* --tabbar-reserve 由 syncTabbarReserve() 按底栏实际顶边现算（底栏浮空 20px + 高约 66px，
-       写死 96px 会比底栏高一截，列表底下就空出一条） */
-    padding-bottom: var(--tabbar-reserve, calc(96px + env(safe-area-inset-bottom, 0px)));
+    overflow: hidden; background: var(--bg); padding: 0;
     box-sizing: border-box; z-index: 20; }
-  /* 底栏被收起（下滑隐藏 / 候选浮层展开）后不再给它留 96px，
-     否则屏幕底部空出一截。 */
-  body.tabbar-tucked #route {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   #route.hidden { display: none; }
-  /* 去哪儿页：整页交给原生高德 3D 矢量地图（MapService/mapCall），这里只留透明占位容器 */
-  #route { padding: 0; background: var(--bg); }
   #routeMap { position: absolute; inset: 0; overflow: hidden; background: var(--c-eef3f8); }
   html[data-mode="dark"] #routeMap { background: var(--c-101a25); }
   html.dmap-native #route, html.dmap-native #routeMap { background: transparent !important; }
@@ -1344,65 +1314,6 @@
   .route-common-more, .route-common-action { font-size: var(--fs-sm); color: var(--muted); font-weight: 500; white-space: nowrap; }
   html[data-mode="dark"] .route-sheet-card { background: var(--glass-dark-card);
     border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); }
-  #route #rtop { position: relative; top: auto; z-index: 2; margin: 0; padding: 0 0 9px;
-    flex: 0 0 auto; }
-  #routeScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
-    -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  #savedPlans { margin: 8px 2px 14px; }
-  #savedPlans .plan { border-color: var(--accent); }
-  .savedplan { border: 1px solid var(--line); border-radius: var(--radius-12); margin: 6px 2px;
-    background: var(--card); overflow: hidden; }
-  .savedplan.open { border-color: var(--accent); }
-  .sp-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
-  .sp-route { flex: 1; min-width: 0; font-weight: 600; font-size: 14px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sp-chev { flex: 0 0 auto; color: var(--muted); font-size: 18px; transition: transform .18s ease; }
-  .savedplan.open .sp-chev { transform: rotate(90deg); }
-  .sp-detail { padding: 0 2px 4px; }
-  .sp-detail .plan { margin: 2px; border-color: var(--accent); }
-  .plan-save-btn { border: 1px solid var(--line); background: var(--glass-surface);
-    color: var(--muted); border-radius: var(--radius-999); padding: 3px 10px; font-size: 12px;
-    line-height: 1.3; cursor: pointer; white-space: nowrap; flex: 0 0 auto;
-    margin-left: auto; align-self: center; }
-  .plan-save-btn.saved { color: var(--c-d99a00); border-color: var(--c-rgba-217-154-0-55); }
-  html[data-mode="dark"] .plan-save-btn { background: var(--glass-dark-card); color: var(--fg); }
-  html[data-mode="dark"] .plan-save-btn.saved { color: var(--c-ffce4a); }
-  .plan { position: relative; padding-right: 0; }
-  /* 换乘概览卡（图二）：大字时长 + 步行距离 + 线路胶囊链 + 进站点摘要。
-     点击整卡进入详情卡（图一）。 */
-  .plan.summary { cursor: pointer; }
-  .plan.summary .planhead { margin-bottom: 4px; }
-  .plan.summary .plantime { font-size: 26px; }
-  .plan.summary .planwalk { color: var(--text); font-weight: 700; font-size: 18px; }
-  .plan.summary .planwalk .walkico { font-size: 16px; margin-right: 3px; }
-  .plan.summary .pillrow { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center;
-    margin-top: 8px; overflow: hidden; }
-  .plan.summary .pillrow .pillarrow { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
-  .plan.summary .linepill { flex: 0 0 auto; max-width: 42%; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700;
-    padding: 6px 14px; border-radius: var(--radius-8); line-height: 1.25; }
-  .plan.summary .linepill.bus { background: var(--c-eaf4ff); color: var(--c-1c62a8);
-    border: 1.5px solid var(--c-8fc1ee); }
-  .plan.summary .linepill.metro { background: var(--c-e8f7ef); color: var(--c-0f7a44);
-    border: 1.5px solid var(--c-7fcaa2); }
-  .plan.summary .boardat { margin-top: 8px; color: var(--muted); font-size: 13px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* 详情卡（图一）：时间轴布局 */
-  .plan.detail { cursor: default; }
-  .plan.detail .planhead { margin-bottom: 2px; }
-  .plan.detail .planwalk { color: var(--text); font-weight: 700; font-size: 18px; }
-  .plan.detail .planwalk .walkico { font-size: 16px; margin-right: 3px; }
-  .plan.detail .pillrow { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center;
-    margin: 8px 0 4px; overflow: hidden; }
-  .plan.detail .pillrow .pillarrow { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
-  .plan.detail .linepill { flex: 0 0 auto; max-width: 42%; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700;
-    padding: 6px 14px; border-radius: var(--radius-8); line-height: 1.25; }
-  .plan.detail .linepill.bus { background: var(--c-eaf4ff); color: var(--c-1c62a8);
-    border: 1.5px solid var(--c-8fc1ee); }
-  .plan.detail .linepill.metro { background: var(--c-e8f7ef); color: var(--c-0f7a44);
-    border: 1.5px solid var(--c-7fcaa2); }
-  .plan.detail .boardat { margin: 6px 0 10px; color: var(--muted); font-size: 13px; }
   .plan.detail .tl { display: flex; flex-direction: column; }
   .plan.detail .tlrow { display: grid; grid-template-columns: 34px minmax(0,1fr);
     gap: 0 10px; position: relative; padding: 3px 0; }
@@ -1427,61 +1338,9 @@
     overflow-wrap: anywhere; }
   .plan.detail .tlbody .tlnav { color: var(--c-1c62a8); font-weight: 700; font-size: 13px;
     justify-self: end; align-self: center; padding: 4px 2px; }
-  #rtop { position: sticky; top: 0; z-index: 15; background: var(--bg);
-    margin: 0 -14px; padding: 2px 14px 9px; border-bottom: 0; }
-  #strategyRow { flex-wrap: wrap; gap: 8px; }
-  /* 策略按钮（推荐/少换乘/少步行/公交优先/地铁优先）：
-     和悬浮底栏同款白玻璃胶囊 —— 底色/描边/阴影照搬 #tabPill，
-     选中态文字用底栏同款蓝（#1c62a8）并加白玻璃高亮底。 */
-  #strategyRow .chip { font-size: 13px; padding: 9px 18px; border-radius: var(--radius-999);
-    background: var(--glass-pill-bg);
-    -webkit-backdrop-filter: var(--g-blur);
-    backdrop-filter: var(--g-blur);
-    border: 1px solid var(--glass-pill-border);
-    box-shadow: var(--glass-pill-shadow);
-    color: var(--fg); opacity: .72; font-weight: 600;
-    transition: transform .16s ease, color .18s ease, box-shadow .18s ease; }
-  #strategyRow .chip:active { transform: scale(.96); }
-  html:not([data-mode="dark"]) body #strategyRow .chip.on {
-    background: var(--glass-chip-on-soft) !important;
-    border-color: var(--c-rgba-255-255-255-95) !important;
-    box-shadow: var(--shadow-light-strategyrow-chip-on) !important;
-    color: var(--c-1c62a8) !important;
-    opacity: 1; }
-  html[data-mode="dark"] #strategyRow .chip {
-    background: var(--glass-dark-head);
-    border-color: var(--c-rgba-146-199-241-42);
-    box-shadow: var(--glass-dark-shadow); color: var(--c-b4c6d8); opacity: .72; }
-  html[data-mode="dark"] #strategyRow .chip.on {
-    background: var(--glass-dark-head);
-    border-color: var(--c-rgba-146-199-241-42);
-    box-shadow: var(--glass-dark-shadow);
-    color: var(--c-d8eeff); opacity: 1; }
-  .poiitem, .plan, .seg {
-    display: flex; align-items: center; gap: 10px; padding: 12px;
-    border: 1px solid var(--line); border-radius: var(--radius-12); margin: 8px 2px;
-    background: var(--card); cursor: pointer;
-  }
-  .poiitem:active { background: var(--card2); }
-  .poiitem .pname { font-weight: 600; flex: 0 0 auto; max-width: 60%; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; }
-  .poiitem .paddr { color: var(--muted); font-size: 12px; flex: 1; min-width: 0;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .plan { flex-direction: column; align-items: stretch; gap: 6px; }
-  .plan .planhead { display: flex; align-items: baseline; gap: 10px; }
-  .plan .plantime { font-size: 22px; font-weight: 700; color: var(--accent); }
-  .plan .planmeta { color: var(--muted); font-size: 13px; }
-  .plan .plantag { color: var(--ok); font-size: 12px; }
-  .plan .segs { display: flex; flex-direction: column; gap: 4px; }
-  .segreq { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-  .segmode { font-size: 11px; padding: 1px 6px; border-radius: var(--radius-6); flex: 0 0 auto; }
-  .segmode.mode-bus { background: var(--accent-bg); color: var(--accent-soft); }
-  .segmode.metro { background: var(--ok-bg); color: var(--ok); }
-  .segmode.walk { background: var(--warn-bg); color: var(--warn); }
-  /* 步行段右侧的「导航」按钮：靠右、蓝色文字，和官方一致 */
-  .segwalknav { margin-left: auto; flex: 0 0 auto; font-size: 13px;
-    color: var(--accent); padding: 2px 6px; border-radius: var(--radius-6); cursor: pointer; }
-  .segwalknav:active { opacity: .55; }
+  .plan { display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+    padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-12);
+    background: var(--card); }
   .segb { color: var(--accent-soft); cursor: pointer; }
   .segb::after { content: " ›"; color: var(--muted); }
   .bus .pickhead .line-name { display: block; overflow: visible;
@@ -1639,7 +1498,7 @@
   /* 吸顶区下沿用页面底色向透明淡出，滚动内容柔和进入吸顶区。
      移除描边后将原 1px 并入 padding 保持高度；渐变不占布局、不拦手势。
      直接使用 --bg，浅蓝与深色模式自动一致。 */
-  #homeTop::after, #mtop::after, #dtop::after, #rtop::after, .sethead::after, #mpTop::after, #ptop::after, .cityhead::after, .msheet-head::after {
+  #homeTop::after, #mtop::after, #dtop::after, .sethead::after, #mpTop::after, #ptop::after, .cityhead::after, .msheet-head::after {
     content: "";
     position: absolute;
     top: 100%; left: 0; right: 0;
@@ -3171,7 +3030,7 @@
 
   /* 截图中的操作控件沿用底栏气泡的浅蓝磨砂材质，不改变布局和点击区域。 */
   .chip.dirchip, .chip.vchip, .chip.otherline, .navrow .navbtn, .gcell, #openRoute,
-  .bus, #rplan, #strategyRow .chip, .mtrow,
+  .bus, .mtrow,
   #back, #pback, #rback, #mback, #drefresh, #mrefresh, #prefresh, #dfav {
     position: relative;
     background: var(--glass-card);
@@ -3183,14 +3042,14 @@
     transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease;
   }
   .chip.dirchip::after, .chip.vchip::after, .chip.otherline::after, .navrow .navbtn::after, .gcell::after, #openRoute::after,
-  .bus::after, #rplan::after, #strategyRow .chip::after, #routeEntry::after, .searchgo::after, .mtrow::after,
+  .bus::after, #routeEntry::after, .searchgo::after, .mtrow::after,
   #back::after, #pback::after, #rback::after, #mback::after, #drefresh::after, #mrefresh::after, #prefresh::after, #dfav-x::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .30;
     pointer-events: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23808a98' opacity='.20' filter='url(%23n)' d='M0 0h100v100H0z'/%3E%3C/svg%3E");
   }
   .chip.dirchip:not(.on) { opacity: .82; }
-  .chip.dirchip.on, .chip.vchip.on, #strategyRow .chip.on {
+  .chip.dirchip.on, .chip.vchip.on {
     background: var(--glass-card);
     border-color: var(--c-498ed0);
     box-shadow: var(--shadow-chip-dirchip-on-chip-vchip-on-strate);
@@ -3199,12 +3058,6 @@
      线上 v8 浅色热更还带 !important，会把 .on 的描边一起冲掉；基础样式
      用更高优先级 + !important 兜底，即使旧热更缓存还在，选中框也要在。
      深色模式不匹配下面的选择器，保持原有样式。 */
-  html:not([data-mode="dark"]) body #strategyRow .chip.on {
-    background: var(--glass-chip-on) !important;
-    border-color: var(--c-498ed0) !important;
-    box-shadow: var(--shadow-v8-important-on-important-light-str) !important;
-    color: var(--c-175c98) !important;
-  }
   html:not([data-mode="dark"]) body .chip.dirchip.on,
   html:not([data-mode="dark"]) body .chip.vchip.on {
     border-color: var(--c-498ed0) !important;
@@ -3223,7 +3076,7 @@
   .chip.dirchip .dirname, .chip.dirchip .dirtime,
   .chip.vchip .v1, .chip.vchip .v2,
   .chip.otherline, .navrow .navbtn, #openRoute,
-  .bus .line-name, .bus .toward, #rplan, #strategyRow .chip,
+  .bus .line-name, .bus .toward,
   .mtrow .mdir, .mtrow .mspan,
   #back, #pback, #rback, #mback, #prefresh, #dfav {
     text-shadow: 0 1px 0 var(--c-rgba-255-255-255-95),
@@ -3249,7 +3102,6 @@
   html[data-mode="dark"] .navrow .navbtn,
   html[data-mode="dark"] #openRoute,
   html[data-mode="dark"] .bus .line-name, html[data-mode="dark"] .bus .toward,
-  html[data-mode="dark"] #rplan, html[data-mode="dark"] #strategyRow .chip,
   html[data-mode="dark"] .mtrow .mdir, html[data-mode="dark"] .mtrow .mspan,
   html[data-mode="dark"] #back, html[data-mode="dark"] #pback, html[data-mode="dark"] #rback, html[data-mode="dark"] #mback,
   html[data-mode="dark"] #prefresh, html[data-mode="dark"] #dfav {
@@ -3261,7 +3113,7 @@
   .navrow .navbtn.stationwatch.on { border-color: var(--c-278358); color: var(--c-12603d); }
   .navrow .navbtn.alightbtn.on { border-color: var(--c-ca565b); color: var(--c-a12832); }
   .chip.dirchip:active, .chip.vchip:active, .chip.otherline:active, .navrow .navbtn:active, .gcell:active, #openRoute:active,
-  .bus:active, .bus.tap:active, #rplan:active, #strategyRow .chip:active,
+  .bus:active, .bus.tap:active:active,
   #back:active, #pback:active, #rback:active, #mback:active, #drefresh:active, #mrefresh:active, #prefresh:active, #dfav:active {
     transform: scale(.98);
     background: var(--glass-card);
@@ -3269,16 +3121,16 @@
   }
   html[data-mode="dark"] .chip.dirchip, html[data-mode="dark"] .chip.vchip, html[data-mode="dark"] .chip.otherline,
   html[data-mode="dark"] .navrow .navbtn, html[data-mode="dark"] .gcell, html[data-mode="dark"] #openRoute,
-  html[data-mode="dark"] .bus, html[data-mode="dark"] #rplan, html[data-mode="dark"] #strategyRow .chip, html[data-mode="dark"] .mtrow,
+  html[data-mode="dark"] .bus, html[data-mode="dark"] html[data-mode="dark"] html[data-mode="dark"] .mtrow,
   html[data-mode="dark"] #back, html[data-mode="dark"] #pback, html[data-mode="dark"] #rback, html[data-mode="dark"] #mback,
   html[data-mode="dark"] #drefresh, html[data-mode="dark"] #mrefresh, html[data-mode="dark"] #prefresh, html[data-mode="dark"] #dfav {
     background: var(--glass-dark);
   }
   @media (prefers-reduced-motion: reduce) {
     .chip.dirchip, .chip.vchip, .chip.otherline, .navrow .navbtn, .gcell, #openRoute,
-      .bus, #rplan, #strategyRow .chip, .mtrow, #back, #pback, #rback, #mback, #drefresh, #mrefresh, #prefresh, #dfav { transition: none; }
+      .bus, .mtrow, #back, #pback, #rback, #mback, #drefresh, #mrefresh, #prefresh, #dfav { transition: none; }
     .chip.dirchip:active, .chip.vchip:active, .chip.otherline:active, .navrow .navbtn:active, .gcell:active, #openRoute:active,
-      .bus:active, .bus.tap:active, #rplan:active, #strategyRow .chip:active, #back:active, #pback:active, #rback:active, #mback:active,
+      .bus:active, .bus.tap:active, #back:active, #pback:active, #rback:active, #mback:active,
       #drefresh:active, #mrefresh:active, #prefresh:active, #dfav:active { transform: none; }
   }
 
@@ -3475,8 +3327,6 @@
   html[data-mode="dark"] .bus,
   html[data-mode="dark"] .mtrow,
   html[data-mode="dark"] #openRoute,
-  html[data-mode="dark"] #rplan,
-  html[data-mode="dark"] #strategyRow .chip,
   html[data-mode="dark"] #back,
   html[data-mode="dark"] #pback,
   html[data-mode="dark"] #rback,
@@ -3522,12 +3372,6 @@
   html[data-mode="dark"] .chip.dirchip:not(.on) { opacity: 1; }
   html[data-mode="dark"] .chip.dirchip.on,
   html[data-mode="dark"] .chip.vchip.on,
-  html[data-mode="dark"] #strategyRow .chip.on {
-    background: var(--glass-chip-on-dark);
-    border-color: var(--c-75b8ee);
-    box-shadow: var(--shadow-dark-chip-dirchip-on-dark-chip-vch);
-    color: var(--c-d8eeff);
-  }
   html[data-mode="dark"] .chip.dirchip.on .dirname,
   html[data-mode="dark"] .chip.vchip.on .v1,
   html[data-mode="dark"] .chip.vchip.on .v2 {
@@ -3583,8 +3427,6 @@
   html[data-mode="dark"] .gcell::after,
   html[data-mode="dark"] .bus::after,
   html[data-mode="dark"] #openRoute::after,
-  html[data-mode="dark"] #rplan::after,
-  html[data-mode="dark"] #strategyRow .chip::after,
   html[data-mode="dark"] #back::after,
   html[data-mode="dark"] #pback::after,
   html[data-mode="dark"] #rback::after,
@@ -3604,8 +3446,6 @@
   html[data-mode="dark"] .bus:active,
   html[data-mode="dark"] .bus.tap:active,
   html[data-mode="dark"] #openRoute:active,
-  html[data-mode="dark"] #rplan:active,
-  html[data-mode="dark"] #strategyRow .chip:active,
   html[data-mode="dark"] #back:active,
   html[data-mode="dark"] #pback:active,
   html[data-mode="dark"] #rback:active,
@@ -3672,25 +3512,6 @@
   .pick-endpoints > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .pick-endpoints .endpoint-kind { flex: 0 0 auto; font-size: .85em; color: var(--muted); }
   .pick-endpoints .endpoint-name { min-width: 0; overflow-wrap: anywhere; }
-  .routepair input {
-    border-radius: var(--radius-999);
-    text-shadow: 0 1px 0 var(--c-rgba-255-255-255-95), 0 -1px 0 var(--c-rgba-23-62-99-34);
-    background: var(--glass-surface-strong);
-    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
-    border: 1px solid var(--c-rgba-200-229-255-76); color: var(--c-1f2b3a);
-    box-shadow: var(--shadow-routepair-input);
-  }
-  .routepair input::placeholder { color: var(--c-5a6b7d); opacity: 1; }
-  .routepair input:focus { border-color: var(--c-498ed0);
-    background: var(--glass-surface-stronger);
-    box-shadow: var(--shadow-routepair-input-focus); }
-  html[data-mode="dark"] .routepair input { background: var(--glass-dark);
-    color: var(--text); border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow);
-    text-shadow: var(--glass-dark-emboss); }
-  html[data-mode="dark"] .routepair input::placeholder { color: var(--c-a9bfd2); }
-  html[data-mode="dark"] .routepair input:focus { background: var(--glass-dark-head);
-    border-color: var(--c-75b8ee); box-shadow: var(--shadow-dark-set-switch-input-checked-sw-t); }
-
   /* 搜索历史与实时候选沿用液态玻璃；候选保留较实的底色，避免透出正文干扰阅读。 */
   #history .chip {
     position: relative; border-radius: var(--radius-999);
@@ -4039,8 +3860,6 @@
     --shadow-poiitem-active: inset 0 1px 4px rgba(49,107,167,.18);
     --shadow-poiitem-on-diag-fontopt-on: inset 0 0 0 1px rgba(73,142,208,.5), 0 4px 15px rgba(49,107,167,.14);
     --shadow-ridesheet-sheet-panel: 0 -10px 40px rgba(0,0,0,.20);
-    --shadow-routepair-input: 0 4px 15px rgba(49,107,167,.14), inset 0 1px 0 rgba(255,255,255,.82);
-    --shadow-routepair-input-focus: inset 0 0 0 1px rgba(73,142,208,.40), 0 4px 15px rgba(49,107,167,.14);
     --shadow-searchpagecard-search-input-lit: 0 4px 15px rgba(49, 107, 167, .16), inset 0 0 0 1px rgba(73, 142, 208, .50), inset 0 1px 0 rgba(255, 255, 255, .82);
     --shadow-set-switch-input-checked-sw-track: 0 4px 15px rgba(49,107,167,.26), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 2px rgba(20,64,110,.14);
     --shadow-set-switch-sw-knob: 0 3px 8px rgba(49,107,167,.20), inset 0 1px 0 rgba(255,255,255,1), inset 0 -1px 2px rgba(150,185,220,.18);
@@ -6186,39 +6005,6 @@
   <button id="routeLocateMe" class="route-locate-btn" type="button" aria-label="回到我的位置" title="回到我的位置">
     <svg class="route-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="8"/></svg>
   </button>
-  <div id="routeLegacy" class="hidden" style="display:none">
-  
-    <div id="rtop" style="position:relative">
-      <div class="detail-head">
-        <div class="titles">
-          <div id="rtitle">去哪儿</div>
-          <div id="rsub">起始地不填就用当前位置</div>
-        </div>
-      </div>
-      <!-- 上：起始地 ｜ 中：「到」 ｜ 下：目的地 + 规划（用户要求竖排三段） -->
-      <div class="routepair" style="margin-top:8px">
-        <input id="startInput" placeholder="起始地（不填用当前位置）" autocomplete="off">
-        <div class="routejoin">到</div>
-        <div class="routepair-bottom">
-          <input id="destInput" placeholder="目的地，如 武侯祠" autocomplete="off">
-          <button id="rplan" class="planbtn">规划</button>
-        </div>
-      </div>
-      <div id="strategyRow" class="chips" style="margin-top:8px">
-        <span class="chip on" data-st="0">推荐</span>
-        <span class="chip" data-st="2">少换乘</span>
-        <span class="chip" data-st="1">少步行</span>
-        <span class="chip" data-st="3">公交优先</span>
-        <span class="chip" data-st="4">地铁优先</span>
-      </div>
-      <!-- POI 候选悬浮层：放在 rtop 内，top:100% 锚定整个输入区下沿 -->
-      <div id="poiBox" class="hidden"></div>
-    </div>
-    <div id="routeScroll">
-      <div id="savedPlans" class="hidden"></div>
-      <div id="routeBox"><div class="empty">输入目的地，点「规划」搜索地点</div></div>
-    </div>
-  </div>
 </div>
 
 <div id="routePlacesPage" class="hidden" aria-label="常用地点">
@@ -9009,8 +8795,8 @@
        已选地点/方案（用户要求「退出去哪儿就清空」）。
        进子页（详情/搜索/设置）再返回属于「从哪来回哪去」，保留路线状态。 */
     if (view.name === "route" && (name === "home" || name === "metroPick") &&
-        typeof resetRouteState === "function") {
-      resetRouteState();
+        typeof routeClearRoutePage === "function") {
+      routeClearRoutePage();
     }
     var prevView = view.name;
     if (name !== "diag" && document.body && document.body.classList) {
@@ -9054,9 +8840,6 @@
       try { window.scrollTo(0, 0); } catch (e) {}
       if (document.documentElement) document.documentElement.scrollTop = 0;
       if (document.body) document.body.scrollTop = 0;
-      var rs = $("routeScroll");
-      if (rs && rs.scrollTop) rs.scrollTop = 0;
-      if (typeof window.cdBusResetRouteScroll === "function") window.cdBusResetRouteScroll();
     }
     if ($("fabSpeak")) $("fabSpeak").classList.toggle("hidden", name !== "detail");
     /* 乘车码按钮：首页和详情页都显示（用户要求） */
@@ -17167,18 +16950,6 @@
     if (Number(plan.walkingDistance) > 0) bits.push("步行" + fmtWalk(Number(plan.walkingDistance)));
     meta.textContent = bits.join(" · ");
     head.appendChild(time); head.appendChild(meta);
-    var saveBtn = document.createElement("button");
-    saveBtn.type = "button";
-    saveBtn.className = "plan-save-btn";
-    saveBtn.textContent = (typeof isPlanSaved === "function" && isPlanSaved(plan)) ? "★ 已收藏" : "☆ 收藏";
-    saveBtn.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      if (typeof togglePlanSaved === "function") {
-        togglePlanSaved(plan, dest, origin);
-        saveBtn.textContent = typeof isPlanSaved === "function" && isPlanSaved(plan) ? "★ 已收藏" : "☆ 收藏";
-      }
-    };
-    head.appendChild(saveBtn);
     card.appendChild(head);
     if (plan.emergency && plan.emergency.ldescription) {
       var em = document.createElement("div");
@@ -20258,11 +20029,8 @@
   window.cdBusCityTable = function () { return loadCityTable(); };
   window.cdBusCityIdOf = function () { return cityId(); };
   window.cdBusNavToStation = navToStation;
-  window.cdBusOpenRoute = openRoutePlanner;
-  window.cdBusPlanRoute = planRoute;
-  window.cdBusSearchDestination = searchDestination;
   /* routeState 在下面才用 var 声明，这里直接赋引用会拿到 undefined，
-     改成一个取值函数（测试读 window.cdBusRouteState().strategy）。 */
+     改成一个取值函数。 */
   window.cdBusRouteState = function () { return routeState; };
   /* 播报念法（ui-smoke / dom-smoke 验证「716 → 七幺六」） */
   window.cdBusLineSpeech = lineSpeech;
@@ -20794,8 +20562,8 @@
     /* 开启老人模式后，从设置返回直接回首页：不管设置是从首页、去哪儿还是轨道页打开的。
        重置返回栈，并清掉原先的路线规划状态，回到老人首页后不再露出旧页面。 */
     if (on && view.name === "diag") {
-      if (viewStack[0] && viewStack[0] !== "home" && typeof resetRouteState === "function") {
-        try { resetRouteState(); } catch (e) {}
+      if (viewStack[0] && viewStack[0] !== "home" && typeof routeClearRoutePage === "function") {
+        try { routeClearRoutePage(); } catch (e) {}
       }
       viewStack = ["home", "diag"];
     }
@@ -21524,20 +21292,27 @@
     return null;
   }
 
-  /* 常用地点：直接按收藏方案的起终点开会去哪儿页并规划（不用再手动点「规划」） */
+  /* 常用地点：按收藏方案的起终点直接打开新去哪儿页并规划 */
   function elderRunPlan(item) {
     if (!item || !item.dest || !isFinite(Number(item.dest.lat)) || !isFinite(Number(item.dest.lng))) return;
     openRoutePlanner();
     var dest = item.dest;
     var origin = item.origin || {};
-    routeState.dest = { lat: Number(dest.lat), lng: Number(dest.lng), name: dest.name || "目的地" };
+    routeState.origin = null;
     if (origin && isFinite(Number(origin.lat)) && isFinite(Number(origin.lng))) {
-      routeState.start = { lat: Number(origin.lat), lng: Number(origin.lng), name: origin.name || "我的位置", current: Boolean(origin.current) };
+      routeState.origin = {
+        name: origin.name || "我的位置", address: origin.address || "",
+        lat: Number(origin.lat), lng: Number(origin.lng),
+        coordType: origin.coordType || (origin.current ? "wgs84" : "gcj02")
+      };
     }
-    if ($("destInput")) $("destInput").value = routeState.dest.name;
-    if ($("startInput") && routeState.start) $("startInput").value = routeState.start.name;
-    if ($("rtitle")) $("rtitle").textContent = "去哪儿 · " + routeState.dest.name;
-    planRoute().catch(function () {});
+    routeState.dest = {
+      name: dest.name || "目的地", address: dest.address || "",
+      lat: Number(dest.lat), lng: Number(dest.lng), coordType: dest.coordType || "gcj02"
+    };
+    var input = $("routeSearchInput");
+    if (input) input.value = routeState.dest.name;
+    routeSelectDestination(routeState.dest, routeState.dest.name);
   }
 
   applyElderMode();
@@ -22530,27 +22305,6 @@
         diagLastY = 0;
       };
     }
-
-    /* 去哪儿页也是内部滚动（#route 固定视口 + #routeScroll），window scroll 收不到，
-       同样单独绑一份：下滑收起底栏、回滚露出。待选地浮层展开时底栏保持收起。 */
-    var rscroll = $("routeScroll");
-    if (rscroll) {
-      var routeLastY = rscroll.scrollTop || 0;
-      rscroll.addEventListener("scroll", function () {
-        var y = rscroll.scrollTop || 0;
-        var dy = y - routeLastY;
-        if (dy > 6 && y > 8) {
-          tuckTabbar(true);
-        } else if (dy < -6 && !poiBoxOpen) {
-          tuckTabbar(false);
-        }
-        routeLastY = y;
-      }, { passive: true });
-      window.cdBusResetRouteScroll = function () {
-        rscroll.scrollTop = 0;
-        routeLastY = 0;
-      };
-    }
   }
 
   function currentTabBtn() {
@@ -23227,15 +22981,14 @@
     if (!coord) coord = metroStationCoordOf(name, metroLinesForCity());
     if (!coord) { showToast("该站没有坐标数据，无法规划路线", true); return; }
     if (asStart) {
-      routeState.start = { lat: coord.lat, lng: coord.lng, name: name, current: false };
-      if ($("startInput")) $("startInput").value = name;
+      routeState.origin = { name: name, address: "", lat: Number(coord.lat), lng: Number(coord.lng), coordType: "wgs84" };
       openRoutePlanner();
-      setStatus("起始地：" + name + "，再确认目的地后点规划");
+      openRoutePlacePicker("dest", "");
+      setStatus("起始地：" + name + "，再选择目的地");
     } else {
-      routeState.dest = { lat: coord.lat, lng: coord.lng, name: name };
-      if ($("destInput")) $("destInput").value = name;
       openRoutePlanner();
-      planRoute();
+      routeState.dest = { name: name, address: "", lat: Number(coord.lat), lng: Number(coord.lng), coordType: "gcj02" };
+      routeSelectDestination(routeState.dest, name);
     }
     closeMetroStationPop();
     closeMetroStationDetail();
@@ -25973,244 +25726,20 @@
     } catch (e) { }
   }
 
-  /* ------------------------------------------------------------ 去哪儿（路线规划） */
-
-  var PLAN_FAV_KEY = "cdbus.planFavorites";
-  function loadSavedPlans() {
-    try {
-      var raw = localStorage.getItem(PLAN_FAV_KEY);
-      var list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list : [];
-    } catch (e) { return []; }
-  }
-  function saveSavedPlans(list) {
-    try { localStorage.setItem(PLAN_FAV_KEY, JSON.stringify(list)); } catch (e) {}
-  }
-  function planFavKey(plan) {
-    return JSON.stringify({
-      d: plan && plan.duration,
-      t: plan && plan.transferCount,
-      w: plan && plan.walkingDistance,
-      s: (plan && plan.segments || []).map(function (x) {
-        return [x.mode, x.name, x.from, x.to].join("|");
-      })
-    });
-  }
-  function isPlanSaved(plan) {
-    var key = planFavKey(plan);
-    return loadSavedPlans().some(function (x) { return x.key === key; });
-  }
-  function togglePlanSaved(plan, dest, origin) {
-    var list = loadSavedPlans(), key = planFavKey(plan), idx = -1;
-    for (var i = 0; i < list.length; i++) if (list[i].key === key) { idx = i; break; }
-    if (idx >= 0) { list.splice(idx, 1); setStatus("已取消收藏方案"); }
-    else {
-      list.unshift({
-        key: key, plan: plan, dest: dest, origin: origin,
-        at: Date.now(), cityId: cityId()
-      });
-      if (list.length > 30) list.length = 30;
-      setStatus("已收藏方案");
-    }
-    saveSavedPlans(list);
-    return idx < 0;
-  }
-  /* 收藏方案的「从哪到哪」标题：优先用保存下来的起终点名，
-     旧数据没有就退回首段出发 / 末段到达。 */
-  function savedPlanRouteText(item) {
-    var p = item && item.plan || {};
-    var segs = p.segments || [];
-    var firstFrom = "", lastTo = "";
-    for (var i = 0; i < segs.length; i++) {
-      if (segs[i] && segs[i].mode !== "walk" && !firstFrom) firstFrom = segs[i].from || "";
-    }
-    if (!firstFrom && segs[0]) firstFrom = segs[0].from || "";
-    for (var j = segs.length - 1; j >= 0; j--) {
-      if (segs[j] && segs[j].mode !== "walk") { lastTo = segs[j].to || ""; break; }
-    }
-    var from = (item && item.origin && item.origin.name) || firstFrom || "我的位置";
-    var to = (item && item.dest && item.dest.name) || lastTo || "终点";
-    return from + " → " + to;
-  }
-
-  /* 去哪儿页顶部「收藏的方案」区块：只在去哪儿页显示，不进首页收藏。
-     默认是紧凑的一行「起点 → 终点」，点开才渲染完整方案详情。 */
-  function renderSavedPlans() {
-    var box = $("savedPlans");
-    if (!box) return;
-    var list = loadSavedPlans();
-    if (!list.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
-    box.classList.remove("hidden");
-    box.innerHTML = "";
-    var title = document.createElement("div");
-    title.className = "favtitle";
-    title.textContent = "收藏的方案（" + list.length + "）";
-    box.appendChild(title);
-    list.forEach(function (item) {
-      if (item && item.origin && (!item.origin.name || item.origin.name === "我的位置") &&
-          isFinite(Number(item.origin.lat)) && isFinite(Number(item.origin.lng))) {
-        var ola = Number(item.origin.lat), oln = Number(item.origin.lng);
-        myLocationName(ola, oln).then(function (nm) {
-          if (!nm) return;
-          var all = loadSavedPlans();
-          var changed = false;
-          all.forEach(function (x) {
-            if (x && x.origin && (!x.origin.name || x.origin.name === "我的位置") &&
-                Number(x.origin.lat) === ola && Number(x.origin.lng) === oln) {
-              x.origin.name = nm; changed = true;
-            }
-          });
-          if (changed) { saveSavedPlans(all); renderSavedPlans(); }
-        }).catch(function () {});
-      }
-      var row = document.createElement("div");
-      row.className = "savedplan";
-      var head = document.createElement("div");
-      head.className = "sp-head";
-      var txt = document.createElement("span");
-      txt.className = "sp-route";
-      txt.textContent = savedPlanRouteText(item);
-      var chev = document.createElement("span");
-      chev.className = "sp-chev";
-      chev.textContent = "›";
-      head.appendChild(txt);
-      head.appendChild(chev);
-      row.appendChild(head);
-      var detail = document.createElement("div");
-      detail.className = "sp-detail hidden";
-      row.appendChild(detail);
-      var open = false;
-      head.onclick = function () {
-        open = !open;
-        row.classList.toggle("open", open);
-        if (!open) { detail.classList.add("hidden"); return; }
-        detail.classList.remove("hidden");
-        detail.innerHTML = "";
-        var card = renderPlan(item.plan, 0, item.dest || { name: "收藏方案" }, item.origin || { name: "我的位置" });
-        var rm = card.querySelector ? card.querySelector(".plan-save-btn") : null;
-        if (rm) {
-          rm.onclick = function (ev) {
-            if (ev && ev.stopPropagation) ev.stopPropagation();
-            togglePlanSaved(item.plan, item.dest, item.origin);
-            renderSavedPlans();
-          };
-        }
-        detail.appendChild(card);
-      };
-      box.appendChild(row);
-    });
-  }
-
+  /* ------------------------------------------------------------ 去哪儿（当前新规划页） */
+  /* 旧去哪儿规划页及其 state/sort/planRoute/renderPlan 等已整体删除；
+     当前只有 routeSheet 新规划流程。这里只保留新流程共享状态与步行导航辅助。 */
   var routeState = {
-    plans: [],
-    origin: null,
-    detailIdx: -1, strategy: "0", pois: [], startPois: [], dest: null, start: null, savedPlans: [] };
-  var routePickedEl = null;        /* 目的地候选中被选中的那一项 */
-  var routePickedStartEl = null;   /* 起始地候选中被选中的那一项 */
-  /* 待选地（POI 候选浮层）是否展开。展开时自动把悬浮底栏收起来，
-     否则底栏压在候选列表底部，最后几条被挡住。 */
-  var poiBoxOpen = false;
-  /* 当前候选浮层是给哪个输入框（start / dest）弹的：窗口/键盘尺寸变化时
-     按它重新锚定位置和最大高度。 */
-  var poiBoxRole = "";
-  window.cdBusRouteState = function () { return routeState; };
-
-  /** 展开/收起待选地浮层时联动底栏：展开就收起腾屏幕，收起再放回来。 */
-  function setPoiBoxOpen(open) {
-    poiBoxOpen = !!open;
-    tuckTabbar(poiBoxOpen);
-  }
-  window.cdBusPoiBoxOpen = function () { return poiBoxOpen; };
-
-  /** 候选浮层的位置与最大高度：锚在当前输入框正下方，高度用到可视区底部。
-   *  键盘弹出/收起、窗口尺寸变化都会改变可用高度，必须跟着重算 ——
-   *  只在渲染时算一次的话，收起键盘后浮层还停在小高度，下面空一大截。 */
-  function layoutPoiBox() {
-    var box = $("poiBox");
-    if (!box || typeof poiBoxRole === "undefined" || !poiBoxRole) return;
-    if (typeof poiBoxOpen === "undefined" || !poiBoxOpen) return;
-    var rtop = $("rtop");
-    var input = $(poiBoxRole === "start" ? "startInput" : "destInput");
-    if (!rtop || !input || !box.getBoundingClientRect) return;
-    var rr = rtop.getBoundingClientRect();
-    var ir = input.getBoundingClientRect();
-    box.style.top = Math.max(0, ir.bottom - rr.top + 4) + "px";
-    var vv = (typeof window !== "undefined" && window.visualViewport) || null;
-    var vh = (typeof window !== "undefined" && Number(window.innerHeight)) || 0;
-    /* visualViewport 的 bottom = 键盘顶上那一线（软键盘弹出时比 innerHeight 准） */
-    var bottom = vv && vv.height ? (vv.offsetTop || 0) + vv.height : vh;
-    if (!bottom) return;
-    var open = (typeof poiBoxOpen !== "undefined") && poiBoxOpen;
-    /* 底栏收起时不给它留 96px，只留一点呼吸位 */
-    var gap = open ? 12 : (96 + 8);
-    box.style.maxHeight = Math.max(160, bottom - ir.bottom - gap) + "px";
-  }
-  /* 键盘弹出/收起（页面 resize）、可视视口变化时重新适配候选浮层 */
-  if (typeof window !== "undefined" && window.addEventListener) {
-    window.addEventListener("resize", function () { if (poiBoxOpen) layoutPoiBox(); });
-  }
-  if (typeof window !== "undefined" && window.visualViewport &&
-      window.visualViewport.addEventListener) {
-    window.visualViewport.addEventListener("resize", function () { if (poiBoxOpen) layoutPoiBox(); });
-    window.visualViewport.addEventListener("scroll", function () { if (poiBoxOpen) layoutPoiBox(); });
-  }
-  /* 软键盘弹出/收起有动画，resize 可能早于最终高度：聚焦变化后再补算两次 */
-  if (typeof document !== "undefined" && document.addEventListener) {
-    document.addEventListener("focusin", function (ev) {
-      var t = ev && ev.target;
-      if (!t || (t.id !== "startInput" && t.id !== "destInput")) return;
-      if (!poiBoxOpen) return;
-      setTimeout(layoutPoiBox, 260);
-      setTimeout(layoutPoiBox, 520);
-    });
-    document.addEventListener("focusout", function () {
-      /* 收起键盘后把浮层重新撑到屏幕底部 */
-      if (poiBoxOpen) setTimeout(layoutPoiBox, 300);
-    });
-  }
+    plans: [], origin: null, dest: null, detailIdx: -1,
+    transitAnswer: "", transitMessage: ""
+  };
 
   function openRoutePlanner() {
-    resetRouteState();
-    showView("route");
-    renderSavedPlans();
+    if (view.name !== "route") showView("route");
+    else routeSheetShowCommon();
   }
   window.cdBusOpenRoutePlanner = openRoutePlanner;
-
-  /** 清空「去哪儿」这一页的全部状态：两个输入框、候选列表、已选地点、方案。
-   *  进页面清一次，**退出时也清一次**（用户要求：退出去哪儿就清空缓存），
-   *  否则下次进来还是上一次的起点/终点和结果。 */
-  function resetRouteState() {
-    setPoiBoxOpen(false);
-    if (typeof routeClearRoutePage === "function") routeClearRoutePage();
-    if ($("routeBox")) $("routeBox").innerHTML = '<div class="empty">输入目的地，点「规划」搜索地点</div>';
-    if ($("poiBox")) { $("poiBox").className = "hidden"; $("poiBox").innerHTML = ""; $("poiBox").style.maxHeight = ""; }
-    if ($("destInput")) $("destInput").value = "";
-    if ($("startInput")) $("startInput").value = "";
-    if ($("rtitle")) $("rtitle").textContent = "去哪儿";
-    if ($("rsub")) $("rsub").textContent = "起始地不填就用当前位置";
-    routeState.dest = null;
-    routeState.start = null;
-    routeState.pois = [];
-    routeState.startPois = [];
-    routePickedEl = null;
-    routePickedStartEl = null;
-    /* 策略回到「推荐」，不然上次选的「少步行」会带到下一次 */
-    routeState.strategy = "0";
-    /* 收藏的方案独立存储，不随页面状态清空 */
-    if (!Array.isArray(routeState.savedPlans)) routeState.savedPlans = loadSavedPlans();
-    (function () {
-      var row = $("strategyRow");
-      if (!row || !row.children) return;
-      for (var i = 0; i < row.children.length; i++) {
-        var c = row.children[i];
-        if (!c || !c.getAttribute) continue;
-        var st = c.getAttribute("data-st");
-        if (st === null) continue;
-        c.className = "chip" + (String(st) === "0" ? " on" : "");
-      }
-    })();
-  }
-  window.cdBusResetRouteState = resetRouteState;
+  window.cdBusOpenRoute = openRoutePlanner;
 
   function fmtWalk(m) {
     if (!m || m <= 0) return "";
@@ -26222,12 +25751,8 @@
     var m = Math.round(s / 60);
     return m >= 60 ? Math.floor(m / 60) + " 小时 " + (m % 60) + " 分" : m + " 分钟";
   }
-
-  /* 搜目的地 POI（服务端最多 3 条，选一个再规划） */
-  /* 目的地（POI）模糊搜索：服务端 query!nSearch.action 的 pois[] 单次最多
-     只回 3 条（poiCount 才是真实总数），所以照 searchStationsFuzzy 的做法
-     多轮收窄——拿第一轮拿到的地点名再各查一次，合并去重。实测「春熙路」
-     3→10、「武侯祠」3→12、「环球中心」3→9。缓存 1 天。 */
+  /* 目的地（POI）模糊搜索：服务端 query!nSearch.action 的 pois[] 单次最多 3 条，
+     多轮收窄合并去重，缓存 1 天。新去哪儿的地点搜索页复用该函数。 */
   async function searchPoisFuzzy(key) {
     var cacheKey = "cdbus.pois1." + cityId() + "." + key;
     var hit = cacheGet(cacheKey);
@@ -26243,8 +25768,6 @@
       });
     }
 
-    /* 多轮扩展：服务端单次只回 3 条，靠「已拿到的地点名 + 常见后缀」再查几轮，
-       尽量凑够 20 条。轮次之间去重，够 20 就提前停。 */
     var probes = [key];
     ["小区", "街", "路", "广场", "花园", "苑", "城", "站"].forEach(function (suf) {
       probes.push(key + suf);
@@ -26253,25 +25776,18 @@
     while (round < 3 && probes.length) {
       var batch = probes.slice(0, 12);
       probes = probes.slice(12);
-      /* 每轮都把新拿到的地点名加进下一轮的探针 */
       var lists = await Promise.all(batch.map(function (q) {
         return rpc("pois", { key: q }).catch(function () { return []; });
       }));
       var before = pool.length;
       lists.forEach(absorb);
       if (pool.length >= 20) break;
-      if (pool.length === before && !probes.length) {
-        var names = pool.slice(0, 12).map(function (p) { return String(p.name || ""); })
-          .filter(function (n) { return n && n !== key && probes.indexOf(n) < 0; });
-        probes = names;
-      } else {
-        var more = pool.slice(0, 12).map(function (p) { return String(p.name || ""); })
-          .filter(function (n) { return n && probes.indexOf(n) < 0; });
-        probes = probes.concat(more);
-      }
+      var more = pool.slice(0, 12).map(function (p) { return String(p.name || ""); })
+        .filter(function (n) { return n && probes.indexOf(n) < 0; });
+      if (pool.length === before && !probes.length) probes = more;
+      else probes = probes.concat(more);
       round++;
     }
-    /* 再拿当前地点名补一轮，确保新结果也被展开 */
     if (pool.length < 20) {
       var names2 = pool.slice(0, 12).map(function (p) { return String(p.name || ""); });
       var lists2 = await Promise.all(names2.map(function (q) {
@@ -26280,9 +25796,6 @@
       lists2.forEach(absorb);
     }
 
-    /* 相关性排序：名字包含原关键词的优先，再看地址/名字长度。
-       地点名不像站名有「距离」字段可用（sn1Distance 恒是怪值），
-       所以只按「命中关键词 → 名字短 → 字典序」排。 */
     var upper = String(key).toUpperCase();
     var matched = pool.slice().sort(function (a, b) {
       var ha = String(a.name).toUpperCase().indexOf(upper) >= 0 ? 0 : 1;
@@ -26293,409 +25806,10 @@
       if (la !== lb) return la - lb;
       return String(a.name).localeCompare(String(b.name), "zh");
     });
-
     if (pool.length) cacheSet(cacheKey, { at: Date.now(), list: matched });
     return matched;
   }
 
-  /** 把一组 POI 画成候选列表。
-   *  role = "start"（起始地）| "dest"（目的地）：点选后写回对应输入框。
-   *  起始地点选后**不立刻规划**（用户还要确认目的地）；
-   *  目的地点选后直接规划（和以前一致）。 */
-  function renderPoiCandidates(key, pois, role) {
-    var box = $("poiBox");
-    /* 候选浮层一出来就收起底栏，给列表腾地方（收起候选时再放回来） */
-    if (typeof setPoiBoxOpen === "function") setPoiBoxOpen(true);
-    /* 悬浮层锚定到**当前正在编辑的输入框**下方，不固定 rtop 底边。
-       位置/高度统一由 layoutPoiBox 算（键盘/窗口变化时还会再调）。 */
-    if (typeof poiBoxRole === "string") poiBoxRole = role;
-    if (typeof layoutPoiBox === "function") layoutPoiBox();
-
-    box.innerHTML = "";
-    if (!pois || !pois.length) {
-      box.innerHTML = '<div class="empty">没找到「' + key + '」相关地点，换个关键词试试</div>';
-      /* 必须带 suggestfloat：绝对定位 + 限高滚动 + touch-action 全靠这个类，
-         写 className = "" 会退化成铺在 #rtop 里的普通 div，越界被裁掉、滑不动。 */
-      box.className = "suggestfloat";
-      return;
-    }
-    /* 按离我由近到远排。候选坐标是 GCJ-02，先把当前定位（WGS84）转成同一坐标系。
-       没有定位、或地点缺坐标时保持原有相关性顺序，不打乱。 */
-    var me = null;
-    var fix = state && state.fix;
-    if (fix && isFinite(fix.lat) && isFinite(fix.lng) && (fix.lat || fix.lng)) {
-      me = wgs84ToGcj02(Number(fix.lat), Number(fix.lng)) || { lat: fix.lat, lng: fix.lng };
-    }
-    /* 排序：名字和关键词一致的最先（精准匹配），其次前缀、包含，最后才按远近。
-       以前纯按距离排，搜「武侯祠」会把 30 公里外的「成都七中墨池书院中学」（地址在武侯区）
-       排在第一，真正叫「武侯祠大街」的反倒靠后。 */
-    var kwUpper = String(key || "").trim().toUpperCase();
-    function matchRank(name) {
-      var n = String(name || "").trim().toUpperCase();
-      if (!kwUpper || !n) return 3;
-      if (n === kwUpper) return 0;
-      if (n.indexOf(kwUpper) === 0) return 1;
-      if (n.indexOf(kwUpper) >= 0) return 2;
-      return 3;
-    }
-    var ordered = (pois || []).map(function (poi, i) {
-      return { poi: poi, i: i, d: me ? poiDistanceMeters(poi, me) : -1, r: matchRank(poi && poi.name) };
-    });
-    if (me || kwUpper) {
-      ordered.sort(function (a, b) {
-        /* ① 精准匹配优先 ② 有定位时按距离升序（缺坐标排最后）③ 保持原顺序 */
-        if (a.r !== b.r) return a.r - b.r;
-        var da = a.d < 0 ? Number.MAX_SAFE_INTEGER : a.d;
-        var db = b.d < 0 ? Number.MAX_SAFE_INTEGER : b.d;
-        if (da !== db) return da - db;
-        return a.i - b.i;
-      });
-    }
-    ordered.forEach(function (entry) {
-      var poi = entry.poi;
-      var item = document.createElement("div");
-      item.className = "poiitem";
-      var nm = document.createElement("span");
-      nm.className = "pname";
-      nm.textContent = poi.name;
-      item.appendChild(nm);
-      /* 距离 + 地址同一行：地址跟在公里数后面，卡片不再占三行 */
-      var mer = document.createElement("div");
-      mer.className = "pmer";
-      if (entry.d >= 0) {
-        var dist = document.createElement("span");
-        dist.className = "pdist";
-        dist.textContent = entry.d >= 1000 ? (entry.d / 1000).toFixed(1) + " 公里" : Math.round(entry.d) + " 米";
-        mer.appendChild(dist);
-      }
-      var ad = document.createElement("span");
-      ad.className = "paddr";
-      ad.textContent = poi.address || "";
-      mer.appendChild(ad);
-      item.appendChild(mer);
-      if (role === "start") {
-        item.onclick = function () { chooseStart(poi, item); };
-      } else {
-        item.onclick = function () { chooseDestination(poi, item); };
-      }
-      box.appendChild(item);
-    });
-    box.className = "suggestfloat";
-    setStatus("找到 " + pois.length + " 个地点，选一个");
-  }
-
-  /** 搜起始地：用户要求「起始站也出现待选地」，和目的地一样给候选列表。 */
-  /* POI 候选两段式：轻量 rpc("pois") 一次先出，再 searchPoisFuzzy 补全到 20 条。
-     seq 保证只有最后一次输入的结果能上屏。 */
-  var poiSugSeq = 0;
-
-  async function searchStart() {
-    var key = $("startInput") ? String($("startInput").value || "").trim() : "";
-    if (!key) { setStatus("先输入起始地", true); return; }
-    var seq = ++poiSugSeq;
-    var alive = function () { return seq === poiSugSeq; };
-    var quick = await rpc("pois", { key: key }).catch(function () { return []; });
-    if (!alive()) return;
-    routeState.startPois = quick || [];
-    renderPoiCandidates(key, routeState.startPois, "start");
-    var full = await searchPoisFuzzy(key).catch(function () { return []; });
-    if (!alive() || (full || []).length <= (quick || []).length) return;
-    routeState.startPois = full;
-    renderPoiCandidates(key, routeState.startPois, "start");
-  }
-
-  function chooseStart(poi, item) {
-    routeState.start = {
-      lat: Number(poi.lat), lng: Number(poi.lng), name: poi.name, current: false
-    };
-    if (routePickedStartEl) routePickedStartEl.classList.remove("on");
-    if (item) { item.classList.add("on"); routePickedStartEl = item; }
-    if ($("startInput")) $("startInput").value = poi.name;
-    /* 选完起始地就收起候选（和目的地一致），别挡住下面的输入 */
-    hidePoiCandidates();
-    setStatus("起始地：" + poi.name + "，再确认目的地后点规划");
-  }
-
-  /* 站点搜索结果 → 候选地点（站台坐标是 WGS84，转成 GCJ-02 跟 POI 同一把尺）。
-     搜「龙溪村委会」按名字搜 POI 得到的是「龙溪村村民委员会」村委会地址，
-     离站台 400 米；站点搜索直接给站台坐标，所以站台候选要排前面。 */
-  function stationToPoiCandidate(st) {
-    if (!st || !navValidCoord(st.lat, st.lng)) return null;
-    var g = wgs84ToGcj02(Number(st.lat), Number(st.lng)) || { lat: Number(st.lat), lng: Number(st.lng) };
-    return { name: st.name, address: "公交站", lat: g.lat, lng: g.lng, stationId: st.stationId };
-  }
-  function mergeStationCandidates(stations, pois) {
-    var out = [];
-    var seen = {};
-    (stations || []).forEach(function (st) {
-      var c = stationToPoiCandidate(st);
-      if (!c || seen[c.name]) return;
-      seen[c.name] = true;
-      out.push(c);
-    });
-    (pois || []).forEach(function (p) {
-      if (!p || !p.name) return;
-      if (seen[p.name]) return;
-      out.push(p);
-    });
-    return out;
-  }
-  async function searchDestination() {
-    var key = $("destInput") ? String($("destInput").value || "").trim() : "";
-    if (!key) { setStatus("先输入目的地", true); return; }
-    var seq = ++poiSugSeq;
-    var alive = function () { return seq === poiSugSeq; };
-    var quick = await rpc("pois", { key: key }).catch(function () { return []; });
-    var stns = await rpc("stations", { key: key }).catch(function () { return []; });
-    if (!alive()) return;
-    routeState.pois = mergeStationCandidates(stns, quick || []);
-    renderPoiCandidates(key, routeState.pois, "dest");
-    var full = await searchPoisFuzzy(key).catch(function () { return []; });
-    if (!alive() || (full || []).length <= (quick || []).length) return;
-    routeState.pois = mergeStationCandidates(stns, full);
-    renderPoiCandidates(key, routeState.pois, "dest");
-  }
-
-  async function chooseDestination(poi, item) {
-    routeState.dest = poi;
-    if ($("rtitle")) $("rtitle").textContent = "去哪儿 · " + poi.name;
-    if ($("destInput")) $("destInput").value = poi.name;
-    /* 选完目的地就直接规划，候选列表一并收起 */
-    hidePoiCandidates();
-    await planRoute();
-  }
-
-  /** 起始地解析：填了就按地名搜第一个 POI，没填就用当前位置。
-   *  用户要求「如果起始地没填就用当前位置」。 */
-  async function resolveStart() {
-    var txt = $("startInput") ? String($("startInput").value || "").trim() : "";
-    if (!txt) {
-      var fix0 = state.fix;
-      var nm = "";
-      if (fix0 && isFinite(fix0.lat) && isFinite(fix0.lng)) {
-        nm = await myLocationName(fix0.lat, fix0.lng).catch(function () { return ""; });
-      }
-      return { lat: null, lng: null, name: nm || "我的位置", current: true };
-    }
-    var list = await searchPoisFuzzy(txt).catch(function () { return []; });
-    if (!list || !list.length) return { error: "没找到起始地「" + txt + "」" };
-    var poi = list[0];
-    if (!isFinite(Number(poi.lat)) || !isFinite(Number(poi.lng))) {
-      return { error: "起始地「" + txt + "」没有坐标" };
-    }
-    return { lat: Number(poi.lat), lng: Number(poi.lng), name: poi.name, current: false };
-  }
-
-  /** 规划按钮：目的地空 → 搜 POI；起点空 → 用当前位置。 */
-  /** 收起待选地列表（点了规划就把候选藏起来，别占着屏幕）。 */
-  function hidePoiCandidates() {
-    /* 递增序号：让还在跑的两段式补全请求作废，收起后不会被后台结果重新画出来 */
-    poiSugSeq++;
-    var box = $("poiBox");
-    setPoiBoxOpen(false);      /* 候选收起 → 底栏放回来 */
-    if (!box) return;
-    box.className = "hidden";
-    box.innerHTML = "";
-    box.style.maxHeight = "";
-    routeState.pois = [];
-    routeState.startPois = [];
-    routePickedEl = null;
-    routePickedStartEl = null;
-  }
-  window.cdBusHidePoiCandidates = hidePoiCandidates;
-
-  async function planFromInputs() {
-    /* 点「规划」先把待选地收起来（用户要求）：候选只在选地点时需要，
-       规划结果出来后它们就是干扰。起始地/目的地的输入值不受影响。 */
-    hidePoiCandidates();
-    var destTxt = $("destInput") ? String($("destInput").value || "").trim() : "";
-    if (!destTxt && routeState.dest) destTxt = routeState.dest.name;
-    if (!destTxt) { setStatus("先填目的地", true); return; }
-
-    /* 目的地变了（或还没选过）：按文字搜 POI，取最相关的一个直接规划 */
-    if (!routeState.dest || routeState.dest.name !== destTxt) {
-      setStatus("正在搜索「" + destTxt + "」…");
-      /* 先按「站点」精确匹配（站台坐标）；没有站名完全对上再搜 POI。
-         按名字搜 POI 搜到的是村委会/小区，离站台几百米。 */
-      var hitStn = null;
-      var stns = await rpc("stations", { key: destTxt }).catch(function () { return []; });
-      (stns || []).forEach(function (st) {
-        if (hitStn || !st) return;
-        if (routeStopKey(st.name) === routeStopKey(destTxt) && navValidCoord(st.lat, st.lng)) hitStn = stationToPoiCandidate(st);
-      });
-      if (hitStn) {
-        routeState.dest = hitStn;
-        routeState.pois = [hitStn];
-        if ($("destInput")) $("destInput").value = hitStn.name;
-      } else {
-        var pois = await searchPoisFuzzy(destTxt).catch(function () { return []; });
-        if (!pois || !pois.length) {
-          setStatus("没找到「" + destTxt + "」，换个关键词", true);
-          return;
-        }
-        routeState.dest = pois[0];
-        routeState.pois = pois;
-        if ($("destInput")) $("destInput").value = pois[0].name;
-      }
-    }
-
-    /* 起始地：已经在候选里点选过、且输入框文字没被改 → 直接用那个 POI；
-       否则按文字重新解析（空就用当前位置）。 */
-    var startTxt = $("startInput") ? String($("startInput").value || "").trim() : "";
-    var start = null;
-    if (routeState.start && !routeState.start.current &&
-        String(routeState.start.name || "") === startTxt) {
-      start = routeState.start;
-    } else {
-      start = await resolveStart();
-      if (start.error) { setStatus(start.error, true); return; }
-    }
-    routeState.start = start;
-    if ($("rtitle")) {
-      $("rtitle").textContent = "去哪儿 · " + (routeState.dest.name || destTxt);
-    }
-    await planRoute();
-  }
-
-  /* 起点用当前定位（Java 侧内部做 WGS84→GCJ02），终点是选中的 POI（GCJ02） */
-  /* 车来了的 strategy 只决定「挑哪些候选」，不保证第一条就最符合它
-     （实测选「少步行」时第一条仍可能是走路最多的），所以前端按策略再排一次。
-     实测语义：0=推荐 1=少步行 2=少换乘 3=公交优先（不坐地铁）。 */
-  function sortPlans(list, strategy) {
-    var arr = (list || []).slice();
-    var st = String(strategy || "0");
-    arr.sort(function (a, b) {
-      if (st === "1") {
-        return (Number(a.walkingDistance) || 0) - (Number(b.walkingDistance) || 0)
-          || (Number(a.duration) || 0) - (Number(b.duration) || 0);
-      }
-      if (st === "2") {
-        return (Number(a.transferCount) || 0) - (Number(b.transferCount) || 0)
-          || (Number(a.walkingDistance) || 0) - (Number(b.walkingDistance) || 0)
-          || (Number(a.duration) || 0) - (Number(b.duration) || 0);
-      }
-      if (st === "4") {
-        var aMetro = (a.segments || []).some(function (sg) { return sg.mode === "metro"; }) ? 1 : 0;
-        var bMetro = (b.segments || []).some(function (sg) { return sg.mode === "metro"; }) ? 1 : 0;
-        return bMetro - aMetro || (Number(a.duration) || 0) - (Number(b.duration) || 0);
-      }
-      if (st === "3") {
-        /* 公交优先：不坐地铁的方案排前面 */
-        var am = (a.segments || []).some(function (sg) { return sg.mode === "metro"; }) ? 1 : 0;
-        var bm = (b.segments || []).some(function (sg) { return sg.mode === "metro"; }) ? 1 : 0;
-        return am - bm || (Number(a.duration) || 0) - (Number(b.duration) || 0);
-      }
-      return (Number(a.duration) || 0) - (Number(b.duration) || 0);
-    });
-    return arr;
-  }
-
-  async function planRoute() {
-    var dest = routeState.dest;
-    if (!dest) { setStatus("先选一个目的地", true); return; }
-    /* 起点：优先用用户填的起始地；没填才用当前定位（用户要求） */
-    var st = routeState.start;
-    var fromLat = st && isFinite(Number(st.lat)) && st.lat !== null ? Number(st.lat) : null;
-    var fromLng = st && isFinite(Number(st.lng)) && st.lng !== null ? Number(st.lng) : null;
-    var fromName = (st && st.name) || "我的位置";
-    if (fromLat === null || fromLng === null) {
-      var fix = state.fix;
-      if (!fix || !isFinite(fix.lat) || !isFinite(fix.lng)) {
-        setStatus("没填起始地，也拿不到当前位置", true);
-        return;
-      }
-      fromLat = fix.lat;
-      fromLng = fix.lng;
-      fromName = "我的位置";
-      /* 「我的位置」自动替换成真实地址（逆地理有缓存，失败就保留 我的位置） */
-      var addrName = await myLocationName(fromLat, fromLng).catch(function () { return ""; });
-      if (addrName) {
-        fromName = addrName;
-        if ($("startInput") && !String($("startInput").value || "").trim()) {
-          $("startInput").value = addrName;
-        }
-      }
-    }
-    var box = $("routeBox");
-    box.innerHTML = '<div class="empty">正在规划路线…</div>';
-    try {
-      var data = await rpc("transit", {
-        from: { lat: fromLat, lng: fromLng, name: fromName },
-        dest: { lat: dest.lat, lng: dest.lng, name: dest.name },
-        /* 地铁优先是本地策略，用已验证的推荐接口获取候选后排序。 */
-        strategy: routeState.strategy === "4" ? "0" : routeState.strategy
-      });
-      var list = sortPlans((data && data.transits) || [], routeState.strategy);
-      if (!list.length) {
-        box.innerHTML = '<div class="empty">没查到合适的公交/地铁路线，换个目的地试试</div>';
-        setStatus("没有可用方案");
-        return;
-      }
-      routeState.plans = list;
-      routeState.origin = { name: fromName, lat: fromLat, lng: fromLng };
-      routeState.detailIdx = -1;
-      renderRouteBox();
-      /* 点概览卡 → 进入该方案详情（返回栈由 view 栈管理，这里用 box 内二级态） */
-      var hasMetro = list.some(function (plan) {
-        return (plan.segments || []).some(function (seg) { return seg.mode === "metro"; });
-      });
-      setStatus("找到 " + list.length + " 套方案" + (routeState.strategy === "4"
-        ? (hasMetro ? " · 地铁方案优先" : " · 本次未找到地铁方案，显示其他可用路线") : ""));
-    } catch (e) {
-      box.innerHTML = '<div class="empty">规划失败：' + (e.message || "请重试") + '</div>';
-      setStatus("规划失败", true);
-    }
-  }
-
-  /* 方案结果两种形态：summary（图二概览）/ detail（图一详情）。
-     点概览卡进详情，返回回概览。 */
-  function renderRouteBox() {
-    var box = $("routeBox");
-    if (!box) return;
-    var list = routeState.plans || [];
-    if (!list.length) return;
-    box.innerHTML = "";
-    if (routeState.detailIdx < 0) {
-      list.forEach(function (plan, idx) {
-        box.appendChild(renderPlanSummary(plan, idx, function (plan2, idx2) {
-          routeState.detailIdx = idx2;
-          renderRouteBox();
-          var sc = $("routeScroll");
-          if (sc) { try { sc.scrollTop = 0; } catch (e) {} }
-          setStatus("方案 " + (idx2 + 1) + " 详情 · 点返回回概览");
-        }));
-      });
-    } else {
-      var plan = list[routeState.detailIdx];
-      if (plan) box.appendChild(renderPlanDetail(plan, routeState.detailIdx,
-        routeState.dest, routeState.origin));
-      /* 详情页顶部放一个返回概览按钮 */
-      var backRow = document.createElement("div");
-      backRow.style.margin = "0 2px 10px";
-      var backBtn = document.createElement("button");
-      backBtn.type = "button";
-      backBtn.textContent = "← 返回方案列表";
-      backBtn.style.cssText = "width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);" +
-        "background:var(--glass-surface);color:var(--text);font-size:14px;font-weight:600";
-      backBtn.onclick = function () {
-        routeState.detailIdx = -1;
-        renderRouteBox();
-      };
-      backRow.appendChild(backBtn);
-      box.insertBefore(backRow, box.firstChild);
-    }
-  }
-  window.cdBusRenderRouteBox = renderRouteBox;
-
-  /**
-   * 某个「步行段」该导航到哪里。
-   *
-   * 官方做法是每段步行各给一个「导航」入口：
-   *   起点 → 上车站          ：导航到上车站
-   *   下车站 → 下一个上车站   ：导航到下一个上车站（换乘走路）
-   *   下车站 → 终点          ：导航到目的地
-   * 我们按段在方案里的位置判断：最后一站是终点，中间是下一段的起点。
-   */
   /** 按「线路 id + 站名」从线路详情里查站点坐标（给规划页的导航按钮兜底用）。 */
   function navCoordValid(point) {
     if (!point || point.lat == null || point.lng == null || point.lat === "" || point.lng === "") return false;
@@ -26777,288 +25891,6 @@
           query: cityName() + " " + target.name + (target.mode === "metro" ? " 地铁站" : " 公交站") });
       }
     });
-  }
-
-  /* 站内换乘判定。
-     关键：站名相同就视为同一物理站，站内换乘步行再长（如高升桥 336 米）也不用出站。
-     因此不能拿步行距离当门槛——距离只用于展示。
-     规则：地铁 →（可夹若干步行段）→ 地铁，且前段下车站名 == 后段上车站名。
-     站名不同则可能是出站换乘，不标记。 */
-  function intraTransferInfo(segs, si) {
-    if (!segs || si < 0 || si >= segs.length) return null;
-    var cur = segs[si];
-    var walkM = 0, k;
-    /* 情况一：当前是步行段，前后都是地铁；步行总和即换乘步行距离 */
-    if (cur.mode === "walk") {
-      var p = si - 1;
-      while (p >= 0 && segs[p].mode === "walk") p--;
-      var j = si + 1;
-      while (j < segs.length && segs[j].mode === "walk") j++;
-      var prior = p >= 0 ? segs[p] : null;
-      var after = j < segs.length ? segs[j] : null;
-      if (!prior || prior.mode !== "metro" || !after || after.mode !== "metro") return null;
-      if (routeStopKey(prior.to || "") !== routeStopKey(after.from || "")) return null;
-      for (k = p + 1; k < j; k++) walkM += Number(segs[k].walkDistance || 0);
-      return { station: prior.to || after.from || "", walk: walkM, first: p + 1, last: j - 1 };
-    }
-    /* 情况二：当前是地铁，紧邻上一段也是地铁（无步行段） */
-    if (cur.mode === "metro" && si > 0 && segs[si - 1].mode === "metro") {
-      if (routeStopKey(segs[si - 1].to || "") === routeStopKey(cur.from || "")) {
-        return { station: segs[si - 1].to || cur.from || "", walk: 0, first: si, last: si };
-      }
-    }
-    return null;
-  }
-  /* 同站换乘判定（公交）。
-     用户口径：不用过马路才算同站换乘。
-     所以只认「紧邻两段公交 + 前段下车站名 == 后段上车站名 + 中间没有步行段」。
-     中间夹了步行段说明可能要走过街天桥/斑马线，不标，避免误导。 */
-  function sameStopBusTransfer(segs, si) {
-    if (!segs || si <= 0 || si >= segs.length) return null;
-    var cur = segs[si], prev = segs[si - 1];
-    if (!cur || cur.mode !== "bus" || !prev || prev.mode !== "bus") return null;
-    var a = routeStopKey(prev.to || ""), b = routeStopKey(cur.from || "");
-    if (!a || a !== b) return null;
-    return { station: prev.to || cur.from || "", walk: 0, first: si, last: si, kind: "bus" };
-  }
-
-  /* 兼容旧名。 */
-  function intraTransferStation(segs, si) {
-    var info = intraTransferInfo(segs, si);
-    if (!info) return "";
-    /* 只在步行段那一行标注，避免同一换乘重复两条 */
-    return si === info.first && segs[si].mode === "walk" ? info.station : "";
-  }
-  /* 兼容旧名：紧邻两段地铁同站。 */
-  function isIntraMetroTransfer(prev, cur) {
-    if (!prev || !cur) return false;
-    if (prev.mode !== "metro" || cur.mode !== "metro") return false;
-    var from = routeStopKey(prev.to || "");
-    var to = routeStopKey(cur.from || "");
-    return !!from && from === to;
-  }
-
-  /* 线路胶囊：公交白底蓝框，地铁按线路名的绿/粉/橙等用主题绿（线路颜色上游不给，统一双样式） */
-  /* planSummaryBlock 内部的 modemini 小标签工厂 */
-  function linePill(seg) {
-    var pill = document.createElement("span");
-    pill.className = "linepill " + (seg.mode === "metro" ? "metro" : "bus");
-    pill.textContent = seg.name || (seg.mode === "metro" ? "轨道交通" : "公交");
-    return pill;
-  }
-  /* 概览卡/详情卡共用的「时长 + 步行 + 胶囊链 + 进站摘要」头部 */
-    function spanMini(txt) {
-      var e = document.createElement("span");
-      e.className = "modemini";
-      e.textContent = txt;
-      return e;
-    }
-  function planSummaryBlock(plan, withBoard, idxHint) {
-    var wrap = document.createElement("div");
-    var head = document.createElement("div");
-    head.className = "planhead";
-    var time = document.createElement("span");
-    time.className = "plantime";
-    time.textContent = fmtDuration(plan.duration) || "—";
-    head.appendChild(time);
-    var walk = document.createElement("span");
-    walk.className = "planwalk";
-    walk.innerHTML = '<span class="walkico">🚶</span>' + fmtWalk(plan.walkingDistance);
-    head.appendChild(walk);
-    var meta = document.createElement("span");
-    meta.className = "planmeta";
-    meta.textContent = "方案 " + (idxHint || metaIdx)
-      + (plan.transferCount ? " · 换乘 " + plan.transferCount + " 次" : " · 直达")
-      + (plan.walkingDistance ? " · 步行 " + fmtWalk(plan.walkingDistance) : "");
-    head.appendChild(meta);
-    if (plan.tag) {
-      var tag = document.createElement("span");
-      tag.className = "plantag";
-      tag.textContent = plan.tag;
-      head.appendChild(tag);
-    }
-    wrap.appendChild(head);
-
-    var pillrow = document.createElement("div");
-    pillrow.className = "pillrow";
-    var segList = plan.segments || [];
-    var first = true;
-    segList.forEach(function (seg) {
-      if (seg.mode === "walk") return;
-      if (!first) {
-        var ar = document.createElement("span");
-        ar.className = "pillarrow";
-        ar.textContent = "▸";
-        pillrow.appendChild(ar);
-      }
-      pillrow.appendChild(linePill(seg));
-      pillrow.appendChild(spanMini(seg.mode === "metro" ? "地铁" : "公交"));
-      first = false;
-    });
-    wrap.appendChild(pillrow);
-
-    if (withBoard) {
-      /* 进站摘要：第一个乘车段的上车站 */
-      var board = "";
-      for (var i = 0; i < segList.length; i++) {
-        if (segList[i].mode !== "walk") { board = segList[i].from || ""; break; }
-      }
-      if (board) {
-        var ba = document.createElement("div");
-        ba.className = "boardat";
-        ba.textContent = "在" + board + " 进站";
-        wrap.appendChild(ba);
-      }
-    }
-    return wrap;
-  }
-
-  /* 图二：概览卡（点整卡进详情） */
-  function renderPlanSummary(plan, idx, detailCb) {
-    var card = document.createElement("div");
-    card.className = "plan summary g-glass g-surface";
-    card.appendChild(planSummaryBlock(plan, true, idx + 1));
-    card.onclick = function () { detailCb(plan, idx); };
-    return card;
-  }
-
-  /* 图一：详情卡（时间轴 + 收藏） */
-  function renderPlanDetail(plan, idx, dest, origin) {
-    var card = document.createElement("div");
-    card.className = "plan detail g-glass g-surface";
-    card.appendChild(planSummaryBlock(plan, true));
-
-    var head = card.querySelector(".planhead");
-    if (plan && plan.duration !== undefined) {
-      var saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      var saved = isPlanSaved(plan);
-      saveBtn.className = "plan-save-btn" + (saved ? " saved" : "");
-      saveBtn.textContent = saved ? "★ 已收藏" : "☆ 收藏";
-      saveBtn.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        togglePlanSaved(plan, dest, origin);
-        var on = isPlanSaved(plan);
-        saveBtn.className = "plan-save-btn" + (on ? " saved" : "");
-        saveBtn.textContent = on ? "★ 已收藏" : "☆ 收藏";
-        if (typeof renderSavedPlans === "function" && view.name === "route") renderSavedPlans();
-      };
-      head.appendChild(saveBtn);
-    }
-
-    /* 时间轴 */
-    var tl = document.createElement("div");
-    tl.className = "tl";
-    var segList = plan.segments || [];
-
-    function addRow(iconCls, iconTxt, nameEl, subEl, navEl) {
-      var row = document.createElement("div");
-      row.className = "tlrow";
-      var ic = document.createElement("div");
-      ic.className = "tlicon " + iconCls;
-      ic.textContent = iconTxt;
-      row.appendChild(ic);
-      var body = document.createElement("div");
-      body.className = "tlbody";
-      var nm = document.createElement("div");
-      nm.className = "tlname";
-      nm.appendChild(nameEl);
-      body.appendChild(nm);
-      if (subEl) { var sb = document.createElement("div"); sb.className = "tlsub"; sb.appendChild(subEl); body.appendChild(sb); }
-      row.appendChild(body);
-      if (navEl) row.appendChild(navEl);
-      tl.appendChild(row);
-    }
-    function dots() {
-      var d = document.createElement("div");
-      d.className = "tldots";
-      for (var i = 0; i < 3; i++) d.appendChild(document.createElement("i"));
-      return d;
-    }
-    function span(cls, txt) { var e = document.createElement("span"); e.className = cls; e.textContent = txt; return e; }
-
-    /* 起点 */
-    addRow("start", "◎", span("", (origin && origin.name) || "我的位置") , span("", "起点"), null);
-    if (segList.length) tl.appendChild(dots());
-
-    segList.forEach(function (seg, si) {
-      var trInfo = intraTransferInfo(segList, si);
-      if (!trInfo) trInfo = sameStopBusTransfer(segList, si);
-      var isTransferRow = !!trInfo && si === trInfo.first;
-      if (isTransferRow && seg.mode === "walk") {
-        /* 站内/同站换乘行 */
-        var isBus = trInfo.kind === "bus";
-        var sub = span("", (isBus ? "同站换乘 · 不用过马路" : "站内换乘 · 不用出站")
-          + (trInfo.walk > 0 ? " · 步行约 " + fmtWalk(trInfo.walk) : ""));
-        addRow("walk", "🚶", span("", trInfo.station || ""), sub, null);
-        if (si < segList.length - 1) tl.appendChild(dots());
-        return;
-      }
-      if (seg.mode === "walk") {
-        var navTo = walkNavTarget(plan, seg, dest, origin);
-        var navEl = null;
-        if (navTo) {
-          navEl = span("tlnav", "步行方案");
-          navEl.onclick = function (ev) {
-            if (ev && ev.stopPropagation) ev.stopPropagation();
-            openWalkNavigation(navTo);
-          };
-        }
-        addRow("walk", "🚶", span("", "步行" + fmtWalk(seg.walkDistance)
-          + (seg.duration ? "（约" + Math.max(1, Math.round(seg.duration / 60)) + "分钟）" : "")), null, navEl);
-      } else {
-        var nm = span("", "");
-        if (seg.lineId && seg.mode === "bus") {
-          var link = span("segtext segb", seg.name);
-          link.style.color = "#1c62a8";
-          link.onclick = function () {
-            openDetail({
-              lineId: seg.lineId,
-              lineName: seg.name,
-              stationName: seg.from,
-              title: seg.name + " · " + (seg.from || dest.name)
-            });
-          };
-          nm.appendChild(link);
-        } else {
-          nm.textContent = seg.name;
-        }
-        var subTxt = span("", "开往 " + (seg.to || "")
-          + (seg.viaNum > 0 ? " · 乘坐 " + seg.viaNum + " 站"
-             : "") + (seg.duration ? "（" + Math.max(1, Math.round(seg.duration / 60)) + "分钟）" : ""));
-        var pill = linePill(seg);
-        var body = document.createElement("div");
-        var nmRow = document.createElement("div");
-        nmRow.className = "tlname";
-        nmRow.appendChild(nm);
-        var pillRow = document.createElement("div");
-        pillRow.style.marginTop = "4px";
-        pillRow.appendChild(pill);
-        var subRow = document.createElement("div");
-        subRow.className = "tlsub";
-        subRow.style.marginTop = "4px";
-        subRow.appendChild(subTxt);
-        body.appendChild(nmRow); body.appendChild(pillRow); body.appendChild(subRow);
-        var row = document.createElement("div");
-        row.className = "tlrow";
-        var ic = document.createElement("div");
-        ic.className = "tlicon " + (seg.mode === "metro" ? "metro" : "bus");
-        ic.textContent = seg.mode === "metro" ? "🚇" : "🚌";
-        row.appendChild(ic);
-        row.appendChild(body);
-        tl.appendChild(row);
-      }
-      if (si < segList.length - 1) tl.appendChild(dots());
-    });
-    /* 终点 */
-    if (segList.length) tl.appendChild(dots());
-    addRow("end", "◎", span("", (dest && dest.name) || "目的地"), span("", "终点"), null);
-    card.appendChild(tl);
-    return card;
-  }
-
-  function renderPlan(plan, idx, dest, origin) {
-    return renderPlanDetail(plan, idx, dest, origin);
   }
 
   /* ------------------------------------------------------------ 搜索实时候选
@@ -29045,72 +27877,6 @@
 
   $("exitSearch").onclick = exitSearchView;
 
-  /* 输入行里的「规划」：目的地已经选好就直接规划，
-     否则先把目的地文字搜成 POI（用户可能改了关键词） */
-  if ($("rplan")) $("rplan").onclick = function () { run(planFromInputs); };
-
-  if ($("destInput")) {
-    $("destInput").onkeydown = function (ev) {
-      if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {
-        ev.preventDefault && ev.preventDefault();
-        run(planFromInputs);
-      }
-    };
-  }
-  if ($("startInput")) {
-    $("startInput").onkeydown = function (ev) {
-      if (ev && (ev.key === "Enter" || ev.keyCode === 13)) {
-        ev.preventDefault && ev.preventDefault();
-        run(planFromInputs);
-      }
-    };
-    /* 起始地也出待选地：边打字边搜（350ms 防抖），选完不立刻规划 */
-    var startTimer = null;
-    $("startInput").oninput = function () {
-      if (startTimer) clearTimeout(startTimer);
-      startTimer = setTimeout(function () {
-        var v = String($("startInput").value || "").trim();
-        if (!v || v.length < 2) return;
-        searchStart().catch(function () {});
-      }, 150);
-    };
-  }
-  if ($("destInput")) {
-    /* 目的地同样边打字边出候选，跟起始地体验一致 */
-    var destTimer = null;
-    $("destInput").oninput = function () {
-      if (destTimer) clearTimeout(destTimer);
-      destTimer = setTimeout(function () {
-        var v = String($("destInput").value || "").trim();
-        if (!v || v.length < 2) return;
-        searchDestination().catch(function () {});
-      }, 150);
-    };
-  }
-  if ($("destInput")) {
-    $("destInput").onkeydown = function (e) {
-      if (e && (e.key === "Enter" || e.keyCode === 13)) { e.preventDefault(); run(searchDestination); }
-    };
-  }
-  /* 注意：element.children 在 WebView 里是 HTMLCollection，没有 forEach
-     （只有 NodeList 才有），所以下面必须用下标循环，不能写成 chips.forEach。 */
-  (function () {
-    var row = $("strategyRow");
-    if (!row) return;
-    var chips = row.children || [];
-    function pick(c) {
-      for (var i = 0; i < chips.length; i++) {
-        if (chips[i] && chips[i].classList) chips[i].classList.remove("on");
-      }
-      if (c.classList) c.classList.add("on");
-      routeState.strategy = c.getAttribute("data-st") || "0";
-      if (routeState.dest) run(planRoute);
-      else setStatus("已切到「" + String(c.textContent || "") + "」，选一个目的地后生效");
-    }
-    for (var i = 0; i < chips.length; i++) {
-      (function (c) { c.onclick = function () { pick(c); }; })(chips[i]);
-    }
-  })();
   /* 地铁入口已挪到悬浮底栏（#tabMetro），这里不再有 #openMetro 按钮 */
   /* 关于页的项目地址：用 location.href 触发 WebView 的
      shouldOverrideUrlLoading，它会把非 file:// 的链接交给系统浏览器打开。 */
@@ -29551,13 +28317,13 @@
          主页候选往下滑会滑到下层、误触发刷新）。候选条目是 div，
          不在上面的 INPUT/BUTTON 排除里，所以按祖先容器显式排除。 */
       if (t && t.closest) {
-        if (t.closest("#lineSuggest") || t.closest("#poiBox") || t.closest("#dmap")) return false;
+        if (t.closest("#lineSuggest") || t.closest("#dmap")) return false;
       } else if (t && t.parentNode) {
         /* 兼容测试桩里没有 closest */
         var node = t;
         while (node && node !== document) {
           var id = node.id || "";
-          if (id === "lineSuggest" || id === "poiBox" || id === "dmap") return false;
+          if (id === "lineSuggest" || id === "dmap") return false;
           node = node.parentNode;
         }
       }

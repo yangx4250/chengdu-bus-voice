@@ -14,7 +14,7 @@ assert.ok(/var ROUTE_PLACES_KEY = "cdbus\.routePlaces\.v1"/.test(html), '常用�
 assert.ok(/function routeSelectDestination\(/.test(html) && /rpcWithTimeout\("transit"/.test(html), '选目的地后应调用换乘规划');
 assert.ok(/function routePlanPathPoints\(/.test(html) && /routeMapState\.path = pts/.test(html) && /routeMapSyncNative\(true\)/.test(html),
   '选中方案应把路线画到原生地图');
-assert.ok(/function renderPlanDetail\(/.test(html) && /routeOpenPlanDetailPage/.test(html), '方案详情页应复用方案时间轴');
+assert.ok(/function renderRoutePlanDetailInto\(/.test(html) && /routeOpenPlanDetailPage/.test(html), '新方案详情页应使用当前时间轴渲染');
 assert.ok(/function renderRoutePlacesPage\(/.test(html) && /设为目的地/.test(html) && /已删除/.test(html), '常用地点页应支持设为目的地/修改/删除');
 assert.ok(/searchPoisFuzzy\(q\)/.test(html) && /routePlacePickResult/.test(html), '地点搜索选择页应可搜索并回填常用地点/目的地');
 assert.ok(/if \(routePlacesState\.detailOpen\)/.test(html) && /if \(routePlacesState\.pickerOpen\)/.test(html) && /if \(routePlacesState\.placesOpen\)/.test(html),
