@@ -27762,6 +27762,8 @@
     /* 刷新中标记 + 兜底定时器：网络卡住时不能一直转，最多转 8 秒就收 */
     var refreshing = false;
     var refreshTimer = null;
+    var rafFallback = null;
+    var pullWatchdog = null;
 
     var homeBody = document.getElementById("homeBody");
     var startY = null, startX = null, pulling = false, inSticky = false, dist = 0;
@@ -27808,6 +27810,7 @@
     var rafPending = false;
     function paint() {
       rafPending = false;
+      if (rafFallback) { clearTimeout(rafFallback); rafFallback = null; }
       var d = dist > 0 ? Math.min(dist, 140) : 0;
       var moving = pulling && d > 12;
       var y = moving ? Math.round(d * 0.6) : 0;
@@ -27853,8 +27856,17 @@
       /* 一帧最多画一次：touchmove 触发频率远高于刷新率，逐次写样式会白烧性能 */
       if (rafPending) return;
       rafPending = true;
-      if (typeof requestAnimationFrame === "function") requestAnimationFrame(paint);
-      else paint();
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(paint);
+        /* rAF 偶尔会因页面不可见/WebView 卡顿丢失，90ms 兜底强制画一帧，避免状态卡死 */
+        if (typeof setTimeout === "function") {
+          if (rafFallback) clearTimeout(rafFallback);
+          rafFallback = setTimeout(function () {
+            rafFallback = null;
+            if (rafPending) paint();
+          }, 90);
+        }
+      } else paint();
     }
     /* 布局变化（城市按钮 reveal 等）时外部也能叫一帧重画 */
     window.__cdbusPullRepaint = updateBar;
@@ -28024,6 +28036,7 @@
         pulling = true;
         /* 进入下拉态后要阻止页面跟着滚，否则内容会一起动 */
         if (ev.preventDefault) ev.preventDefault();
+        armPullWatchdog();
         updateBar();
       } else if (!vertical && pulling) {
         /* 已经被判成下拉了又变成横划：撤销，交回滚动 */
@@ -28035,9 +28048,61 @@
       }
       /* 既不在下拉态也不在刷新：普通滚动不排 rAF、不写样式，手势交给浏览器原生滚动 */
     }
+    /* 直接吸附回弹（不依赖下一帧 rAF）：卡住/丢了 touchend 时也能立刻回位 */
+    function snapHomeBack() {
+      if (homeBody && homeBody.classList) {
+        homeBody.classList.remove("pulling", "holding", "releasing");
+        /* 强制一帧 reflow 让回弹过渡生效 */
+        try { void homeBody.offsetWidth; } catch (e) {}
+        homeBody.classList.add("releasing");
+        if (typeof setTimeout === "function") {
+          setTimeout(function () {
+            if (homeBody && homeBody.classList) homeBody.classList.remove("releasing");
+            if (homeBody && homeBody.style && homeBody.style.setProperty) {
+              homeBody.style.setProperty("--pull-y", "0px");
+            }
+          }, 240);
+        }
+      }
+      if (homeBody && homeBody.style && homeBody.style.setProperty) {
+        homeBody.style.setProperty("--pull-y", "0px");
+      }
+      if (pullBar) {
+        pullBar.style.opacity = "0";
+        pullBar.classList.remove("refreshing");
+        pullBar.style.setProperty("--pull-rot", "0deg");
+      }
+      rafPending = false;
+    }
+    function cancelPull() {
+      if (pullWatchdog) { clearTimeout(pullWatchdog); pullWatchdog = null; }
+      startY = null;
+      startX = null;
+      inSticky = false;
+      pulling = false;
+      armed = false;
+      dist = 0;
+      if (!refreshing) snapHomeBack();
+    }
+    function armPullWatchdog() {
+      if (pullWatchdog) clearTimeout(pullWatchdog);
+      findTimer: {
+        if (typeof setTimeout !== "function") break findTimer;
+        pullWatchdog = setTimeout(function () {
+          pullWatchdog = null;
+          /* 仍停在跟手态且没有手指后续事件（touchend 丢失/手势被系统吞掉）：自动吸附回去 */
+          if (!refreshing && (pulling || armed || startY !== null)) cancelPull();
+        }, 1800);
+      }
+    }
+    function clearPullWatchdog() {
+      if (pullWatchdog) { clearTimeout(pullWatchdog); pullWatchdog = null; }
+    }
+
     /* 刷新动画：圆环转起来 + 文字「正在刷新…」+ 内容停在下方一点。
        刷完（或 8 秒兜底超时）收起。 */
     function startRefreshAnim() {
+      clearPullWatchdog();
       refreshing = true;
       homePullRefreshing = true;
       pullText.textContent = "正在刷新…";
@@ -28049,7 +28114,9 @@
       refreshTimer = setTimeout(stopRefreshAnim, 8000);
     }
     function stopRefreshAnim() {
+      clearPullWatchdog();
       if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+      if (rafFallback) { clearTimeout(rafFallback); rafFallback = null; }
       var wasRefreshing = refreshing;
       refreshing = false;
       homePullRefreshing = false;
@@ -28057,8 +28124,9 @@
       pullBar.style.opacity = "0";
       if (homeBody && homeBody.classList) {
         /* 无论是否已经走过一次收尾，都把卡住的 holding/pulling 清干净 */
-        homeBody.classList.remove("holding", "pulling");
+        homeBody.classList.remove("holding", "pulling", "releasing");
         if (wasRefreshing) {
+          try { void homeBody.offsetWidth; } catch (e) {}
           homeBody.classList.add("releasing");
           setTimeout(function () { homeBody.classList.remove("releasing"); }, 220);
         }
@@ -28066,8 +28134,12 @@
           homeBody.style.setProperty("--pull-y", "0px");
         }
       }
+      pullBar.style.opacity = "0";
+      pullBar.classList.remove("refreshing");
+      rafPending = false;
     }
     function endPull() {
+      clearPullWatchdog();
       var wasPulling = pulling;
       if (pulling && dist >= THRESHOLD) doRefresh();
       startY = null;
@@ -28076,19 +28148,21 @@
       pulling = false;
       armed = false;
       dist = 0;
-      updateBar();
-      /* 松手回弹：先撤掉跟手态，再挂一小段回弹过渡，播完就摘掉，
-         让 #homeBody 回到「没有 transform」的普通状态（不常驻合成层）。 */
-      if (wasPulling && !refreshing && homeBody && homeBody.classList) {
-        homeBody.classList.remove("pulling");
-        homeBody.classList.add("releasing");
-        setTimeout(function () {
-          homeBody.classList.remove("releasing");
-          if (homeBody.style && homeBody.style.setProperty) {
-            homeBody.style.setProperty("--pull-y", "0px");
-          }
-        }, 240);
+      /* 刷新中：startRefreshAnim 已把内容停在 holding 并显示「正在刷新…」 */
+      if (refreshing) {
+        if (homeBody && homeBody.classList) homeBody.classList.remove("pulling");
+        return;
       }
+      /* 不依赖 rAF：立刻直接回弹吸附并隐藏提示条，再补一帧重画 */
+      if (wasPulling) snapHomeBack();
+      else {
+        if (homeBody && homeBody.classList) homeBody.classList.remove("pulling");
+        if (homeBody && homeBody.style && homeBody.style.setProperty) {
+          homeBody.style.setProperty("--pull-y", "0px");
+        }
+        if (pullBar) pullBar.style.opacity = "0";
+      }
+      updateBar();
     }
     document.addEventListener("touchstart", function (ev) { beginPull(ev); }, { passive: true });
     document.addEventListener("touchmove", function (ev) { movePull(ev); }, { passive: false });
@@ -28114,12 +28188,10 @@
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) return;
       /* 退后台时把未完成的跟手状态清掉，避免回前台卡在半拉状态 */
-      startY = null; startX = null; inSticky = false; pulling = false; armed = false; dist = 0;
-      if (!refreshing && homeBody && homeBody.classList) {
-        homeBody.classList.remove("pulling", "releasing");
-        if (homeBody.style && homeBody.style.setProperty) homeBody.style.setProperty("--pull-y", "0px");
-      }
+      cancelPull();
     });
+    window.addEventListener("blur", function () { if (!refreshing) cancelPull(); });
+    window.addEventListener("pagehide", function () { if (!refreshing) cancelPull(); });
   })();
 
   /* 转屏 / 窗口尺寸变化：站名条宽度变了，圆点与连线要重新量 */

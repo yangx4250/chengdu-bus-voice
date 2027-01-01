@@ -6166,7 +6166,7 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
 {
   const fail = [];
   const h = String(html);
-  const pull = (h.match(/function initPullRefresh\(\)[\s\S]{0,12000}/) || [''])[0];
+  const pull = (h.match(/function initPullRefresh\(\)[\s\S]{0,20000}/) || [''])[0];
   if (!pull) {
     fail.push('没有 initPullRefresh');
   } else {
@@ -6192,6 +6192,9 @@ console.log('✓ 更新源顺序通过：首次检测与下载都以 Gitee 为�
     }
     if (!/正在刷新/.test(pull)) fail.push('刷新中没有「正在刷新…」文案');
     if (!/8000/.test(pull)) fail.push('刷新动画没有超时兜底（网卡会一直转）');
+  if (!/rafFallback = setTimeout/.test(pull)) fail.push('rAF 丢失没有 90ms 兜底重画');
+  if (!/function cancelPull\(\)/.test(pull) && !/function snapHomeBack\(\)/.test(pull)) fail.push('下拉刷新没有卡住自动吸附回弹');
+  if (!/1800/.test(pull)) fail.push('下拉刷新没有手势看门狗');
     if (!/松开刷新/.test(pull)) fail.push('提示条没有「松开刷新」文案');
     if (!/getElementById\("homeBody"\)/.test(pull)) fail.push('首页内容块 #homeBody 没接上下拉位移');
     if (!/homeBody\.style\.setProperty\("--pull-y"/.test(pull)) {
