@@ -182,7 +182,7 @@ assert.ok(/btn\.textContent = Number\(st\.order\) \+ "\. " \+ \(st\.name/.test(h
   '换站列表缺站序和站名');
 assert.ok(/id="elderFavList"/.test(html) && /function renderElderFavorites\(\)/.test(html),
   '老人模式缺收藏列表');
-assert.ok(/class="elder-fav-title">我常坐的车<\/div>/.test(html),
+assert.ok(/class="elder-fav-title"[^>]*>我常坐的车<\/div>/.test(html),
   '老人模式收藏区标题应为“我常坐的车”');
 assert.ok(html.indexOf('elder-fav-section') > 0 &&
   html.indexOf('elder-fav-section') < html.indexOf('id="elderStops"'),
@@ -298,7 +298,10 @@ assert.ok(/else if \(dy < -6 && !poiBoxOpen\)/.test(html), '待选地展开时�
 
 /* 首页收藏区：不要上车提醒按钮，只有整行「展开/收起」气泡 */
 assert.ok(!/favwatchbtn/.test(html), '首页收藏区不应再有「上车提醒」按钮');
-assert.ok(/\.favlist \.favfold \{[^}]*width: 100%/.test(html), '收藏区展开/收起气泡应贯穿整行');
+/* 展开/收起移到「收藏线路（N）」这一行：整行气泡贯穿整行，右侧显示展开/收起 */
+assert.ok(/\.favtitlerow\.favtitle-toggle \{[^}]*width: 100%/.test(html), '收藏标题行展开气泡应贯穿整行');
+assert.ok(/lineFavs\.length > showCount[\s\S]{0,200}favtitle-toggle/.test(html), '收藏超过 2 条时标题行应变成展开/收起气泡');
+assert.ok(/\.favtitlerow \.favfoldtext/.test(html), '标题行右侧缺少展开/收起文字');
 
 /* 老人模式：收藏只显示 1 张，其余收起；附近站点每条线路只显示第一行，其余收起 */
 const elderFavFoldFn = (html.match(/function renderElderFavorites\(\) \{[\s\S]*?\n  \}/) || [''])[0];

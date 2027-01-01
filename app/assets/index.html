@@ -2064,6 +2064,14 @@
   .favtitlerow { display: flex; align-items: center; justify-content: space-between;
     gap: 10px; margin: 2px 2px 8px; }
   .favtitlerow .favtitle { margin: 0; }
+  /* 收藏超过 2 条：整个标题行是一颗贯穿整行的玻璃气泡，右侧显示展开/收起 */
+  .favtitlerow.favtitle-toggle { box-sizing: border-box; width: 100%; min-height: 44px;
+    margin: 0 0 8px; padding: 8px 16px; border-radius: 999px;
+    border: 1px solid var(--glass-border); background: var(--glass-surface);
+    box-shadow: var(--glass-shadow); cursor: pointer; }
+  .favtitlerow.favtitle-toggle:active { background: var(--glass-border); }
+  .favtitlerow .favfoldtext { flex: 0 0 auto; font-size: var(--fs); color: var(--accent-soft);
+    font-weight: 700; white-space: nowrap; }
   .favrow { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
   .fav { flex: 0 0 auto; min-width: 168px; max-width: 82vw; background: var(--card);
     border: 1px solid var(--line); border-radius: 14px; padding: 12px 44px 12px 12px;
@@ -2097,10 +2105,6 @@
   /* 候车站行：这条线在我附近停靠的站（跟着定位走） */
   .favcard .fline-stop { margin: 3px 0 0 18px; font-size: var(--fs-sm);
     color: var(--fg-soft); }
-  /* 收藏区展开/收起气泡：贯穿整行 */
-  .favlist .favfold { display: flex; width: 100%; box-sizing: border-box;
-    justify-content: center; align-items: center; align-self: stretch;
-    min-height: 42px; margin: 0; }
   .favcard .fcard-watch { position: absolute; top: 8px; left: 26px; font-size: 12px;
     padding: 2px 3px; line-height: 1; }
   .fav .pin { position: absolute; top: 6px; right: 26px; font-size: 12px; padding: 4px;
@@ -4110,6 +4114,13 @@
   .elder-stops { display: flex; flex-direction: column; gap: 14px; }
   .elder-fav-section { margin-top: 22px; }
   .elder-fav-title, .elder-stops-title { margin: 0 2px 10px; color: var(--text); font-size: var(--fs-xl); font-weight: 800; }
+  /* 收藏有多张时：整行标题变成可点的玻璃气泡（展开/收起） */
+  .elder-fav-title.elder-fav-toggle { display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; min-height: 58px; box-sizing: border-box; margin: 0 0 10px; padding: 12px 20px;
+    border: 1px solid var(--glass-border); border-radius: 999px;
+    background: var(--glass-surface); box-shadow: var(--glass-shadow); cursor: pointer; }
+  .elder-fav-title.elder-fav-toggle:active { background: var(--glass-border); }
+  .elder-fav-foldtext { flex: 0 0 auto; font-size: var(--fs); color: var(--accent-soft); font-weight: 700; }
   .elder-stops-title { margin-top: 22px; }
   .elder-fav-list { display: flex; flex-direction: column; gap: 10px; }
   .elder-fav-item { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px;
@@ -4657,7 +4668,7 @@
       <button id="elderSet" class="elder-settings" type="button">设置</button>
     </div>
     <section class="elder-fav-section">
-      <div class="elder-fav-title">我常坐的车</div>
+      <div class="elder-fav-title" id="elderFavTitle">我常坐的车</div>
       <div id="elderFavList" class="elder-fav-list"></div>
     </section>
     <div class="elder-stops-title">附近站点</div>
@@ -12560,50 +12571,57 @@
     box.innerHTML = "";
     if (!favs.length) return;
 
+    /* 线路收藏：车来了同款「线路行卡片」（线路号胶囊 + 往方向 + 首末班状态），
+       最多显示两条，多余的收在「展开 ▾」后面。 */
+    var ordered = favs.slice();   /* 置顶功能已取消，按加入顺序显示 */
+    var lineFavs = ordered.filter(function (f) { return favType(f) === "line"; });
+    var stationFavs = ordered.filter(function (f) { return favType(f) === "station"; });
+    var showCount = Math.min(2, lineFavs.length);
+    var hiddenBox = null;
+    var foldTextEl = null;
+    var foldOpen = false;
+
     var titleRow = document.createElement("div");
     titleRow.className = "favtitlerow";
     var title = document.createElement("div");
     title.className = "favtitle";
     title.textContent = "收藏线路（" + favs.length + "）";
     titleRow.appendChild(title);
-    /* 置顶/上车提醒模式都已取消：标题栏只留标题，展开/收起走卡片下方的整行气泡 */
+    /* 超过两条时：整条标题行变成贯穿整行的玻璃气泡（左标题、右展开/收起），
+       点整行切换 */
+    if (lineFavs.length > showCount) {
+      titleRow.className = "favtitlerow favtitle-toggle";
+      foldTextEl = document.createElement("span");
+      foldTextEl.className = "favfoldtext";
+      foldTextEl.textContent = "展开 ▾";
+      titleRow.appendChild(foldTextEl);
+      titleRow.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (!hiddenBox) return;
+        foldOpen = !foldOpen;
+        hiddenBox.style.display = foldOpen ? "" : "none";
+        foldTextEl.textContent = foldOpen ? "收起 ▴" : "展开 ▾";
+      };
+    }
     box.appendChild(titleRow);
-
-    /* 线路收藏：车来了同款「线路行卡片」（线路号胶囊 + 往方向 + 首末班状态），
-       最多显示两条，多余的收在「展开 ▾」后面；站点收藏仍走原来的横排卡。 */
-    var ordered = favs.slice();   /* 置顶功能已取消，按加入顺序显示 */
-
-    var lineFavs = ordered.filter(function (f) { return favType(f) === "line"; });
-    var stationFavs = ordered.filter(function (f) { return favType(f) === "station"; });
 
     if (lineFavs.length) {
       var list = document.createElement("div");
       list.className = "favlist";
-      var showCount = Math.min(2, lineFavs.length);
       /* 线路卡：线路号胶囊 + 往终点 + 首末班状态，和首页线路行同款 */
       lineFavs.slice(0, showCount).forEach(function (fav) {
         list.appendChild(renderFavLineCard(fav));
       });
       if (lineFavs.length > showCount) {
-        var hiddenBox = document.createElement("div");
+        hiddenBox = document.createElement("div");
         hiddenBox.className = "favlist";
         hiddenBox.style.display = "none";
         lineFavs.slice(showCount).forEach(function (fav) {
           hiddenBox.appendChild(renderFavLineCard(fav));
         });
-        var fold = document.createElement("span");
-        fold.className = "others-toggle favfold";
-        fold.textContent = "展开 ▾";
-        fold.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          var shown = hiddenBox.style.display === "none";
-          hiddenBox.style.display = shown ? "" : "none";
-          fold.textContent = shown ? "收起 ▴" : "展开 ▾";
-        };
-        list.appendChild(fold);
-        list.appendChild(hiddenBox);
       }
       box.appendChild(list);
+      if (hiddenBox) box.appendChild(hiddenBox);
     }
 
     var row = document.createElement("div");
@@ -18272,23 +18290,36 @@
       favItems.push(item);
     });
     box.appendChild(favItems[0]);
+    var titleEl = $("elderFavTitle");
+    if (titleEl) {
+      /* 每次重绘把标题复位成普通标题，有多张收藏时整行变成可点的展开/收起气泡 */
+      titleEl.className = "elder-fav-title";
+      titleEl.textContent = "我常坐的车";
+      titleEl.onclick = null;
+    }
     if (favItems.length > 1) {
       var favHidden = document.createElement("div");
       favHidden.className = "elder-fav-list";
       favHidden.style.display = elderFold.fav ? "" : "none";
       for (var fi = 1; fi < favItems.length; fi++) favHidden.appendChild(favItems[fi]);
-      var favFold = document.createElement("button");
-      favFold.type = "button";
-      favFold.className = "elder-fold";
-      favFold.textContent = elderFold.fav ? "收起 ▴" : "展开 ▾";
-      favFold.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        elderFold.fav = !elderFold.fav;
-        favHidden.style.display = elderFold.fav ? "" : "none";
-        favFold.textContent = elderFold.fav ? "收起 ▴" : "展开 ▾";
-      };
-      box.appendChild(favFold);
       box.appendChild(favHidden);
+      if (titleEl) {
+        titleEl.className = "elder-fav-title elder-fav-toggle";
+        titleEl.textContent = "";
+        var titleText = document.createElement("span");
+        titleText.textContent = "我常坐的车";
+        var foldText = document.createElement("span");
+        foldText.className = "elder-fav-foldtext";
+        foldText.textContent = elderFold.fav ? "收起 ▴" : "展开 ▾";
+        titleEl.appendChild(titleText);
+        titleEl.appendChild(foldText);
+        titleEl.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          elderFold.fav = !elderFold.fav;
+          favHidden.style.display = elderFold.fav ? "" : "none";
+          foldText.textContent = elderFold.fav ? "收起 ▴" : "展开 ▾";
+        };
+      }
     }
   }
 
