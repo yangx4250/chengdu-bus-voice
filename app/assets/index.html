@@ -13522,25 +13522,46 @@
     };
   }
 
-  /* 收藏卡在附近站点里找这条线的到站（优先用户选的方向 lineId） */
-  function favNearbyArrival(fav, wantId) {
+  /* 收藏卡在附近站点里找这条线的到站：
+     没方向偏好时按距离取最近的站点（和下面线路卡一致，不能因为旧收藏 lineId
+     恰好匹配更远的站而显示错候车站）；有方向偏好时优先匹配偏好方向，其次同终点方向。 */
+  function favNearbyArrival(fav, wantId, prefToward) {
     var groups = state.groups || [];
     var wantKey = lineNameKey(fav && fav.lineName);
-    var any = null;
+    var favId = String((fav && fav.lineId) || "");
+    var prefId = String(wantId || "");
+    var prefTow = String(prefToward || "");
+    var prefCand = null, prefDist = Infinity;
+    var nearGroup = null, nearDist = Infinity, nearList = null;
     for (var gi = 0; gi < groups.length; gi++) {
       var g = groups[gi], arrs = g.arrivals || [];
+      var d = Number(g.distance);
+      if (!isFinite(d)) d = 1e9 + gi;
+      var matches = [];
       for (var ai = 0; ai < arrs.length; ai++) {
         var a = arrs[ai];
         if (lineNameKey(a.lineName) !== wantKey) continue;
-        var cand = { group: g, arrival: a };
-        if (wantId && String(a.lineId || "") === String(wantId)) return cand;
-        if (!any || ((a.etaSeconds !== null && a.etaSeconds !== undefined) ||
-            (a.stationsAway !== null && a.stationsAway !== undefined))) {
-          if (!any || (any.arrival.etaSeconds === null || any.arrival.etaSeconds === undefined)) any = cand;
+        matches.push(a);
+        if (prefId && (String(a.lineId || "") === prefId ||
+            (prefTow && String(a.toward || "") === prefTow))) {
+          if (d < prefDist) { prefDist = d; prefCand = { group: g, arrival: a }; }
         }
       }
+      if (matches.length && d < nearDist) {
+        nearDist = d; nearGroup = g; nearList = matches;
+      }
     }
-    return any;
+    if (prefId && prefCand) return prefCand;
+    if (!nearGroup || !nearList) return null;
+    /* 同站有多条同线路候选时，优先收藏原方向和实时数据 */
+    var best = null;
+    for (var i = 0; i < nearList.length; i++) {
+      var cand = nearList[i];
+      if (favId && String(cand.lineId || "") === favId) { best = cand; break; }
+      if (!best || ((cand.etaSeconds !== null && cand.etaSeconds !== undefined) &&
+          (best.etaSeconds === null || best.etaSeconds === undefined))) best = cand;
+    }
+    return { group: nearGroup, arrival: best || nearList[0] };
   }
 
   function favStationGroup(lineId, station, fallbackGroup, lineName) {
@@ -13678,10 +13699,12 @@
     var fx = state.fix || {};
     var pref = getLineDirPref(fav.lineName);
     var preferId = (pref && pref.lineId) || "";
-    var local = favNearbyArrival(fav, preferId || fav.lineId);
+    var local = favNearbyArrival(fav, preferId, pref && pref.toward);
     var stopGroup = local ? local.group : null;
     var arrival = local ? local.arrival : null;
-    var prefMismatch = Boolean(pref && preferId && (!arrival || String(arrival.lineId || "") !== String(preferId)));
+    var prefMismatch = Boolean(pref && preferId && (!arrival ||
+      (String(arrival.lineId || "") !== String(preferId) &&
+       !(pref.toward && String(arrival.toward || "") === String(pref.toward)))));
     var eff = {
       lineId: preferId || (fav && fav.lineId) || "",
       routeDirId: (pref && pref.routeDirId) || (fav && fav.routeDirId) || "",
