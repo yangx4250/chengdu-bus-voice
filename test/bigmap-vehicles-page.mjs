@@ -24,7 +24,9 @@ assert.ok(/if \(!bus\) \{[\s\S]{0,500}pageTitle\.textContent = "车辆信息"/.t
 assert.ok(/if \(busTitle\) busTitle\.textContent = "车辆信息"/.test(html), '无车时卡片标题应为「车辆信息」');
 
 /* 有车时显示 编号 + 即将乘坐 + 剩余时间/站数/距离 */
-assert.ok(/pageTitle\.textContent = "即将乘坐" \+ \(lineLabel \|\| "线路"\)/.test(html), '有车时顶部应为「即将乘坐XX路」');
+assert.ok(/pageTitle\.textContent = \(lineLabel \|\| "线路"\) \+ "路线"/.test(html), '有车时顶部应为「XX路路线」');
+assert.ok(/lineMapLocateVehicle\(\);[\s\S]{0,120}function lineMapFocusNearestStation/.test(html) ||
+  /\/\* 进入大地图后定位到当前选中的车辆位置/.test(html), '进入大地图后应定位到选中车辆位置，不再定位最近站');
 assert.ok(/pageSub\.textContent = "编号 " \+ label/.test(html) && /busTitle\.textContent = "编号 " \+ label/.test(html),
   '有车时顶部徽标和卡片标题应显示车辆编号');
 assert.ok(/function dmapBusVehicleInfo\(bus\)/.test(html) && /parts\.push\(info\.stops \+ "站"\)/.test(html) && /info\.distText/.test(html),

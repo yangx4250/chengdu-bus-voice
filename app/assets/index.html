@@ -17639,7 +17639,7 @@
     var label = dmapBusDisplayLabel(bus);
     var info = dmapBusVehicleInfo(bus);
     /* 有车时：顶部「即将乘坐P36路」+ 编号徽标；卡片头显示编号，右侧更多车辆 */
-    if (pageTitle) pageTitle.textContent = "即将乘坐" + (lineLabel || "线路");
+    if (pageTitle) pageTitle.textContent = (lineLabel || "线路") + "路线";
     if (pageSub) pageSub.textContent = "编号 " + label;
     if (busTitle) busTitle.textContent = "编号 " + label;
     if (plateEl) plateEl.textContent = info.etaText || (info.away && info.away.passed ? "已过站" : "—");
@@ -17797,8 +17797,8 @@
     renderDmapBusCard();
     renderLineMap();
     scheduleLineMapNativeRect();
-    if (focusMode === "vehicle") lineMapLocateVehicle();
-    else lineMapFocusNearestStation();
+    /* 进入大地图后定位到当前选中的车辆位置（不再定位最近站） */
+    lineMapLocateVehicle();
   }
   function lineMapFocusNearestStation() {
     var lv = state.lineView;
@@ -17894,7 +17894,13 @@
       openDetailMapPage("vehicle");
       return;
     }
-    if (lineMapNativeAvailable()) MapService.focusVehicle();
+    if (lineMapNativeAvailable()) {
+      /* 直接聚焦当前选中车辆坐标，保证进入大地图定位到车辆位置而不是最近站/旧焦点 */
+      var sel = lineMapBigSelectedBus();
+      var g = lineMapBusFocusPoint(sel);
+      if (g && MapService.focusPoint({ lat: g.lat, lng: g.lng, zoom: 17 })) return;
+      if (MapService.focusVehicle()) return;
+    }
   }
 
   /* 原生高德 MapView 的回调（MainActivity 调过来） */
