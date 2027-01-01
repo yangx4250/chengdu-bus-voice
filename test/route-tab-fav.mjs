@@ -125,8 +125,8 @@ assert.ok(/\.elder-head \{[^}]*position: sticky; top: 0; z-index: 30;/.test(html
   '老人首页城市与设置按钮应吸顶，内容从下层滚动通过');
 assert.ok(/\.elder-city \{[^}]*border-radius: 999px[^}]*background: var\(--glass-surface\)/.test(html),
   '城市按钮应和设置按钮一样浮空玻璃胶囊');
-assert.ok(/#elderRideFab \{[^}]*backdrop-filter: blur\(30px\)/.test(html) &&
-  /#elderRideFab \{[^}]*rgba\(239,248,255,\.97\)/.test(html),
+assert.ok(/#elderRideFab \{[^}]*backdrop-filter: var\(--g-blur-strong\)/.test(html) &&
+  /--glass-ride: linear-gradient\(155deg, rgba\(239,248,255,\.97\)/.test(html),
   '老人首页乘车码按钮需要厚磨砂背景');
 assert.ok(/\.elder-card-head/.test(html) && /\.elder-line-status/.test(html),
   '老人模式缺站点卡片和线路状态');
@@ -224,8 +224,9 @@ assert.ok(/if \(watchingHere\) \{\s*stopWatch\(\)/.test(html),
 assert.ok(/\.elder-detail-alert \{ background: var\(--glass-alert-bg\)/.test(html) &&
   /--glass-alert-bg: linear-gradient\(155deg, rgba\(83,137,196,\.42\)/.test(html),
   '老人模式上车提醒按钮背景未加深（统一 token --glass-alert-bg）');
-assert.ok(/\.elder-detail-alert\.active \{ background: linear-gradient/.test(html),
-  '上车提醒开启时按钮背景应为浅色玻璃');
+assert.ok(/\.elder-detail-alert\.active \{ background: var\(--glass-alert-active\)/.test(html) &&
+  /--glass-alert-active: linear-gradient\(155deg, rgba\(255,255,255,\.86\)/.test(html),
+  '上车提醒开启时按钮背景应为浅色玻璃（统一 token --glass-alert-active）');
 const elderDetailBlock = (html.match(/<div id="elderDetail">[\s\S]*?<div id="elderStationPicker">/) || [''])[0];
 assert.ok(elderDetailBlock && !/🔊|🔔|⇄|☆|★/.test(elderDetailBlock),
   '老人详情页按钮不应带图标');

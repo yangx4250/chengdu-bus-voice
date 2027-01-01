@@ -10,7 +10,7 @@ assert.ok(/html\[data-mode="dark"\] #tabbar\.pill-dragging #tabPill \{[^}]*backg
   '拖拽态也应显式指定深色背景');
 assert.ok(/html\[data-mode="dark"\] #tabbar\.pill-pressed #tabPill/.test(html) &&
   /html\[data-mode="dark"\] #tabbar\.pill-settle #tabPill/.test(html), '按下/吸附态也要覆盖');
-assert.ok(/html\[data-mode="dark"\] #tabPill \{ --glass-dark-head: linear-gradient/.test(html), '深色变量应有兜底定义');
+assert.ok(/--glass-dark-head:\s*linear-gradient/.test(html), '深色玻璃 token 应在统一架构块里有定义');
 assert.ok(/function syncPillTheme\(\)/.test(html), '缺少运行时主题同步兜底');
 /* 主题切换交给 CSS token；运行时只清旧内联覆盖，不再注入 literal 渐变 */
 assert.ok(!/setProperty\("background",[\s\S]{0,220}"important"\)/.test(html), 'syncPillTheme 不应再写内联深色渐变');

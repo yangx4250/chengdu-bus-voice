@@ -55,7 +55,7 @@ assert.ok(/style=7/.test(html) && /style=8/.test(html) && !/[?&]ltype=3/.test(ht
 assert.ok(/\.dmap-page-head \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, auto\) minmax\(0, 1fr\)/.test(html) && /\.dmap-page-title \{[^}]*justify-self: center;/.test(html), '大地图标题要相对整屏居中，不被返回按钮挤偏');
 assert.ok(/html\[data-mode="dark"\] \.dmap-bus:not\(\.bigmap\) \{[^}]*background: #fff;/.test(html) && /html\[data-mode="dark"\] \.dmap-bus\.bigmap \{[^}]*brightness\(0\) invert\(1\)/.test(html), '深色模式地图车标要改为白色');
 assert.ok(/html\[data-mode="dark"\] #detail \.chip \.busmark \.onebus \{[^}]*background-image: url\("nav-icons\/bus-white\.png"\)/.test(html), '深色模式站名条公交车图标要改为白色图片');
-assert.ok(/html\[data-mode="dark"\] \.dmap-page-head \{[^}]*background: linear-gradient\(180deg, rgba\(13,21,32,\.96\)/.test(html) && /html\[data-mode="dark"\] \.dmap-page-title \{[^}]*color: #eaf2ff/.test(html), '深色模式大地图标题栏要有深色背景，标题可见');
+assert.ok(/html\[data-mode="dark"\] \.dmap-page-head \{[^}]*background: var\(--g-dmap-head\)/.test(html) && /--g-dmap-head: linear-gradient\(180deg, rgba\(13,21,32,\.96\)/.test(html) && /html\[data-mode="dark"\] \.dmap-page-title \{[^}]*color: #eaf2ff/.test(html), '深色模式大地图标题栏要有深色背景（统一 token --g-dmap-head），标题可见');
 assert.ok(!/addEl\("dmap-near"/.test(html) && !/dmap-near-label/.test(html), '取消地图上「离我最近」站点的标记');
 assert.ok(!/\.dmap-sel-dot\s*\{/.test(html) && !/dot\.className = "dmap-sel-dot"/.test(html), '取消选中站旁的白色胶囊标记');
 assert.ok(/选中站的名称由 \.dmap-sel-label 显示，固定站名不再重复画一份/.test(html), '选中站名与固定站名合并，只显示一份');
@@ -124,7 +124,7 @@ assert.ok(tiles.length > 0, '兜底地图应生成高德瓦片');
 assert.ok(/wprd0\d\.is\.autonavi\.com\/appmaptile\?x=\d+&y=\d+&z=\d+&lang=zh_cn&size=1&scl=1&style=7/.test(tiles[0].src), '瓦片 URL 应指向高德地图');
 assert.ok(d.querySelector('#dmapMarks .dmap-bus'), '应画出车辆标记');
 /* 小地图保持旧蓝底圆标；只有大地图用彩色公交图片并按行驶方向旋转 */
-assert.ok(/\.dmap-bus \{[^}]*border-radius: 50%;[\s\S]{0,300}background: linear-gradient\(180deg, #4a9bff, #1f6fdc\)/.test(html), '小地图要保留原蓝底圆标');
+assert.ok(/\.dmap-bus \{[^}]*border-radius: 50%;[\s\S]{0,300}background: var\(--g-blue\)/.test(html) && /--g-blue: linear-gradient\(180deg, #4a9bff, #1f6fdc\)/.test(html), '小地图要保留原蓝底圆标（统一 token --g-blue）');
 assert.ok(/\.dmap-bus\.bigmap \{[^}]*width: 44px; height: 15px;[\s\S]{0,200}background: url\("nav-icons\/bus-map\.png"\) center \/ contain no-repeat;/.test(html), '大地图车标要用彩色公交图片并缩小到 44×15');
 assert.ok(/\.dmap-bus\.bigmap svg \{ display: none; \}/.test(html), '大地图车标不再显示旧的白底公交 SVG');
 assert.ok(/function lineMapBusHeading\(lat, lng, seq, order, path\)/.test(html), '要有车辆行驶方向计算');

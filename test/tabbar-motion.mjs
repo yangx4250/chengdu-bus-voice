@@ -21,6 +21,6 @@ try{
  console.log('✓ 纵向滚动取消气泡变形');
  event('touchstart',100);event('touchmove',300);event('touchcancel',300);assert.ok(!bar.classList.contains('pill-dragging'));
  w.dispatchEvent(new w.Event('blur'));assert.ok(!bar.classList.contains('pill-settle'));console.log('✓ 取消手势与切后台清理动画');
- const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');assert.ok(html.includes('backdrop-filter: blur(18px)'));assert.ok(html.includes('prefers-reduced-motion'));
+ const html=fs.readFileSync(new URL('../app/assets/index.html',import.meta.url),'utf8');assert.ok(html.includes('--g-blur: blur(18px) saturate(145%)'));assert.ok(html.includes('prefers-reduced-motion'));
  assert.ok(!html.includes('moveTabPill(onMetroTab ? tm : tb, false)'));console.log('✓ 磨砂样式、减弱动画偏好和切页过渡修正已包含');
 }finally{w.close();}

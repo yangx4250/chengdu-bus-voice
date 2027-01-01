@@ -47,8 +47,29 @@ assert.equal(depth, 0, 'CSS 花括号不配平，禁止交付');
 /* 5) 核心公共卡片必须从统一 token 继承，而不是另起一套玻璃底座 */
 const core = styles.match(/\.plan, \.seg, \.fav, \.watchcard, \.alightcard,[\s\S]*?\n  \}/);
 assert.ok(core, '核心公共玻璃卡片规则缺失');
-for (const token of ['var(--glass-surface)', 'var(--glass-border)', 'var(--glass-shadow)']) {
+for (const token of ['var(--glass-surface)', 'var(--glass-border)', 'var(--glass-shadow)', 'var(--g-blur)']) {
   assert.ok(core[0].includes(token), `核心公共卡片未引用 ${token}`);
+}
+
+/* 5b) 全量迁移不变量：所有渐变与模糊只允许出现在唯一真源区块里。
+   页面其余规则一律 var(--glass-*) / var(--g-*) 引用，不允许再有裸渐变/裸 blur。 */
+const tokenMatch = styles.match(/\/\* ={10,}[\s\S]*?液态玻璃统一架构[\s\S]*?\*\/[\s\S]*?\.g-plain\s*\{[\s\S]*?\}/);
+assert.ok(tokenMatch, '无法定位唯一真源区块');
+const outsideToken = styles.replace(tokenMatch[0], '');
+assert.ok(!/(?:linear|radial)-gradient\(/.test(outsideToken),
+  '唯一真源区块外仍有裸渐变，请定义成 token 再引用（不要让组件自己写渐变）');
+assert.ok(!/blur\(/.test(outsideToken),
+  '唯一真源区块外仍有裸 blur，请改用 var(--g-blur-*)/var(--glass-*-blur)');
+for (const m of outsideToken.matchAll(/backdrop-filter:\s*([^;}]+)/g)) {
+  const val = m[1].trim();
+  assert.ok(val.startsWith('var(') || val.startsWith('none'),
+    `backdrop-filter 只能引用 token 或 none：${val}`);
+}
+/* 外部引用的玻璃/模糊 token 必须在唯一真源区块里有定义 */
+const definedGlassTokens = new Set([...tokenMatch[0].matchAll(/(--(?:g|glass)-[a-z0-9-]+)\s*:/g)].map((x) => x[1]));
+const usedGlassTokens = new Set([...outsideToken.matchAll(/var\((--(?:g|glass)-[a-z0-9-]+)/g)].map((x) => x[1]));
+for (const name of usedGlassTokens) {
+  assert.ok(definedGlassTokens.has(name), `引用了未定义的玻璃 token：${name}`);
 }
 
 /* 6) 代表性组件必须用统一 token，不允许再写裸渐变 */

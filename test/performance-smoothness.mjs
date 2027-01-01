@@ -8,7 +8,7 @@ assert.ok(/\.bus, \.gcell \{ -webkit-backdrop-filter: none !important; backdrop-
   '首页站点卡片和线路格子要去掉 backdrop-filter');
 assert.ok(/\.bus::after, \.gcell::after \{ display: none !important; \}/.test(html),
   '列表卡片不再叠噪点纹理层');
-assert.ok(/#tabbar \{ -webkit-backdrop-filter: blur\(16px\) saturate\(150%\) !important;/.test(html),
+assert.ok(/#tabbar \{ -webkit-backdrop-filter: var\(--g-blur-tab\) !important;/.test(html) && /--g-blur-tab: blur\(16px\) saturate\(150%\)/.test(html),
   '固定底栏模糊半径压到 16px 降低每帧合成成本');
 assert.ok(/#tabPill \{ -webkit-backdrop-filter: none !important; backdrop-filter: none !important; \}/.test(html),
   '几乎不透明的底栏选中气泡不再单独建模糊层');

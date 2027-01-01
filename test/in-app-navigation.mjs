@@ -35,8 +35,8 @@ assert.ok(/calculateWalkRoute\(query\)/.test(javaAmap) && /WalkRouteResult/.test
 assert.ok(/RouteSearch\.WalkRouteQuery/.test(javaAmap), '缺少 WalkRouteQuery');
 assert.ok(/walkRoute/.test(javaBridge) && /Routing|walk/i.test(javaBridge) === true);
 /* 导航页 UI：深色玻璃 token 在浅色根也要定义，转向条不能白底白字 */
-assert.ok(/--glass-dark:\s*linear-gradient/.test(html.slice(html.indexOf(':root {'), html.indexOf('html[data-mode="dark"] {', html.indexOf(':root {')))),
-  '--glass-dark 必须定义在 :root（浅色模式导航转向条/深色胶囊要用）');
+assert.ok(/--glass-dark:\s*linear-gradient/.test(html.slice(html.indexOf('液态玻璃统一架构'), html.indexOf('.g-plain {', html.indexOf('液态玻璃统一架构')))),
+  '--glass-dark 必须定义在统一架构 token 块（浅色模式导航转向条/深色胶囊要用）');
 assert.ok(/#navGuideBar \{[^}]*background: var\(--glass-dark\)/.test(html), '导航转向条应使用深色玻璃 token');
 /* 规划全貌：最高 17 级，并扣掉顶部返回栏/底部路线卡 */
 assert.ok(/for \(var zz = 17; zz >= 9; zz--\)/.test(html), '规划全貌最高应 17 级（原来 18 放太大）');
