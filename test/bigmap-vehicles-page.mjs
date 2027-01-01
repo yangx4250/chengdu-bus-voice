@@ -38,8 +38,11 @@ assert.ok(/title\.textContent = "编号 " \+ dmapBusDisplayLabel\(bus\)/.test(ht
   /next\.textContent = info\.nextName \? \("下一站 " \+ info\.nextName\) : ""/.test(html) &&
   /eta\.textContent = info\.clockText \? \(info\.clockText \+ "到达"\) : ""/.test(html),
   '更多车辆卡片应显示编号/时间/站数/距离/下一站/到达时刻');
-assert.ok(/card\.onclick = function \(\) \{[\s\S]{0,500}lineMapSelectBusById\(lineMapBusKey\(bus\)\)[\s\S]{0,300}closeDmapVehiclesPage\(\)[\s\S]{0,600}MapService\.focusPoint\(\{ lat: g\.lat, lng: g\.lng, zoom: 17 \}\)/.test(html),
-  '点击更多车辆页的车辆后应返回地图、选中该车并定位');
+assert.ok(/head\.onclick = function \(ev\) \{[\s\S]{0,500}lineMapSelectBusById\(lineMapBusKey\(bus\)\)[\s\S]{0,300}closeDmapVehiclesPage\(\)[\s\S]{0,600}MapService\.focusPoint\(\{ lat: g\.lat, lng: g\.lng, zoom: 17 \}\)/.test(html) &&
+  !/card\.onclick = function \(\) \{[\s\S]{0,260}lineMapSelectBusById/.test(html),
+  '只有点击车辆编号那一行才触发选择并返回定位，整卡其他区域不响应');
+assert.ok(/#dmapPage \.dmap-page-head, \.dvp-head \{[^}]*background: transparent;/.test(html),
+  '大地图和更多车辆页头部取消背景，文字和返回按钮浮空');
 assert.ok(/id="dmapBusMore"[\s\S]{0,180}openDmapVehiclesPage\(\)/.test(html) || /var more = \$\("dmapBusMore"\)[\s\S]{0,260}openDmapVehiclesPage\(\)/.test(html),
   '点更多车辆应跳转新页');
 

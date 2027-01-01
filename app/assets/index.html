@@ -5061,7 +5061,8 @@
     background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-18);
     padding: 15px var(--pad); margin-bottom: 12px; box-shadow: var(--glass-shadow);
   }
-  .dvp-card:active { background: var(--card2); }
+  .dvp-card-head { cursor: pointer; border-radius: var(--radius-12); }
+  .dvp-card-head:active { opacity: .72; }
   .dvp-card-head { display: flex; align-items: center; gap: 12px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
   .dvp-card-avatar {
     flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
@@ -5158,14 +5159,21 @@
   #routePlanDetailBody .plan { margin: 0; }
 
   /* ================= 新页面统一到液态玻璃架构（大地图 / 更多车辆 / 去哪儿功能页） ================= */
-  #dmapPage .dmap-page-head, .dvp-head, .rpx-head {
+  /* 大地图 / 更多车辆页：头部取消背景，文字和返回按钮直接浮在地图/页面背景上 */
+  #dmapPage .dmap-page-head, .dvp-head {
+    background: transparent; border-bottom: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  html[data-mode="dark"] #dmapPage .dmap-page-head, html[data-mode="dark"] .dvp-head {
+    background: transparent; border-bottom: 0; box-shadow: none;
+  }
+  .rpx-head {
     background: var(--glass-panel);
     border-bottom: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
     -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
   }
-  html[data-mode="dark"] #dmapPage .dmap-page-head,
-  html[data-mode="dark"] .dvp-head, html[data-mode="dark"] .rpx-head {
+  html[data-mode="dark"] .rpx-head {
     background: var(--glass-panel); border-bottom-color: var(--glass-border);
     box-shadow: var(--glass-shadow);
   }
@@ -6071,7 +6079,7 @@
 </div>
 
 <div id="dmapPage" class="dmap-page hidden" aria-label="线路大地图">
-  <div class="dmap-page-head g-glass g-panel">
+  <div class="dmap-page-head">
     <button id="dmapPageBack" type="button" aria-label="返回">‹</button>
     <div class="dmap-head-mid">
       <div id="dmapPageTitle" class="dmap-page-title">即将乘坐</div>
@@ -6132,7 +6140,7 @@
 </div>
 
 <div id="dmapVehiclesPage" class="hidden" aria-label="更多车辆">
-  <div class="dvp-head g-glass g-panel">
+  <div class="dvp-head">
     <button id="dmapVehiclesBack" class="dvp-back" type="button" aria-label="返回">‹</button>
     <div class="dvp-title">更多车辆</div>
     <span class="dmap-head-spacer" aria-hidden="true"></span>
@@ -17672,6 +17680,8 @@
       card.className = "dvp-card g-glass g-panel";
       var head = document.createElement("div");
       head.className = "dvp-card-head";
+      head.setAttribute("role", "button");
+      head.setAttribute("tabindex", "0");
       var avatar = document.createElement("span");
       avatar.className = "dvp-card-avatar";
       var img = document.createElement("img");
@@ -17705,7 +17715,9 @@
       eta.textContent = info.clockText ? (info.clockText + "到达") : "";
       row.appendChild(left); row.appendChild(eta);
       card.appendChild(head); card.appendChild(row);
-      card.onclick = function () {
+      /* 只有「编号 xxx」这一行触发车辆选择，卡片其他区域不响应 */
+      head.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
         try { lineMapSelectBusById(lineMapBusKey(bus)); } catch (e) {}
         closeDmapVehiclesPage();
         /* 返回地图后定位到这辆车（先选中再聚焦，信息卡同步变成这辆车） */
