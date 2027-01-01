@@ -13523,8 +13523,28 @@
   }
 
   /* 收藏卡在附近站点里找这条线的到站：
-     没方向偏好时按距离取最近的站点（和下面线路卡一致，不能因为旧收藏 lineId
-     恰好匹配更远的站而显示错候车站）；有方向偏好时优先匹配偏好方向，其次同终点方向。 */
+     站点匹配按「站点是否含这条线路」而不是只看 arrivals（附近站点卡里没有实时
+     线路的站点会异步补拉，state.groups 里 arrivals 可能为空，但 lineNameList 有）。
+     未选方向时取距离最近的含该线路站点；有方向偏好时优先偏好方向，其次同终点方向。 */
+  function favGroupHasLine(g, wantKey) {
+    var arrs = (g && g.arrivals) || [];
+    for (var i = 0; i < arrs.length; i++) {
+      if (lineNameKey(arrs[i].lineName) === wantKey) return true;
+    }
+    var list = (g && g.lineNameList) || [];
+    for (var j = 0; j < list.length; j++) {
+      if (lineNameKey(list[j]) === wantKey) return true;
+    }
+    var set = (g && g.lineNameSet) || [];
+    for (var k = 0; k < set.length; k++) {
+      if (lineNameKey(set[k]) === wantKey) return true;
+    }
+    var names = String((g && g.lineNames) || "").split("、");
+    for (var n = 0; n < names.length; n++) {
+      if (names[n] && lineNameKey(names[n]) === wantKey) return true;
+    }
+    return false;
+  }
   function favNearbyArrival(fav, wantId, prefToward) {
     var groups = state.groups || [];
     var wantKey = lineNameKey(fav && fav.lineName);
@@ -13532,11 +13552,9 @@
     var prefId = String(wantId || "");
     var prefTow = String(prefToward || "");
     var prefCand = null, prefDist = Infinity;
-    var nearGroup = null, nearDist = Infinity, nearList = null;
+    var nearGroup = null, nearDist = Infinity, nearMatches = null;
     for (var gi = 0; gi < groups.length; gi++) {
       var g = groups[gi], arrs = g.arrivals || [];
-      var d = Number(g.distance);
-      if (!isFinite(d)) d = 1e9 + gi;
       var matches = [];
       for (var ai = 0; ai < arrs.length; ai++) {
         var a = arrs[ai];
@@ -13544,55 +13562,48 @@
         matches.push(a);
         if (prefId && (String(a.lineId || "") === prefId ||
             (prefTow && String(a.toward || "") === prefTow))) {
-          if (d < prefDist) { prefDist = d; prefCand = { group: g, arrival: a }; }
+          if (d(gi) < prefDist) { prefDist = d(gi); prefCand = { group: g, arrival: a }; }
         }
       }
-      if (matches.length && d < nearDist) {
-        nearDist = d; nearGroup = g; nearList = matches;
-      }
+      if (!matches.length && !favGroupHasLine(g, wantKey)) continue;
+      var dist = d(gi);
+      if (dist < nearDist) { nearDist = dist; nearGroup = g; nearMatches = matches; }
+    }
+    function d(idx) {
+      var n = Number(groups[idx] && groups[idx].distance);
+      return isFinite(n) ? n : 1e9 + idx;
     }
     if (prefId && prefCand) return prefCand;
-    if (!nearGroup || !nearList) return null;
+    if (!nearGroup) return null;
+    if (!nearMatches || !nearMatches.length) return { group: nearGroup, arrival: null };
     /* 同站有多条同线路候选时，优先收藏原方向和实时数据 */
     var best = null;
-    for (var i = 0; i < nearList.length; i++) {
-      var cand = nearList[i];
+    for (var i = 0; i < nearMatches.length; i++) {
+      var cand = nearMatches[i];
       if (favId && String(cand.lineId || "") === favId) { best = cand; break; }
       if (!best || ((cand.etaSeconds !== null && cand.etaSeconds !== undefined) &&
           (best.etaSeconds === null || best.etaSeconds === undefined))) best = cand;
     }
-    return { group: nearGroup, arrival: best || nearList[0] };
+    return { group: nearGroup, arrival: best || nearMatches[0] };
   }
 
   function favStationGroup(lineId, station, fallbackGroup, lineName) {
     var groups = state.groups || [];
+    var wantKey = lineNameKey(lineName || "");
+    /* 先按站名找：详情里定位到的站名最准，不能被别的同名线路更远的站抢走 */
+    if (station && station.name) {
+      for (var k = 0; k < groups.length; k++) {
+        var g = groups[k];
+        if (String(g.name || "") !== String(station.name)) continue;
+        if (!wantKey || favGroupHasLine(g, wantKey)) return g;
+      }
+    }
     if (lineId) {
       for (var i = 0; i < groups.length; i++) {
         var arrs = groups[i].arrivals || [];
         for (var j = 0; j < arrs.length; j++) {
           if (String(arrs[j].lineId || "") === String(lineId)) return groups[i];
         }
-      }
-    }
-    if (station && station.name) {
-      var wantKey = lineNameKey(lineName || "");
-      for (var k = 0; k < groups.length; k++) {
-        var g = groups[k];
-        if (String(g.name || "") !== String(station.name)) continue;
-        var has = false;
-        if (wantKey) {
-          var set = g.lineNameSet || [];
-          for (var s = 0; s < set.length; s++) {
-            if (lineNameKey(set[s]) === wantKey) { has = true; break; }
-          }
-          if (!has) {
-            var ga = g.arrivals || [];
-            for (var s2 = 0; s2 < ga.length; s2++) {
-              if (lineNameKey(ga[s2].lineName) === wantKey) { has = true; break; }
-            }
-          }
-        }
-        if (has) return g;
       }
     }
     return fallbackGroup || null;

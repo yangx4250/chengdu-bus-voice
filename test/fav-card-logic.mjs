@@ -25,6 +25,11 @@ assert.ok(etaFn.length > 0, '缺少 refreshFavLineEta');
 assert.ok(/getLineDirPref\(fav\.lineName\)/.test(etaFn), '收藏卡要读取用户上次选的方向偏好');
 assert.ok(/etaFillCache\[key\]/.test(etaFn) && /rpc\("stationStatus"/.test(etaFn), '收藏卡到站补拉要和线路卡同一套 stationStatus 缓存');
 assert.ok(/findStation\(detail/.test(etaFn) && /favStationGroup\(/.test(etaFn), '收藏卡方向与站点解析要与线路卡一致');
+assert.ok(/function favGroupHasLine\(g, wantKey\)/.test(html) && /lineNameList/.test(html) && /!favGroupHasLine\(g, wantKey\)\) continue;/.test(html),
+  '收藏卡候车站要按站点是否含该线路匹配，不能只看 arrivals（无实时线路会异步补拉）');
+assert.ok(/先按站名找/.test(html) && /String\(g\.name \|\| ""\) !== String\(station\.name\)/.test(html),
+  '收藏卡解析站点时同名站点优先，不能被更远的同线路站抢走');
+assert.ok(/favNearbyArrival\(fav, preferId, pref && pref\.toward\)/.test(etaFn), '收藏卡按最近站点 + 方向偏好匹配');
 assert.ok(/homeDirDirty\) \{[\s\S]{0,300}renderFavs\(\)/.test(html), '详情换向返回首页要立刻按新方向重画收藏卡');
 
 /* 导航镜头方位：取当前所在路段方向，不再用最近点+2 前瞻吃进转角后路段 */
