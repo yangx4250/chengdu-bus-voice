@@ -9,7 +9,9 @@ assert.ok(/id="navStart"/.test(html) && /id="navGuideArrow"/.test(html) && /id="
 assert.ok(/id="navGuideRemain"/.test(html) && /id="navGuideStop"/.test(html), '缺少剩余距离与结束导航按钮');
 assert.ok(/function navStartGuide\(/.test(html) && /function navPaintGuide\(/.test(html), '缺少实时导航引导逻辑');
 assert.ok(/function navGuideTick\(/.test(html) && /navGuideTick\(false\)/.test(html), '实时导航缺少定位跟随轮询');
-assert.ok(/body\.nav-guiding #navGuide \{/.test(html) && /#navGuideCard \{/.test(html), '导航中应切换全屏地图引导布局');
+assert.ok(/body\.nav-guiding #navGuide \{ display: none;/.test(html) && /body\.nav-guiding #navGuideBottom \{ display: none; \}/.test(html),
+  '导航中应取消顶部/底部黑色卡片，只保留地图');
+assert.ok(/#navGuideCard \{/.test(html), '导航底部卡片 DOM/CSS 保留但导航中隐藏');
 assert.ok(/id="navPlanTime"/.test(html) && /id="navPlanSteps"/.test(html) && /#navGuideBar/.test(html), '缺少高德式规划卡与导航转向条');
 assert.ok(!/navm-route-arrow/.test(html) && /navm-cone/.test(html), '路线白色方向箭头已按用户要求移除，朝向扇形保留');
 assert.ok(/#navPlanSteps \{ display: none;/.test(html) && /#navHint \{ display: none;/.test(html), '规划态应隐藏文字步骤清单，只保留地图与底部开始导航卡');
