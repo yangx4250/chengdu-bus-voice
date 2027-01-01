@@ -28,4 +28,15 @@ assert.ok(/stop!encryptedHomePage\.action/.test(lib), 'lib/chelaile.mjs nearby �
 assert.ok(/appendGridCell/.test(html) && /getDetail\(opts\.lineId\)/.test(html),
   '前端缺方向兜底被误删');
 
+
+/* 方向必须跟当前位置站台走，不能被旧方向偏好钉死或取列表第一个同名站方向 */
+const arrivalFn = (html.match(/function appendArrivalCell\(box, group, a\) \{[\s\S]*?\n  \}/) || [''])[0];
+assert.ok(arrivalFn && !/appendPreferredArrival\(box, group, a, pref\)/.test(arrivalFn) && /toward: a\.toward/.test(arrivalFn),
+  '首页线路方向应直接使用当前定位 nearby 返回的站台方向');
+const findDirFn = (html.match(/async function findDirectionForStop\([\s\S]*?\n  \}/) || [''])[0];
+assert.ok(findDirFn && /geoDistanceMeters\(refLat, refLng/.test(findDirFn) && /bestScore/.test(findDirFn),
+  '同名站分方向时要按站点位置选最近方向，不能直接取第一个方向');
+assert.ok(/选离站台最近的方向/.test(html) && /findDirectionForStop\(fav\.lineName, stopGroup\.name, null/.test(html),
+  '收藏卡最近站点没有 arrival 时要按站台位置决定方向');
+
 console.log('PASS 首页方向：encryptedHomePage type=5 每站 lines.endSn + stnStates(value/travelTime)，旧接口兜底');

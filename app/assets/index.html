@@ -7722,34 +7722,33 @@
     /* 搜索接口按「45」查比按「45路」查更稳（有些线名本身不带「路」） */
     var directions = await getDirections(lineNameKey(lineName));
     if (!directions || !directions.length) return null;
-    var ordered = directions.slice();
-    if (preferLineId) {
-      ordered.sort(function (a, b) {
-        return (a.lineId === preferLineId ? 0 : 1) - (b.lineId === preferLineId ? 0 : 1);
-      });
-    }
-    for (var i = 0; i < ordered.length; i++) {
-      var dir = ordered[i];
-      var detail = await getDetail(dir.lineId);
-      var station = null;
+    var refLat = Number(expectLat), refLng = Number(expectLng);
+    var hasRef = isFinite(refLat) && isFinite(refLng) && !(refLat === 0 && refLng === 0);
+    var best = null, bestScore = Infinity;
+    /* 同名站可能在两个方向各有一个站台：必须选离当前站/当前位置最近的那个方向，
+       不能拿列表第一个方向或旧偏好方向。preferLineId 只做距离相同时的微小加权。 */
+    for (var i = 0; i < directions.length; i++) {
+      var dir = directions[i];
+      var detail = null;
+      try { detail = await getDetail(dir.lineId); } catch (e) { continue; }
+      if (!detail || !detail.stations) continue;
       for (var k = 0; k < detail.stations.length; k++) {
         var cand = detail.stations[k];
         if (cand.name !== groupName) continue;
-        /* 「招呼站」「临时上下客处」这类通用名，一条线上可能有多个。
-           给了用户坐标和距离上限时，只接受离用户足够近的那个 ——
-           否则会把几公里外的同名站当成这一站的线路补进来
-           （用户实测：P46 的招呼站不在附近却挂在 17 米那张卡上）。 */
-        if (expectLat !== undefined && expectLng !== undefined &&
-            cand.lat && cand.lng && maxMeters > 0) {
-          var d = geoDistanceMeters(expectLat, expectLng, cand.lat, cand.lng);
-          if (d > maxMeters) continue;
+        var dist = 0;
+        if (hasRef && isFinite(Number(cand.lat)) && isFinite(Number(cand.lng)) &&
+            Number(cand.lat) && Number(cand.lng)) {
+          dist = geoDistanceMeters(refLat, refLng, Number(cand.lat), Number(cand.lng));
         }
-        station = cand;
-        break;
+        if (maxMeters > 0 && hasRef && dist > maxMeters) continue;
+        var score = dist - ((preferLineId && String(dir.lineId) === String(preferLineId)) ? 0.001 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          best = { dir: dir, detail: detail, station: cand };
+        }
       }
-      if (station) return { dir: dir, detail: detail, station: station };
     }
-    return null;
+    return best;
   }
 
   var dirFillCache = {};   /* 缺方向的行：lineId@stationId → 方向名（城市切换后 lineId 变，无碰撞） */
@@ -7897,7 +7896,9 @@
         getDetail(opts.lineId).then(function (d) {
           var t = (d && (d.endSn || d.toward || d.to)) || "";
           if (t) return t;
-          return findDirectionForStop(name, group.name, opts.lineId || null).then(function (hit) {
+          return findDirectionForStop(name, group.name, opts.lineId || null,
+            typeof group.lat === "number" ? group.lat : undefined,
+            typeof group.lng === "number" ? group.lng : undefined, 0).then(function (hit) {
             /* lines 接口终点字段是 endSn；detail 里可能是 toward/to，全部兜底 */
             return hit && hit.dir &&
               (hit.dir.toward || hit.dir.to || hit.dir.endSn || "") || "";
@@ -8041,12 +8042,7 @@
       (a.etaSeconds === null || a.etaSeconds === undefined) && !a.arrived &&
       !prePendingA;
     var ended = noBus && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime);
-    var pref = getLineDirPref(a.lineName);
-    if (pref && pref.lineId && String(pref.lineId) !== String(a.lineId)) {
-      /* 用户上次选的方向和 nearby 返回的方向不一致：按偏好的方向重新查这一站，
-         方向和点击进详情都用它；到站也用那个方向的站序去拉（不然显示的是对向车）。 */
-      return appendPreferredArrival(box, group, a, pref);
-    }
+    /* 首页方向以当前位置 nearby 返回的站台方向为准；不再被旧的详情方向偏好钉死 */
     var hasBus = a.stationsAway !== null && a.stationsAway >= 0 && a.etaSeconds !== null;
     var preStart = prePendingA ? preRawA : "";
     return appendGridCell(box, group, {
@@ -8055,7 +8051,7 @@
       lineName: a.lineName,
       stationId: a.stationId,
       stationOrder: a.stationOrder,
-      toward: (pref && pref.toward) || a.toward,
+      toward: a.toward,
       ended: ended,
       arrived: a.arrived === true || a.stationsAway === 0,
       away: hasBus ? a.stationsAway : null,
@@ -8127,10 +8123,10 @@
     var generic = /^(招呼站|临时上下客处|临时站|招呼)$/.test(String(group.name || "").trim());
     var fx = state.fix || {};
     var pref = getLineDirPref(lineName);
+    var refLat = (group && typeof group.lat === "number") ? group.lat : fx.lat;
+    var refLng = (group && typeof group.lng === "number") ? group.lng : fx.lng;
     var hit = await findDirectionForStop(lineName, group.name, pref ? pref.lineId : null,
-      generic ? fx.lat : undefined,
-      generic ? fx.lng : undefined,
-      generic ? 300 : 0);
+      refLat, refLng, generic ? 300 : 0);
     if (!hit) return false;
     var dir = hit.dir, detail = hit.detail, station = hit.station;
 
@@ -13705,9 +13701,8 @@
     var local = favNearbyArrival(fav, preferId, pref && pref.toward);
     var stopGroup = local ? local.group : null;
     var arrival = local ? local.arrival : null;
-    var prefMismatch = Boolean(pref && preferId && (!arrival ||
-      (String(arrival.lineId || "") !== String(preferId) &&
-       !(pref.toward && String(arrival.toward || "") === String(pref.toward)))));
+    /* 有附近方向数据时始终以当前位置站台方向为准；方向偏好不能再把方向钉到远处/对向 */
+    var prefMismatch = false;
     var eff = {
       lineId: preferId || (fav && fav.lineId) || "",
       routeDirId: (pref && pref.routeDirId) || (fav && fav.routeDirId) || "",
@@ -13732,12 +13727,26 @@
     var needDetail = prefMismatch || (!arrival && !eff.stationId && eff.lineId) ||
       (!arrival && eff.lineId);
     if (needDetail) {
-      var detail = null;
-      try { detail = await getDetail(prefMismatch ? ((pref && (pref.routeDirId || pref.lineId)) || eff.lineId) : eff.lineId); }
-      catch (e) { detail = null; }
+      var detail = null, locStn = null, locDir = null;
+      /* 最近站点没有 arrival：按该站坐标查这条线两个方向，选离站台最近的方向 */
+      if (stopGroup) {
+        try {
+          var locHit = await findDirectionForStop(fav.lineName, stopGroup.name, null,
+            (typeof stopGroup.lat === "number" ? stopGroup.lat : fx.lat),
+            (typeof stopGroup.lng === "number" ? stopGroup.lng : fx.lng), 0);
+          if (locHit) { detail = locHit.detail; locStn = locHit.station; locDir = locHit.dir; }
+        } catch (e) { detail = null; }
+      }
+      if (!detail) {
+        try { detail = await getDetail(prefMismatch ? ((pref && (pref.routeDirId || pref.lineId)) || eff.lineId) : eff.lineId); }
+        catch (e) { detail = null; }
+      }
       if (detail) {
-        eff.lineId = detail.lineId || eff.lineId;
-        if (prefMismatch) {
+        eff.lineId = detail.lineId || (locDir && locDir.lineId) || eff.lineId;
+        if (locDir) {
+          eff.toward = locDir.toward || locDir.to || locDir.endSn || detail.endSn || eff.toward;
+          eff.routeDirId = locDir.routeDirId || eff.routeDirId;
+        } else if (prefMismatch) {
           eff.routeDirId = (pref && pref.routeDirId) || detail.routeDirId || "";
           eff.toward = detail.endSn || eff.toward;
         } else if (!eff.toward && detail.endSn) {
@@ -13745,7 +13754,7 @@
         }
         eff.firstTime = detail.firstTime || eff.firstTime;
         eff.lastTime = detail.lastTime || eff.lastTime;
-        var stn = findStation(detail, (arrival && arrival.stationId) || eff.stationId || fav.stationId,
+        var stn = locStn || findStation(detail, (arrival && arrival.stationId) || eff.stationId || fav.stationId,
           (stopGroup && stopGroup.name) || eff.stationName || fav.stationName, fx.lat, fx.lng);
         if (!stn && !eff.stationId && !arrival) {
           /* 收藏卡不在附近站点里（如 16 路）：和 openLineView 一样退回线上离我最近的站 */
