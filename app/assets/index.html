@@ -1256,7 +1256,7 @@
   .bus { background: var(--card); border: 1px solid transparent; border-radius: 22px;
     padding: 16px; margin-bottom: 10px; }
   .bus.tap:active { background: var(--card2); }
-  .bus .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .bus .head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .bus .line-name { font-size: 19px; font-weight: 700; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   /* 首页站点卡站名旁的公交站牌标志：长站名仍可省略，图标和星标不压扁 */
@@ -1626,6 +1626,10 @@
   /* 首页取消吸顶后不需要底部渐隐（头部随内容滚走）。 */
   #homeTop::after { display: none; }
   #homeBody { padding-top: 12px; }
+  /* 普通模式「附近站点」说明行（与老人模式 .elder-stops-title 同款） */
+  .stops-title { margin: 6px 2px 10px; color: var(--text); font-size: var(--fs-xl);
+    font-weight: 800; padding: 0 2px; }
+  body.elder-home .stops-title { display: none; }
   /* 首页里空的 #dirs/#chips 原本仍带 .chips 的 padding+margin，
      会平白多出约 28px 空白；空的时候直接不占位。 */
   #dirs:empty, #chips:empty { display: none; }
@@ -2065,14 +2069,15 @@
     gap: 10px; margin: 2px 2px 8px; }
   .favtitlerow .favtitle { margin: 0; }
   /* 收藏超过 2 条：整个标题行是一颗贯穿整行的玻璃气泡，右侧显示展开/收起 */
-  .favtitlerow.favtitle-toggle { box-sizing: border-box; width: 100%; min-height: 44px;
+  .favtitlerow.favtitle-toggle { position: relative; box-sizing: border-box; width: 100%; min-height: 44px;
     margin: 0 0 8px; padding: 8px 16px; border-radius: 999px;
     border: 1px solid var(--glass-border); background: var(--glass-surface);
     box-shadow: var(--glass-shadow); cursor: pointer;
     /* 未展开不吸顶；展开态（.fav-open）才吸在搜索栏下面 */
     -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); }
   .favtitlerow.favtitle-toggle.fav-open { position: sticky; top: var(--homeTopH, 0px); z-index: 18;
-    background: var(--glass-panel); }
+    /* 不透明底色 + 玻璃渐变：吸顶时下面的卡片必须被完全遮住，不能透出来 */
+    background: var(--bg); background-image: var(--glass-panel); }
   .favtitlerow.favtitle-toggle:active { background: var(--glass-border); }
   .favtitlerow .favfoldtext { flex: 0 0 auto; font-size: var(--fs); color: var(--accent-soft);
     font-weight: 700; white-space: nowrap; }
@@ -2083,7 +2088,7 @@
     border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); }
   /* 站点卡展开时：站名行吸在搜索栏下面，下面的线路行从它那里开始隐藏 */
   .bus.stop-tappable:not(.collapsed) .head { position: sticky; top: var(--homeTopH, 0px);
-    z-index: 17; background: var(--glass-panel); }
+    z-index: 17; background: var(--card); background-image: var(--glass-panel); }
   /* 收藏线路卡展开态 / 站点卡展开态：由 JS 打 .list-expanded，祖先留白按需收紧 */
   .favrow { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
   .fav { flex: 0 0 auto; min-width: 168px; max-width: 82vw; background: var(--card);
@@ -4697,6 +4702,7 @@
   <div id="dirs" class="chips"></div>
   <div id="chips" class="chips vertical"></div>
   <div id="cityHint" class="card hidden" title="切换城市"></div>
+  <div id="stopsTitle" class="stops-title">附近站点</div>
   <main id="list"><div class="empty">正在获取附近公交站…</div></main>
   </div><!-- /#homeBody -->
 </div>
