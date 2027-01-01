@@ -199,6 +199,7 @@ final class DetailMap {
                 liveRect = false;
                 hiddenForBackground = false;
                 preloadToken++;
+                stopOrientationSensor();
             }
         });
     }

@@ -1302,19 +1302,48 @@
   body.tabbar-tucked #route {
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   #route.hidden { display: none; }
-  /* 去哪儿页已清空旧规划界面：现在只显示一张可拖动/缩放的地图 */
+  /* 去哪儿页：整页交给原生高德 3D 矢量地图（MapService/mapCall），这里只留透明占位容器 */
   #route { padding: 0; background: var(--bg); }
-  #routeMap { position: absolute; inset: 0; overflow: hidden; background: var(--c-eef3f8);
-    touch-action: none; user-select: none; -webkit-user-select: none; }
-  #routeMap .rtm-tiles { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
-  #routeMap .rtm-tile { position: absolute; width: 256px; height: 256px; display: block;
-    user-select: none; -webkit-user-drag: none; }
-  #routeMap .rtm-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  #routeMap .rtm-me { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
-    border-radius: var(--radius-999); background: var(--c-2f8cff); border: 3px solid var(--c-fff);
-    box-shadow: var(--shadow-navm-me); box-sizing: border-box; }
+  #routeMap { position: absolute; inset: 0; overflow: hidden; background: var(--c-eef3f8); }
   html[data-mode="dark"] #routeMap { background: var(--c-101a25); }
-  html[data-mode="dark"] #routeMap .rtm-tiles { filter: brightness(.86) saturate(.92); }
+  html.dmap-native #route, html.dmap-native #routeMap { background: transparent !important; }
+  /* 去哪儿底部卡片：可下滑收起，收起后只保留搜索框 */
+  #routeSheet { position: absolute; left: 12px; right: 12px; z-index: 6;
+    bottom: calc(var(--tabbar-reserve, calc(96px + env(safe-area-inset-bottom, 0px))) + 8px); }
+  #routeSheetGrip { height: 20px; display: flex; align-items: center; justify-content: center; }
+  #routeSheetGrip span { width: 38px; height: 4px; border-radius: var(--radius-999);
+    background: var(--c-b4c6d8); opacity: .92; display: block; }
+  #routeSearchBox { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px;
+    border-radius: var(--radius-16); box-sizing: border-box; }
+  #routeSearchBox .route-search-ico { width: 22px; height: 22px; flex: 0 0 auto; color: var(--text2); }
+  #routeSearchInput { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; outline: none;
+    background: transparent; padding: 0; color: var(--text); font-size: calc(var(--fs) * 1.05); }
+  #routeSearchInput::placeholder { color: var(--c-5a6b7d); opacity: 1; }
+  #routeSheetBody { max-height: 420px; margin-top: 8px; overflow: hidden; opacity: 1;
+    transform: translateY(0); transition: max-height .28s ease, opacity .2s ease, transform .28s ease, margin-top .28s ease; }
+  #routeSheet.collapsed #routeSheetBody { max-height: 0; margin-top: 0; opacity: 0;
+    transform: translateY(16px); pointer-events: none; }
+  .route-sheet-card { padding: 14px 16px; border-radius: var(--radius-18); margin-top: 8px; box-sizing: border-box; }
+  .route-sheet-card:first-child { margin-top: 0; }
+  #routeSheetBody > .route-sheet-card.g-glass.g-panel { border-radius: var(--radius-18); }
+  .route-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .route-sheet-title { font-size: var(--fs); font-weight: 700; color: var(--text); }
+  .route-sheet-all { font-size: var(--fs-sm); color: var(--muted); }
+  .route-common-row { display: flex; gap: 10px; margin-top: 12px; }
+  .route-common-btn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px; border-radius: var(--radius-14); background: var(--card2);
+    color: var(--text); font-size: calc(var(--fs) * 1.02); font-weight: 600; }
+  .route-common-ico { width: 22px; height: 22px; flex: 0 0 auto; display: inline-flex; color: var(--accent); }
+  .route-common-ico.work { color: var(--muted); }
+  .route-common-ico svg, .route-history-ico svg { width: 100%; height: 100%; display: block; }
+  .route-common-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .route-common-more, .route-common-action { font-size: var(--fs-sm); color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .route-history-row { display: flex; align-items: center; gap: 10px; padding: 14px 2px 2px; }
+  .route-history-ico { width: 22px; height: 22px; flex: 0 0 auto; color: var(--text2); display: inline-flex; }
+  .route-history-name { font-size: calc(var(--fs) * 1.05); font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-mode="dark"] .route-sheet-card { background: var(--glass-dark-card);
+    border-color: var(--glass-dark-edge); box-shadow: var(--glass-dark-shadow); }
   #route #rtop { position: relative; top: auto; z-index: 2; margin: 0; padding: 0 0 9px;
     flex: 0 0 auto; }
   #routeScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
@@ -5579,6 +5608,42 @@
 
 <div id="route" class="hidden">
   <div id="routeMap"></div>
+  <div id="routeSheet">
+    <div id="routeSheetGrip"><span></span></div>
+    <div id="routeSearchBox" class="g-glass g-panel">
+      <svg class="route-search-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99a1 1 0 0 0 1.41-1.41l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+      <input id="routeSearchInput" type="text" placeholder="搜索目的地" autocomplete="off">
+    </div>
+    <div id="routeSheetBody">
+      <section class="route-sheet-card g-glass g-panel">
+        <div class="route-sheet-head">
+          <span class="route-sheet-title">常用地点</span>
+          <span class="route-sheet-all">全部 ›</span>
+        </div>
+        <div class="route-common-row">
+          <div class="route-common-btn" role="button">
+            <span class="route-common-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 3 10.5V21h6.2v-6.2h5.6V21H21V10.5z"/></svg></span>
+            <span class="route-common-name">家</span>
+            <span class="route-common-more">···</span>
+          </div>
+          <div class="route-common-btn" role="button">
+            <span class="route-common-ico work"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 4h6a2 2 0 0 1 2 2v2h3a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1h3V6a2 2 0 0 1 2-2zm0 2v2h6V6H9zm-3 5v7h12v-7h-3v1.6a1 1 0 0 1-2 0V11H9zm3 0v1.6a1 1 0 0 1-2 0V11H9z"/></svg></span>
+            <span class="route-common-name">公司</span>
+            <span class="route-common-action">去添加</span>
+          </div>
+        </div>
+      </section>
+      <section class="route-sheet-card g-glass g-panel">
+        <div class="route-sheet-head">
+          <span class="route-sheet-title">历史目的地</span>
+        </div>
+        <div class="route-history-row">
+          <span class="route-history-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 20V9a4 4 0 0 1 4-4h8m0 0-3-3m3 3-3 3M6 20l3-3m-3 3-3-3"/></svg></span>
+          <span class="route-history-name">鼓楼国际</span>
+        </div>
+      </section>
+    </div>
+  </div>
   <div id="routeLegacy" class="hidden" style="display:none">
   
     <div id="rtop" style="position:relative">
@@ -15478,8 +15543,8 @@
     if (st.me && !st.guiding) addMark("navm-me", st.me);
     else if (st.me) addMark("navm-me", st.me);
   }
-  /* ------------------------------------------------------------ 去哪儿页地图 */
-  var routeMapState = { center: null, zoom: 15, tilesEl: null, marksEl: null, tileKey: "", bound: false };
+  /* ------------------------------------------------------------ 去哪儿页原生 3D 矢量地图 */
+  var routeMapState = { center: null, zoom: 16, seq: 0, lastRectSig: "", resizeBound: false };
 
   function routeMapDefaultCenter() {
     var fx = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
@@ -15490,184 +15555,186 @@
     return { lat: 30.657, lng: 104.065 };
   }
 
-  function routeMapRender() {
+  function routeMapVisibleRect() {
     var el = $("routeMap");
-    if (!el) return;
-    var st = routeMapState;
-    if (!st.center) st.center = routeMapDefaultCenter();
-    var w = el.clientWidth || (el.getBoundingClientRect ? el.getBoundingClientRect().width : 0) || 360;
-    var h = el.clientHeight || (el.getBoundingClientRect ? el.getBoundingClientRect().height : 0) || 640;
-    var z = Math.max(4, Math.min(18, Number(st.zoom) || 15));
-    var zTile = Math.floor(z + 1e-9), scale = Math.pow(2, z - zTile), n = Math.pow(2, zTile);
-    var cw = lineMapProject(st.center.lat, st.center.lng, zTile);
-    var viewW = w / scale, viewH = h / scale;
-    var leftX = cw.x - viewW / 2, topY = cw.y - viewH / 2;
-    var x0 = Math.floor(leftX / 256), x1 = Math.floor((leftX + viewW) / 256);
-    var y0 = Math.floor(topY / 256), y1 = Math.floor((topY + viewH) / 256);
-    var tiles = st.tilesEl;
-    if (!tiles) {
-      tiles = document.createElement("div");
-      tiles.className = "rtm-tiles";
-      el.appendChild(tiles);
-      st.tilesEl = tiles;
+    if (!el) return null;
+    var vw = (window && window.innerWidth) || 360;
+    var vh = (window && window.innerHeight) || 640;
+    var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    if (!r || !(r.width > 1) || !(r.height > 1)) {
+      r = { left: 0, top: 0, right: vw, bottom: vh, width: vw, height: vh };
     }
-    var base = { x: Math.floor(leftX / 256) * 256, y: Math.floor(topY / 256) * 256 };
-    var key = zTile + ":" + x0 + ":" + x1 + ":" + y0 + ":" + y1;
-    if (st.tileKey !== key) {
-      st.tileKey = key;
-      tiles.innerHTML = "";
-      for (var yy = y0; yy <= y1; yy++) {
-        if (yy < 0 || yy >= n) continue;
-        for (var xx = x0; xx <= x1; xx++) {
-          var tx = ((xx % n) + n) % n;
-          var img = document.createElement("img");
-          img.className = "rtm-tile";
-          img.alt = "";
-          img.draggable = false;
-          img.referrerPolicy = "no-referrer";
-          img.setAttribute("data-tx", tx);
-          img.setAttribute("data-y", yy);
-          img.setAttribute("data-z", zTile);
-          img.onerror = function () {
-            if (this.getAttribute("data-fb") === "1") return;
-            this.setAttribute("data-fb", "1");
-            this.src = lineMapTileUrl(Number(this.getAttribute("data-tx")),
-              Number(this.getAttribute("data-y")), Number(this.getAttribute("data-z")), true);
-          };
-          img.src = lineMapTileUrl(tx, yy, zTile, false);
-          img.style.left = (xx * 256 - base.x) + "px";
-          img.style.top = (yy * 256 - base.y) + "px";
-          tiles.appendChild(img);
-        }
-      }
+    var touchBottom = r.bottom;
+    var sheet = $("routeSheet");
+    if (sheet && sheet.getBoundingClientRect) {
+      var sr = sheet.getBoundingClientRect();
+      if (sr && sr.height > 0 && sr.top > r.top && sr.top < touchBottom) touchBottom = sr.top;
     }
-    var txPx = (base.x - cw.x) * scale + w / 2;
-    var tyPx = (base.y - cw.y) * scale + h / 2;
-    tiles.style.transform = "translate(" + txPx + "px," + tyPx + "px) scale(" + scale + ")";
-    var marks = st.marksEl;
-    if (!marks) {
-      marks = document.createElement("div");
-      marks.className = "rtm-marks";
-      el.appendChild(marks);
-      st.marksEl = marks;
+    return {
+      x: r.left, y: r.top, w: r.width, h: r.height,
+      mapTop: r.top, mapH: r.height,
+      touchLeft: r.left, touchTop: r.top, touchRight: r.right, touchBottom: touchBottom,
+      interactive: true, fullscreen: true,
+      quickLeft: 0, quickTop: 0, quickRight: 0, quickBottom: 0
+    };
+  }
+
+  function routeMapSyncNative(forceData) {
+    if (!MapService.available()) return false;
+    var rect = routeMapVisibleRect();
+    if (!rect) return false;
+    var sig = JSON.stringify(rect);
+    if (sig !== routeMapState.lastRectSig) {
+      routeMapState.lastRectSig = sig;
+      MapService.rect(rect);
     }
-    marks.innerHTML = "";
+    if (!forceData) return true;
+    var center = routeMapState.center || routeMapDefaultCenter();
     var fx = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
-    if (fx) {
-      var g = lineMapGcj(Number(fx.lat), Number(fx.lng));
-      if (g) {
-        var k = lineMapProject(g.lat, g.lng, z);
-        var sx = k.x - cw.x + w / 2, sy = k.y - cw.y + h / 2;
-        if (sx > -30 && sx < w + 30 && sy > -30 && sy < h + 30) {
-          var dot = document.createElement("div");
-          dot.className = "rtm-me";
-          dot.style.left = sx + "px";
-          dot.style.top = sy + "px";
-          marks.appendChild(dot);
-        }
+    var g = null;
+    if (fx && isFinite(Number(fx.lat)) && isFinite(Number(fx.lng))) {
+      g = lineMapGcj(Number(fx.lat), Number(fx.lng));
+    }
+    MapService.data({
+      navMode: true,
+      navKey: "route|" + routeMapState.seq + "|" + (g ? "me" : "none"),
+      path: [],
+      origin: null,
+      dest: null,
+      me: g ? { lat: g.lat, lng: g.lng, deg: 0 } : null,
+      follow: false,
+      center: center,
+      zoom: routeMapState.zoom
+    });
+    MapService.backdrop(true);
+    try {
+      if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.add("dmap-native");
       }
+    } catch (e) {}
+    return true;
+  }
+
+  var routeSheetState = { bound: false, collapsed: false, startY: 0, dragging: false, moved: false };
+  function routeSheetSetCollapsed(on) {
+    var sheet = $("routeSheet");
+    if (!sheet) return;
+    var next = !!on;
+    if (routeSheetState.collapsed === next) return;
+    routeSheetState.collapsed = next;
+    if (sheet.classList) sheet.classList.toggle("collapsed", routeSheetState.collapsed);
+    if (typeof routeMapSyncNative === "function") routeMapSyncNative(false);
+    if (typeof setTimeout === "function") {
+      setTimeout(function () { if (view && view.name === "route") routeMapSyncNative(false); }, 320);
     }
   }
-
-  function routeMapPan(dx, dy) {
-    var st = routeMapState;
-    if (!st.center) return;
-    var cw = lineMapProject(st.center.lat, st.center.lng, st.zoom);
-    var np = lineMapUnproject(cw.x - dx, cw.y - dy, st.zoom);
-    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
-    st.tileKey = "";
-    routeMapRender();
-  }
-
-  function routeMapZoomBy(delta) {
-    var st = routeMapState;
-    if (!st.center) st.center = routeMapDefaultCenter();
-    var z = Math.max(4, Math.min(18, (Number(st.zoom) || 15) + delta));
-    var cw = lineMapProject(st.center.lat, st.center.lng, Number(st.zoom) || 15);
-    var np = lineMapUnproject(cw.x, cw.y, z);
-    st.zoom = z;
-    st.center = { lat: Math.max(-85, Math.min(85, np.lat)), lng: np.lng };
-    st.tileKey = "";
-    routeMapRender();
-  }
-
-  function routeMapBind() {
-    if (routeMapState.bound) return;
-    routeMapState.bound = true;
-    var el = $("routeMap");
-    if (!el) return;
-    var drag = null, pinch = null;
-    function dist(t) {
-      var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
-      return Math.sqrt(dx * dx + dy * dy) || 1;
+  function routeSheetBind() {
+    if (routeSheetState.bound) return;
+    var sheet = $("routeSheet");
+    if (!sheet) return;
+    routeSheetState.bound = true;
+    function start(y) {
+      routeSheetState.startY = y;
+      routeSheetState.dragging = true;
+      routeSheetState.moved = false;
     }
-    el.addEventListener("touchstart", function (ev) {
-      if (!ev.touches) return;
-      if (ev.touches.length === 1) {
-        drag = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
-        pinch = null;
-      } else if (ev.touches.length >= 2) {
-        drag = null;
-        pinch = { d: dist(ev.touches), z: routeMapState.zoom };
+    function move(y, ev) {
+      if (!routeSheetState.dragging) return false;
+      var dy = y - routeSheetState.startY;
+      if (Math.abs(dy) > 8) routeSheetState.moved = true;
+      if (dy > 46 && !routeSheetState.collapsed) {
+        routeSheetSetCollapsed(true);
+        routeSheetState.dragging = false;
+        return true;
       }
+      if (dy < -30 && routeSheetState.collapsed) {
+        routeSheetSetCollapsed(false);
+        routeSheetState.dragging = false;
+        return true;
+      }
+      if (routeSheetState.moved && ev && ev.cancelable) ev.preventDefault();
+      return false;
+    }
+    function end() { routeSheetState.dragging = false; }
+    sheet.addEventListener("touchstart", function (ev) {
+      if (ev.touches && ev.touches.length === 1) start(ev.touches[0].clientY);
     }, { passive: true });
-    el.addEventListener("touchmove", function (ev) {
-      if (!ev.touches) return;
-      if (ev.touches.length === 1 && drag) {
-        if (ev.cancelable) ev.preventDefault();
-        var x = ev.touches[0].clientX, y = ev.touches[0].clientY;
-        routeMapPan(x - drag.x, y - drag.y);
-        drag.x = x; drag.y = y;
-      } else if (ev.touches.length >= 2 && pinch) {
-        if (ev.cancelable) ev.preventDefault();
-        var d = dist(ev.touches);
-        var nz = Math.max(4, Math.min(18, pinch.z + Math.log(d / pinch.d) / Math.LN2));
-        if (Math.abs(nz - routeMapState.zoom) > 0.01) {
-          routeMapState.zoom = nz;
-          routeMapState.tileKey = "";
-          routeMapRender();
-        }
-      }
+    sheet.addEventListener("touchmove", function (ev) {
+      if (!ev.touches || ev.touches.length !== 1) return;
+      move(ev.touches[0].clientY, ev);
     }, { passive: false });
-    el.addEventListener("touchend", function (ev) {
-      if (!ev.touches || !ev.touches.length) { drag = null; pinch = null; }
-      else if (ev.touches.length === 1) {
-        pinch = null;
-        drag = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
-      }
-    }, { passive: true });
-    el.addEventListener("touchcancel", function () { drag = null; pinch = null; }, { passive: true });
-    el.addEventListener("mousedown", function (ev) {
-      if (ev.button === 0) { drag = { x: ev.clientX, y: ev.clientY }; ev.preventDefault(); }
+    sheet.addEventListener("touchend", end, { passive: true });
+    sheet.addEventListener("touchcancel", end, { passive: true });
+    sheet.addEventListener("mousedown", function (ev) {
+      if (ev.button === 0) start(ev.clientY);
     });
     if (window.addEventListener) {
       window.addEventListener("mousemove", function (ev) {
-        if (!drag) return;
-        var x = ev.clientX, y = ev.clientY;
-        routeMapPan(x - drag.x, y - drag.y);
-        drag.x = x; drag.y = y;
+        if (routeSheetState.dragging) move(ev.clientY, ev);
       });
-      window.addEventListener("mouseup", function () { drag = null; });
-      window.addEventListener("wheel", function (ev) {
-        if (!view || view.name !== "route" || !ev.deltaY) return;
-        if (ev.cancelable) ev.preventDefault();
-        routeMapZoomBy(ev.deltaY < 0 ? 1 : -1);
-      }, { passive: false });
+      window.addEventListener("mouseup", end);
+    }
+    var search = $("routeSearchBox");
+    if (search) {
+      search.addEventListener("click", function () {
+        if (routeSheetState.collapsed) routeSheetSetCollapsed(false);
+        var input = $("routeSearchInput");
+        if (input && input.focus) { try { input.focus(); } catch (e) {} }
+      });
+    }
+    var input = $("routeSearchInput");
+    if (input) input.addEventListener("focus", function () {
+      if (routeSheetState.collapsed) routeSheetSetCollapsed(false);
+    });
+  }
+  function routeSheetInit() {
+    routeSheetBind();
+    routeSheetSetCollapsed(false);
+  }
+
+  function routeMapOnShow() {
+    if (!routeMapState.resizeBound && window.addEventListener) {
+      routeMapState.resizeBound = true;
       window.addEventListener("resize", function () {
-        if (view && view.name === "route") routeMapRender();
+        if (view && view.name === "route") routeMapSyncNative(false);
+      });
+    }
+    routeSheetInit();
+    routeMapState.seq = (routeMapState.seq || 0) + 1;
+    routeMapState.center = routeMapDefaultCenter();
+    routeMapState.zoom = 16;
+    routeMapState.lastRectSig = "";
+    if (!MapService.available()) {
+      try {
+        if (document.documentElement && document.documentElement.classList) {
+          document.documentElement.classList.remove("dmap-native");
+        }
+      } catch (e) {}
+      return;
+    }
+    try {
+      if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.add("dmap-native");
+      }
+    } catch (e) {}
+    routeMapSyncNative(true);
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(function () {
+        if (view && view.name === "route") routeMapSyncNative(false);
       });
     }
   }
 
-  function routeMapOnShow() {
-    routeMapBind();
-    if (!routeMapState.center) routeMapState.center = routeMapDefaultCenter();
-    routeMapState.tileKey = "";
-    routeMapRender();
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(routeMapRender);
+  function routeMapOnHide() {
+    routeMapState.lastRectSig = "";
+    MapService.hide();
+    MapService.backdrop(false);
+    try {
+      if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.remove("dmap-native");
+      }
+    } catch (e) {}
   }
-
-  function routeMapOnHide() {}
 
   function navRender() { if (navState) navRenderMap(navState); }
   function navBindMap() {

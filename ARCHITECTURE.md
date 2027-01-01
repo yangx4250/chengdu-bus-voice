@@ -6,7 +6,7 @@
 - **原生端唯一分发**：`BusBridge.mapCall(action, payload)` → `MainActivity.mapCall(action, payload)` → `DetailMap`。新增地图能力只能在 `mapCall` 的 action 表里扩展；旧桥方法只保留兼容并转调 `mapCall`。
 - **地图事件回传**：原生到前端的地图事件统一走 `MainActivity.postMapEvent(script)`。
 - **路线/POI/逆地理等服务**：统一走 `BusBridge.rpc(method, args)` 分派，前端用 `rpc()` / `rpcWithTimeout()`。
-- **页内瓦片地图**：统一复用 `lineMapProject` / `lineMapUnproject` / `lineMapTileUrl` / `lineMapGcj`，不要另写一套坐标/瓦片逻辑；以后接入原生页时同样只经 `MapService`。
+- **页内瓦片地图**：仅保留详情页小地图/兜底使用，统一复用 `lineMapProject` / `lineMapUnproject` / `lineMapTileUrl` / `lineMapGcj`；去哪儿页已改用原生高德 3D 矢量地图（经 `MapService`），不再保留 2D 瓦片实现。
 
 ## 2. UI 材质统一
 
