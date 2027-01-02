@@ -49,6 +49,10 @@ assert.ok(html.includes('x = w - size - 18;') && html.includes('默认右下角'
   '播报按钮默认应位于右下角，拖动后保存位置');
 assert.ok(html.includes('bridge.updateNavIsland') && html.includes('navIslandUpdate(st,') &&
   html.includes('bridge.stopNavIsland'), '导航页应把转向信息上报到系统实时活动/灵动岛');
+assert.ok(/cell\.onclick = function \(ev\) \{\s*if \(ev && ev\.stopPropagation\) ev\.stopPropagation\(\)/.test(html),
+  '首页线路格子点击进入详情必须阻止冒泡，否则会把站点卡自动收起');
+assert.ok(/setTimeout\(function \(\) \{[\s\S]{0,300}navNativeSync\(navState\)/.test(html),
+  '导航页显示后应延时再同步一次原生地图，避免空白深色页');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }

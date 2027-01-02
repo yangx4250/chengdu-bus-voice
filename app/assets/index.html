@@ -2938,6 +2938,8 @@
   html[data-mode="dark"] #navGuideMeta { color: var(--c-b5c9df); }
   html[data-mode="dark"] #navGuideStop { background: var(--c-392124); color: var(--c-ffb2b4); border-color: var(--c-6a3a3d); }
   html[data-mode="dark"] #navSummary, html[data-mode="dark"] #navSheet { background: var(--glass-panel); color: var(--text); }
+  html[data-mode="dark"] #navPlanTime, html[data-mode="dark"] #navOriginName,
+  html[data-mode="dark"] #navSummary #navDestName { color: var(--text); }
   body.nav-page-open #tabbar, body.nav-page-open #fabRide, body.nav-page-open #elderRideFab { display: none !important; }
   .dmap-page-title { justify-self: center; min-width: 0; max-width: 100%; text-align: center;
     font-size: var(--fs); font-weight: 700; color: var(--text);
@@ -8447,7 +8449,8 @@
     }
     cell.appendChild(etaRow);
 
-    cell.onclick = function () {
+    cell.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
       /* 不在运营时段（灰色）也能点进去看：详情页照样有方向、首末班和沿途站点 */
       if (!opts.lineId) return;
       /* 用这条线自己的来源站（同名的招呼站可能有多个），
@@ -15894,6 +15897,8 @@
     MapService.backdrop(on);
   }
   function lineMapNativeAvailable() {
+    /* 导航页打开时线路地图不可再抢原生地图宿主 */
+    if (typeof navPageOpen !== "undefined" && navPageOpen) return false;
     /* 小地图/大地图都用原生高德 3D 矢量地图；小地图宿主浮在页面上方，点一下进大地图 */
     return !lineMapNativeDisabled && MapService.available() &&
       (detailMapBigOpen || (view.name === "detail" && !isStationPageMode() && !!state.lineView));
@@ -15964,6 +15969,15 @@
         routeMapState.lastRectSig = "";
         routeRefreshMapTouch();
         routeMapSyncNative(true);
+      } catch (e) {}
+    } else if (typeof view !== "undefined" && view && view.name === "detail") {
+      /* 从线路详情进导航：关闭后恢复线路地图（小地图/大地图） */
+      try {
+        lineMapNativeVisible = false;
+        lineMapNativeRectSig = "";
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(function () { syncLineMapNativeRect(); });
+        } else syncLineMapNativeRect();
       } catch (e) {}
     }
   }
@@ -16333,7 +16347,17 @@
     var el = $("navMap");
     if (!el) return false;
     var r = el.getBoundingClientRect();
-    if (r.width < 10 || r.height < 10) return false;
+    if (r.width < 10 || r.height < 10) {
+      /* 刚切到导航页时偶发布局尚未完成：下一帧重试，避免导航页一直停在深色空白底 */
+      if (!st._nativeRetryQueued && typeof requestAnimationFrame === "function") {
+        st._nativeRetryQueued = true;
+        requestAnimationFrame(function () {
+          st._nativeRetryQueued = false;
+          if (navPageOpen && navState === st) navNativeSync(st);
+        });
+      }
+      return false;
+    }
     /* 注意：getBoundingClientRect 返回的就是 CSS px，原生 applyRect 会乘
        density 转物理像素。这里**不能再除 devicePixelRatio**（之前除了 →
        地图被缩小 3 倍只占左上角 1/3）。对齐大地图 lineMapVisibleRect 的传法。 */
@@ -19515,6 +19539,16 @@
         try { input.select && input.select(); } catch (e) {}
       }, 180);
     }
+    /* 导航页刚显示时原生地图宿主可能还没拿到布局/透明背景，延时再同步一次 */
+    setTimeout(function () {
+      if (!navPageOpen || !navState) return;
+      try {
+        if (document.body && document.body.classList) document.body.classList.add("nav-native-map");
+        document.documentElement.classList.add("dmap-native");
+        MapService.backdrop(true);
+        navNativeSync(navState);
+      } catch (e) {}
+    }, 180);
   }
   function closeInAppNavigation() {
     if (!navPageOpen) return;
@@ -28917,6 +28951,9 @@
   };
 
   $("speechNotificationTest").onclick = function () {
+    if (autoAlertMode() === "ring") {
+      if (autoAlertRing()) { setStatus("已播放铃声提醒"); return; }
+    }
     if (!bridge || !bridge.testSpeak) { setStatus("请在App内测试语音", true); return; }
     try { bridge.testSpeak(); } catch (e) { setStatus("语音测试启动失败", true); }
   };
