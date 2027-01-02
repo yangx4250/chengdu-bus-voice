@@ -4979,9 +4979,9 @@
   .route-plan-walk { margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
     color: var(--text2); font-size: var(--fs-sm); font-weight: 600; }
   .route-plan-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
-  .route-plan-pill { display: inline-flex; align-items: center; padding: 5px 14px;
+  .route-plan-pill { display: inline-flex; align-items: center; padding: 3px 10px;
     border-radius: var(--radius-8); background: var(--card); border: 1.5px solid var(--accent);
-    font-size: var(--fs); font-weight: 700; color: var(--accent); }
+    font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
   .route-plan-pill.metro { background: var(--accent); border-color: var(--accent); color: var(--c-fff); }
   .route-plan-pill.walk { padding: 4px 2px; border: 0; background: transparent; color: var(--muted); font-weight: 600; }
   .route-plan-arrow { color: var(--muted); font-size: 12px; }
@@ -16502,12 +16502,11 @@
         segs.className = "route-plan-pills";
         routePlanRenderSegmentPills(segs, plan);
         card.appendChild(segs);
-        /* 首段实时到站（只在 showRefresh 支持且拿到有效线路的公交方案显示） */
+        /* 首段信息行：第一辆车到站/首班时间 + 上车站（无实时数据也显示） */
         var firstRide = routePlanFirstRide(plan);
-        if (firstRide && String(plan.showRefresh || "") !== "0" && firstRide.mode === "bus") {
+        if (firstRide) {
           var live = document.createElement("div");
-          live.className = "route-plan-live" +
-            ((routePlacesState.liveByIdx && routePlacesState.liveByIdx[idx]) ? "" : " hidden");
+          live.className = "route-plan-live";
           live.setAttribute("data-live-idx", String(idx));
           var liveInfo = routePlacesState.liveByIdx && routePlacesState.liveByIdx[idx];
           var lvLine = document.createElement("span");
@@ -16515,10 +16514,10 @@
           lvLine.textContent = firstRide.name || "首段";
           var lvState = document.createElement("span");
           lvState.className = "live-state";
-          if (liveInfo) {
-            var b = document.createElement("b"); b.textContent = routePlanLiveText(liveInfo);
-            lvState.appendChild(b);
-          }
+          var liveFallback = routePlanLiveText(liveInfo) ||
+            (firstRide.firstTime ? "首班 " + firstRide.firstTime : "等待发车");
+          var b = document.createElement("b"); b.textContent = liveFallback;
+          lvState.appendChild(b);
           var lvBoard = document.createElement("span");
           lvBoard.className = "live-board";
           lvBoard.textContent = "· 在 " + (firstRide.from || "上车站") + " 上车";
@@ -16775,7 +16774,7 @@
   function routePaintFirstLeg(row, seg, info) {
     if (!row) return;
     var live = routePlanLiveText(info);
-    if (!live) { row.classList.add("hidden"); return; }
+    if (!live) return;
     row.innerHTML = "";
     var lvLine = document.createElement("span");
     lvLine.className = "live-line"; lvLine.textContent = seg.name || "首段";
@@ -16792,7 +16791,6 @@
   async function routeLoadFirstLeg(plan, idx, seq) {
     var seg = routePlanFirstRide(plan);
     if (!seg || seg.mode !== "bus" || !seg.lineId) return;
-    if (String(plan.showRefresh || "") === "0") return;
     var cacheKey = seg.lineId + "|" + String(seg.fromSId || seg.fromId || seg.from || "") + "|" + String(seg.fromOrder || 0);
     var cached = routePlacesState.liveCache && routePlacesState.liveCache[cacheKey];
     var info = (cached && Date.now() - cached.t < 15000) ? cached.info : null;
