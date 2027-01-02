@@ -68,6 +68,12 @@ assert.ok(html.includes('chip.className = "favfoldchip"') && html.includes('open
 assert.ok(html.includes('compact-window') && html.includes('function isCompactWindow') &&
   html.includes('isInMultiWindowMode') && html.includes('function syncSmallWindowMode'),
   '小窗模式应有独立紧凑布局、底栏常驻和原生多窗口状态判定');
+{
+  const alertTone = fs.readFileSync(new URL('../app/src/com/chengdu/bus/AlertTone.java', import.meta.url), 'utf8');
+  assert.ok(fs.existsSync(new URL('../app/assets/sounds/alert-ring.mp3', import.meta.url)) &&
+    alertTone.includes('sounds/alert-ring.mp3') && alertTone.includes('ensureRingAsset(context)'),
+    '铃声提醒必须优先播放内置 alert-ring.mp3');
+}
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }
