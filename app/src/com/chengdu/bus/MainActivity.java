@@ -458,6 +458,26 @@ public final class MainActivity extends Activity {
         super.onConfigurationChanged(cfg);
         applySystemBar(isLightModeSaved());
         notifySystemTheme();
+        notifyViewportChanged();
+    }
+
+    /** 进入/退出小窗、分屏或自由窗口尺寸变化时让页面立即重排。 */
+    @Override
+    public void onMultiWindowModeChanged(boolean isInMultiWindowMode, android.content.res.Configuration newConfig) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig);
+        notifyViewportChanged();
+    }
+
+    private void notifyViewportChanged() {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override public void run() {
+                if (web != null) {
+                    web.evaluateJavascript(
+                            "window.cdBusViewportChanged && window.cdBusViewportChanged()", null);
+                }
+            }
+        });
     }
 
     /**

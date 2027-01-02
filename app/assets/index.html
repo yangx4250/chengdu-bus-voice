@@ -5563,6 +5563,57 @@
   html[data-mode="dark"] .rpx-head, html[data-mode="dark"] .rsp-head, html[data-mode="dark"] .rmp-head {
     background: transparent; border-bottom: 0; box-shadow: none;
   }
+
+  /* ---------------------------------------------------------- 小窗 / 自由窗口适配
+     系统小窗（分屏、自由窗口、悬浮小窗）宽高都很小：
+     保持底栏常驻可见、压缩首页纵向间距、悬浮按钮收回窗口内，
+     避免出现底栏被滚动藏掉或乘车码只露出一角的情况。 */
+  html.compact-window body {
+    padding: 9px 9px calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  html.compact-window #home { padding-bottom: 8px; }
+  html.compact-window #tabbar {
+    bottom: 14px; width: calc(100vw - 12px); max-width: calc(100vw - 12px);
+    padding: 4px 4px; gap: 0;
+  }
+  html.compact-window .tabbtn { padding: 5px 1px; gap: 1px; }
+  html.compact-window .tabbtn .tblabel { font-size: 10px; letter-spacing: 0; }
+  html.compact-window .tabbtn .tbicon { font-size: 18px; }
+  html.compact-window .tabbtn .tbicon.tbicon-mask { width: 19px; height: 19px; }
+  html.compact-window #homeTop { padding-bottom: 1px; }
+  html.compact-window #homeTop header { margin-bottom: 3px; }
+  html.compact-window #homeBar { margin-left: 6px; }
+  html.compact-window #homeBar .card { height: 44px; }
+  html.compact-window #homeBar input { padding: 7px 10px; }
+  html.compact-window .homecitybtn {
+    height: 44px; padding: 0 11px; margin-left: 0;
+    font-size: calc(var(--fs-xl) * .95);
+  }
+  html.compact-window .homecitybtn span { max-width: 4em; }
+  html.compact-window #homeBody { padding-top: 7px; }
+  html.compact-window .stops-title { margin: 4px 2px 7px; font-size: calc(var(--fs-xl) * .92); }
+  html.compact-window .favlist { gap: 6px; margin-bottom: 6px; }
+  html.compact-window .favtitlerow.favtitle-toggle { min-height: 40px; }
+  html.compact-window .favfoldsum { margin: 0 2px 6px; }
+  html.compact-window .favfoldchip { padding: 2px 8px; }
+  html.compact-window .favcard { border-radius: var(--radius-16); }
+  /* 小窗里乘车码按钮改成完整的小胶囊，悬在底栏上方左侧，不贴边隐藏 */
+  html.compact-window #fabRide {
+    left: 8px; bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    width: 42px; height: 42px; padding: 0; justify-content: center;
+    border-left: 1px solid var(--glass-border); border-radius: var(--radius-999);
+    transform: translateX(0);
+  }
+  html.compact-window #fabRide .fabRideTxt { display: none; }
+  html.compact-window #fabRide svg { width: 22px; height: 22px; }
+  html.compact-window #fabSpeak { width: 46px; height: 46px; font-size: 19px; }
+  html.compact-window #navSheet {
+    max-height: 36vh; padding: 9px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  html.compact-window #navPageTop { padding-top: 6px; }
+  html.compact-window #routeSheet { max-height: 74vh; }
+  html.compact-window .sheet, html.compact-window .msheet { max-height: 88vh; }
+  html.compact-window .gmbox { max-height: calc(100vh - 16px); overflow-y: auto; }
 </style>
 <!-- 液态玻璃悬浮底栏：公交 / 地铁 两个 tab -->
 <div id="tabbar">
@@ -23845,6 +23896,8 @@
   var lastUserScrollAt = 0;
   var homeScrollIdleTimer = null;
   function tuckTabbar(tuck) {
+    /* 小窗高度本来就紧张：底栏不随滚动收起，保证随时可切页 */
+    if (tuck && isCompactWindow()) tuck = false;
     var bar = $("tabbar");
     if (bar) bar.classList.toggle("tucked", !!tuck);
     /* 底栏收起（下滑隐藏 / 候选浮层展开）后 body 上记一笔：
@@ -23872,6 +23925,62 @@
       document.documentElement.style.setProperty("--tabbar-reserve", reserve + "px");
     }
   }
+  /* 小窗 / 分屏判定：高度特别小或宽度特别窄就是小窗布局。
+     正常竖屏手机即使弹出键盘，也因为 kbdShown 排除掉，不会误切小窗样式。 */
+  var compactWindowOn = false;
+  function isAndroidMultiWindow() {
+    try {
+      return !!(window.AndroidBus && typeof window.AndroidBus.isInMultiWindowMode === "function" &&
+        window.AndroidBus.isInMultiWindowMode());
+    } catch (e) { return false; }
+  }
+  function isCompactWindow() {
+    if (typeof window === "undefined") return false;
+    if (isAndroidMultiWindow()) return true;
+    if (typeof kbdShown !== "undefined" && kbdShown) return false;
+    var w = Number(window.innerWidth) || 0;
+    var h = Number(window.innerHeight) || 0;
+    if (!w || !h) return false;
+    return h <= 560 || w <= 340;
+  }
+  function syncSmallWindowMode() {
+    if (typeof document === "undefined" || !document.documentElement) return;
+    var on = isCompactWindow();
+    compactWindowOn = on;
+    if (document.documentElement.classList) {
+      document.documentElement.classList.toggle("compact-window", on);
+    }
+    if (on) tuckTabbar(false);
+    try { syncTabbarReserve(); } catch (e) {}
+    try { if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync(); } catch (e) {}
+    try { if (typeof window.cdBusClampFab === "function") window.cdBusClampFab(); } catch (e) {}
+    try { if (typeof syncCityBtnCollapse === "function") syncCityBtnCollapse(); } catch (e) {}
+  }
+  window.cdBusViewportChanged = function () {
+    try { if (typeof detectKeyboard === "function") detectKeyboard(); } catch (e) {}
+    syncSmallWindowMode();
+    try {
+      if (typeof view !== "undefined" && view && view.name === "route" &&
+          typeof routeMapSyncNative === "function") {
+        if (typeof routeMapState !== "undefined" && routeMapState) routeMapState.lastRectSig = "";
+        if (typeof routeSheetMeasure === "function") routeSheetMeasure();
+        routeMapSyncNative(false);
+      }
+    } catch (e) {}
+    try {
+      if (typeof view !== "undefined" && view && view.name === "detail" &&
+          typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
+    } catch (e) {}
+    try {
+      if (typeof navPageOpen !== "undefined" && navPageOpen &&
+          typeof navState !== "undefined" && navState &&
+          typeof navNativeSync === "function") {
+        setTimeout(function () {
+          if (navPageOpen && navState) { try { navNativeSync(navState); } catch (e2) {} }
+        }, 60);
+      }
+    } catch (e) {}
+  };
 
   /* 调出输入法时底栏不跟着抬高（视口被键盘压矮，fixed bottom:20px 就浮到键盘上面，
      盖住列表/候选）—— 键盘弹出时给 body 加 kbd-open，CSS 把底栏藏下去，收起再回来。 */
@@ -23886,7 +23995,15 @@
       kbdBaseH = h;
       kbdBaseW = w;
     }
-    var open = (kbdBaseH - h) > 120;
+    /* 进入小窗/分屏时视口高度也会骤降，不能误判成软键盘；
+       软键盘一定伴随输入框焦点。 */
+    var focusedEditable = false;
+    try {
+      var ae = document.activeElement;
+      focusedEditable = !!(ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" ||
+        ae.tagName === "SELECT" || ae.isContentEditable));
+    } catch (e) {}
+    var open = !isAndroidMultiWindow() && focusedEditable && (kbdBaseH - h) > 120;
     if (open === kbdShown) return;
     kbdShown = open;
     if (typeof document !== "undefined" && document.body && document.body.classList) {
@@ -24051,7 +24168,16 @@
     updateTabbar(view.name || "home");
     syncTabbarReserve();
     detectKeyboard();
-    if (window.addEventListener) window.addEventListener("resize", syncTabbarReserve);
+    syncSmallWindowMode();
+    if (window.addEventListener) {
+      window.addEventListener("resize", syncTabbarReserve);
+      window.addEventListener("resize", function () {
+        /* 窗口进入/退出小窗、转屏、分屏拖动都会触发；延迟到下一帧再量布局 */
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(function () { syncSmallWindowMode(); });
+        } else syncSmallWindowMode();
+      });
+    }
     bindTabbarScrollHide();
     /* 首帧布局好了再摆一次气泡位置 */
     moveTabPill(currentTabBtn(), false);
@@ -29376,6 +29502,7 @@
       fab.style.top = clamp(y, 4, h - size - 4) + "px";
     }
     restore();
+    clampFabToViewport();
 
     function save() {
       try {
@@ -29421,13 +29548,15 @@
       speakCurrentStation();
     };
 
-    /* 转屏/窗口尺寸变化后，保证按钮仍在屏幕内 */
-    window.addEventListener("resize", function () {
+    /* 转屏/窗口尺寸变化（含进入/退出小窗）后，保证按钮仍在屏幕内 */
+    function clampFabToViewport() {
       var size = fab.offsetWidth || 58;
       var w = window.innerWidth || 360, h = window.innerHeight || 640;
-      fab.style.left = clamp(parseFloat(fab.style.left) || 0, 4, w - size - 4) + "px";
-      fab.style.top = clamp(parseFloat(fab.style.top) || 0, 4, h - size - 4) + "px";
-    });
+      fab.style.left = clamp(parseFloat(fab.style.left) || 0, 4, Math.max(4, w - size - 4)) + "px";
+      fab.style.top = clamp(parseFloat(fab.style.top) || 0, 4, Math.max(4, h - size - 4)) + "px";
+    }
+    window.cdBusClampFab = clampFabToViewport;
+    window.addEventListener("resize", clampFabToViewport);
   })();
 
   function exitSearchView() {

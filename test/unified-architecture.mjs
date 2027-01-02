@@ -65,6 +65,9 @@ assert.ok(html.includes('favfoldsum') && html.includes('favfoldchip') &&
   '收藏线路折叠时应显示被收起的线路号行，最多 5 个');
 assert.ok(html.includes('chip.className = "favfoldchip"') && html.includes('openDetail({\n            lineId: lineId,'),
   '折叠线路小胶囊应可点击进入线路详情');
+assert.ok(html.includes('compact-window') && html.includes('function isCompactWindow') &&
+  html.includes('isInMultiWindowMode') && html.includes('function syncSmallWindowMode'),
+  '小窗模式应有独立紧凑布局、底栏常驻和原生多窗口状态判定');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }

@@ -833,6 +833,17 @@ public final class BusBridge {
         }
     }
 
+    /** 供页面判断当前是否处于系统小窗/分屏/自由窗口模式。 */
+    @android.webkit.JavascriptInterface
+    public boolean isInMultiWindowMode() {
+        try {
+            return android.os.Build.VERSION.SDK_INT >= 24 && activity != null &&
+                    activity.isInMultiWindowMode();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     /* ---- 原生地图统一入口：详情小地图/大地图/步行导航只走 mapCall ---- */
     @JavascriptInterface
     public void mapCall(String action, String payload) {
