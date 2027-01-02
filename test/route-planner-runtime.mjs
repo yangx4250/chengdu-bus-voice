@@ -37,6 +37,12 @@ const dom = new JSDOM(html, {
         if (method === 'transit') {
           transitPayloads.push(args);
           if (transitMode === 'short') return JSON.stringify({ state: 'ok', data: { transits: [], answer: '99', message: '终点距离较近，推荐步行前往' } });
+          if (transitMode === 'nobus') return JSON.stringify({ state: 'ok', data: { transits: [
+            { cc: 1, transferCount: 0, duration: 600, walkingDistance: 100, tag: '直达', showRefresh: '1', routeId: 'r99',
+              segments: [{ mode: 'bus', lineId: '028-99-0', name: '99路', from: '测试站', to: '终点站',
+                fromSId: '99-1', fromOrder: 2, viaNum: 3, duration: 500, firstTime: '06:30', lastTime: '21:00',
+                polyline: '104.048,30.646;104.066,30.657' }] }
+          ], answer: '', message: '' } });
           return JSON.stringify({ state: 'ok', data: { transits: [
             { cc: 2, transferCount: 1, duration: 2400, walkingDistance: 320, tag: '换乘少', showRefresh: '1', routeId: 'r1',
               segments: [
@@ -57,11 +63,25 @@ const dom = new JSDOM(html, {
                 polyline: '104.048,30.646;104.066,30.657' }] }
           ], answer: '', message: '' } });
         }
-        if (method === 'detail') return JSON.stringify({ state: 'ok', data: lineDetail });
+        if (method === 'detail') {
+          if (args.lineId === '028-99-0') {
+            return JSON.stringify({ state: 'ok', data: { lineId: '028-99-0', name: '99', stations: [
+              { stationId: '99-1', order: 2, name: '测试站', lat: 30.646, lng: 104.048 }
+            ] } });
+          }
+          return JSON.stringify({ state: 'ok', data: lineDetail });
+        }
         if (method === 'arrivals') {
+          if (args.lineId === '028-99-0') return JSON.stringify({ state: 'ok', data: [] });
           return JSON.stringify({ state: 'ok', data: [
             { arrived: false, etaSeconds: 300, stationsAway: 2 }
           ] });
+        }
+        if (method === 'stationStatus') {
+          return JSON.stringify({ state: 'ok', data: {
+            preStartTime: '10:00~10:10', preArrivalTime: '10:00~10:10',
+            firstTime: '06:30', lastTime: '21:00', buses: []
+          } });
         }
         if (method === 'regeo') {
           return JSON.stringify({ state: 'ok', data: { name: '天府广场', address: '成都市青羊区人民南路一段' } });
@@ -146,7 +166,11 @@ try {
   d.getElementById('routePlanDetailHandle').click();
   await new Promise((r) => setTimeout(r, 30));
   assert.ok((parseFloat(detailSheet.style.height) || 0) > sheetH0, '点击/拖动卡片可展开覆盖整页');
-  assert.match(d.querySelector('#routePlanDetailBody .route-plan-pager-title').textContent, /方案 2 \/ 2/);
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '详情页应有车来了风格顶部时长摘要');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-walk'), '详情页摘要应显示步行距离');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-line'), '公交段左侧应有连续蓝色竖线');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-rail'), '站点节点应位于时间轴左侧');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-nextbox'), '公交段应有最近一班信息框');
   assert.match(d.getElementById('routePlanDetailBody').textContent, /A口 进 · B口 出/);
   assert.match(d.getElementById('routePlanDetailBody').textContent, /或 45路/);
   const stopsBtn = d.querySelector('#routePlanDetailBody .route-stops-toggle');
@@ -154,8 +178,6 @@ try {
   stopsBtn.click();
   assert.ok(d.querySelector('#routePlanDetailBody .route-stops-list') && !d.querySelector('#routePlanDetailBody .route-stops-list').classList.contains('hidden'),
     '点击后应展开站点列表');
-  d.querySelector('#routePlanDetailBody .route-plan-pager-btn').click();
-  assert.match(d.querySelector('#routePlanDetailBody .route-plan-pager-title').textContent, /方案 1 \/ 2/);
 
   /* 短距离答案 99：展示步行/骑行卡 */
   d.getElementById('routePlanDetailBack').click();
@@ -218,6 +240,35 @@ try {
   assert.equal(d.getElementById('routePickerPlans').classList.contains('hidden'), false, '地图选点确认后应显示策略栏与方案列表');
   assert.equal(d.getElementById('routePlacePickerResults').classList.contains('hidden'), true, '规划时隐藏空搜索区');
   assert.ok(d.querySelectorAll('#routePlanResults .route-plan-card').length >= 1, '确认后应自动出现规划结果');
+
+  /* 没车时显示下一班发车时间 */
+  transitMode = 'nobus';
+  d.querySelector('#routeStrategies [data-st="1"]').click();
+  await new Promise((r) => setTimeout(r, 700));
+  const noBusCard = d.querySelector('#routePlanResults .route-plan-card');
+  assert.ok(noBusCard, '无车方案应正常渲染');
+  const noBusLive = noBusCard.querySelector('.route-plan-live');
+  assert.match(noBusLive.textContent, /下一班 10:00~10:10 发车/,
+    '没车时应显示 stationStatus 返回的下一班发车时间：' + (noBusLive && noBusLive.textContent));
+
+  /* 返回去哪儿首页：清空搜索框和地图方案信息 */
+  d.getElementById('routePlacePickerBack').click();
+  assert.equal(d.getElementById('routeSearchInput').value, '', '回到去哪儿首页搜索框应清空');
+  assert.equal(w.cdBusRouteState().dest, null, '回到去哪儿首页应清除终点');
+  assert.equal(w.cdBusRouteState().plans.length, 0, '回到去哪儿首页应清除方案列表');
+  assert.equal(d.getElementById('routePlanResults').textContent, '', '回到首页方案结果应清空');
+  assert.equal(d.getElementById('routePlacePickerOrigin').value, '我的位置', '返回首页后搜索页起点恢复我的位置');
+  assert.equal(d.getElementById('routePlacePickerInput').value, '', '返回首页后搜索页终点恢复空白');
+
+  /* 再次进入搜索目的地页：常用地点、历史记录都在，我的位置已恢复原样 */
+  d.getElementById('routeSearchBox').click();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '应进入搜索目的地页');
+  assert.equal(d.getElementById('routePlacePickerOrigin').value, '我的位置', '重新进入时起点应为我的位置');
+  assert.equal(d.getElementById('routePlacePickerInput').value, '', '重新进入时终点应为空白');
+  assert.equal(d.getElementById('routePickerLanding').classList.contains('hidden'), false, '应显示常用地点与历史记录');
+  assert.ok(d.querySelector('#routePickerLanding #routeCommonCard'), '搜索目的地页应显示常用地点卡片');
+  assert.ok(d.querySelectorAll('#routePickerHistoryList .rph-row').length >= 1, '搜索目的地页应保留历史记录');
 
   /* 搜索历史保留地图选点 */
   const hist = JSON.parse(w.localStorage.getItem('cdbus.routeSearchHistory.v1') || '[]');

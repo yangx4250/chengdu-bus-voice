@@ -38,9 +38,10 @@ assert.ok(/routePlanFirstRide/.test(html) && /routePlanLiveText/.test(html) && /
   '方案卡要显示首段公交实时到站');
 assert.ok(/function routePolylinePoints/.test(html) && /appendPoly\(seg\.polyline\)/.test(html),
   '方案地图要使用接口返回的真实 polyline');
-assert.ok(/function renderRoutePlanDetailInto/.test(html) && /上一方案/.test(html) && /下一方案/.test(html) &&
-  /展开全部 " \+ names\.length \+ " 站/.test(html) && /seg\.alternatives/.test(html) && /seg\.entrance/.test(html),
-  '方案详情要支持方案翻页、线路可选、展开站点和地铁进出口');
+assert.ok(/function renderRoutePlanDetailInto/.test(html) && /cl-summary-time/.test(html) &&
+  /cl-ride-line/.test(html) && /cl-nextbox/.test(html) && /cl-walk-nav/.test(html) &&
+  /seg\.alternatives/.test(html) && /seg\.entrance/.test(html) && /route-stops-toggle/.test(html),
+  '方案详情应复刻车来了时间轴：摘要、连续竖线、最近一班、步行方案、展开站点和进出口');
 assert.ok(/id="routeOdCard"/.test(html) && /id="routePlacePickerOrigin"[^>]*placeholder="我的位置"/.test(html) &&
   /id="routePlacePickerInput"[^>]*placeholder="你要去哪儿？"/.test(html) && /id="routeOdSwap"/.test(html),
   '空白搜索页顶部应有同一个卡片里的起点我的位置、终点你要去哪儿？以及右侧交换按钮');
