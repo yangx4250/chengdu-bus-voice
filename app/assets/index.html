@@ -5254,7 +5254,8 @@
   .cl-ride-pillwrap { margin-top: 5px; }
   .cl-ride-pillwrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .cl-alt-more { border: 0; background: transparent; color: var(--muted);
-    font-size: var(--fs-sm); font-weight: 600; padding: 4px 0; white-space: nowrap; }
+    font-size: var(--fs-sm); font-weight: 600; padding: 4px 0; white-space: nowrap;
+    box-shadow: none; outline: none; }
   .cl-alt-more:active { opacity: .65; }
   .route-ride-choice-modal { align-items: flex-end; padding: 0; z-index: 88; }
   .route-ride-choice-panel { width: 100%; max-height: 75vh; overflow-y: auto; box-sizing: border-box;
@@ -17461,7 +17462,8 @@
     pillWrap.className = "cl-ride-pillwrap";
     var pill = document.createElement("span");
     pill.className = "cl-ride-pill";
-    var lineLabel = routeSegmentLineText(seg, seg.mode === "metro" ? "地铁" : "公交");
+    var lineLabel = seg.name || (seg.mode === "metro" ? "地铁" : "公交");
+    if (seg.mode === "metro") lineLabel = lineLabel.replace(/^地铁/, "");
     pill.textContent = lineLabel;
     if (seg.mode === "metro") {
       var pcol = routeMetroPillColor(seg.name);
@@ -17471,6 +17473,20 @@
     pillWrap.appendChild(pill);
     main.appendChild(pillWrap);
 
+    /* 未选中的备选线路：只有选中线路带背景，备选为无背景灰字「或P49路 ›」 */
+    var altNames = (seg.alternatives || []).map(function (a) { return a && a.name ? a.name : ""; }).filter(Boolean);
+    if (altNames.length) {
+      var altBtn = document.createElement("button");
+      altBtn.type = "button";
+      altBtn.className = "cl-alt-more";
+      altBtn.textContent = "或" + altNames.join(" / ") + " ›";
+      altBtn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        routeOpenRideChoice(seg, idx);
+      };
+      pillWrap.appendChild(altBtn);
+    }
+
     /* 最近一班卡片：最近一班 + 到站时间同一行；开往方向完整显示不省略；点击进线路详情 */
     function openThisLine(ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -17478,15 +17494,10 @@
         title: (seg.name || "线路") + " · " + (seg.from || (dest && dest.name) || "") };
       routeOpenLineDetail(opts);
     }
-    var hasAltLines = (seg.alternatives || []).length > 0;
     var lineClickable = seg.mode === "bus" && seg.lineId;
-    if (lineClickable || hasAltLines) {
+    if (lineClickable) {
       pill.classList.add("cl-link");
-      pill.onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        if (hasAltLines) routeOpenRideChoice(seg, idx);
-        else openThisLine(ev);
-      };
+      pill.onclick = openThisLine;
     }
     var box = document.createElement("div");
     box.className = "cl-nextbox";

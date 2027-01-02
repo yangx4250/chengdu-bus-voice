@@ -185,7 +185,9 @@ try {
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-rail'), '站点节点应位于时间轴左侧');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-nextbox'), '公交段应有最近一班信息框');
   assert.match(d.getElementById('routePlanDetailBody').textContent, /A口 进 · B口 出/);
-  assert.match(d.getElementById('routePlanDetailBody').textContent, /16路\s*\/\s*45路/, '方案详情应合并显示同一段的多条线路');
+  const detailPill = d.querySelector('#routePlanDetailBody .cl-ride-pill');
+  assert.ok(detailPill && /^16路$/.test(detailPill.textContent.trim()), '详情选中线路胶囊只显示当前选择线路');
+  assert.match(d.getElementById('routePlanDetailBody').textContent, /或\s*45路/, '未选中线路应以灰色文字显示');
   const stopsBtn = d.querySelector('#routePlanDetailBody .route-stops-toggle');
   assert.ok(stopsBtn, '公交段应提供展开站点按钮');
   stopsBtn.click();
@@ -236,11 +238,10 @@ try {
   assert.equal(d.getElementById('navPage').classList.contains('hidden'), true, '导航页返回');
   assert.equal(d.getElementById('routePlanDetailPage').classList.contains('hidden'), false, '导航页返回应回到方案详情地图页');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '返回后方案详情内容应保留');
-  const multiPill = Array.from(d.querySelectorAll('#routePlanDetailBody .cl-ride-pill'))
-    .find((p) => /16路\s*\/\s*45路/.test(p.textContent));
-  assert.ok(multiPill, '有多线路时应合并显示在同一个线路胶囊里');
-  multiPill.click();
-  assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), false, '点击多线路胶囊应打开选择乘坐车次面板');
+  const altMore = d.querySelector('#routePlanDetailBody .cl-alt-more');
+  assert.ok(altMore && /^或45路/.test(altMore.textContent.trim()), '备选线路应显示为无背景的「或45路 ›」');
+  altMore.click();
+  assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), false, '点击备选线路应打开选择乘坐车次面板');
   assert.ok(d.querySelectorAll('#routeRideChoiceList .cl-choice-item').length >= 2, '选择车次面板应列出当前线路与备选线路');
   d.getElementById('routeRideChoiceClose').click();
   assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), true, '关闭选择车次面板');
