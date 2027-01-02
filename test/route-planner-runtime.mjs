@@ -173,13 +173,8 @@ try {
   assert.ok((parseFloat(detailSheet.style.height) || 0) > sheetH0, '点击/拖动卡片可展开覆盖整页');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '详情页应有车来了风格顶部时长摘要');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-row.live-origin .cl-start-ic'), '我的位置起点应为绿色圆环');
-  const livePos = d.querySelector('#routePlanDetailBody .cl-live-pos');
-  assert.ok(livePos, '时间轴应有随定位移动的蓝色位置点');
-  const liveTop0 = parseFloat(livePos.style.top) || 0;
-  w.cdBusSetFix({ lat: 30.652, lng: 104.057 });
-  w.cdBusRouteDetailLive();
-  const livePos2 = d.querySelector('#routePlanDetailBody .cl-live-pos');
-  assert.ok(livePos2 && Math.abs((parseFloat(livePos2.style.top) || 0) - liveTop0) > 0.1, '定位变化后蓝色位置点应沿线路移动');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-live-pos'), '站点未展开时不显示蓝色定位点');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '站点未展开时公交图标应点亮');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-walk'), '详情页摘要应显示步行距离');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-line'), '公交段左侧应有连续蓝色竖线');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-rail'), '站点节点应位于时间轴左侧');
@@ -192,6 +187,14 @@ try {
   assert.ok(d.querySelector('#routePlanDetailBody .route-stops-list') && !d.querySelector('#routePlanDetailBody .route-stops-list').classList.contains('hidden'),
     '点击后应展开站点列表');
   assert.ok(d.querySelectorAll('#routePlanDetailBody .cl-stop-row').length >= 1, '展开后应逐站竖排显示');
+  w.cdBusRouteDetailLive();
+  const livePos = d.querySelector('#routePlanDetailBody .cl-live-pos');
+  assert.ok(livePos && livePos.closest('.cl-stop-row'), '展开站点后蓝色位置点应落在最近站点的圆点上');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '展开站点后不再高亮公交图标');
+  w.cdBusSetFix({ lat: 30.647, lng: 104.050 });
+  w.cdBusRouteDetailLive();
+  const livePos2 = d.querySelector('#routePlanDetailBody .cl-live-pos');
+  assert.ok(livePos2 && livePos2.closest('.cl-stop-row'), '定位变化后蓝色位置点仍应吸附到最近站点');
   const walkNavBtn = d.querySelector('#routePlanDetailBody .cl-walk-nav');
   assert.ok(walkNavBtn && /步行导航/.test(walkNavBtn.textContent), '步行入口应显示为步行导航');
   walkNavBtn.click();
