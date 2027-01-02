@@ -5084,9 +5084,11 @@
   .rpp-result-name { font-size: calc(var(--fs) * 1.05); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
   .rpp-result-addr { margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
   .rpl-empty { padding: 28px 8px; text-align: center; color: var(--muted); font-size: var(--fs-sm); }
-  .rpl-card { display: flex; align-items: center; gap: 12px; background: var(--card);
-    border: 1px solid var(--line); border-radius: var(--radius-18); padding: 14px 15px;
+  .rpl-card { display: flex; flex-direction: column; align-items: stretch; gap: 0;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius-18); padding: 14px 15px;
     margin-bottom: 12px; box-shadow: var(--glass-shadow); }
+  .rpl-card-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .rpl-card-icon { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
     background: var(--accent-bg); color: var(--accent); display: flex; align-items: center; justify-content: center; }
   .rpl-card-icon.work { color: var(--muted); background: var(--card2); }
@@ -5095,9 +5097,16 @@
   .rpl-card-name { font-size: calc(var(--fs) * 1.05); font-weight: 800; color: var(--text); }
   .rpl-card-addr { margin-top: 4px; font-size: var(--fs-sm); color: var(--muted);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rpl-card-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 46%; }
-  .rpl-btn { border: 1px solid var(--line); background: var(--card2); color: var(--text);
-    border-radius: var(--radius-999); padding: 6px 10px; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+  .rpl-card-actions { flex: none; display: flex; flex-wrap: nowrap; justify-content: flex-start;
+    align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px;
+    border-top: 1px solid var(--line); }
+  .rpl-btn { display: inline-flex; align-items: center; justify-content: center;
+    min-height: 36px; border: 1px solid var(--line); background: var(--card2); color: var(--text);
+    border-radius: var(--radius-999); padding: 0 12px; font-size: var(--fs-sm); font-weight: 600;
+    line-height: 1.2; white-space: nowrap; }
+  .rpl-card-actions .rpl-btn.primary { flex: 1 1 auto; }
+  .rpl-card-actions .rpl-btn:not(.primary) { flex: 0 0 68px; padding: 0 8px; }
+  .rpl-card-actions .rpl-btn:only-child { flex: 1 1 auto; }
   .rpl-btn.primary { color: var(--accent-soft); border-color: var(--accent); background: var(--accent-bg); }
   .rpl-btn.danger { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
   .rpl-btn:active { opacity: .75; }
@@ -5150,6 +5159,12 @@
     border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
     background: transparent; text-align: left;
     color: var(--text); font-size: calc(var(--fs) * 1.02); }
+  .route-picker-history-clear.editing { width: auto; padding: 0 8px; font-size: var(--fs-sm);
+    font-weight: 700; color: var(--accent); }
+  .rph-del { flex: 0 0 auto; height: 30px; padding: 0 10px; border-radius: var(--radius-999);
+    border: 1px solid var(--hot); color: var(--hot); background: var(--err-bg);
+    font-size: var(--fs-sm); font-weight: 600; }
+  .rph-del:active { opacity: .7; }
   .rph-row:last-child { border-bottom: 0; }
   .rph-row:active { opacity: .65; }
   .rph-ico { flex: 0 0 auto; width: 20px; height: 20px; color: var(--muted); }
@@ -5191,6 +5206,8 @@
   .cl-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); display: block; }
   .cl-walk-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .cl-walk-title { font-size: calc(var(--fs) * 1.05); color: var(--text); font-weight: 500; line-height: 1.45; }
+  /* 从方案详情进入步行导航时，导航页必须盖在方案地图页之上 */
+  body.route-detail-open #navPage { z-index: 86; }
   .cl-walk-nav { border: 0; background: transparent; color: var(--accent);
     font-size: calc(var(--fs) * 1.02); font-weight: 700; padding: 4px 0; white-space: nowrap; }
   .cl-walk-sub { margin-top: 3px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
@@ -5220,10 +5237,16 @@
   .cl-next-status { flex: 0 0 auto; font-size: calc(var(--fs) * 1.02); font-weight: 700; color: var(--text); }
   .cl-next-status.live { color: var(--accent); }
   .cl-ride-extra { margin-top: 6px; color: var(--muted); font-size: var(--fs-sm); }
-  .cl-ride-toggle { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 0;
-    border: 0; background: transparent; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
-  .cl-stops { margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-12);
-    background: var(--card2); color: var(--text2); font-size: var(--fs-sm); line-height: 1.8; }
+  .cl-ride-toggle { display: flex; align-items: center; gap: 4px; width: 100%;
+    margin-top: 10px; padding: 4px 0; border: 0; background: transparent; text-align: left;
+    color: var(--muted); font-size: calc(var(--fs) * 1.02); font-weight: 500; }
+  .cl-ride-toggle:active { opacity: .65; }
+  .cl-stops { margin: 2px 0 4px; padding: 0; background: transparent; color: var(--text);
+    font-size: calc(var(--fs) * 1.02); line-height: 1.55; }
+  .cl-stop-row { position: relative; padding: 5px 0; color: var(--text); }
+  .cl-stop-row::before { content: ""; position: absolute; left: -32px; top: 50%;
+    width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+    background: var(--accent); opacity: .35; display: block; }
   .cl-station.cl-alight { margin-top: 0; }
 
   /* 去哪儿方案详情：地图页 + 可上下拖动的方案卡片（半屏/整页） */
@@ -9193,7 +9216,7 @@
     /* 去哪儿页：时间选择弹窗优先关闭；子页面 方案详情 → 地点选择 → 常用地点 → 大地图 */
     if (typeof routePlacesState !== "undefined") {
       if (routeMapPickState.open) { routeMapPickClose(true); return true; }
-      if (routeSearchPickState.open) { closeRouteSearchPickPage(); return true; }
+      if (routeSearchPickState.open) { routeCloseSearchPickBack(); return true; }
       if (routePlacesState.timeOpen) { routeCloseTimeModal(); return true; }
       if (routePlacesState.detailOpen) { closeRoutePlanDetailPage(); return true; }
       if (routePlacesState.placesOpen && !routePlacesState.pickerOnTopOfPlaces) { closeRoutePlacesPage(); return true; }
@@ -15621,6 +15644,14 @@
     }
     MapService.hide();
     MapService.backdrop(false);
+    if (typeof view !== "undefined" && view && view.name === "route" &&
+        typeof routePlacesState !== "undefined" && routePlacesState && routePlacesState.detailOpen) {
+      try {
+        routeMapState.lastRectSig = "";
+        routeRefreshMapTouch();
+        routeMapSyncNative(true);
+      } catch (e) {}
+    }
   }
   function navShowHint(text) {
     var hint = $("navHint"), steps = $("navSteps"), planSub = $("navPlanSub"), planTime = $("navPlanTime");
@@ -16268,8 +16299,8 @@
   var routePlacesState = {
     loaded: false, bound: false, placesOpen: false, pickerOpen: false, detailOpen: false,
     pickerMode: "dest", pickerSeq: 0, searchTimer: null, planSeq: 0, selectedPlan: 0,
-    strategy: "0", selectedTime: null, timeOpen: false, pickerField: "dest",
-    pickerOnTopOfPlaces: false, placesHasPickerUnder: false, extraEditIndex: -1,
+    strategy: "0", selectedTime: null, timeOpen: false, pickerField: "dest", historyEdit: false,
+    pickerOnTopOfPlaces: false, placesHasPickerUnder: false, extraEditIndex: -1, extraDirectPick: false,
     cache: {}, liveTimer: null, liveSeq: 0, expandedSegs: {}
   };
   var ROUTE_STRATEGIES = [
@@ -17233,11 +17264,18 @@
       toggle.textContent = baseTxt + " ⌄";
       var stops = document.createElement("div");
       stops.className = "cl-stops route-stops-list hidden";
-      stops.textContent = names.join(" → ");
+      names.forEach(function (nm) {
+        var srow = document.createElement("div");
+        srow.className = "cl-stop-row";
+        srow.textContent = nm;
+        stops.appendChild(srow);
+      });
       toggle.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        var open = stops.classList.toggle("hidden") === false;
-        toggle.textContent = baseTxt + (open ? " ⌃" : " ⌄");
+        var isHidden = stops.classList.contains("hidden");
+        stops.classList.toggle("hidden", !isHidden);
+        toggle.textContent = baseTxt + (!isHidden ? " ⌄" : " ⌃");
+        if (toggle.classList) toggle.classList.toggle("open", !isHidden);
       };
       if (names.length) {
         main.appendChild(toggle);
@@ -17362,7 +17400,7 @@
         var navTo = typeof walkNavTarget === "function" ? walkNavTarget(plan, seg, dest, origin) : null;
         if (navTo) {
           var nav = document.createElement("button");
-          nav.type = "button"; nav.className = "cl-walk-nav"; nav.textContent = "步行方案";
+          nav.type = "button"; nav.className = "cl-walk-nav"; nav.textContent = "步行导航";
           nav.onclick = function (ev) {
             if (ev && ev.stopPropagation) ev.stopPropagation();
             openWalkNavigation(navTo);
@@ -17640,7 +17678,7 @@
       editBtn.type = "button"; editBtn.className = "rpl-btn"; editBtn.textContent = place ? "修改" : "添加";
       editBtn.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        if (isExtra) openRoutePlacePicker("extra", "", extraIdx);
+        if (isExtra) routeOpenExtraSearch(extraIdx);
         else openRoutePlacePicker(slot, "");
       };
       actions.appendChild(editBtn);
@@ -17661,13 +17699,16 @@
         };
         actions.appendChild(delBtn);
       }
-      card.appendChild(icon); card.appendChild(main); card.appendChild(actions);
+      var topRow = document.createElement("div");
+      topRow.className = "rpl-card-top";
+      topRow.appendChild(icon); topRow.appendChild(main);
+      card.appendChild(topRow); card.appendChild(actions);
       card.onclick = function () {
         if (place) {
           closeRoutePlacesPage();
           routePickerChooseHistory(place);
         } else if (isExtra) {
-          openRoutePlacePicker("extra", "", extraIdx);
+          routeOpenExtraSearch(extraIdx);
         } else {
           openRoutePlacePicker(slot, "");
         }
@@ -17684,8 +17725,7 @@
     addBtn.type = "button"; addBtn.id = "routePlacesAdd"; addBtn.className = "rpl-add-btn";
     addBtn.textContent = "＋ 添加常用地点";
     addBtn.onclick = function () {
-      routePlacesState.extraEditIndex = -1;
-      openRoutePlacePicker("extra", "");
+      routeOpenExtraSearch(-1);
     };
     body.appendChild(addBtn);
   }
@@ -17697,11 +17737,26 @@
     if (!sec || !list) return;
     list.innerHTML = "";
     var entries = routeSearchHistoryLoad().slice(0, 10);
-    if (!entries.length) { sec.classList.add("hidden"); return; }
+    if (!entries.length) {
+      routePlacesState.historyEdit = false;
+      sec.classList.add("hidden");
+      return;
+    }
     sec.classList.remove("hidden");
-    entries.forEach(function (place) {
-      var row = document.createElement("button");
-      row.type = "button"; row.className = "rph-row";
+    var clearBtn = $("routePickerHistoryClear");
+    if (clearBtn) {
+      var editing = Boolean(routePlacesState.historyEdit);
+      if (clearBtn.classList) clearBtn.classList.toggle("editing", editing);
+      clearBtn.setAttribute("aria-label", editing ? "完成" : "逐条删除历史记录");
+      clearBtn.setAttribute("title", editing ? "完成" : "删除历史记录");
+      clearBtn.innerHTML = editing ? "完成" :
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
+    }
+    entries.forEach(function (place, index) {
+      var row = document.createElement("div");
+      row.className = "rph-row" + (routePlacesState.historyEdit ? " editing" : "");
+      row.setAttribute("role", "button");
+      row.tabIndex = 0;
       var ico = document.createElement("span");
       ico.className = "rph-ico";
       ico.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4 3 8l4 4V9h9V7H7V4zm10 16 4-4-4-4v3H8v2h9v3z"/></svg>';
@@ -17709,7 +17764,29 @@
       txt.className = "rph-text";
       txt.textContent = "我的位置 - " + (place.name || "目的地");
       row.appendChild(ico); row.appendChild(txt);
-      row.onclick = function () { routePickerChooseHistory(place); };
+      if (routePlacesState.historyEdit) {
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "rph-del";
+        del.textContent = "删除";
+        del.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          var all = routeSearchHistoryLoad();
+          all.splice(index, 1);
+          routeSearchHistorySave(all);
+          if (!all.length) routePlacesState.historyEdit = false;
+          routeRenderPickerLanding();
+          if (routeSearchPickState.open && typeof routeSearchPickRenderHistory === "function") {
+            routeSearchPickRenderHistory();
+          }
+        };
+        row.appendChild(del);
+      } else {
+        row.onclick = function () { routePickerChooseHistory(place); };
+        row.onkeydown = function (ev) {
+          if (ev && (ev.key === "Enter" || ev.keyCode === 13)) routePickerChooseHistory(place);
+        };
+      }
       list.appendChild(row);
     });
   }
@@ -17761,6 +17838,7 @@
     }
     if (!isAdd) {
       /* 每次进入搜索目的地页：我的位置重新取当前实时定位，不使用上次缓存 */
+      routePlacesState.historyEdit = false;
       routeState.origin = null;
       routeRefreshPickerLocation();
       routeRenderPickerLanding();
@@ -17891,6 +17969,28 @@
       box.innerHTML = '<div class="rpl-empty">搜索失败，请稍后重试</div>';
     });
   }
+  function routeOpenExtraSearch(editIndex) {
+    routePlacesState.pickerMode = "extra";
+    routePlacesState.extraEditIndex = typeof editIndex === "number" ? editIndex : -1;
+    routePlacesState.extraDirectPick = true;
+    routePlacesState.pickerOnTopOfPlaces = true;
+    if (document.body && document.body.classList) document.body.classList.add("picker-on-top");
+    routeSearchPickOpen("dest");
+  }
+  function routeCloseSearchPickBack() {
+    if (routePlacesState.extraDirectPick) {
+      routePlacesState.extraDirectPick = false;
+      routePlacesState.pickerMode = "dest";
+      routePlacesState.extraEditIndex = -1;
+      routePlacesState.pickerOnTopOfPlaces = false;
+      if (document.body && document.body.classList) document.body.classList.remove("picker-on-top");
+      closeRouteSearchPickPage();
+      if (routePlacesState.placesOpen) renderRoutePlacesPage();
+      routeRefreshMapTouch();
+      return;
+    }
+    closeRouteSearchPickPage();
+  }
   function routeReturnPickerToDestinationLanding() {
     routePlacesState.pickerMode = "dest";
     routePlacesState.pickerField = "dest";
@@ -17929,6 +18029,7 @@
   function routePlacePickResult(place) {
     var mode = routePlacesState.pickerMode;
     if (mode === "home" || mode === "company" || mode === "extra") {
+      routePlacesState.extraDirectPick = false;
       var normAdd = routePlaceNormalize(place);
       if (!normAdd) { showToast("该地点缺少坐标，换一个结果试试", true); return; }
       var wasEditExtra = false;
@@ -18071,7 +18172,7 @@
     routeSearchPickState.seq = (routeSearchPickState.seq || 0) + 1;
     if (input) {
       input.value = "";
-      input.placeholder = isAdd ? "搜索小区或地点" :
+      input.placeholder = (isAdd && routeSearchPickState.mode !== "extra") ? "搜索小区或地点" :
         (routeSearchPickState.field === "origin" ? "输入起点" : "输入终点");
     }
     routeSearchPickRenderHistory();
@@ -18380,9 +18481,8 @@
     if (landingCompany) landingCompany.onclick = function () { routeCommonPlaceClick("company"); };
     var histClear = $("routePickerHistoryClear");
     if (histClear) histClear.onclick = function () {
-      routeSearchHistorySave([]);
+      routePlacesState.historyEdit = !routePlacesState.historyEdit;
       routeRenderPickerLanding();
-      if (routeSearchPickState.open) routeSearchPickRenderHistory();
     };
     var allBtn = $("routeCommonAll");
     if (allBtn) allBtn.onclick = function (ev) {
@@ -18415,7 +18515,7 @@
     if (odSwap) odSwap.onclick = routeSwapOdPoints;
     /* 二级搜索页：输入框搜索 / 返回 / 我的位置 / 地图选点 */
     var spBack = $("routeSearchPickBack");
-    if (spBack) spBack.onclick = closeRouteSearchPickPage;
+    if (spBack) spBack.onclick = routeCloseSearchPickBack;
     var spInput = $("routeSearchPickInput");
     if (spInput) {
       spInput.oninput = function () {

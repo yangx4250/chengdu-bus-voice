@@ -69,13 +69,30 @@ try {
   assert.ok(d.querySelectorAll('#routePlacesBody .rpl-btn.danger').length >= 2, '已设置地点应能删除');
   assert.ok(d.getElementById('routePlacesAdd'), '常用地点页应有添加常用地点按钮');
 
-  /* 添加常用地点按钮打开选择页；取消返回常用地点页 */
+  /* 添加常用地点按钮直接跳到二级搜索页；取消返回常用地点页 */
   d.getElementById('routePlacesAdd').click();
   await new Promise((r) => setTimeout(r, 60));
-  assert.equal(d.getElementById('routePlacePickerTitle').textContent, '添加常用地点', '添加按钮应打开添加常用地点选择页');
-  d.getElementById('routePlacePickerBack').click();
+  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), false, '添加按钮应直接进入搜索地点页');
+  assert.equal(d.getElementById('routeSearchPickInput').placeholder, '输入终点', '添加常用地点的搜索页输入框正确');
+  d.getElementById('routeSearchPickBack').click();
   await new Promise((r) => setTimeout(r, 60));
-  assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), false, '从添加页返回应回到常用地点页');
+  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), true, '搜索页返回');
+  assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), false, '从添加搜索页返回应回到常用地点页');
+
+  /* 从搜索历史选择地点即可添加为常用地点 */
+  w.localStorage.setItem('cdbus.routeSearchHistory.v1', JSON.stringify([
+    { name: '测试地点', address: '测试地址', lat: 30.61, lng: 104.02, coordType: 'gcj02' }
+  ]));
+  d.getElementById('routePlacesAdd').click();
+  await new Promise((r) => setTimeout(r, 60));
+  const addRow = d.querySelector('#routeSearchPickBody .rsp-row');
+  assert.ok(addRow, '添加常用地点搜索页应显示搜索历史');
+  addRow.click();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), false, '选完地点后应回到常用地点页');
+  const storedExtra = JSON.parse(w.localStorage.getItem('cdbus.routePlaces.v1') || '{}');
+  assert.ok(Array.isArray(storedExtra.extras) && storedExtra.extras.some((x) => x.name === '测试地点'), '应保存自定义常用地点');
+  assert.match(d.getElementById('routePlacesBody').textContent, /测试地点/, '常用地点页应显示新添加的地点');
 
   /* 删除家地址 */
   d.querySelector('#routePlacesBody .rpl-btn.danger').click();
