@@ -4941,6 +4941,9 @@
     background: var(--glass-surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
     color: var(--text); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
   .route-timebtn.active { color: var(--accent); border-color: var(--accent); }
+  .route-timebtn::after { content: ""; flex: 0 0 auto; width: 0; height: 0;
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 5px solid currentColor; opacity: .85; }
   .route-strategies { flex: 1 1 auto; display: flex; gap: 6px; overflow-x: auto; padding: 2px 0;
     scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .route-strategies::-webkit-scrollbar { display: none; }
@@ -5986,20 +5989,6 @@
           </div>
         </div>
       </section>
-      <section id="routePlanTools" class="route-sheet-card g-glass g-panel hidden">
-        <div class="route-toolbar">
-          <button id="routeTimeBtn" class="route-timebtn" type="button">现在出发</button>
-          <div id="routeStrategies" class="route-strategies" role="tablist" aria-label="路线偏好">
-            <button class="route-strategy-chip on" type="button" data-st="4">小车推荐</button>
-            <button class="route-strategy-chip" type="button" data-st="0">时间短</button>
-            <button class="route-strategy-chip" type="button" data-st="1">少步行</button>
-            <button class="route-strategy-chip" type="button" data-st="2">少换乘</button>
-            <button class="route-strategy-chip" type="button" data-st="3">不坐地铁</button>
-          </div>
-        </div>
-        <div id="routePlanHint" class="route-plan-hint"></div>
-      </section>
-      <div id="routePlanResults" class="hidden"></div>
     </div>
   </div>
   <button id="routeLocateMe" class="route-locate-btn" type="button" aria-label="回到我的位置" title="回到我的位置">
@@ -6039,6 +6028,20 @@
   </div>
   <button id="routePlacePickerSearch" class="hidden" type="button">搜索</button>
   <div id="routePlacePickerResults" class="rpx-body"></div>
+  <div id="routePickerPlans" class="rpx-body hidden">
+    <section id="routePlanTools" class="route-sheet-card g-glass g-panel hidden">
+      <div class="route-toolbar">
+        <button id="routeTimeBtn" class="route-timebtn" type="button">现在出发</button>
+        <div id="routeStrategies" class="route-strategies" role="tablist" aria-label="路线偏好">
+          <button class="route-strategy-chip on" type="button" data-st="0">时间短</button>
+          <button class="route-strategy-chip" type="button" data-st="1">少步行</button>
+          <button class="route-strategy-chip" type="button" data-st="2">少换乘</button>
+          <button class="route-strategy-chip" type="button" data-st="3">不坐地铁</button>
+        </div>
+      </div>
+    </section>
+    <div id="routePlanResults" class="hidden"></div>
+  </div>
 </div>
 
 <!-- 去哪儿：二级地点搜索页（输入起点/终点 → 我的位置 / 地图选点 / 搜索历史） -->
@@ -16057,11 +16060,11 @@
   var routePlacesState = {
     loaded: false, bound: false, placesOpen: false, pickerOpen: false, detailOpen: false,
     pickerMode: "dest", pickerSeq: 0, searchTimer: null, planSeq: 0, selectedPlan: 0,
-    strategy: "4", selectedTime: null, timeOpen: false, pickerField: "dest",
+    strategy: "0", selectedTime: null, timeOpen: false, pickerField: "dest",
     cache: {}, liveTimer: null, liveSeq: 0, expandedSegs: {}
   };
   var ROUTE_STRATEGIES = [
-    { st: "4", label: "小车推荐" }, { st: "0", label: "时间短" }, { st: "1", label: "少步行" },
+    { st: "0", label: "时间短" }, { st: "1", label: "少步行" },
     { st: "2", label: "少换乘" }, { st: "3", label: "不坐地铁" }
   ];
   var routeTimeState = { day: 0, hour: 0, minute: 0, bound: false };
@@ -16111,20 +16114,49 @@
     if (body && body.classList) body.classList.add("hidden");
     var results = $("routePlanResults");
     if (results) { results.classList.add("hidden"); results.innerHTML = ""; }
+    var wrap = $("routePickerPlans");
+    if (wrap) wrap.classList.add("hidden");
+    var searchRes = $("routePlacePickerResults");
+    if (searchRes) searchRes.classList.remove("hidden");
     if (typeof routeSheetMeasure === "function") routeSheetMeasure();
     if (typeof routeRefreshMapTouch === "function") routeRefreshMapTouch();
   }
-  function routeSheetShowPlans() {
-    var sheet = $("routeSheet"), common = $("routeCommonCard"), results = $("routePlanResults");
-    var tools = $("routePlanTools"), body = $("routeSheetBody");
-    if (sheet && sheet.classList) sheet.classList.add("plans");
-    if (body && body.classList) body.classList.remove("hidden");
-    if (common && common.classList) common.classList.add("hidden");
-    if (tools && tools.classList) tools.classList.remove("hidden");
+  /* 规划结果留在「搜索目的地」那一页：起终点卡固定在上，下面滚动显示策略工具与方案列表 */
+  function routeShowPlanPage() {
+    var page = $("routePlacePicker");
+    if (!page) return;
+    routePlacesState.pickerOpen = true;
+    routePlacesState.pickerMode = "dest";
+    routePlacesState.pickerField = "dest";
+    page.classList.remove("hidden");
+    var title = $("routePlacePickerTitle");
+    if (title) title.textContent = "搜索目的地";
+    var originRow = $("routeOdOriginRow"), swapBtn = $("routeOdSwap");
+    if (originRow && originRow.classList) originRow.classList.remove("hidden");
+    if (swapBtn && swapBtn.classList) swapBtn.classList.remove("hidden");
+    var origin = routeCurrentOrigin();
+    var oi = $("routePlacePickerOrigin"), di = $("routePlacePickerInput");
+    if (oi) oi.value = (routeState.origin && routeState.origin.name) || (origin && origin.name) || "我的位置";
+    if (di) di.value = (routeState.dest && routeState.dest.name) || "";
+    if (routeState.dest) {
+      var si = $("routeSearchInput");
+      if (si) si.value = routeState.dest.name;
+    }
+    var searchRes = $("routePlacePickerResults");
+    if (searchRes) searchRes.classList.add("hidden");
+    var wrap = $("routePickerPlans");
+    if (wrap) {
+      wrap.classList.remove("hidden");
+      if (wrap.scrollTop) wrap.scrollTop = 0;
+    }
+    var tools = $("routePlanTools");
+    if (tools) tools.classList.remove("hidden");
+    var results = $("routePlanResults");
     if (results) results.classList.remove("hidden");
-    if (typeof routeSheetSetCollapsed === "function") routeSheetSetCollapsed(false);
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(function () { if (typeof routeSheetMeasure === "function") routeSheetMeasure(); });
     if (typeof routeRefreshMapTouch === "function") routeRefreshMapTouch();
+  }
+  function routeSheetShowPlans() {
+    routeShowPlanPage();
   }
 
   function routePlaceMapCoord(place, coordType) {
@@ -16289,7 +16321,6 @@
       routeMapState.lastRectSig = "";
       routeMapSyncNative(true);
     }
-    closeRoutePlacePicker();
     routePlanDestination(newDest);
     return true;
   }
@@ -16319,7 +16350,7 @@
   function routePlanTagLabel(plan) {
     var t = String((plan && plan.tag) || "").trim();
     if (!t) return "";
-    if (t === "推荐") return "小车推荐";
+    if (t === "推荐") return "时间短";
     return t;
   }
   function routePlanRenderSegmentPills(segsBox, plan) {
@@ -16512,7 +16543,7 @@
   /* 新去哪儿页的策略/地图/实时/时间辅助 */
   function routeStrategyLabel(st) {
     for (var i = 0; i < ROUTE_STRATEGIES.length; i++) if (ROUTE_STRATEGIES[i].st === String(st)) return ROUTE_STRATEGIES[i].label;
-    return "小车推荐";
+    return "时间短";
   }
   function routePlanTransferCountOf(plan) {
     if (plan && plan.cc !== undefined && plan.cc !== null && isFinite(Number(plan.cc))) {
@@ -16521,7 +16552,7 @@
     return Math.max(0, Number(plan && plan.transferCount) || 0);
   }
   function routePlansApplyStrategy(list, strategy) {
-    var st = String(strategy || "4");
+    var st = String(strategy || "0");
     var arr = (list || []).slice();
     if (st === "3") {
       arr = arr.filter(function (p) {
@@ -16534,7 +16565,6 @@
     if (st === "1") arr.sort(function (a, b) { return walk(a) - walk(b) || dur(a) - dur(b); });
     else if (st === "2") arr.sort(function (a, b) { return trans(a) - trans(b) || walk(a) - walk(b) || dur(a) - dur(b); });
     else if (st === "0") arr.sort(function (a, b) { return dur(a) - dur(b); });
-    /* st=4「小车推荐」保留服务端返回顺序：服务端会分配最快/直达/换乘少/步行少 tag */
     return arr;
   }
   function routeTimeEpoch(day, hour, minute) {
@@ -16560,17 +16590,6 @@
     if (tb) {
       tb.textContent = routeTimeLabel();
       if (tb.classList) tb.classList.toggle("active", Boolean(routePlacesState.selectedTime));
-    }
-    var hint = $("routePlanHint");
-    if (hint) {
-      var st = String(routePlacesState.strategy || "4");
-      var txt = st === "4" ? "小车推荐 · 综合最快 / 直达 / 换乘少 / 步行少"
-        : st === "3" ? "不坐地铁 · 已过滤含地铁方案"
-        : st === "1" ? "少步行 · 优先步行距离短"
-        : st === "2" ? "少换乘 · 优先换乘少"
-        : "时间短 · 优先总用时短";
-      if (routePlacesState.selectedTime) txt += " · 按 " + routeTimeLabel() + " 出发";
-      hint.textContent = txt;
     }
   }
   function routeOpenTimeModal() {
@@ -16651,7 +16670,7 @@
       (function (chip) {
         if (chip.onclick) return;
         chip.onclick = function () {
-          var st = String(chip.getAttribute("data-st") || "4");
+          var st = String(chip.getAttribute("data-st") || "0");
           if (st === String(routePlacesState.strategy)) return;
           routePlacesState.strategy = st;
           routeUpdatePlanToolsUI();
@@ -16763,9 +16782,8 @@
       plansBox.innerHTML = '<div class="route-plan-empty">正在规划路线…</div>';
     }
     routeSheetShowPlans();
-    routeSheetSetCollapsed(false);
     var seq = ++routePlacesState.planSeq;
-    var strategy = String(routePlacesState.strategy || "4");
+    var strategy = String(routePlacesState.strategy || "0");
     var origin = routeCurrentOrigin();
     if (!origin) {
       if (plansBox) plansBox.innerHTML = '<div class="route-plan-empty">没拿到当前位置，也没有填写起点，无法规划路线</div>';
@@ -17125,7 +17143,9 @@
       input.placeholder = isAdd ? "搜索小区或地点" : "你要去哪儿？";
     }
     var box = $("routePlacePickerResults");
-    if (box) box.innerHTML = query ? '<div class="rpl-empty">正在搜索…</div>' : "";
+    if (box) { box.classList.remove("hidden"); box.innerHTML = query ? '<div class="rpl-empty">正在搜索…</div>' : ""; }
+    var plansWrap = $("routePickerPlans");
+    if (plansWrap) plansWrap.classList.add("hidden");
     routePlacesState.pickerOpen = true;
     page.classList.remove("hidden");
     routeRefreshMapTouch();
@@ -17200,7 +17220,6 @@
       var oi = $("routePlacePickerOrigin");
       if (oi) oi.value = routeState.origin.name;
       if (routeState.dest && routePlaceValidCoord(routeState.dest.lat, routeState.dest.lng)) {
-        closeRoutePlacePicker();
         routePlanDestination(routeState.dest);
       } else {
         routePlacesState.pickerField = "dest";
@@ -17210,7 +17229,6 @@
       }
       return;
     }
-    closeRoutePlacePicker();
     routeSelectDestination(place, place.name);
   }
 
@@ -17352,7 +17370,6 @@
     var destNow = routeState.dest;
     if (!autoPlan) return;
     if (originNow && destNow && routePlaceValidCoord(destNow.lat, destNow.lng)) {
-      closeRoutePlacePicker();
       if (field === "dest") routeSelectDestination(p, p.name);
       else routePlanDestination(destNow);
     }

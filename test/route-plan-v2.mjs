@@ -21,12 +21,13 @@ assert.ok(/boolean selectTime = args\.optBoolean\("isSelectTime", false\)/.test(
   /args\.optLong\("departureTime", 0\)/.test(bridge), 'BusBridge 应透传出发时间参数');
 
 /* 新去哪儿页：车来了策略、时间面板、方案卡、首段实时、详情翻页/站点展开 */
-for (const txt of ['小车推荐', '时间短', '少步行', '少换乘', '不坐地铁', '现在出发', '今天', '明天', '后天']) {
+for (const txt of ['时间短', '少步行', '少换乘', '不坐地铁', '现在出发', '今天', '明天', '后天']) {
   assert.ok(html.includes(txt), '去哪儿页缺少文案：' + txt);
 }
-assert.ok(/id="routeStrategies"/.test(html) && /data-st="4"/.test(html) && /id="routeTimeBtn"/.test(html) && /id="routeTimeModal"/.test(html),
+assert.ok(/\.route-timebtn::after \{[^}]*border-top: 5px solid currentColor;/.test(html), '现在出发按钮后面应有实心倒三角');
+assert.ok(/id="routeStrategies"/.test(html) && /data-st="0"/.test(html) && !/小车推荐/.test(html) && /id="routeTimeBtn"/.test(html) && /id="routeTimeModal"/.test(html),
   '缺少策略栏/出发时间入口/时间面板');
-assert.ok(/strategy: "4", selectedTime: null/.test(html), '默认策略应为 strategy=4 小车推荐并保留时间选择状态');
+assert.ok(/strategy: "0", selectedTime: null/.test(html), '默认策略应为 strategy=0 时间短并保留时间选择状态');
 assert.ok(/isSelectTime = true;/.test(html) && /departureTime = routePlacesState\.selectedTime\.epoch/.test(html),
   '选择时间后规划请求要带 isSelectTime/departureTime');
 assert.ok(/function routePlansApplyStrategy/.test(html) && /st === "3"/.test(html) && /不坐地铁/.test(html),

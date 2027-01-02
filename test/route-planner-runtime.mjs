@@ -90,17 +90,26 @@ try {
   d.getElementById('routeHomeBtn').click();
   await new Promise((r) => setTimeout(r, 450));
   assert.equal(d.querySelectorAll('#routePlanResults .route-plan-card').length, 2, '应渲染两张方案卡');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '规划结果应留在搜索目的地页');
+  assert.equal(d.getElementById('routePickerPlans').classList.contains('hidden'), false, '搜索目的地页应显示策略栏与方案列表');
+  assert.equal(d.getElementById('routePlacePickerResults').classList.contains('hidden'), true, '结果显示时隐藏空搜索区');
   const firstCard = d.querySelector('#routePlanResults .route-plan-card');
   const txt = firstCard.textContent;
-  assert.match(txt, /换乘少/, '方案卡应显示服务端 tag');
-  assert.match(txt, /40 分钟/, '方案卡应显示总时长');
-  assert.match(txt, /1次换乘/, 'cc=2 应显示 1 次换乘');
-  assert.match(txt, /16路/, '方案卡应显示线路胶囊');
-  assert.match(txt, /地铁1号线/, '方案卡应显示地铁线路');
-  const live = firstCard.querySelector('.route-plan-live');
+  assert.match(txt, /最快/, '方案卡应显示服务端 tag');
+  assert.match(txt, /30 分钟/, '时间短策略应把最短方案排最前');
+  assert.match(txt, /直达/, '直达方案应显示直达');
+  assert.match(txt, /45路/, '方案卡应显示线路胶囊');
+  const secondCard = d.querySelectorAll('#routePlanResults .route-plan-card')[1];
+  const txt2 = secondCard.textContent;
+  assert.match(txt2, /换乘少/, '第二张方案卡应显示服务端 tag');
+  assert.match(txt2, /40 分钟/, '第二张方案卡应显示总时长');
+  assert.match(txt2, /1次换乘/, 'cc=2 应显示 1 次换乘');
+  assert.match(txt2, /16路/ , '第二张方案卡应显示线路胶囊');
+  assert.match(txt2, /地铁1号线/, '第二张方案卡应显示地铁线路');
+  const live = secondCard.querySelector('.route-plan-live');
   assert.ok(live && !live.classList.contains('hidden') && /16路/.test(live.textContent) && /武侯祠/.test(live.textContent),
     '首段实时到站应回填线路/站名：' + (live && live.textContent));
-  assert.equal(transitPayloads[0].strategy, '4', '默认策略应请求 strategy=4 小车推荐');
+  assert.equal(transitPayloads[0].strategy, '0', '默认策略应请求 strategy=0 时间短');
 
   /* 切换策略 */
   d.querySelector('#routeStrategies [data-st="1"]').click();
@@ -194,7 +203,9 @@ try {
   assert.ok(Math.abs(Number(mapReq.dest.lat) - 30.657) < 1e-4 && Math.abs(Number(mapReq.dest.lng) - 104.066) < 1e-4,
     '地图选点确认后应按选点坐标自动规划');
   assert.equal(d.getElementById('routeMapPickPage').classList.contains('hidden'), true, '确认后关闭地图选点页');
-  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), true, '起终点填好后关闭搜索页展示规划结果');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '地图选点确认后应留在搜索目的地页展示规划结果');
+  assert.equal(d.getElementById('routePickerPlans').classList.contains('hidden'), false, '地图选点确认后应显示策略栏与方案列表');
+  assert.equal(d.getElementById('routePlacePickerResults').classList.contains('hidden'), true, '规划时隐藏空搜索区');
   assert.ok(d.querySelectorAll('#routePlanResults .route-plan-card').length >= 1, '确认后应自动出现规划结果');
 
   /* 搜索历史保留地图选点 */
