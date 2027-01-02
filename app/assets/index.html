@@ -7439,15 +7439,15 @@
     }
     return false;
   }
-  /** 语音播报开关只控制「详情播报」的语音；选择铃声提醒时始终响铃。 */
+  /** 上车提醒/下车提醒播报开关只影响这两个功能，不影响手动播报和到站预览。 */
   function watchSpeak(text) {
-    if (autoAlertMode() === "ring") { autoAlertRing(); return; }
     if (!watchVoiceOn()) return;
+    if (autoAlertMode() === "ring") { autoAlertRing(); return; }
     speak(text, true);
   }
   function alightSpeak(text) {
-    if (autoAlertMode() === "ring") { autoAlertRing(); return; }
     if (!alightVoiceOn()) return;
+    if (autoAlertMode() === "ring") { autoAlertRing(); return; }
     speak(text, true);
   }
 
@@ -22999,24 +22999,11 @@
     if (sub) sub.textContent = mode === "ring"
       ? "提醒时播放系统通知铃声，不语音播报"
       : "详情播报：详情页自动语音播报";
-    if (mode === "ring") {
-      var wsRing = $("setWatchVoiceSub"), asRing = $("setAlightVoiceSub");
-      if (wsRing) wsRing.textContent = "铃声提醒模式下始终响铃；此开关仅控制语音播报";
-      if (asRing) asRing.textContent = "铃声提醒模式下始终响铃；此开关仅控制语音播报";
-    }
     if (bridge && bridge.setAutoAlertMode) { try { bridge.setAutoAlertMode(mode); } catch (e) {} }
   }
   function setAutoAlertMode(mode) {
     mode = mode === "ring" ? "ring" : "speak";
     try { localStorage.setItem(AUTO_ALERT_MODE_KEY, mode); } catch (e) {}
-    /* 主动切到详情播报说明用户想听语音：自动把上车/下车语音播报开关打开，
-       避免之前关过开关导致切了模式还是没声音 */
-    if (mode === "speak") {
-      writeVoicePref(WATCH_VOICE_KEY, true);
-      writeVoicePref(ALIGHT_VOICE_KEY, true);
-      applyVoiceSettings();
-      return;
-    }
     applyAutoAlertMode();
   }
   function readVoicePref(key) {
