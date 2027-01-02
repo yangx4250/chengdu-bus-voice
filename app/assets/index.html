@@ -2017,6 +2017,13 @@
   /* 收藏线路卡（车来了同款）：线路号胶囊 + 往方向 + 到站状态，和首页线路行一样；
      最多显示两条，多余的收在「展开」后面 */
   .favlist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .favfoldsum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 2px 10px; }
+  .favfoldchip { display: inline-flex; align-items: center; padding: 3px 9px;
+    border-radius: var(--radius-999); background: var(--glass-surface);
+    border: 1px solid var(--glass-border); color: var(--text);
+    font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; }
+  html[data-mode="dark"] .favfoldchip { background: var(--glass-dark);
+    border-color: var(--glass-dark-edge); color: var(--text); }
   .favcard { position: relative; min-width: 0; cursor: pointer; }
   .favcard:active { background: var(--glass-border); }
   .favcard .fcard-pin { position: absolute; top: 8px; left: 8px; font-size: 12px;
@@ -14259,6 +14266,7 @@
     var stationFavs = ordered.filter(function (f) { return favType(f) === "station"; });
     var showCount = Math.min(2, lineFavs.length);
     var hiddenBox = null;
+    var foldSummary = null;
     var foldTextEl = null;
     /* 展开状态存在模块级 favFoldOpen：30 秒自动刷新重绘后保持展开，不会自动收起 */
     var foldOpen = favFoldOpen;
@@ -14283,6 +14291,7 @@
         favFoldOpen = !favFoldOpen;
         foldOpen = favFoldOpen;
         hiddenBox.style.display = foldOpen ? "" : "none";
+        if (foldSummary) foldSummary.style.display = foldOpen ? "none" : "";
         foldTextEl.textContent = foldOpen ? "收起 ▴" : "展开 ▾";
         titleRow.classList.toggle("fav-open", foldOpen);
         if (typeof scheduleStickyHeaderSync === "function") scheduleStickyHeaderSync();
@@ -14307,6 +14316,17 @@
       }
       box.appendChild(list);
       if (hiddenBox) box.appendChild(hiddenBox);
+      /* 折叠状态：在收藏卡下方补一行被收起的线路号，最多 5 个 */
+      foldSummary = document.createElement("div");
+      foldSummary.className = "favfoldsum";
+      foldSummary.style.display = foldOpen ? "none" : "";
+      lineFavs.slice(showCount, showCount + 5).forEach(function (fav) {
+        var chip = document.createElement("span");
+        chip.className = "favfoldchip";
+        chip.textContent = luName(fav.lineName || "");
+        foldSummary.appendChild(chip);
+      });
+      box.appendChild(foldSummary);
     }
 
     var row = document.createElement("div");
@@ -27259,7 +27279,7 @@
 
   function fmtWalk(m) {
     if (!m || m <= 0) return "";
-    return m >= 1000 ? (m / 1000).toFixed(1) + " 公里" : m + " 米";
+    return m >= 1000 ? (m / 1000).toFixed(1) + " 公里" : Math.round(m) + " 米";
   }
   function fmtDuration(sec) {
     var s = Number(sec) || 0;

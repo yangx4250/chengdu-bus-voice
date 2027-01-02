@@ -257,6 +257,8 @@ try {
   await new Promise((r) => setTimeout(r, 350));
   assert.ok(d.querySelector('#routePlanResults .route-trip-card'), 'answer=99 应渲染步行/骑行卡');
   assert.match(d.getElementById('routePlanResults').textContent, /终点距离较近，推荐步行前往/);
+  assert.ok(!/\d+\.\d{2,}\s*米/.test(d.getElementById('routePlanResults').textContent),
+    '米数只应精确到个位');
 
   /* 搜索页顶部的起终点交换：交换坐标类型并重新规划 */
   transitMode = 'plans';

@@ -60,6 +60,9 @@ assert.ok(html.includes('function lineMapSetNativeBackdrop(on) {\n    /* 导航�
   html.includes('if (typeof navPageOpen !== "undefined" && navPageOpen) return;\n    var card = $("dmapCard");') &&
   html.includes('if (typeof navPageOpen !== "undefined" && navPageOpen) return;\n    if (!lineMapNativeAvailable()) return;'),
   '导航页期间线路详情刷新不得关闭导航地图背景/隐藏地图');
+assert.ok(html.includes('favfoldsum') && html.includes('favfoldchip') &&
+  html.includes('lineFavs.slice(showCount, showCount + 5)'),
+  '收藏线路折叠时应显示被收起的线路号行，最多 5 个');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }

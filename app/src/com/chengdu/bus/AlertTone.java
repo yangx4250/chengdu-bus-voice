@@ -1,14 +1,21 @@
 package com.chengdu.bus;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.RingtoneManager;
 import android.media.ToneGenerator;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 
 /** 自动提醒的「铃声提醒」模式：走闹钟音量播放系统通知铃声，不受通知静音影响。 */
@@ -16,6 +23,8 @@ final class AlertTone {
     private static final String TAG = "AlertTone";
     private static MediaPlayer current;
     private static ToneGenerator tone;
+    private static final String RING_CHANNEL = "cdbus_ring_alert_v1";
+    private static int ringIdSeq = 0x0CB4;
 
     private AlertTone() {}
 
@@ -38,6 +47,61 @@ final class AlertTone {
         try {
             if (tone != null) { tone.release(); tone = null; }
         } catch (Throwable ignored) {}
+    }
+
+    /**
+     * 后台/锁屏铃声提醒：走系统高优先级通知渠道播放声音，避免后台服务直接起
+     * MediaPlayer 被系统音频限制静音；没有通知权限时退回闹钟音量播放。
+     */
+    static void playBackground(Context context, String title, String text) {
+        if (context == null) return;
+        try {
+            if (Notify.canPost(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ensureRingChannel(context);
+                NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    Intent open = new Intent(context, MainActivity.class);
+                    open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+                    PendingIntent pi = PendingIntent.getActivity(context, 0x0CB4, open, flags);
+                    Notification.Builder b = new Notification.Builder(context, RING_CHANNEL);
+                    b.setContentTitle(title == null || title.trim().isEmpty() ? "到站提醒" : title)
+                            .setContentText(text == null ? "" : text)
+                            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                            .setAutoCancel(true)
+                            .setCategory("alarm")
+                            .setVisibility(Notification.VISIBILITY_PUBLIC)
+                            .setContentIntent(pi);
+                    try { b.setTimeoutAfter(5000L); } catch (Throwable ignored) {}
+                    int id = ringIdSeq++;
+                    if (ringIdSeq > 0x0CC0) ringIdSeq = 0x0CB4;
+                    nm.notify(id, b.build());
+                    return;
+                }
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "后台铃声通知失败，回退本地播放", e);
+        }
+        play(context);
+    }
+
+    private static void ensureRingChannel(Context context) {
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null || nm.getNotificationChannel(RING_CHANNEL) != null) return;
+        NotificationChannel ch = new NotificationChannel(RING_CHANNEL, "铃声提醒",
+                NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("自动提醒的铃声提醒模式");
+        ch.enableVibration(true);
+        ch.setVibrationPattern(new long[]{0, 160});
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        AudioAttributes atts = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        Uri uri = Settings.System.DEFAULT_NOTIFICATION_URI;
+        ch.setSound(uri, atts);
+        nm.createNotificationChannel(ch);
     }
 
     private static void playOnMain(Context context) {

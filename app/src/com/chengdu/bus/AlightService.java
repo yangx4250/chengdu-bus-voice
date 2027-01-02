@@ -398,7 +398,9 @@ public final class AlightService extends Service implements LocationListener {
         if ("ring".equals(VoicePrefs.autoMode(this))) {
             spokenEvent = event;
             publishStatus();
-            if (VoicePrefs.alightOn(this)) AlertTone.play(this);
+            if (VoicePrefs.alightOn(this)) {
+                AlertTone.playBackground(this, "下车提醒 · " + destName, what + "（" + destName + "站）");
+            }
             return;
         }
         if (speech != null) {

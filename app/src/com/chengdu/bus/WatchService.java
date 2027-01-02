@@ -865,7 +865,7 @@ public final class WatchService extends Service {
         updateNotification(what);
         boolean voice = VoicePrefs.watchOn(this);
         if (voice && "ring".equals(VoicePrefs.autoMode(this))) {
-            AlertTone.play(this);
+            AlertTone.playBackground(this, BusText.lineLabel(lineName) + " · " + stationName, what);
             LAST_SPEAK = "铃声提醒";
             LAST_SPEAK_AT = System.currentTimeMillis();
             return;
