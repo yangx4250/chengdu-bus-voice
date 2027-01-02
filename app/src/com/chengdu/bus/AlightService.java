@@ -395,6 +395,12 @@ public final class AlightService extends Service implements LocationListener {
         /* 不再另发一条通知：常驻通知已是锁屏常驻，直接更新它，
            避免锁屏叠出两条（用户看到重复）。 */
         updateNotification(what + "（" + destName + "站）");
+        if ("ring".equals(VoicePrefs.autoMode(this))) {
+            spokenEvent = event;
+            publishStatus();
+            if (VoicePrefs.alightOn(this)) AlertTone.play(this);
+            return;
+        }
         if (speech != null) {
             /* 先发布接管记录，异步合成期间回到页面也只同步进度、不重复提交。 */
             spokenEvent = event;

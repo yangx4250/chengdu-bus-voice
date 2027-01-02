@@ -1262,6 +1262,32 @@ public final class BusBridge {
     @JavascriptInterface
     public void setAlightVoice(boolean on) { VoicePrefs.setAlightOn(activity, on); }
 
+    /** 自动播报方式：speak=详情播报，ring=铃声提醒。 */
+    @JavascriptInterface
+    public String autoAlertMode() { return VoicePrefs.autoMode(activity); }
+
+    @JavascriptInterface
+    public void setAutoAlertMode(String mode) { VoicePrefs.setAutoMode(activity, mode); }
+
+    /** 页面在前台时按铃声提醒方式播放一次系统通知铃声。 */
+    @JavascriptInterface
+    public void playAlertRingtone() {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { AlertTone.play(activity); }
+        });
+    }
+
+    /** 导航信息上岛：更新状态栏/灵动岛实时活动。 */
+    @JavascriptInterface
+    public void updateNavIsland(String arrow, String instruction, String title, String sub) {
+        NavIsland.update(activity, arrow, instruction, title, sub);
+    }
+
+    @JavascriptInterface
+    public void stopNavIsland() {
+        NavIsland.stop(activity);
+    }
+
     /** 立刻发一条锁屏通知，供设置页「试一下」按钮使用。 */
     @JavascriptInterface
     public void testLockNotify() {

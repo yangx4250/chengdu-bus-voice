@@ -131,6 +131,7 @@ final class DetailMap {
     private String lastSelectedKey = "";
     private LatLng selectedPoint;
     private com.amap.api.maps.model.Marker navMeMarker;
+    private float navMeIconDpSize = 46f;
     private LatLng focusPoint;
     private LatLng pendingFocus;
     private float pendingFocusZoom = 16f;
@@ -788,15 +789,20 @@ final class DetailMap {
         miniMode = false;
         miniSnapshotToken++;
         boolean navMode = o.optBoolean("navMode", false);
-        /* 定位图标随手机朝向旋转：进导航页就采航向（规划态也要），退出导航页停掉 */
-        if (navMode) startOrientationSensor(); else stopOrientationSensor();
         String navKey = "nav|" + o.optString("navKey", "");
         JSONObject me = o.optJSONObject("me");
+        /* 定位图标随手机朝向旋转：有定位标就采航向，没有定位标时停掉 */
+        if (navMode && me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
+            startOrientationSensor();
+        } else if (navMode) {
+            stopOrientationSensor();
+        }
         /* navMode 增量更新：路线没变就不 clear（1.2 秒一次的全量重绘会闪） */
         if (navMode && navKey.equals(lastLineKey) && navMeMarker != null) {
             if (me != null && valid(me.optDouble("lat", 0), me.optDouble("lng", 0))) {
                 LatLng mp = new LatLng(me.optDouble("lat", 0), me.optDouble("lng", 0));
                 try { navMeMarker.setPosition(mp); } catch (Throwable ignored) {}
+                navMeIconDpSize = 46f;
                 float deg = (float) me.optDouble("deg", 0);
                 float camB = map.getCameraPosition() != null ? map.getCameraPosition().bearing : 0f;
                 float meRot = sensorHeadingDeg >= 0 ? sensorHeadingDeg : ((deg - camB) + 360f) % 360f;
@@ -860,6 +866,7 @@ final class DetailMap {
             float camB = map.getCameraPosition() != null ? map.getCameraPosition().bearing : 0f;
             float meDeg = sensorHeadingDeg >= 0 ? sensorHeadingDeg
                     : (float) ((me.optDouble("deg", 0) - camB) + 360f) % 360f;
+            navMeIconDpSize = 46f;
             BitmapDescriptor meIcon = loadLocArrowIcon(meDeg, 46f);
             lastMeIconBucket = meIconBucket(meDeg);
             navMeMarker = map.addMarker(new MarkerOptions().position(mp).icon(meIcon)
@@ -1015,7 +1022,7 @@ final class DetailMap {
         int bucket = meIconBucket(deg);
         if (bucket == lastMeIconBucket) return;
         lastMeIconBucket = bucket;
-        try { navMeMarker.setIcon(loadLocArrowIcon(bucket * 3f, 46f)); } catch (Throwable ignored) {}
+        try { navMeMarker.setIcon(loadLocArrowIcon(bucket * 3f, navMeIconDpSize)); } catch (Throwable ignored) {}
     }
 
     /** 镜头方位变化后重算定位图标的屏幕角（真北方位 - 镜头bearing） */
@@ -1192,6 +1199,8 @@ final class DetailMap {
             JSONObject fix = o.optJSONObject("fix");
 
             map.clear();
+            navMeMarker = null;
+            lastMeIconBucket = -1;
             if (!lineKey.equals(lastLineKey)) {
                 /* 切线路释放上一条线的站名位图（旧 marker 已被 map.clear 移除） */
                 clearStationLabelCache(true);
@@ -1393,10 +1402,22 @@ final class DetailMap {
                 double lat = fix.optDouble("lat", 0);
                 double lng = fix.optDouble("lng", 0);
                 if (valid(lat, lng)) {
-                    float meDeg = (float) fix.optDouble("deg", 0);
-                    map.addMarker(new MarkerOptions().position(new LatLng(lat, lng))
-                            .icon(loadLocArrowIcon(meDeg)).anchor(0.5f, 0.5f).title("我的位置").zIndex(7));
+                    float camB = 0f;
+                    try {
+                        if (map.getCameraPosition() != null) camB = map.getCameraPosition().bearing;
+                    } catch (Throwable ignored) {}
+                    float meDeg = sensorHeadingDeg >= 0 ? sensorHeadingDeg
+                            : (float) (((fix.optDouble("deg", 0) - camB) % 360d + 360d) % 360d);
+                    navMeIconDpSize = 34f;
+                    lastMeIconBucket = meIconBucket(meDeg);
+                    navMeMarker = map.addMarker(new MarkerOptions().position(new LatLng(lat, lng))
+                            .icon(loadLocArrowIcon(meDeg, navMeIconDpSize))
+                            .anchor(0.5f, 0.5f).title("我的位置").zIndex(7));
+                    startOrientationSensor();
                 }
+            } else {
+                /* 当前离线地图没有定位标，不需要继续占用方向传感器 */
+                stopOrientationSensor();
             }
 
             boolean lineChanged = !lineKey.equals(lastLineKey);

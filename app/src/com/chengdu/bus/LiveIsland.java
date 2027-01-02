@@ -121,7 +121,9 @@ final class LiveIsland {
                 setTextSmallIcon(builder, iconLabel(left));
             }
         }
-        if (!applyProgressStyle(builder, progress, indeterminate)) {
+        if (progress < 0 && !indeterminate) {
+            builder.setStyle(new Notification.BigTextStyle().bigText(text == null ? "" : text));
+        } else if (!applyProgressStyle(builder, progress, indeterminate)) {
             builder.setStyle(new Notification.BigTextStyle().bigText(text == null ? "" : text));
         }
         Notification.Action cancelAction = null;

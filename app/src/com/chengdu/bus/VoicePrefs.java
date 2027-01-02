@@ -8,6 +8,7 @@ final class VoicePrefs {
     private static final String PREFS = "cdbus_voice";
     private static final String KEY_WATCH = "watchOn";
     private static final String KEY_ALIGHT = "alightOn";
+    private static final String KEY_AUTO_MODE = "autoAlertMode";
 
     private VoicePrefs() {}
 
@@ -29,5 +30,18 @@ final class VoicePrefs {
 
     static void setAlightOn(Context context, boolean on) {
         try { prefs(context).edit().putBoolean(KEY_ALIGHT, on).apply(); } catch (Throwable ignored) {}
+    }
+
+    /** 自动播报方式：speak=详情播报（语音），ring=铃声提醒。 */
+    static String autoMode(Context context) {
+        try {
+            return "ring".equals(prefs(context).getString(KEY_AUTO_MODE, "speak")) ? "ring" : "speak";
+        } catch (Throwable e) { return "speak"; }
+    }
+
+    static void setAutoMode(Context context, String mode) {
+        try {
+            prefs(context).edit().putString(KEY_AUTO_MODE, "ring".equals(mode) ? "ring" : "speak").apply();
+        } catch (Throwable ignored) {}
     }
 }

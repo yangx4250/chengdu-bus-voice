@@ -864,6 +864,12 @@ public final class WatchService extends Service {
            （常驻的「还有 3 站」+ 另发的「大约 4 分钟」），用户看到重复。 */
         updateNotification(what);
         boolean voice = VoicePrefs.watchOn(this);
+        if (voice && "ring".equals(VoicePrefs.autoMode(this))) {
+            AlertTone.play(this);
+            LAST_SPEAK = "铃声提醒";
+            LAST_SPEAK_AT = System.currentTimeMillis();
+            return;
+        }
         LAST_SPEAK = voice ? text : "播报已关闭";
         LAST_SPEAK_AT = System.currentTimeMillis();
         if (voice && speech != null) {

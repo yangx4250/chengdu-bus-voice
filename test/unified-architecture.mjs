@@ -24,8 +24,9 @@ assert.ok(html.includes('routeDetailLive.sig') && html.includes('if (!force && s
   '详情定位点应命中签名缓存，避免每 5 秒重建 DOM');
 assert.ok(/lineMapOverlayTimer = setInterval\(function \(\) \{[\s\S]{0,160}document\.hidden/.test(html),
   '地图覆盖检测定时器应在页面不可见时跳过');
-assert.ok(/routeOpenLineDetail\(opts\) \{[\s\S]{0,120}routeDetailStopLiveTracking\(\)/.test(html),
-  '进入线路详情时应停止下层方案详情的定位刷新');
+assert.ok(/function routeHideUnderDetail\(\) \{[\s\S]{0,160}routeDetailStopLiveTracking\(\)/.test(html) &&
+  /function routeOpenLineDetail\(opts\) \{[\s\S]{0,120}routeHideUnderDetail\(\)/.test(html),
+  '进入线路详情/地铁详情时应停止下层方案详情的定位刷新');
 for (const token of ['body.innerHTML = ""', 'routeDetailLive.sig = ""']) {
   assert.ok(html.includes(token), '关闭页面/详情时应释放大块 DOM 与定位缓存');
 }
@@ -33,6 +34,21 @@ assert.ok(!/id="dnavpick"/.test(html) && !/var navPickOpen /.test(html), '旧第
 assert.ok(/body\.nav-page-open\.nav-native-map #rideSheet \{ display: none !important; \}/.test(html) &&
   !/nav-page-open\.nav-native-map #rideSheet,\s*\n\s*\.navm-route-line/.test(html),
   '导航页原生地图模式必须隐藏下层页面（含方案详情/去哪儿）');
+assert.ok(/html\[data-mode="dark"\] #searchCard \{\s*background: transparent;\s*border-color: transparent;\s*box-shadow: none;/.test(html) &&
+  !/html\[data-mode="dark"\] #searchCard \{ background: var\(--glass-dark-card\);/.test(html),
+  '深色模式搜索框外层不应再有背景');
+assert.ok(html.includes('id="setAutoAlertMode"') && html.includes('id="autoAlertSelect"') &&
+  html.includes('AUTO_ALERT_MODE_KEY') && html.includes('applyAutoAlertMode') &&
+  html.includes('bridge.playAlertRingtone') && html.includes('autoAlertMode() === "ring"'),
+  '设置页应提供详情播报/铃声提醒切换并接入原生铃声');
+assert.ok(html.includes('routeFmtTimeText(seg.firstTime)') && html.includes('function routeFmtTimeText'),
+  '首班时间应统一格式化为 HH:MM（含地铁）');
+assert.ok(html.includes('function routeOpenMetroLine') && html.includes('lineClickable = (seg.mode === "bus"'),
+  '方案详情地铁段也应可点击跳转线路详情');
+assert.ok(html.includes('x = w - size - 18;') && html.includes('默认右下角'),
+  '播报按钮默认应位于右下角，拖动后保存位置');
+assert.ok(html.includes('bridge.updateNavIsland') && html.includes('navIslandUpdate(st,') &&
+  html.includes('bridge.stopNavIsland'), '导航页应把转向信息上报到系统实时活动/灵动岛');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }
