@@ -5211,11 +5211,15 @@
   .cl-timeline { padding-top: 12px; }
   .cl-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
   .cl-rail-simple { display: flex; justify-content: center; align-items: flex-start; }
-  .cl-start-ic { width: 28px; height: 28px; border-radius: 50%; box-sizing: border-box;
+  .cl-start-ic { position: relative; width: 28px; height: 28px; border-radius: 50%; box-sizing: border-box;
     border: 3px solid var(--accent); display: flex; align-items: center; justify-content: center; }
   .cl-start-ic i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); display: block; }
   .cl-row.live-origin .cl-start-ic { border-color: var(--ok); }
   .cl-row.live-origin .cl-start-ic i { display: none; }
+  .cl-live-pos.cl-live-pos-start { left: 50%; top: 50%; width: 16px; height: 16px; }
+  .cl-live-pos.cl-live-pos-start::before { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+  .cl-live-pos.cl-live-pos-start::after { border-top-width: 3px; border-bottom-width: 3px;
+    border-left-width: 5px; margin-top: -3px; margin-left: 4px; }
   .cl-live-pos { position: absolute; left: -28px; top: 50%; width: 20px; height: 20px; z-index: 4;
     transform: translate(-50%, -50%);
     border-radius: 50%; background: var(--card); border: 2px solid var(--accent);
@@ -17758,52 +17762,76 @@
     var g = lineMapGcj(Number(fix.lat), Number(fix.lng));
     if (!g) return;
     var best = null;
+    function consider(segIdx, kind, stopIdx, dist) {
+      if (dist === Infinity) return;
+      if (!best || dist < best.dist) best = { segIdx: segIdx, kind: kind, stopIdx: stopIdx, dist: dist };
+    }
     (plan.segments || []).forEach(function (seg, segIdx) {
       if (!seg || seg.mode === "walk") return;
       var stops = Array.isArray(seg.viaStops) ? seg.viaStops : [];
-      var pts = routePolylinePoints(seg.polyline);
-      if (pts.length < 2 && routePlaceValidCoord(seg.fromLat, seg.fromLng) &&
-          routePlaceValidCoord(seg.toLat, seg.toLng)) {
-        pts = [{ lat: Number(seg.fromLat), lng: Number(seg.fromLng) },
-          { lat: Number(seg.toLat), lng: Number(seg.toLng) }];
+      var fromValid = routePlaceValidCoord(seg.fromLat, seg.fromLng);
+      var toValid = routePlaceValidCoord(seg.toLat, seg.toLng);
+      if (fromValid) {
+        consider(segIdx, "from", -1, geoDistanceMeters(Number(g.lat), Number(g.lng),
+          Number(seg.fromLat), Number(seg.fromLng)));
       }
-      var pr = pts.length >= 2 ? routeDetailProjectPoint(g, pts) : null;
-      var stopIdx = -1, dist = Infinity, haveStopCoord = false;
+      if (toValid) {
+        consider(segIdx, "to", -1, geoDistanceMeters(Number(g.lat), Number(g.lng),
+          Number(seg.toLat), Number(seg.toLng)));
+      }
+      var haveStopCoord = false;
       for (var si = 0; si < stops.length; si++) {
         var st = stops[si] || {};
         var la = st.stopLat !== undefined ? st.stopLat : (st.lat !== undefined ? st.lat : st.latitude);
         var ln = st.stopLng !== undefined ? st.stopLng : (st.lng !== undefined ? st.lng : st.longitude);
         if (!routePlaceValidCoord(la, ln)) continue;
         haveStopCoord = true;
-        var d = geoDistanceMeters(Number(g.lat), Number(g.lng), Number(la), Number(ln));
-        if (d < dist) { dist = d; stopIdx = si; }
+        consider(segIdx, "via", si, geoDistanceMeters(Number(g.lat), Number(g.lng), Number(la), Number(ln)));
       }
-      if (!haveStopCoord && pr) {
-        dist = pr.dist;
-        if (stops.length) {
-          stopIdx = Math.max(0, Math.min(stops.length - 1,
+      if (!haveStopCoord && stops.length) {
+        var pts = routePolylinePoints(seg.polyline);
+        if (pts.length < 2 && fromValid && toValid) {
+          pts = [{ lat: Number(seg.fromLat), lng: Number(seg.fromLng) },
+            { lat: Number(seg.toLat), lng: Number(seg.toLng) }];
+        }
+        if (pts.length >= 2) {
+          var pr = routeDetailProjectPoint(g, pts);
+          var idx = Math.max(0, Math.min(stops.length - 1,
             Math.round(Math.max(0, Math.min(1, pr.frac)) * (stops.length - 1))));
+          consider(segIdx, "via", idx, pr.dist);
         }
       }
-      if (!haveStopCoord && !pr) return;
-      if (!best || dist < best.dist) best = { segIdx: segIdx, stopIdx: stopIdx, dist: dist };
     });
-    if (!best) return;
-    var ride = body.querySelector('.cl-ride[data-seg-idx="' + best.segIdx + '"]');
-    if (!ride) return;
-    var stopsBox = ride.querySelector(".cl-stops");
-    var expanded = !!(stopsBox && !stopsBox.classList.contains("hidden"));
-    if (!expanded) {
-      var nodes = ride.querySelectorAll(".cl-ride-node");
-      for (var k = 0; k < nodes.length; k++) nodes[k].classList.add("live");
+    var startIcon = body.querySelector(".cl-row.live-origin .cl-start-ic");
+    /* 距任何站台都超过 50 米：蓝色点停在“我的位置（起点）”旁边/内部 */
+    if (!best || best.dist > 50) {
+      if (startIcon) {
+        var sm = document.createElement("span");
+        sm.className = "cl-live-pos cl-live-pos-start";
+        startIcon.appendChild(sm);
+      }
       return;
     }
-    if (best.stopIdx < 0) return;
-    var stopRow = ride.querySelector('.cl-stop-row[data-stop-idx="' + best.stopIdx + '"]');
-    if (!stopRow) return;
-    var marker = document.createElement("span");
-    marker.className = "cl-live-pos";
-    stopRow.appendChild(marker);
+    var ride = body.querySelector('.cl-ride[data-seg-idx="' + best.segIdx + '"]');
+    if (!ride) return;
+    var nodes = ride.querySelectorAll(".cl-ride-node");
+    if (best.kind === "from" || best.kind === "to") {
+      var node = nodes.length ? nodes[best.kind === "from" ? 0 : nodes.length - 1] : null;
+      if (node) node.classList.add("live");
+      return;
+    }
+    var stopsBox = ride.querySelector(".cl-stops");
+    var expanded = !!(stopsBox && !stopsBox.classList.contains("hidden"));
+    if (expanded && best.stopIdx >= 0) {
+      var stopRow = ride.querySelector('.cl-stop-row[data-stop-idx="' + best.stopIdx + '"]');
+      if (stopRow) {
+        var marker = document.createElement("span");
+        marker.className = "cl-live-pos";
+        stopRow.appendChild(marker);
+        return;
+      }
+    }
+    for (var k = 0; k < nodes.length; k++) nodes[k].classList.add("live");
   }
   function routeDetailStopLiveTracking() {
     if (routeDetailLive.timer) { clearInterval(routeDetailLive.timer); routeDetailLive.timer = null; }

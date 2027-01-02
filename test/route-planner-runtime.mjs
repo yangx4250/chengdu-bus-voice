@@ -54,8 +54,8 @@ const dom = new JSDOM(html, {
                   steps: [{ instruction: '沿武侯祠大街步行 220 米' }] },
                 { mode: 'bus', lineId: '028-16-0', name: '16路', from: '武侯祠', to: '天府广场', fromSId: '028-1',
                   fromOrder: 3, viaNum: 5, duration: 900, finalStation: '火车南站公交站',
-                  fromLat: 30.646, fromLng: 104.048, polyline: '104.048,30.646;104.057,30.652',
-                  viaStops: [{ name: '武侯祠' }, { name: '人民公园' }, { name: '天府广场' }],
+                  fromLat: 30.646, fromLng: 104.048, toLat: 30.657, toLng: 104.066, polyline: '104.048,30.646;104.057,30.652',
+                  viaStops: [{ name: '武侯祠', stopLat: 30.646, stopLng: 104.048 }, { name: '人民公园', stopLat: 30.649, stopLng: 104.0525 }, { name: '天府广场', stopLat: 30.652, stopLng: 104.057 }],
                   alternatives: [{ name: '45路' }] },
                 { mode: 'metro', name: '地铁1号线', finalStation: '科学城', entrance: 'A口', exit: 'B口',
                   viaNum: 2, duration: 600, polyline: '104.06,30.65;104.07,30.66',
@@ -176,8 +176,8 @@ try {
   assert.ok((parseFloat(detailSheet.style.height) || 0) > sheetH0, '点击/拖动卡片可展开覆盖整页');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '详情页应有车来了风格顶部时长摘要');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-row.live-origin .cl-start-ic'), '我的位置起点应为绿色圆环');
-  assert.ok(!d.querySelector('#routePlanDetailBody .cl-live-pos'), '站点未展开时不显示蓝色定位点');
-  assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '站点未展开时公交图标应点亮');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-start-ic .cl-live-pos'), '距站台大于50米时蓝色定位点应停在起点旁');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '距站台大于50米时不应点亮公交图标');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-walk'), '详情页摘要应显示步行距离');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-line'), '公交段左侧应有连续蓝色竖线');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-rail'), '站点节点应位于时间轴左侧');
@@ -191,13 +191,27 @@ try {
     '点击后应展开站点列表');
   assert.ok(d.querySelectorAll('#routePlanDetailBody .cl-stop-row').length >= 1, '展开后应逐站竖排显示');
   w.cdBusRouteDetailLive();
-  const livePos = d.querySelector('#routePlanDetailBody .cl-live-pos');
-  assert.ok(livePos && livePos.closest('.cl-stop-row'), '展开站点后蓝色位置点应落在最近站点的圆点上');
-  assert.ok(!d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '展开站点后不再高亮公交图标');
-  w.cdBusSetFix({ lat: 30.647, lng: 104.050 });
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-start-ic .cl-live-pos'), '展开站点但距站台>50米时蓝点仍在起点');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-stop-row .cl-live-pos'), '距站台>50米时不应吸附到站点圆点');
+
+  /* 距离车标站（起点站）小于50米：点亮公交图标而不是蓝点 */
+  w.cdBusSetFix({ lat: 30.648463, lng: 104.04554 });
   w.cdBusRouteDetailLive();
-  const livePos2 = d.querySelector('#routePlanDetailBody .cl-live-pos');
-  assert.ok(livePos2 && livePos2.closest('.cl-stop-row'), '定位变化后蓝色位置点仍应吸附到最近站点');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '最近是车标站且小于50米时应点亮车标');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-live-pos'), '最近是车标站时不显示蓝色点');
+
+  /* 距离中间站点小于50米且展开：蓝点落在该站点圆点上 */
+  w.cdBusSetFix({ lat: 30.651452, lng: 104.050028 });
+  w.cdBusRouteDetailLive();
+  const livePos = d.querySelector('#routePlanDetailBody .cl-live-pos');
+  assert.ok(livePos && livePos.closest('.cl-stop-row[data-stop-idx="1"]'), '小于50米且展开时蓝点应落在最近站点圆点');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '蓝点落在站点时不再高亮公交图标');
+
+  /* 收起站点且最近是中间站点：改为点亮公交段图标 */
+  stopsBtn.click();
+  w.cdBusRouteDetailLive();
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '收起站点时公交图标应点亮');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-live-pos'), '收起站点时不显示蓝点');
   /* 从方案详情点最近一班进入线路详情，返回应回到方案详情页 */
   const lineLink = d.querySelector('#routePlanDetailBody .cl-nextbox-link');
   assert.ok(lineLink, '最近一班应可点击进线路详情');
