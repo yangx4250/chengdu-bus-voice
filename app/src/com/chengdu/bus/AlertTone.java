@@ -15,7 +15,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.util.Log;
 
 /** 自动提醒的「铃声提醒」模式：走闹钟音量播放系统通知铃声，不受通知静音影响。 */
@@ -23,7 +22,7 @@ final class AlertTone {
     private static final String TAG = "AlertTone";
     private static MediaPlayer current;
     private static ToneGenerator tone;
-    private static final String RING_CHANNEL = "cdbus_ring_alert_v1";
+    private static final String RING_CHANNEL = "cdbus_ring_alert_v2";
     private static int ringIdSeq = 0x0CB4;
 
     private AlertTone() {}
@@ -55,6 +54,8 @@ final class AlertTone {
      */
     static void playBackground(Context context, String title, String text) {
         if (context == null) return;
+        /* 通知渠道设为无声，只负责锁屏/状态栏提醒；声音由下面的本地播放统一走
+           有音量的音频流，避免通知静音或渠道被系统压制时完全没声。 */
         try {
             if (Notify.canPost(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 ensureRingChannel(context);
@@ -77,11 +78,10 @@ final class AlertTone {
                     int id = ringIdSeq++;
                     if (ringIdSeq > 0x0CC0) ringIdSeq = 0x0CB4;
                     nm.notify(id, b.build());
-                    return;
                 }
             }
         } catch (Throwable e) {
-            Log.w(TAG, "后台铃声通知失败，回退本地播放", e);
+            Log.w(TAG, "后台铃声通知失败", e);
         }
         play(context);
     }
@@ -95,30 +95,48 @@ final class AlertTone {
         ch.enableVibration(true);
         ch.setVibrationPattern(new long[]{0, 160});
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        AudioAttributes atts = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
-        Uri uri = Settings.System.DEFAULT_NOTIFICATION_URI;
-        ch.setSound(uri, atts);
+        ch.setSound(null, null);
         nm.createNotificationChannel(ch);
     }
 
-    private static void playOnMain(Context context) {
+    private static int pickAudibleStream(Context context) {
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                int[] streams = { AudioManager.STREAM_MUSIC, AudioManager.STREAM_ALARM,
+                        AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION };
+                for (int s : streams) {
+                    if (am.getStreamVolume(s) > 0) return s;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return AudioManager.STREAM_MUSIC;
+    }
+
+    private static AudioAttributes attrsForStream(int stream) {
+        int usage = AudioAttributes.USAGE_MEDIA;
+        if (stream == AudioManager.STREAM_ALARM) usage = AudioAttributes.USAGE_ALARM;
+        else if (stream == AudioManager.STREAM_RING) usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE;
+        else if (stream == AudioManager.STREAM_NOTIFICATION) usage = AudioAttributes.USAGE_NOTIFICATION;
+        return new AudioAttributes.Builder()
+                .setUsage(usage)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+    }
+
+        private static void playOnMain(Context context) {
         stopCurrent();
         Uri uri = null;
         try { uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION); } catch (Throwable ignored) {}
         if (uri == null) {
             try { uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE); } catch (Throwable ignored) {}
         }
+        final int ringStream = pickAudibleStream(context);
         if (uri != null) {
             try {
                 MediaPlayer mp = new MediaPlayer();
                 current = mp;
-                AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build();
+                AudioAttributes attrs = attrsForStream(ringStream);
                 mp.setAudioAttributes(attrs);
                 mp.setDataSource(context, uri);
                 mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
@@ -131,7 +149,7 @@ final class AlertTone {
                     @Override public boolean onError(MediaPlayer m, int what, int extra) {
                         if (m == current) current = null;
                         try { m.release(); } catch (Throwable ignored) {}
-                        playToneFallback();
+                        playToneFallback(ringStream);
                         return true;
                     }
                 });
@@ -143,12 +161,12 @@ final class AlertTone {
                 stopCurrent();
             }
         }
-        playToneFallback();
+        playToneFallback(ringStream);
     }
 
-    private static void playToneFallback() {
+    private static void playToneFallback(int stream) {
         try {
-            tone = new ToneGenerator(AudioManager.STREAM_ALARM, 90);
+            tone = new ToneGenerator(stream, 90);
             tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 700);
             new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                 @Override public void run() {

@@ -61,11 +61,27 @@ public final class Speech {
     private volatile String lastResult = "还没播过";
     private MediaPlayer player;
 
-    /** 单变量实验：只将原有语音用途切到通知音量，其余播放流程保持稳定版。 */
-    private static final AudioAttributes SPEECH_ATTRS = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build();
+    /** 优先媒体音量播报，避免通知音量为 0/静音时完全没声；媒体为 0 时自动选一个有音量的流。 */
+    private int pickAudibleStream() {
+        AudioManager am = audioManager();
+        if (am == null) return AudioManager.STREAM_MUSIC;
+        int[] streams = { AudioManager.STREAM_MUSIC, AudioManager.STREAM_ALARM,
+                AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION };
+        for (int s : streams) {
+            try { if (am.getStreamVolume(s) > 0) return s; } catch (Throwable ignored) {}
+        }
+        return AudioManager.STREAM_MUSIC;
+    }
+    private static AudioAttributes attrsForStream(int stream) {
+        int usage = AudioAttributes.USAGE_MEDIA;
+        if (stream == AudioManager.STREAM_ALARM) usage = AudioAttributes.USAGE_ALARM;
+        else if (stream == AudioManager.STREAM_RING) usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE;
+        else if (stream == AudioManager.STREAM_NOTIFICATION) usage = AudioAttributes.USAGE_NOTIFICATION;
+        return new AudioAttributes.Builder()
+                .setUsage(usage)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
+    }
 
     private AudioManager audioManager() {
         return (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
@@ -77,11 +93,11 @@ public final class Speech {
      * 不申请的话，息屏时若有后台音乐/播客在放，TTS 会被按「媒体」降权甚至静音；
      * 申请后能正常抢到输出，播完释放。
      */
-    private boolean requestFocus() {
+    private boolean requestFocus(int stream) {
         try {
             AudioManager am = audioManager();
             if (am == null) return false;
-            int r = am.requestAudioFocus(null, AudioManager.STREAM_NOTIFICATION,
+            int r = am.requestAudioFocus(null, stream,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
             return r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
         } catch (Throwable e) {
@@ -444,9 +460,10 @@ public final class Speech {
         if (ttsReady) {
             try {
                 /* 先抢音频焦点：息屏时有别的媒体在放，不抢焦点会被降权/静音 */
-                boolean focused = requestFocus();
+                int speechStream = pickAudibleStream();
+                boolean focused = requestFocus(speechStream);
                 try {
-                    tts.setAudioAttributes(SPEECH_ATTRS);
+                    tts.setAudioAttributes(attrsForStream(speechStream));
                 } catch (Throwable ignored) {
                     // 老版本 TTS 没有这个方法，忽略
                 }
@@ -454,14 +471,18 @@ public final class Speech {
                    一上来就被"啪"地截断。用 TTS 自己的静音 utterance，和正文
                    同一条队列，顺序最稳（postDelayed 切队列容易乱序）。 */
                 int code;
+                android.os.Bundle speakParams = new android.os.Bundle();
+                /* 老 TTS 引擎不识别 setAudioAttributes，再用 Bundle 指定一次输出流 */
+                speakParams.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, speechStream);
+                speakParams.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
                 try {
                     code = tts.playSilentUtterance(500, TextToSpeech.QUEUE_FLUSH, "cdbus_silence");
                     if (code == TextToSpeech.SUCCESS) {
-                        code = tts.speak(text, TextToSpeech.QUEUE_ADD, null, "cdbus");
+                        code = tts.speak(text, TextToSpeech.QUEUE_ADD, speakParams, "cdbus");
                     }
                 } catch (Throwable e) {
                     /* 老版本 TTS 没有 playSilentUtterance，退回直接念 */
-                    code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cdbus");
+                    code = tts.speak(text, TextToSpeech.QUEUE_FLUSH, speakParams, "cdbus");
                 }
                 if (code == TextToSpeech.SUCCESS) {
                     lastResult = "已交给系统 TTS（含 0.5 秒缓冲）" + (focused ? "" : "（未拿到音频焦点）");
@@ -618,9 +639,10 @@ public final class Speech {
                 return;
             }
             player = new MediaPlayer();
-            /* 和 TTS 走同一套属性：息屏时不会被当成普通媒体降权 */
-            player.setAudioAttributes(SPEECH_ATTRS);
-            requestFocus();
+            /* 和 TTS 走同一套策略：优先媒体音量，避免通知静音导致完全没声 */
+            int speechStream = pickAudibleStream();
+            player.setAudioAttributes(attrsForStream(speechStream));
+            requestFocus(speechStream);
             player.setDataSource(file.getAbsolutePath());
             player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                 @Override

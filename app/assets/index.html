@@ -7246,6 +7246,8 @@
     } catch (e) {
       note("合成失败：" + e.message);
       setStatus("合成失败：" + e.message, true);
+      /* 网页合成失败时退回系统播报，避免详情播报彻底没声 */
+      if (bridge && bridge.speak) { try { bridge.speak(text); } catch (e2) {} }
     }
   }
 
