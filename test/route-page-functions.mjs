@@ -106,6 +106,7 @@ try {
   assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), true, '常用地点页返回');
   assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '返回应回到搜索目的地页');
   assert.equal(d.getElementById('routePlacePickerTitle').textContent, '搜索目的地', '返回后标题应为搜索目的地');
+  assert.match(d.getElementById('routeCommonCard').textContent, /测试地点/, '添加的自定义常用地点应同步显示在搜索目的地页');
 
   /* 家已为空：点击家进入添加地址；公司有地址：点击公司直接作为目的地 */
   d.getElementById('routeHomeBtn').click();

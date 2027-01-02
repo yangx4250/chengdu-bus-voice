@@ -5160,6 +5160,8 @@
   #routePlacePicker #routeCommonCard .route-sheet-title { font-size: var(--fs); font-weight: 700; color: var(--text); }
   #routePlacePicker #routeCommonCard .route-sheet-all { color: var(--muted); }
   #routePlacePicker #routeCommonCard .route-common-row { gap: 8px; margin-top: 12px; }
+  #routePlacePicker #routeCommonCard .route-common-extras { flex-wrap: wrap; margin-top: 8px; }
+  #routePlacePicker #routeCommonCard .route-common-extras .route-common-btn { flex: 1 1 calc(50% - 4px); min-width: 130px; }
   #routePlacePicker #routeCommonCard .route-common-btn {
     background: var(--card2); border: 0; box-shadow: none; border-radius: var(--radius-12);
     padding: 12px 12px; -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -6302,6 +6304,7 @@
             <span class="route-common-name">公司</span>
           </div>
         </div>
+        <div id="routeCommonExtras" class="route-common-row route-common-extras hidden"></div>
       </section>
     <div id="routePickerHistorySection" class="route-picker-history hidden">
       <div class="route-picker-history-head">
@@ -16436,6 +16439,34 @@
     var lh = $("routeLandingHome"), lc = $("routeLandingCompany");
     if (lh) lh.title = homeBtn ? homeBtn.title : "家";
     if (lc) lc.title = companyBtn ? companyBtn.title : "公司";
+    routeRenderCommonExtras();
+  }
+  function routeRenderCommonExtras() {
+    var row = $("routeCommonExtras");
+    if (!row) return;
+    row.innerHTML = "";
+    var list = routePlaces.extras || [];
+    if (!list.length) { row.classList.add("hidden"); return; }
+    row.classList.remove("hidden");
+    list.forEach(function (place) {
+      var btn = document.createElement("div");
+      btn.className = "route-common-btn g-glass g-surface";
+      btn.setAttribute("role", "button");
+      btn.tabIndex = 0;
+      var ico = document.createElement("span");
+      ico.className = "route-common-ico";
+      ico.innerHTML = routePlaceIconSvg("extra");
+      var nm = document.createElement("span");
+      nm.className = "route-common-name";
+      nm.textContent = place.name || "常用地点";
+      btn.appendChild(ico); btn.appendChild(nm);
+      btn.title = place.name + (place.address ? " · " + place.address : "");
+      btn.onclick = function () { routePickerChooseHistory(place); };
+      btn.onkeydown = function (ev) {
+        if (ev && (ev.key === "Enter" || ev.keyCode === 13)) routePickerChooseHistory(place);
+      };
+      row.appendChild(btn);
+    });
   }
   function routeSheetShowCommon() {
     var sheet = $("routeSheet"), body = $("routeSheetBody");
