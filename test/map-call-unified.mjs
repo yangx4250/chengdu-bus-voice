@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
 const bridge = fs.readFileSync(new URL('../app/src/com/chengdu/bus/BusBridge.java', import.meta.url), 'utf8');
 const main = fs.readFileSync(new URL('../app/src/com/chengdu/bus/MainActivity.java', import.meta.url), 'utf8');
+const detailMap = fs.readFileSync(new URL('../app/src/com/chengdu/bus/DetailMap.java', import.meta.url), 'utf8');
+const navActivity = fs.readFileSync(new URL('../app/src/com/chengdu/bus/NavActivity.java', import.meta.url), 'utf8');
 
 /* 前端：原生地图调用只能有一个出口 MapService（其他模块不准直接 bridge.detailMap 系列 / navMap 系列） */
 const svcStart = html.indexOf('var MapService = (function () {');
@@ -46,4 +48,9 @@ assert.ok(/private void postMapEvent\(final String script\)/.test(main) &&
   (main.match(/postMapEvent\(/g) || []).length >= 6,
   'MainActivity 地图事件回调应统一走 postMapEvent');
 
+assert.ok(/void setNightMode\(final boolean night\)/.test(detailMap) &&
+  /AMap\.MAP_TYPE_NIGHT/.test(detailMap) && /applyMapNightMode\(\)/.test(main) &&
+  /detailMap\.setNightMode\(!isLightModeSaved\(\)\)/.test(main) &&
+  /AMap\.MAP_TYPE_NIGHT/.test(navActivity),
+  '原生地图应跟随 App 深浅色切换高德夜间地图');
 console.log('PASS 地图调用统一：前端 MapService 唯一出口 + 原生 mapCall 单点分发 + 地图事件统一回传');

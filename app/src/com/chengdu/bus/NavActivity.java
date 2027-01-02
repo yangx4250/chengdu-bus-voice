@@ -138,6 +138,30 @@ public final class NavActivity extends Activity {
     private long lastMeRefreshAt = 0L;
     private Marker meMarker;
 
+    private boolean isNightMode() {
+        try {
+            String pref = getSharedPreferences("cdbus", MODE_PRIVATE).getString("theme", "system");
+            if ("dark".equals(pref)) return true;
+            if ("light".equals(pref)) return false;
+        } catch (Throwable ignored) {}
+        try {
+            int mode = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            return mode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        } catch (Throwable ignored) { return false; }
+    }
+
+    private void applyMapNightMode() {
+        try {
+            if (map != null) map.setMapType(isNightMode() ? AMap.MAP_TYPE_NIGHT : AMap.MAP_TYPE_NORMAL);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyMapNightMode();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -201,7 +225,7 @@ public final class NavActivity extends Activity {
                 uis.setRotateGesturesEnabled(true);
                 uis.setTiltGesturesEnabled(true);
             }
-            map.setMapType(AMap.MAP_TYPE_NORMAL);
+            map.setMapType(isNightMode() ? AMap.MAP_TYPE_NIGHT : AMap.MAP_TYPE_NORMAL);
         }
 
         /* 顶部：返回 + 目的地卡 + 转向提示条 */

@@ -77,6 +77,7 @@ final class DetailMap {
     private View clickCatcher;
     private View touchProxy;
     private AMap map;
+    private boolean nightMode = false;
     private boolean created = false;
     private boolean failed = false;
     private boolean paused = false;
@@ -161,6 +162,32 @@ final class DetailMap {
     private final List<Marker> stationLabelMarkers = new ArrayList<>();
     private static final float STATION_LABEL_MIN_ZOOM = 11f;
     private int stationLabelsShown = -1;
+
+    /** 跟随 App 深浅色切换高德夜间地图。 */
+    void setNightMode(final boolean night) {
+        this.nightMode = night;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                applyNightModeUi();
+            }
+        });
+    }
+
+    private void applyNightModeUi() {
+        try {
+            int bg = nightMode ? 0xFF0F1824 : 0xFFFCF9F0;
+            if (mapView != null) mapView.setBackgroundColor(bg);
+            if (mapView instanceof ViewGroup) {
+                ViewGroup vg = (ViewGroup) mapView;
+                for (int i = 0; i < vg.getChildCount(); i++) {
+                    try { vg.getChildAt(i).setBackgroundColor(bg); } catch (Throwable ignored) {}
+                }
+            }
+        } catch (Throwable ignored) {}
+        if (map != null) {
+            try { map.setMapType(nightMode ? AMap.MAP_TYPE_NIGHT : AMap.MAP_TYPE_NORMAL); } catch (Throwable ignored) {}
+        }
+    }
 
     DetailMap(MainActivity activity, FrameLayout root) {
         this.activity = activity;
@@ -487,7 +514,7 @@ final class DetailMap {
                 ui.setRotateGesturesEnabled(true);
                 ui.setTiltGesturesEnabled(true);
             }
-            map.setMapType(AMap.MAP_TYPE_NORMAL);
+            map.setMapType(nightMode ? AMap.MAP_TYPE_NIGHT : AMap.MAP_TYPE_NORMAL);
             map.setOnMapLoadedListener(new AMap.OnMapLoadedListener() {
                 @Override public void onMapLoaded() {
                     activity.notifyDetailMapLoaded();
@@ -609,7 +636,8 @@ final class DetailMap {
     /** 3D 矢量地图在 GL 层自己绘制底色，这里只给宿主兜个米白底，避免初始化瞬间闪黑。 */
     private void applyMapBackdrop(View mapView) {
         if (mapView == null) return;
-        try { mapView.setBackgroundColor(0xFFFCF9F0); } catch (Throwable ignored) {}
+        int bg = nightMode ? 0xFF0F1824 : 0xFFFCF9F0;
+        try { mapView.setBackgroundColor(bg); } catch (Throwable ignored) {}
         View first = null;
         try {
             if (mapView instanceof android.view.ViewGroup) {
@@ -618,7 +646,7 @@ final class DetailMap {
             }
         } catch (Throwable ignored) {}
         if (first != null) {
-            try { first.setBackgroundColor(0xFFFCF9F0); } catch (Throwable ignored) {}
+            try { first.setBackgroundColor(bg); } catch (Throwable ignored) {}
         }
     }
 

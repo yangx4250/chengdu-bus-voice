@@ -215,6 +215,7 @@ public final class MainActivity extends Activity {
         splashAnimDone = !splashAnimated;   /* 没有动画（旧系统）时不用等动画播完 */
         setContentView(root);
         detailMap = new DetailMap(this, root);
+        detailMap.setNightMode(!isLightModeSaved());
         /* Android 12+：系统启动画面退出时立即移除，避免系统默认缩放和覆盖层叠出重影。 */
         setupSplashHandoff();
         /* 让动画完整播一遍（≈2.3s）：页面加载很快时不至于刚出现动画就淡出。 */
@@ -458,6 +459,7 @@ public final class MainActivity extends Activity {
         super.onConfigurationChanged(cfg);
         applySystemBar(isLightModeSaved());
         notifySystemTheme();
+        applyMapNightMode();
         notifyViewportChanged();
     }
 
@@ -693,6 +695,7 @@ public final class MainActivity extends Activity {
         }
         applySystemBar(isLightModeSaved());
         notifySystemTheme();
+        applyMapNightMode();
         // 从后台回到前台：让页面立刻刷新一次当前页面（不管停在哪一页）
         notifyResume();
         probeWebAlive();
@@ -927,5 +930,13 @@ public final class MainActivity extends Activity {
             Log.w("CdBus", "保存明暗模式失败", e);
         }
         applySystemBar(isLightModeSaved());
+        applyMapNightMode();
+    }
+
+    /** 原生地图跟随当前深浅色（高德夜间地图 / 普通地图）。 */
+    private void applyMapNightMode() {
+        if (detailMap != null) {
+            try { detailMap.setNightMode(!isLightModeSaved()); } catch (Throwable ignored) {}
+        }
     }
 }
