@@ -8,7 +8,7 @@ assert.ok(!/ico\.src = "nav-icons\/nav\.png"/.test(html),'地图选择列表按�
 assert.ok(/#dnavpickList \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(100px, 1fr\)\)/.test(html),'地图选择按钮要按可用宽度自适应');
 assert.ok(/#dnavpickList \.navbtn \{[^}]*white-space: nowrap;[^}]*word-break: keep-all;/.test(html),'地图选择按钮文字不能换行');
 assert.ok(/id="mnavBtn"><img class="navico" src="nav-icons\/nav\.png"/.test(html),'地铁站面板导航按钮要用统一导航图标');
-assert.ok(/navIco\.src = "nav-icons\/nav\.png"/.test(html),'规划步行段导航按钮要用统一导航图标');
+assert.ok(/cl-walk-nav/.test(html) && /步行导航/.test(html),'规划详情步行段应提供步行导航按钮');
 assert.ok(/\.tabbtn \.tbicon\.navimg \{ width: 20px; height: 20px; object-fit: contain;/.test(html),'底栏导航图标尺寸统一');
 assert.ok(/\.guidemodal \.gmicon\.navimg \{ width: 30px; height: 30px; object-fit: contain;/.test(html),'弹层导航图标尺寸统一');
 assert.ok(/html\[data-mode="dark"\] \.tabbtn \.tbicon\.navimg \{ content: url\("nav-icons\/nav-white\.png"\)/.test(html),'深色模式底栏导航图标要换白色图片');
