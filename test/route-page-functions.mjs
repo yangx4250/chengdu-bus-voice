@@ -5,7 +5,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url), 'utf8');
 
 /* 功能入口与后端联动静态检查 */
-for (const id of ['routeHomeBtn', 'routeCompanyBtn', 'routeCompanyAction', 'routeCommonAll',
+for (const id of ['routeHomeBtn', 'routeCompanyBtn', 'routeCommonAll', 'routeLandingHome', 'routeLandingCompany',
   'routePlacesPage', 'routePlacesBody', 'routePlacePicker', 'routePlacePickerInput',
   'routePlacePickerSearch', 'routePlacePickerResults', 'routePlanResults', 'routePlanDetailPage']) {
   assert.ok(new RegExp('id="' + id + '"').test(html), '缺少去哪儿功能元素：' + id);
@@ -15,7 +15,8 @@ assert.ok(/function routeSelectDestination\(/.test(html) && /rpcWithTimeout\("tr
 assert.ok(/function routePlanPathPoints\(/.test(html) && /routeMapState\.path = pts/.test(html) && /routeMapSyncNative\(true\)/.test(html),
   '选中方案应把路线画到原生地图');
 assert.ok(/function renderRoutePlanDetailInto\(/.test(html) && /routeOpenPlanDetailPage/.test(html), '新方案详情页应使用当前时间轴渲染');
-assert.ok(/function renderRoutePlacesPage\(/.test(html) && /设为目的地/.test(html) && /已删除/.test(html), '常用地点页应支持设为目的地/修改/删除');
+assert.ok(/function renderRoutePlacesPage\(/.test(html) && /设为目的地/.test(html) && /已删除/.test(html) && /添加常用地点/.test(html) && /routePlacesAdd/.test(html), '常用地点页应支持设为目的地/修改/删除/添加');
+assert.ok(!/id="routeHomeAction"/.test(html) && !/id="routeCompanyAction"/.test(html), '搜索页家/公司按钮不再显示三个点和更改');
 assert.ok(/searchPoisFuzzy\(q\)/.test(html) && /routePlacePickResult/.test(html), '地点搜索选择页应可搜索并回填常用地点/目的地');
 assert.ok(/if \(routePlacesState\.detailOpen\)/.test(html) && /if \(routePlacesState\.pickerOpen\)/.test(html) && /if \(routePlacesState\.placesOpen\)/.test(html),
   '返回键应逐级关闭方案详情/地点选择/常用地点');
@@ -45,19 +46,36 @@ try {
   await new Promise((r) => setTimeout(r, 150));
   assert.equal(d.getElementById('route').classList.contains('hidden'), false, '进入去哪儿页');
 
-  /* 家按钮：已设置地址时点击设为目的地，搜索框回填 */
-  d.getElementById('routeHomeBtn').click();
+  /* 首页家按钮：已设置地址时点击设为目的地，搜索框回填 */
+  d.getElementById('routeLandingHome').click();
   await new Promise((r) => setTimeout(r, 80));
   assert.equal(d.getElementById('routeSearchInput').value, '家的小区', '点家应把家设为目的地并回填搜索框');
   const rs = w.cdBusRouteState();
   assert.ok(rs.dest && rs.dest.name === '家的小区', '目的地状态应更新为家');
+  d.getElementById('routePlacePickerBack').click();
+  await new Promise((r) => setTimeout(r, 60));
 
-  /* 全部按钮：进入常用地点管理页 */
+  /* 搜索目的地页：常用地点全部按钮可打开常用地点页，返回仍回搜索目的地页 */
+  d.getElementById('routeSearchBox').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '搜索框应打开搜索目的地页');
+  assert.ok(d.querySelector('#routePickerLanding #routeCommonCard'), '搜索目的地页应显示常用地点卡片');
+  const commonTxt = d.getElementById('routeCommonCard').textContent;
+  assert.ok(!/···/.test(commonTxt) && !/更改/.test(commonTxt) && !/去添加/.test(commonTxt), '常用地点卡片不应再有三个点和更改按钮');
   d.getElementById('routeCommonAll').click();
   await new Promise((r) => setTimeout(r, 80));
   assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), false, '点全部应进入常用地点页');
   assert.ok(d.querySelectorAll('#routePlacesBody .rpl-card').length >= 2, '常用地点页应列出家和公司');
   assert.ok(d.querySelectorAll('#routePlacesBody .rpl-btn.danger').length >= 2, '已设置地点应能删除');
+  assert.ok(d.getElementById('routePlacesAdd'), '常用地点页应有添加常用地点按钮');
+
+  /* 添加常用地点按钮打开选择页；取消返回常用地点页 */
+  d.getElementById('routePlacesAdd').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlacePickerTitle').textContent, '添加常用地点', '添加按钮应打开添加常用地点选择页');
+  d.getElementById('routePlacePickerBack').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), false, '从添加页返回应回到常用地点页');
 
   /* 删除家地址 */
   d.querySelector('#routePlacesBody .rpl-btn.danger').click();
@@ -65,12 +83,24 @@ try {
   const stored = JSON.parse(w.localStorage.getItem('cdbus.routePlaces.v1') || '{}');
   assert.equal(stored.home, null, '删除家后本地存储应清空');
 
-  /* 公司「更改」：打开公司地址搜索页 */
+  /* 常用地点页返回图一 */
   d.getElementById('routePlacesBack').click();
-  d.getElementById('routeCompanyAction').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlacesPage').classList.contains('hidden'), true, '常用地点页返回');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '返回应回到搜索目的地页');
+  assert.equal(d.getElementById('routePlacePickerTitle').textContent, '搜索目的地', '返回后标题应为搜索目的地');
+
+  /* 家已为空：点击家进入添加地址；公司有地址：点击公司直接作为目的地 */
+  d.getElementById('routeHomeBtn').click();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlacePickerTitle').textContent, '设置家地址', '空白家按钮点击应进入添加地址');
+  d.getElementById('routePlacePickerBack').click();
+  await new Promise((r) => setTimeout(r, 60));
+
+  d.getElementById('routeCompanyBtn').click();
   await new Promise((r) => setTimeout(r, 80));
-  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '公司按钮应打开地址选择页');
-  assert.equal(d.getElementById('routePlacePickerTitle').textContent, '设置公司地址', '公司地址选择页标题正确');
+  const rs2 = w.cdBusRouteState();
+  assert.ok(rs2.dest && rs2.dest.name === '公司写字楼', '已有信息的公司按钮点击应直接作为目的地');
 
   /* 搜索图标打开目的地搜索页 */
   d.getElementById('routePlacePickerBack').click();

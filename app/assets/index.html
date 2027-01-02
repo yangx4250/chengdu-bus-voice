@@ -5101,6 +5101,28 @@
   .rpl-btn.primary { color: var(--accent-soft); border-color: var(--accent); background: var(--accent-bg); }
   .rpl-btn.danger { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
   .rpl-btn:active { opacity: .75; }
+  /* 常用地点页层级：盖在搜索目的地页之上；从常用地点页打开选择器时暂时隐藏它 */
+  #routePlacesPage { z-index: 78; }
+  body.picker-on-top #routePlacesPage { display: none !important; }
+  /* 去哪儿首页搜索框下方家/公司快捷按钮 */
+  .route-landing-quick { display: flex; gap: 8px; margin-top: 8px; }
+  .route-landing-quick-btn { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 10px;
+    opacity: .4;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: var(--radius-14); border: 1px solid var(--glass-border);
+    background: var(--glass-surface); box-shadow: var(--glass-shadow);
+    color: var(--text); font-size: var(--fs); font-weight: 700;
+    -webkit-backdrop-filter: var(--g-blur-soft); backdrop-filter: var(--g-blur-soft); }
+  .route-landing-quick-btn svg { width: 20px; height: 20px; display: block; color: var(--accent); }
+  .route-landing-quick-btn.work svg { color: var(--muted); }
+  .route-landing-quick-btn:active { transform: scale(.97); }
+  #routeSheet.plans #routeLandingQuick { display: none; }
+  .rpl-add-btn { display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; height: 48px; margin-top: 12px; padding: 0 12px;
+    border-radius: var(--radius-14); border: 1px dashed var(--accent);
+    background: var(--accent-bg); color: var(--accent);
+    font-size: var(--fs); font-weight: 700; }
+  .rpl-add-btn:active { opacity: .75; }
   /* 搜索目的地页：常用地点 + 历史记录（参考车来了搜索首页） */
   #routePickerLanding { padding-top: 10px; }
   #routePlacePicker #routeCommonCard {
@@ -6123,6 +6145,16 @@
       <svg id="routeSearchIcon" class="route-search-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99a1 1 0 0 0 1.41-1.41l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
       <input id="routeSearchInput" type="text" placeholder="搜索目的地" autocomplete="off" readonly>
     </div>
+    <div id="routeLandingQuick" class="route-landing-quick">
+      <button id="routeLandingHome" class="route-landing-quick-btn g-glass g-surface" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 3 10.5V21h6.2v-6.2h5.6V21H21V10.5z"/></svg>
+        <span>家</span>
+      </button>
+      <button id="routeLandingCompany" class="route-landing-quick-btn work g-glass g-surface" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 4h6a2 2 0 0 1 2 2v2h3a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1h3V6a2 2 0 0 1 2-2zm0 2v2h6V6H9zm-3 5v7h12v-7h-3v1.6a1 1 0 0 1-2 0V11H9zm3 0v1.6a1 1 0 0 1-2 0V11H9z"/></svg>
+        <span>公司</span>
+      </button>
+    </div>
     <div id="routeSheetBody">
     </div>
   </div>
@@ -6172,12 +6204,10 @@
           <div id="routeHomeBtn" class="route-common-btn g-glass g-surface" role="button" tabindex="0">
             <span class="route-common-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 3 10.5V21h6.2v-6.2h5.6V21H21V10.5z"/></svg></span>
             <span class="route-common-name">家</span>
-            <span id="routeHomeAction" class="route-common-more" role="button" tabindex="0">···</span>
           </div>
           <div id="routeCompanyBtn" class="route-common-btn g-glass g-surface" role="button" tabindex="0">
             <span class="route-common-ico work"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 4h6a2 2 0 0 1 2 2v2h3a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1h3V6a2 2 0 0 1 2-2zm0 2v2h6V6H9zm-3 5v7h12v-7h-3v1.6a1 1 0 0 1-2 0V11H9zm3 0v1.6a1 1 0 0 1-2 0V11H9z"/></svg></span>
             <span class="route-common-name">公司</span>
-            <span id="routeCompanyAction" class="route-common-action" role="button" tabindex="0">去添加</span>
           </div>
         </div>
       </section>
@@ -9166,7 +9196,8 @@
       if (routeSearchPickState.open) { closeRouteSearchPickPage(); return true; }
       if (routePlacesState.timeOpen) { routeCloseTimeModal(); return true; }
       if (routePlacesState.detailOpen) { closeRoutePlanDetailPage(); return true; }
-      if (routePlacesState.pickerOpen) { closeRoutePlacePicker(); return true; }
+      if (routePlacesState.placesOpen && !routePlacesState.pickerOnTopOfPlaces) { closeRoutePlacesPage(); return true; }
+      if (routePlacesState.pickerOpen) { routeClosePickerBack(); return true; }
       if (routePlacesState.placesOpen) { closeRoutePlacesPage(); return true; }
     }
     if (dmapVehiclesOpen) { closeDmapVehiclesPage(); return true; }
@@ -16233,11 +16264,12 @@
      去哪儿页完整功能：常用地点（家/公司/全部）、地点搜索、目的地与路线方案
      ============================================================ */
   var ROUTE_PLACES_KEY = "cdbus.routePlaces.v1";
-  var routePlaces = { home: null, company: null };
+  var routePlaces = { home: null, company: null, extras: [] };
   var routePlacesState = {
     loaded: false, bound: false, placesOpen: false, pickerOpen: false, detailOpen: false,
     pickerMode: "dest", pickerSeq: 0, searchTimer: null, planSeq: 0, selectedPlan: 0,
     strategy: "0", selectedTime: null, timeOpen: false, pickerField: "dest",
+    pickerOnTopOfPlaces: false, placesHasPickerUnder: false, extraEditIndex: -1,
     cache: {}, liveTimer: null, liveSeq: 0, expandedSegs: {}
   };
   var ROUTE_STRATEGIES = [
@@ -16268,21 +16300,30 @@
     try { data = JSON.parse(localStorage.getItem(ROUTE_PLACES_KEY) || "null"); } catch (e) { data = null; }
     routePlaces.home = data && routePlaceNormalize(data.home);
     routePlaces.company = data && routePlaceNormalize(data.company);
+    routePlaces.extras = [];
+    if (data && Array.isArray(data.extras)) {
+      data.extras.forEach(function (item) {
+        var n = routePlaceNormalize(item);
+        if (n) routePlaces.extras.push(n);
+      });
+    }
   }
   function saveRoutePlaces() {
     try {
       localStorage.setItem(ROUTE_PLACES_KEY, JSON.stringify({
         home: routePlaces.home || null,
-        company: routePlaces.company || null
+        company: routePlaces.company || null,
+        extras: routePlaces.extras || []
       }));
     } catch (e) {}
   }
   function routePlacesPaintSheet() {
-    var companyAction = $("routeCompanyAction");
-    if (companyAction) companyAction.textContent = routePlaces.company ? "更改" : "去添加";
     var homeBtn = $("routeHomeBtn"), companyBtn = $("routeCompanyBtn");
     if (homeBtn) homeBtn.title = routePlaces.home ? (routePlaces.home.name + " · " + (routePlaces.home.address || "")) : "设置家地址";
     if (companyBtn) companyBtn.title = routePlaces.company ? (routePlaces.company.name + " · " + (routePlaces.company.address || "")) : "设置公司地址";
+    var lh = $("routeLandingHome"), lc = $("routeLandingCompany");
+    if (lh) lh.title = homeBtn ? homeBtn.title : "家";
+    if (lc) lc.title = companyBtn ? companyBtn.title : "公司";
   }
   function routeSheetShowCommon() {
     var sheet = $("routeSheet"), body = $("routeSheetBody");
@@ -17511,17 +17552,52 @@
     renderRoutePlacesPage();
     var page = $("routePlacesPage");
     if (!page) return;
+    routePlacesState.placesHasPickerUnder = Boolean(routePlacesState.pickerOpen && routePlacesState.pickerMode === "dest");
     routePlacesState.placesOpen = true;
     page.classList.remove("hidden");
     routeRefreshMapTouch();
+  }
+  function routeRestorePickerDestinationView(hidePage) {
+    routePlacesState.pickerMode = "dest";
+    routePlacesState.pickerField = "dest";
+    routePlacesState.extraEditIndex = -1;
+    routePlacesState.pickerOnTopOfPlaces = false;
+    if (document.body && document.body.classList) document.body.classList.remove("picker-on-top");
+    var page = $("routePlacePicker");
+    if (page) page.classList.toggle("hidden", Boolean(hidePage));
+    routePlacesState.pickerOpen = true;
+    var title = $("routePlacePickerTitle");
+    if (title) title.textContent = "搜索目的地";
+    var originRow = $("routeOdOriginRow"), swapBtn = $("routeOdSwap");
+    if (originRow) originRow.classList.remove("hidden");
+    if (swapBtn) swapBtn.classList.remove("hidden");
+    var oi = $("routePlacePickerOrigin"), di = $("routePlacePickerInput");
+    if (oi) oi.value = "我的位置";
+    if (di) { di.value = ""; di.placeholder = "你要去哪儿？"; }
+    var landing = $("routePickerLanding");
+    if (landing) landing.classList.remove("hidden");
+    var plans = $("routePickerPlans");
+    if (plans) plans.classList.add("hidden");
+    var searchRes = $("routePlacePickerResults");
+    if (searchRes) { searchRes.classList.add("hidden"); searchRes.innerHTML = ""; }
+    routeState.origin = null;
+    routeState.dest = null;
+    routeRenderPickerLanding();
+    if (!hidePage) routeRefreshPickerLocation();
   }
   function closeRoutePlacesPage() {
     var page = $("routePlacesPage");
     if (page) page.classList.add("hidden");
     routePlacesState.placesOpen = false;
+    var restoreUnder = routePlacesState.placesHasPickerUnder;
+    routePlacesState.placesHasPickerUnder = false;
+    if (restoreUnder) routeRestorePickerDestinationView(false);
     routeRefreshMapTouch();
   }
   function routePlaceIconSvg(slot) {
+    if (slot === "extra") {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg>';
+    }
     if (slot === "company") {
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 4h6a2 2 0 0 1 2 2v2h3a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1h3V6a2 2 0 0 1 2-2zm0 2v2h6V6H9zm-3 5v7h12v-7h-3v1.6a1 1 0 0 1-2 0V11H9zm3 0v1.6a1 1 0 0 1-2 0V11H9z"/></svg>';
     }
@@ -17531,9 +17607,8 @@
     var body = $("routePlacesBody");
     if (!body) return;
     body.innerHTML = "";
-    [["home", "家"], ["company", "公司"]].forEach(function (pair) {
-      var slot = pair[0], label = pair[1];
-      var place = routePlaces[slot];
+    function addPlaceCard(slot, label, place, extraIdx) {
+      var isExtra = typeof extraIdx === "number";
       var card = document.createElement("div");
       card.className = "rpl-card g-glass g-panel";
       var icon = document.createElement("span");
@@ -17543,10 +17618,11 @@
       main.className = "rpl-card-main";
       var nameEl = document.createElement("div");
       nameEl.className = "rpl-card-name";
-      nameEl.textContent = label;
+      nameEl.textContent = isExtra ? (place ? place.name : label) : label;
       var addrEl = document.createElement("div");
       addrEl.className = "rpl-card-addr";
-      addrEl.textContent = place ? (place.name + (place.address ? " · " + place.address : "")) : "未设置";
+      addrEl.textContent = place ? (isExtra ? (place.address || place.name) :
+        (place.name + (place.address ? " · " + place.address : ""))) : "未设置";
       main.appendChild(nameEl); main.appendChild(addrEl);
       var actions = document.createElement("div");
       actions.className = "rpl-card-actions";
@@ -17556,7 +17632,7 @@
         setBtn.onclick = function (ev) {
           if (ev && ev.stopPropagation) ev.stopPropagation();
           closeRoutePlacesPage();
-          routeSelectDestination(place, label);
+          routePickerChooseHistory(place);
         };
         actions.appendChild(setBtn);
       }
@@ -17564,7 +17640,8 @@
       editBtn.type = "button"; editBtn.className = "rpl-btn"; editBtn.textContent = place ? "修改" : "添加";
       editBtn.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        openRoutePlacePicker(slot, "");
+        if (isExtra) openRoutePlacePicker("extra", "", extraIdx);
+        else openRoutePlacePicker(slot, "");
       };
       actions.appendChild(editBtn);
       if (place) {
@@ -17572,21 +17649,45 @@
         delBtn.type = "button"; delBtn.className = "rpl-btn danger"; delBtn.textContent = "删除";
         delBtn.onclick = function (ev) {
           if (ev && ev.stopPropagation) ev.stopPropagation();
-          routePlaces[slot] = null;
-          saveRoutePlaces();
-          routePlacesPaintSheet();
-          renderRoutePlacesPage();
-          showToast("已删除" + label + "地址");
+          if (isExtra) {
+            routePlaces.extras.splice(extraIdx, 1);
+            saveRoutePlaces(); routePlacesPaintSheet(); renderRoutePlacesPage();
+            showToast("已删除常用地点");
+          } else {
+            routePlaces[slot] = null;
+            saveRoutePlaces(); routePlacesPaintSheet(); renderRoutePlacesPage();
+            showToast("已删除" + label + "地址");
+          }
         };
         actions.appendChild(delBtn);
       }
       card.appendChild(icon); card.appendChild(main); card.appendChild(actions);
       card.onclick = function () {
-        if (place) { closeRoutePlacesPage(); routeSelectDestination(place, label); }
-        else openRoutePlacePicker(slot, "");
+        if (place) {
+          closeRoutePlacesPage();
+          routePickerChooseHistory(place);
+        } else if (isExtra) {
+          openRoutePlacePicker("extra", "", extraIdx);
+        } else {
+          openRoutePlacePicker(slot, "");
+        }
       };
       body.appendChild(card);
+    }
+    [["home", "家"], ["company", "公司"]].forEach(function (pair) {
+      addPlaceCard(pair[0], pair[1], routePlaces[pair[0]]);
     });
+    (routePlaces.extras || []).forEach(function (place, i) {
+      addPlaceCard("extra", place.name, place, i);
+    });
+    var addBtn = document.createElement("button");
+    addBtn.type = "button"; addBtn.id = "routePlacesAdd"; addBtn.className = "rpl-add-btn";
+    addBtn.textContent = "＋ 添加常用地点";
+    addBtn.onclick = function () {
+      routePlacesState.extraEditIndex = -1;
+      openRoutePlacePicker("extra", "");
+    };
+    body.appendChild(addBtn);
   }
 
   /* 地点搜索选择页：mode = dest / home / company */
@@ -17646,12 +17747,18 @@
       routeRenderPickerLanding();
     });
   }
-  function openRoutePlacePicker(mode, query) {
+  function openRoutePlacePicker(mode, query, extraIndex) {
     var page = $("routePlacePicker"), title = $("routePlacePickerTitle"), input = $("routePlacePickerInput");
     if (!page) return;
-    routePlacesState.pickerMode = (mode === "home" || mode === "company") ? mode : "dest";
+    var isExtra = mode === "extra";
+    routePlacesState.pickerMode = (mode === "home" || mode === "company" || isExtra) ? mode : "dest";
     routePlacesState.pickerField = "dest";
-    var isAdd = routePlacesState.pickerMode === "home" || routePlacesState.pickerMode === "company";
+    routePlacesState.extraEditIndex = isExtra && typeof extraIndex === "number" ? extraIndex : -1;
+    var isAdd = routePlacesState.pickerMode === "home" || routePlacesState.pickerMode === "company" || isExtra;
+    routePlacesState.pickerOnTopOfPlaces = Boolean(isAdd && routePlacesState.placesOpen);
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle("picker-on-top", routePlacesState.pickerOnTopOfPlaces);
+    }
     if (!isAdd) {
       /* 每次进入搜索目的地页：我的位置重新取当前实时定位，不使用上次缓存 */
       routeState.origin = null;
@@ -17659,7 +17766,8 @@
       routeRenderPickerLanding();
     }
     if (title) title.textContent = routePlacesState.pickerMode === "home" ? "设置家地址" :
-      (routePlacesState.pickerMode === "company" ? "设置公司地址" : "搜索目的地");
+      (routePlacesState.pickerMode === "company" ? "设置公司地址" :
+        (isExtra ? (routePlacesState.extraEditIndex >= 0 ? "修改常用地点" : "添加常用地点") : "搜索目的地"));
     var originRow = $("routeOdOriginRow"), swapBtn = $("routeOdSwap"), originInput = $("routePlacePickerOrigin");
     if (originRow && originRow.classList) originRow.classList.toggle("hidden", isAdd);
     if (swapBtn && swapBtn.classList) swapBtn.classList.toggle("hidden", isAdd);
@@ -17722,11 +17830,26 @@
   }
   function closeRoutePlacePicker() {
     var page = $("routePlacePicker");
+    var restoreUnderPlaces = routePlacesState.placesOpen &&
+      (routePlacesState.pickerOnTopOfPlaces || routePlacesState.placesHasPickerUnder) &&
+      routePlacesState.pickerMode !== "dest";
+    routePlacesState.pickerSeq++;
+    if (restoreUnderPlaces) {
+      routeResetLandingMap();
+      routeRestorePickerDestinationView(true);
+      if (typeof renderRoutePlacesPage === "function") renderRoutePlacesPage();
+      routeRefreshMapTouch();
+      return;
+    }
     if (page) page.classList.add("hidden");
     routePlacesState.pickerOpen = false;
-    routePlacesState.pickerSeq++;
+    routePlacesState.pickerOnTopOfPlaces = false;
+    routePlacesState.placesHasPickerUnder = false;
+    routePlacesState.extraEditIndex = -1;
+    if (document.body && document.body.classList) document.body.classList.remove("picker-on-top");
     routeResetLandingMap();
     routeRefreshMapTouch();
+    if (routePlacesState.placesOpen) renderRoutePlacesPage();
   }
   function routePlaceSearchRun() {
     var field = routePlacesState.pickerField === "origin" ? "origin" : "dest";
@@ -17768,15 +17891,67 @@
       box.innerHTML = '<div class="rpl-empty">搜索失败，请稍后重试</div>';
     });
   }
+  function routeReturnPickerToDestinationLanding() {
+    routePlacesState.pickerMode = "dest";
+    routePlacesState.pickerField = "dest";
+    routePlacesState.extraEditIndex = -1;
+    routePlacesState.pickerOnTopOfPlaces = false;
+    if (document.body && document.body.classList) document.body.classList.remove("picker-on-top");
+    var page = $("routePlacePicker");
+    if (page) page.classList.remove("hidden");
+    routePlacesState.pickerOpen = true;
+    var title = $("routePlacePickerTitle");
+    if (title) title.textContent = "搜索目的地";
+    var originRow = $("routeOdOriginRow"), swapBtn = $("routeOdSwap");
+    if (originRow) originRow.classList.remove("hidden");
+    if (swapBtn) swapBtn.classList.remove("hidden");
+    var oi = $("routePlacePickerOrigin"), di = $("routePlacePickerInput");
+    if (oi) oi.value = "我的位置";
+    if (di) { di.value = ""; di.placeholder = "你要去哪儿？"; }
+    var landing = $("routePickerLanding");
+    if (landing) landing.classList.remove("hidden");
+    var plans = $("routePickerPlans");
+    if (plans) plans.classList.add("hidden");
+    var searchRes = $("routePlacePickerResults");
+    if (searchRes) { searchRes.classList.add("hidden"); searchRes.innerHTML = ""; }
+    routeRenderPickerLanding();
+    routeRefreshPickerLocation();
+    routeRefreshMapTouch();
+  }
+  function routeClosePickerBack() {
+    if (routePlacesState.pickerOpen && !routePlacesState.placesOpen &&
+        routePlacesState.pickerMode !== "dest") {
+      routeReturnPickerToDestinationLanding();
+      return;
+    }
+    closeRoutePlacePicker();
+  }
   function routePlacePickResult(place) {
     var mode = routePlacesState.pickerMode;
-    if (mode === "home" || mode === "company") {
-      routePlaces[mode] = place;
+    if (mode === "home" || mode === "company" || mode === "extra") {
+      var normAdd = routePlaceNormalize(place);
+      if (!normAdd) { showToast("该地点缺少坐标，换一个结果试试", true); return; }
+      var wasEditExtra = false;
+      if (mode === "extra") {
+        var editIdx = routePlacesState.extraEditIndex;
+        wasEditExtra = editIdx >= 0;
+        if (editIdx >= 0 && routePlaces.extras[editIdx]) routePlaces.extras[editIdx] = normAdd;
+        else routePlaces.extras.push(normAdd);
+      } else {
+        routePlaces[mode] = normAdd;
+      }
       saveRoutePlaces();
       routePlacesPaintSheet();
-      closeRoutePlacePicker();
-      if (routePlacesState.placesOpen) renderRoutePlacesPage();
-      showToast("已设置" + (mode === "home" ? "家" : "公司") + "地址");
+      closeRouteSearchPickPage();
+      var wasPlaces = routePlacesState.placesOpen;
+      if (wasPlaces) {
+        closeRoutePlacePicker();
+        renderRoutePlacesPage();
+      } else {
+        routeReturnPickerToDestinationLanding();
+      }
+      showToast(mode === "extra" ? (wasEditExtra ? "已修改常用地点" : "已添加常用地点") :
+        ("已设置" + (mode === "home" ? "家" : "公司") + "地址"));
       return;
     }
     if (routePlacesState.pickerField === "origin") {
@@ -17888,7 +18063,8 @@
   function routeSearchPickOpen(field) {
     var page = $("routeSearchPickPage"), input = $("routeSearchPickInput");
     if (!page) return;
-    var isAdd = routePlacesState.pickerMode === "home" || routePlacesState.pickerMode === "company";
+    var isAdd = routePlacesState.pickerMode === "home" || routePlacesState.pickerMode === "company" ||
+      routePlacesState.pickerMode === "extra";
     routeSearchPickState.open = true;
     routeSearchPickState.field = field === "origin" ? "origin" : "dest";
     routeSearchPickState.mode = isAdd ? routePlacesState.pickerMode : "dest";
@@ -17958,9 +18134,9 @@
     }
   }
   function routeSearchPickChoose(place) {
-    if (routeSearchPickState.mode === "home" || routeSearchPickState.mode === "company") {
+    if (routeSearchPickState.mode === "home" || routeSearchPickState.mode === "company" ||
+        routeSearchPickState.mode === "extra") {
       closeRouteSearchPickPage();
-      closeRoutePlacePicker();
       routePlacePickResult(place);
       return;
     }
@@ -17970,9 +18146,9 @@
   function routeSearchPickUseMyLocation() {
     var my = routeMyLocationPlace();
     if (!my) { showToast("还没定位到当前位置", true); return; }
-    if (routeSearchPickState.mode === "home" || routeSearchPickState.mode === "company") {
+    if (routeSearchPickState.mode === "home" || routeSearchPickState.mode === "company" ||
+        routeSearchPickState.mode === "extra") {
       closeRouteSearchPickPage();
-      closeRoutePlacePicker();
       routePlacePickResult(my);
       return;
     }
@@ -18160,8 +18336,9 @@
     if (routeMapPickState.open) routeMapPickClose(false);
     closeRouteSearchPickPage();
     closeRoutePlanDetailPage();
-    closeRoutePlacePicker();
+    routePlacesState.placesHasPickerUnder = false;
     closeRoutePlacesPage();
+    closeRoutePlacePicker();
     routePlacesState.planSeq++;
     routePlacesState.selectedPlan = 0;
     var input = $("routeSearchInput");
@@ -18188,26 +18365,19 @@
     if (routePlacesState.bound) return;
     routePlacesState.bound = true;
 
+    function routeCommonPlaceClick(slot) {
+      var place = routePlaces[slot];
+      if (place) routePickerChooseHistory(place);
+      else openRoutePlacePicker(slot, "");
+    }
     var homeBtn = $("routeHomeBtn");
-    if (homeBtn) homeBtn.onclick = function () {
-      if (routePlaces.home) routeSelectDestination(routePlaces.home, "家");
-      else openRoutePlacePicker("home", "");
-    };
-    var homeAction = $("routeHomeAction");
-    if (homeAction) homeAction.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      openRoutePlacesPage();
-    };
+    if (homeBtn) homeBtn.onclick = function () { routeCommonPlaceClick("home"); };
     var companyBtn = $("routeCompanyBtn");
-    if (companyBtn) companyBtn.onclick = function () {
-      if (routePlaces.company) routeSelectDestination(routePlaces.company, "公司");
-      else openRoutePlacePicker("company", "");
-    };
-    var companyAction = $("routeCompanyAction");
-    if (companyAction) companyAction.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      openRoutePlacePicker("company", "");
-    };
+    if (companyBtn) companyBtn.onclick = function () { routeCommonPlaceClick("company"); };
+    var landingHome = $("routeLandingHome");
+    if (landingHome) landingHome.onclick = function () { routeCommonPlaceClick("home"); };
+    var landingCompany = $("routeLandingCompany");
+    if (landingCompany) landingCompany.onclick = function () { routeCommonPlaceClick("company"); };
     var histClear = $("routePickerHistoryClear");
     if (histClear) histClear.onclick = function () {
       routeSearchHistorySave([]);
@@ -18222,7 +18392,7 @@
     var placesBack = $("routePlacesBack");
     if (placesBack) placesBack.onclick = closeRoutePlacesPage;
     var pickerBack = $("routePlacePickerBack");
-    if (pickerBack) pickerBack.onclick = closeRoutePlacePicker;
+    if (pickerBack) pickerBack.onclick = routeClosePickerBack;
     var pickerSearch = $("routePlacePickerSearch");
     if (pickerSearch) pickerSearch.onclick = routePlaceSearchRun;
     function bindOdOpen(input, field) {

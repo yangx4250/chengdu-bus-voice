@@ -23,7 +23,7 @@ assert.ok(/html\.dmap-native #route, html\.dmap-native #routeMap \{ background: 
   '原生地图模式下页面和占位容器必须透明');
 
 /* 底部卡片：搜索目的地 + 常用地点（家/公司）+ 历史目的地；可下滑收起 */
-for (const text of ['搜索目的地', '常用地点', '家', '公司', '去添加']) {
+for (const text of ['搜索目的地', '常用地点', '家', '公司']) {
   assert.ok(routeBlock.includes(text), '去哪儿底部卡片缺少文案：' + text);
 }
 assert.ok(/id="routeSearchBox"/.test(routeBlock) && /id="routeSheetBody"/.test(routeBlock), '缺少搜索框或卡片主体');

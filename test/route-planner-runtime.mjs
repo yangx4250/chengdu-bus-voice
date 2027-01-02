@@ -11,6 +11,7 @@ const payloads = new Map();
 let seq = 0;
 let transitMode = 'plans';
 const transitPayloads = [];
+let expectedNextPre = '';
 const lineDetail = {
   lineId: '028-16-0', name: '16', stations: [
     { stationId: '028-1', order: 3, name: '武侯祠', lat: 30.646, lng: 104.048 },
@@ -78,9 +79,13 @@ const dom = new JSDOM(html, {
           ] });
         }
         if (method === 'stationStatus') {
+          var d0 = new Date(Date.now() + 2 * 3600 * 1000);
+          var d1 = new Date(d0.getTime() + 10 * 60 * 1000);
+          function hhmm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+          expectedNextPre = hhmm(d0) + '~' + hhmm(d1);
           return JSON.stringify({ state: 'ok', data: {
-            preStartTime: '10:00~10:10', preArrivalTime: '10:00~10:10',
-            firstTime: '06:30', lastTime: '21:00', buses: []
+            preStartTime: expectedNextPre, preArrivalTime: expectedNextPre,
+            firstTime: '06:30', lastTime: '23:59', buses: []
           } });
         }
         if (method === 'regeo') {
@@ -248,7 +253,7 @@ try {
   const noBusCard = d.querySelector('#routePlanResults .route-plan-card');
   assert.ok(noBusCard, '无车方案应正常渲染');
   const noBusLive = noBusCard.querySelector('.route-plan-live');
-  assert.match(noBusLive.textContent, /下一班 10:00~10:10 发车/,
+  assert.ok(noBusLive.textContent.includes('下一班 ' + expectedNextPre + ' 发车'),
     '没车时应显示 stationStatus 返回的下一班发车时间：' + (noBusLive && noBusLive.textContent));
 
   /* 返回去哪儿首页：清空搜索框和地图方案信息 */
