@@ -22,6 +22,9 @@ const lineDetail = {
 const dom = new JSDOM(html, {
   runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://local/', virtualConsole: vc,
   beforeParse(w) {
+    w.localStorage.setItem('cdbus.eula.seen', '1');
+    w.localStorage.setItem('cdbus.guide.seen.v3', '1');
+    w.localStorage.setItem('cdbus.fontPicked', '1');
     w.localStorage.setItem('cdbus.routePlaces.v1', JSON.stringify({
       home: { name: '武侯祠', address: '武侯祠大街', lat: 30.65, lng: 104.05 }, company: null
     }));
@@ -195,6 +198,18 @@ try {
   w.cdBusRouteDetailLive();
   const livePos2 = d.querySelector('#routePlanDetailBody .cl-live-pos');
   assert.ok(livePos2 && livePos2.closest('.cl-stop-row'), '定位变化后蓝色位置点仍应吸附到最近站点');
+  /* 从方案详情点最近一班进入线路详情，返回应回到方案详情页 */
+  const lineLink = d.querySelector('#routePlanDetailBody .cl-nextbox-link');
+  assert.ok(lineLink, '最近一班应可点击进线路详情');
+  lineLink.click();
+  await new Promise((r) => setTimeout(r, 260));
+  assert.equal(d.body.classList.contains('route-under-detail'), true, '进入线路详情时下层方案详情应保留并隐藏');
+  assert.equal(w.cdBusState().viewName, 'detail', '应进入线路详情页');
+  w.cdBusBack();
+  await new Promise((r) => setTimeout(r, 140));
+  assert.equal(d.body.classList.contains('route-under-detail'), false, '线路详情返回后应恢复方案详情');
+  assert.equal(d.getElementById('routePlanDetailPage').classList.contains('hidden'), false, '返回后仍在方案详情地图页');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '返回后方案详情内容保留');
   const walkNavBtn = d.querySelector('#routePlanDetailBody .cl-walk-nav');
   assert.ok(walkNavBtn && /步行导航/.test(walkNavBtn.textContent), '步行入口应显示为步行导航');
   walkNavBtn.click();
@@ -214,8 +229,11 @@ try {
   assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), true, '关闭选择车次面板');
 
   /* 短距离答案 99：展示步行/骑行卡 */
-  d.getElementById('routePlanDetailBack').click();
+  w.cdBusBack();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(d.getElementById('routePlanDetailPage').classList.contains('hidden'), true, '系统返回关闭方案详情页');
   assert.equal(d.body.classList.contains('route-detail-open'), false, '返回后退出地图详情模式');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '关闭方案详情后回到搜索目的地页');
   transitMode = 'short';
   d.querySelector('#routeStrategies [data-st="0"]').click();
   await new Promise((r) => setTimeout(r, 350));
@@ -243,8 +261,9 @@ try {
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), false, '点击终点字段应进入二级搜索页');
   assert.equal(d.getElementById('routeSearchPickInput').placeholder, '输入终点', '进入终点搜索页应显示输入终点');
-  d.getElementById('routeSearchPickBack').click();
-  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), true, '二级搜索页返回上一搜索页');
+  w.cdBusBack();
+  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), true, '系统返回应关闭二级搜索页回到搜索目的地页');
+  assert.equal(d.getElementById('routePlacePicker').classList.contains('hidden'), false, '二级搜索返回后应回到搜索目的地页');
 
   d.getElementById('routePlacePickerOrigin').click();
   await new Promise((r) => setTimeout(r, 60));
@@ -261,6 +280,12 @@ try {
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(d.getElementById('routeMapPickPage').classList.contains('hidden'), false, '点地图选点应进入地图选点页');
   assert.equal(d.querySelector('#routeMapPickPage .rmp-pin'), d.querySelector('#routeMapPickPage .rmp-pin'), '选点页应有中心 pin');
+  w.cdBusBack();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(d.getElementById('routeMapPickPage').classList.contains('hidden'), true, '系统返回关闭地图选点页');
+  assert.equal(d.getElementById('routeSearchPickPage').classList.contains('hidden'), false, '地图选点返回应回到二级搜索页');
+  d.getElementById('routeSearchPickMap').click();
+  await new Promise((r) => setTimeout(r, 60));
   w.cdBusDetailMapCenter(30.657, 104.066);
   await new Promise((r) => setTimeout(r, 450));
   assert.match(d.getElementById('routeMapPickAddr').textContent, /天府广场|人民南路/, '选点地址应自动回填');

@@ -11,8 +11,8 @@ assert.ok(!/id="routeLegacy"/.test(html), '旧去哪儿 DOM 应已删除');
 assert.ok(/#routeMap \{ position: absolute; inset: 0;/.test(html), '去哪儿地图应铺满页面');
 
 /* 地图走原生 3D 矢量（MapService），2D 瓦片实现已删除 */
-assert.ok(/function routeMapOnShow\(\)/.test(html) && /name === "route" && typeof routeMapOnShow === "function"\) routeMapOnShow\(\)/.test(html),
-  '切到去哪儿时应初始化地图');
+assert.ok(/function routeMapOnShow\(\)/.test(html) && /name === "route" && typeof routeMapOnShow === "function"/.test(html) &&
+  /routeMapOnShow\(\);/.test(html), '切到去哪儿时应初始化地图');
 assert.ok(/function routeMapSyncNative\(forceData\)[\s\S]{0,2600}MapService\.rect\(rect\)[\s\S]{0,1800}MapService\.data\(\{/.test(html) &&
   /navMode: true[\s\S]{0,420}path: routePath[\s\S]{0,420}dest: routeDest/.test(html) &&
   /MapService\.backdrop\(true\)/.test(html),

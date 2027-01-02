@@ -5345,6 +5345,17 @@
   .rpds-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain; box-sizing: border-box;
     padding: 2px var(--pad) calc(22px + env(safe-area-inset-bottom, 0px)); }
+  /* 从方案详情跳线路详情：保留方案详情页状态，仅在下层隐藏 */
+  body.route-under-detail #routePlanDetailPage,
+  body.route-under-detail #routePlacePicker,
+  body.route-under-detail #routeSearchPickPage,
+  body.route-under-detail #routeMapPickPage,
+  body.route-under-detail #routePlacesPage,
+  body.route-under-detail #routeSheet,
+  body.route-under-detail #routeLocateMe,
+  body.route-under-detail #routeRideChoiceModal,
+  body.route-under-detail #routeTimeModal,
+  body.route-under-detail #navPage { display: none !important; }
   body.route-detail-open #routePlacePicker,
   body.route-detail-open #routeSearchPickPage,
   body.route-detail-open #routeMapPickPage,
@@ -9086,12 +9097,44 @@
   var VIEWS = ["home", "detail", "metro", "metroPick", "diag", "pick", "route"];
   var SEARCH_VIEW = "search";
   var viewStack = ["home"];
+  var routeUnderDetail = false;
+  /* 统一子页导航栈：所有可返回的弹层/子页面在打开时登记 onBack，
+     返回键统一由 AppNav.back() 按后进先出回到跳转前的页面。 */
+  var AppNav = (function () {
+    var stack = [];
+    function findIdx(id) {
+      for (var i = stack.length - 1; i >= 0; i--) if (stack[i].id === id) return i;
+      return -1;
+    }
+    function register(id, onBack) {
+      var i = findIdx(id);
+      if (i >= 0) stack.splice(i, 1);
+      stack.push({ id: id, onBack: onBack });
+    }
+    function close(id) {
+      var i = findIdx(id);
+      if (i >= 0) stack.splice(i, 1);
+    }
+    function back() {
+      if (!stack.length) return false;
+      var top = stack.pop();
+      try { if (typeof top.onBack === "function") top.onBack(); } catch (e) {}
+      return true;
+    }
+    function has(id) { return findIdx(id) >= 0; }
+    function topId() { return stack.length ? stack[stack.length - 1].id : ""; }
+    function reset() { stack.length = 0; }
+    return { register: register, close: close, back: back, has: has, topId: topId, reset: reset };
+  })();
+  window.cdBusAppNav = AppNav;
 
   function showView(name, opts) {
     if (VIEWS.indexOf(name) < 0 && name !== SEARCH_VIEW) name = "home";
     if (name !== "detail" && typeof cancelDetailTransition === "function") {
       cancelDetailTransition();
     }
+    var prevView = view.name;
+    var returningRouteSubpage = (name === "route" && prevView === "detail" && routeUnderDetail);
     /* 离开「去哪儿」去平级主页面（公交 / 轨道）时才清空这一页的输入/候选/
        已选地点/方案（用户要求「退出去哪儿就清空」）。
        进子页（详情/搜索/设置）再返回属于「从哪来回哪去」，保留路线状态。 */
@@ -9099,7 +9142,12 @@
         typeof routeClearRoutePage === "function") {
       routeClearRoutePage();
     }
-    var prevView = view.name;
+    if (routeUnderDetail && name !== "route" && name !== "detail" &&
+        (name === "home" || name === "metroPick")) {
+      routeUnderDetail = false;
+      if (document.body && document.body.classList) document.body.classList.remove("route-under-detail");
+      if (typeof routeClearRoutePage === "function") routeClearRoutePage();
+    }
     if (name !== "diag" && document.body && document.body.classList) {
       document.body.classList.remove("set-subpage");
     }
@@ -9172,8 +9220,13 @@
     }
     view.name = name;
     view.open = name !== "home";
-    if (name === "route" && typeof routeMapOnShow === "function") routeMapOnShow();
-    else if (prevView === "route" && typeof routeMapOnHide === "function") routeMapOnHide();
+    if (name === "route" && returningRouteSubpage) {
+      routeRestoreAfterLineDetail();
+    } else if (name === "route" && typeof routeMapOnShow === "function") {
+      routeMapOnShow();
+    } else if (prevView === "route" && typeof routeMapOnHide === "function") {
+      routeMapOnHide();
+    }
     if (name === "home" && typeof scheduleMapPreload === "function") {
       var pfHome = state.fix || loadLastFix();
       if (pfHome) scheduleMapPreload(pfHome, true);
@@ -9295,24 +9348,24 @@
     if (donateModalOpen) { closeDonateModal(); return true; }
     /* 发车时刻表弹窗：返回键先关弹窗。 */
     if (timetableModalOpen) { closeTimetableModal(); return true; }
-    /* 步行导航页在最上层：返回键必须先把导航页关掉，回到打开它的方案详情页 */
-    if (navPageOpen) {
-      closeInAppNavigation();
-      return true;
+    /* 统一子页栈：按后进先出回到跳转前的页面；打开线路详情时先让详情页按视图栈返回 */
+    if (!(routeUnderDetail && view.name === "detail") && AppNav && AppNav.back()) return true;
+    /* 旧分支保底：未登记进 AppNav 的覆盖层仍按原顺序逐级关闭 */
+    if (!(routeUnderDetail && view.name === "detail")) {
+      if (navPageOpen) { closeInAppNavigation(); return true; }
+      if (typeof routePlacesState !== "undefined") {
+        if (routeMapPickState.open) { routeMapPickClose(true); return true; }
+        if (routeSearchPickState.open) { routeCloseSearchPickBack(); return true; }
+        if (routePlacesState.timeOpen) { routeCloseTimeModal(); return true; }
+        if (routeRideChoiceState.open) { routeCloseRideChoice(); return true; }
+        if (routePlacesState.detailOpen) { closeRoutePlanDetailPage(); return true; }
+        if (routePlacesState.placesOpen && !routePlacesState.pickerOnTopOfPlaces) { closeRoutePlacesPage(); return true; }
+        if (routePlacesState.pickerOpen) { routeClosePickerBack(); return true; }
+        if (routePlacesState.placesOpen) { closeRoutePlacesPage(); return true; }
+      }
+      if (dmapVehiclesOpen) { closeDmapVehiclesPage(); return true; }
+      if (detailMapBigOpen) { closeDetailMapPage(); return true; }
     }
-    /* 去哪儿页：时间选择弹窗优先关闭；子页面 方案详情 → 地点选择 → 常用地点 → 大地图 */
-    if (typeof routePlacesState !== "undefined") {
-      if (routeMapPickState.open) { routeMapPickClose(true); return true; }
-      if (routeSearchPickState.open) { routeCloseSearchPickBack(); return true; }
-      if (routePlacesState.timeOpen) { routeCloseTimeModal(); return true; }
-      if (routeRideChoiceState.open) { routeCloseRideChoice(); return true; }
-      if (routePlacesState.detailOpen) { closeRoutePlanDetailPage(); return true; }
-      if (routePlacesState.placesOpen && !routePlacesState.pickerOnTopOfPlaces) { closeRoutePlacesPage(); return true; }
-      if (routePlacesState.pickerOpen) { routeClosePickerBack(); return true; }
-      if (routePlacesState.placesOpen) { closeRoutePlacesPage(); return true; }
-    }
-    if (dmapVehiclesOpen) { closeDmapVehiclesPage(); return true; }
-    if (detailMapBigOpen) { closeDetailMapPage(); return true; }
     /* 详情页里从「同站其它」等入口进了另一条线：返回键先回上一页详情，
        而不是直接回首页。走 closeDetail 让它弹 detailHistory。 */
     if (view.name === "detail" && typeof detailHistory !== "undefined" && detailHistory.length) {
@@ -15711,6 +15764,7 @@
     return navGcjPoint(fx.lat, fx.lng, "wgs84");
   }
   function navClose() {
+    AppNav.close("navPage");
     navPageOpen = false;
     navSeq++;
     if (navGuideTimer) { clearInterval(navGuideTimer); navGuideTimer = null; }
@@ -16385,6 +16439,7 @@
     pickerMode: "dest", pickerSeq: 0, searchTimer: null, planSeq: 0, selectedPlan: 0,
     strategy: "0", selectedTime: null, timeOpen: false, pickerField: "dest", historyEdit: false,
     pickerOnTopOfPlaces: false, placesHasPickerUnder: false, extraEditIndex: -1, extraDirectPick: false,
+    pickerBase: "landing", addBase: "landing",
     cache: {}, liveTimer: null, liveSeq: 0, expandedSegs: {}
   };
   var ROUTE_STRATEGIES = [
@@ -17001,10 +17056,12 @@
       if (days[di].classList) days[di].classList.toggle("on", Number(days[di].getAttribute("data-day")) === routeTimeState.day);
     }
     m.classList.remove("hidden");
+    AppNav.register("routeTime", routeCloseTimeModal);
     routeRefreshMapTouch();
   }
   function routeCloseTimeModal() {
     routePlacesState.timeOpen = false;
+    AppNav.close("routeTime");
     var m = $("routeTimeModal");
     if (m) m.classList.add("hidden");
     routeRefreshMapTouch();
@@ -17328,9 +17385,7 @@
       if (ev && ev.stopPropagation) ev.stopPropagation();
       var opts = { lineId: seg.lineId, lineName: seg.name, stationName: seg.from,
         title: (seg.name || "线路") + " · " + (seg.from || (dest && dest.name) || "") };
-      closeRoutePlanDetailPage();
-      closeRoutePlacePicker();
-      openDetail(opts);
+      routeOpenLineDetail(opts);
     }
     var lineClickable = seg.mode === "bus" && seg.lineId;
     if (lineClickable) {
@@ -17614,8 +17669,10 @@
     });
     routeRideChoiceState.open = true;
     modal.classList.remove("hidden");
+    AppNav.register("routeRideChoice", routeCloseRideChoice);
   }
   function routeCloseRideChoice() {
+    AppNav.close("routeRideChoice");
     routeRideChoiceState.open = false;
     var modal = $("routeRideChoiceModal");
     if (modal) modal.classList.add("hidden");
@@ -17896,9 +17953,11 @@
     routeDetailSheetSetHeight(routeDetailSheetBounds().half, false);
     if (body.scrollTop) body.scrollTop = 0;
     routeDetailStartLiveTracking();
+    AppNav.register("routePlanDetail", closeRoutePlanDetailPage);
     routeRefreshMapTouch();
   }
   function closeRoutePlanDetailPage() {
+    AppNav.close("routePlanDetail");
     routeDetailStopLiveTracking();
     var page = $("routePlanDetailPage");
     if (page) page.classList.add("hidden");
@@ -17924,6 +17983,7 @@
     routePlacesState.placesHasPickerUnder = Boolean(routePlacesState.pickerOpen && routePlacesState.pickerMode === "dest");
     routePlacesState.placesOpen = true;
     page.classList.remove("hidden");
+    AppNav.register("routePlaces", closeRoutePlacesPage);
     routeRefreshMapTouch();
   }
   function routeRestorePickerDestinationView(hidePage) {
@@ -17955,6 +18015,7 @@
     if (!hidePage) routeRefreshPickerLocation();
   }
   function closeRoutePlacesPage() {
+    AppNav.close("routePlaces");
     var page = $("routePlacesPage");
     if (page) page.classList.add("hidden");
     routePlacesState.placesOpen = false;
@@ -18158,6 +18219,7 @@
   function openRoutePlacePicker(mode, query, extraIndex) {
     var page = $("routePlacePicker"), title = $("routePlacePickerTitle"), input = $("routePlacePickerInput");
     if (!page) return;
+    var wasOpen = routePlacesState.pickerOpen;
     var isExtra = mode === "extra";
     routePlacesState.pickerMode = (mode === "home" || mode === "company" || isExtra) ? mode : "dest";
     routePlacesState.pickerField = "dest";
@@ -18194,6 +18256,14 @@
     if (plansWrap) plansWrap.classList.add("hidden");
     routePlacesState.pickerOpen = true;
     page.classList.remove("hidden");
+    if (isAdd && wasOpen) {
+      routePlacesState.addBase = routePlacesState.placesOpen ? "places" : "dest";
+      AppNav.register("routePickerAdd", routeClosePickerBack);
+    } else {
+      if (!wasOpen) routePlacesState.pickerBase = "landing";
+      if (isAdd) routePlacesState.addBase = "landing";
+      AppNav.register("routePicker", closeRoutePlacePicker);
+    }
     routeRefreshMapTouch();
     if (query) routePlaceSearchRun();
     if (input && input.focus) { try { input.focus(); } catch (e) {} }
@@ -18244,12 +18314,15 @@
       routePlacesState.pickerMode !== "dest";
     routePlacesState.pickerSeq++;
     if (restoreUnderPlaces) {
+      AppNav.close("routePickerAdd");
       routeResetLandingMap();
       routeRestorePickerDestinationView(true);
       if (typeof renderRoutePlacesPage === "function") renderRoutePlacesPage();
       routeRefreshMapTouch();
       return;
     }
+    AppNav.close("routePicker");
+    AppNav.close("routePickerAdd");
     if (page) page.classList.add("hidden");
     routePlacesState.pickerOpen = false;
     routePlacesState.pickerOnTopOfPlaces = false;
@@ -18323,6 +18396,8 @@
     closeRouteSearchPickPage();
   }
   function routeReturnPickerToDestinationLanding() {
+    AppNav.close("routePickerAdd");
+    if (!AppNav.has("routePicker")) AppNav.register("routePicker", closeRoutePlacePicker);
     routePlacesState.pickerMode = "dest";
     routePlacesState.pickerField = "dest";
     routePlacesState.extraEditIndex = -1;
@@ -18351,7 +18426,7 @@
   }
   function routeClosePickerBack() {
     if (routePlacesState.pickerOpen && !routePlacesState.placesOpen &&
-        routePlacesState.pickerMode !== "dest") {
+        routePlacesState.pickerMode !== "dest" && routePlacesState.addBase !== "landing") {
       routeReturnPickerToDestinationLanding();
       return;
     }
@@ -18379,8 +18454,10 @@
       if (wasPlaces) {
         closeRoutePlacePicker();
         renderRoutePlacesPage();
-      } else {
+      } else if (routePlacesState.addBase === "dest") {
         routeReturnPickerToDestinationLanding();
+      } else {
+        closeRoutePlacePicker();
       }
       showToast(mode === "extra" ? (wasEditExtra ? "已修改常用地点" : "已添加常用地点") :
         ("已设置" + (mode === "home" ? "家" : "公司") + "地址"));
@@ -18490,6 +18567,7 @@
     if (routeSearchPickState.timer) { clearTimeout(routeSearchPickState.timer); routeSearchPickState.timer = null; }
     var page = $("routeSearchPickPage");
     if (page) page.classList.add("hidden");
+    AppNav.close("routeSearchPick");
     routeRefreshMapTouch();
   }
   function routeSearchPickOpen(field) {
@@ -18508,6 +18586,7 @@
     }
     routeSearchPickRenderHistory();
     page.classList.remove("hidden");
+    AppNav.register("routeSearchPick", routeCloseSearchPickBack);
     routeRefreshMapTouch();
     if (input && input.focus) { try { input.focus(); } catch (e) {} }
   }
@@ -18679,10 +18758,12 @@
     routeMapPickAddrEl("正在获取地址…");
     page.classList.remove("hidden");
     if (document.body && document.body.classList) document.body.classList.add("route-map-picking");
+    AppNav.register("routeMapPick", function () { routeMapPickClose(true); });
     routeMapPickSyncNative(center, 16);
     routeMapPickScheduleAddress(center);
   }
   function routeMapPickClose(restoreMap) {
+    AppNav.close("routeMapPick");
     if (routeMapPickState.revTimer) { clearTimeout(routeMapPickState.revTimer); routeMapPickState.revTimer = null; }
     routeMapPickState.revSeq = (routeMapPickState.revSeq || 0) + 1;
     routeMapPickState.open = false;
@@ -18924,6 +19005,42 @@
     routeMapState.lastRectSig = "";
     routeMapSyncNative(true);
   }
+  function routeOpenLineDetail(opts) {
+    routeUnderDetail = true;
+    if (document.body && document.body.classList) {
+      document.body.classList.remove("route-detail-open");
+      document.body.classList.add("route-under-detail");
+    }
+    openDetail(opts);
+  }
+  function routeRestoreAfterLineDetail() {
+    routeUnderDetail = false;
+    if (document.body && document.body.classList) {
+      document.body.classList.remove("route-under-detail");
+      if (routePlacesState.detailOpen) document.body.classList.add("route-detail-open");
+    }
+    if (!routePlacesState.detailOpen) {
+      if (typeof routeMapOnShow === "function") routeMapOnShow();
+      return;
+    }
+    var page = $("routePlanDetailPage");
+    if (page) page.classList.remove("hidden");
+    routeMapState.lastRectSig = "";
+    try {
+      if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.add("dmap-native");
+      }
+    } catch (e) {}
+    routeRefreshMapTouch();
+    routeMapSyncNative(true);
+    if ((routeState.plans || []).length) {
+      routeStartLiveTimer();
+      routeLoadFirstLegs(routeState.plans, routePlacesState.liveSeq = (routePlacesState.liveSeq || 0) + 1);
+    }
+    if (!routeDetailLive.timer) routeDetailStartLiveTracking();
+    routeRefreshMapTouch();
+  }
+
   function routeMapOnShow() {
     if (!routeMapState.resizeBound && window.addEventListener) {
       routeMapState.resizeBound = true;
@@ -19147,6 +19264,7 @@
        彻底摆脱 NavActivity 长时导航闪退）。不再跳独立 Activity。 */
     var page = $("navPage");
     if (!page) return;
+    AppNav.register("navPage", closeInAppNavigation);
     target = target || {};
     var dest = null, destPoint = null;
     /* navCoordValid 接收的是点对象 {lat,lng}，不是 (lat,lng) 两个参数 ——
@@ -20223,11 +20341,13 @@
     dmapVehiclesOpen = true;
     renderDmapVehiclesPage();
     page.classList.remove("hidden");
+    AppNav.register("dmapVehicles", closeDmapVehiclesPage);
     /* 更多车辆页盖满全屏：立即藏掉原生地图触控层，避免它在页面中间截走点击/手势 */
     if (typeof syncLineMapNativeRect === "function") syncLineMapNativeRect();
     if (typeof scheduleLineMapNativeRect === "function") scheduleLineMapNativeRect();
   }
   function closeDmapVehiclesPage() {
+    AppNav.close("dmapVehicles");
     dmapVehiclesOpen = false;
     var page = $("dmapVehiclesPage");
     if (page) page.classList.add("hidden");
@@ -20243,6 +20363,7 @@
     dmapHomeNext = el.nextSibling;
     wrap.appendChild(el);
     detailMapBigOpen = true;
+    AppNav.register("detailMapBig", function () { closeDetailMapPage(false); });
     /* 进入大地图时下车站默认留空：未在运行的旧目的地不要带进来，避免看起来像自动选中 */
     if (!alightRunning) {
       alightDest = null;
@@ -20278,6 +20399,7 @@
     }
   }
   function closeDetailMapPage(silent) {
+    AppNav.close("detailMapBig");
     if (!detailMapBigOpen) return false;
     if (typeof closeDmapVehiclesPage === "function") closeDmapVehiclesPage();
     detailMapBigOpen = false;

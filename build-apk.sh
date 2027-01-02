@@ -53,6 +53,9 @@ fi
 if ! node "$ROOT/test/route-page-functions.mjs"; then
   echo "!! 去哪儿页功能检查失败，终止打包"; exit 1
 fi
+if ! node "$ROOT/test/nav-stack-architecture.mjs"; then
+  echo "!! 统一导航返回栈检查失败，终止打包"; exit 1
+fi
 
 rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex"
