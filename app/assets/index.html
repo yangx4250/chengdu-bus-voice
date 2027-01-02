@@ -8492,7 +8492,7 @@
       (a.etaSeconds === null || a.etaSeconds === undefined) && !a.arrived &&
       !prePendingA;
     var ended = noBus && pastLastTime(a.firstTime, a.lastTime) && !beforeFirstWindow(a.firstTime);
-    /* 首页方向以当前位置 nearby 返回的站台方向为准；不再被旧的详情方向偏好钉死 */
+    /* 首页实时线路也按详情页选过的方向偏好走；没有偏好时才用 nearby 的方向 */
     var hasBus = a.stationsAway !== null && a.stationsAway >= 0 && a.etaSeconds !== null;
     var preStart = prePendingA ? preRawA : "";
     return appendGridCell(box, group, {
@@ -8922,8 +8922,20 @@
       card.appendChild(rowsBox);
 
       var pendingCells = [];
+      var prefApplied = {};
       rows.forEach(function (a) {
-        var ret = appendArrivalCell(rowsBox, group, a);
+        var pKey = lineNameKey(a && a.lineName);
+        var pref = getLineDirPref(a && a.lineName);
+        var ret;
+        if (pref && pref.lineId && String(pref.lineId) !== String(a.lineId) && !prefApplied[pKey]) {
+          prefApplied[pKey] = true;
+          /* 详情页换向过：首页同一条线按用户选过的方向重查并展示 */
+          ret = appendPreferredArrival(rowsBox, group, a, pref);
+        } else if (prefApplied[pKey]) {
+          return;
+        } else {
+          ret = appendArrivalCell(rowsBox, group, a);
+        }
         if (ret && typeof ret.then === "function") pendingCells.push(ret);
       });
       /* 按偏好方向重查的格子是异步的：等它们都进 DOM 再补齐/统计条数 */
@@ -16993,6 +17005,69 @@
     if (ft && pastLastTime(ft, lt)) return "已收班 · 明日首班 " + routeFmtTimeText(ft);
     return "";
   }
+  function routePlanScheduleInfo(seg) {
+    var ftRaw = seg && seg.firstTime || "";
+    var ltRaw = seg && seg.lastTime || "";
+    var ft = routeFmtTimeText(ftRaw);
+    if (ft && beforeFirstWindow(ftRaw)) return { text: "下一班 " + ft + " 发车" };
+    if (ft && pastLastTime(ftRaw, ltRaw)) return { text: "已收班 · 明日首班 " + ft };
+    return { text: "等待发车" };
+  }
+  async function routeFetchSegmentLive(seg) {
+    if (!seg || seg.mode === "walk") return null;
+    var cacheKey = (seg.mode || "bus") + "|" + String(seg.lineId || seg.name || "") + "|" +
+      String(seg.fromSId || seg.fromId || seg.from || "") + "|" + String(seg.fromOrder || 0);
+    var cached = routePlacesState.liveCache && routePlacesState.liveCache[cacheKey];
+    if (cached && Date.now() - cached.t < 15000) return cached.info;
+    var info = null;
+    if (!seg.lineId) {
+      info = routePlanScheduleInfo(seg);
+      if (routePlacesState.liveCache) routePlacesState.liveCache[cacheKey] = { t: Date.now(), info: info };
+      return info;
+    }
+    try {
+      var detail = await routeGetLineDetail(seg.lineId);
+      var stn = detail ? routePlanFindBoardStation(detail, seg) : null;
+      if (!stn && routePlaceValidCoord(seg.fromLat, seg.fromLng)) {
+        stn = { stationId: seg.fromSId || seg.fromId || "", order: Number(seg.fromOrder) || 0,
+          name: seg.from || "", lat: Number(seg.fromLat), lng: Number(seg.fromLng) };
+      }
+      if (!stn) return routePlanScheduleInfo(seg);
+      var station = {
+        stationId: String(stn.stationId || seg.fromSId || seg.fromId || ""),
+        order: Number(stn.order) || Number(seg.fromOrder) || 0,
+        name: stn.name || seg.from || "",
+        lat: Number(stn.lat) || Number(seg.fromLat) || 0,
+        lng: Number(stn.lng) || Number(seg.fromLng) || 0
+      };
+      if (!station.order) return routePlanScheduleInfo(seg);
+      var res = await rpcWithTimeout("arrivals", { lineId: seg.lineId, station: station }, 8000);
+      var list = Array.isArray(res) ? res : (res && res.buses ? res.buses : (res && res.length ? res : []));
+      var b = list && list.length ? list[0] : null;
+      if (b) {
+        info = {
+          arrived: b.arrived === true || b.stationsAway === 0,
+          etaSeconds: b.etaSeconds,
+          stationsAway: b.stationsAway
+        };
+        if (!routePlanLiveText(info)) info = null;
+      }
+      if (!info) {
+        try {
+          var stRes = await rpcWithTimeout("stationStatus", { lineId: seg.lineId, station: station }, 8000);
+          var nextTxt = routePlanNextDepartureText(stRes, seg);
+          if (nextTxt) info = { text: nextTxt };
+        } catch (e2) {}
+      }
+      if (!info) info = routePlanScheduleInfo(seg);
+      if (!routePlacesState.liveCache) routePlacesState.liveCache = {};
+      routePlacesState.liveCache[cacheKey] = { t: Date.now(), info: info };
+      return info;
+    } catch (e) {
+      return routePlanScheduleInfo(seg);
+    }
+  }
+
   function routeMetroPillColor(name) {
     var m = String(name || "").match(/(\d+)\s*号线/);
     var known = { "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1,
@@ -17373,47 +17448,9 @@
   }
   async function routeLoadFirstLeg(plan, idx, seq) {
     var seg = routePlanFirstRide(plan);
-    if (!seg || seg.mode !== "bus" || !seg.lineId) return;
-    var cacheKey = seg.lineId + "|" + String(seg.fromSId || seg.fromId || seg.from || "") + "|" + String(seg.fromOrder || 0);
-    var cached = routePlacesState.liveCache && routePlacesState.liveCache[cacheKey];
-    var info = (cached && Date.now() - cached.t < 15000) ? cached.info : null;
-    if (!info) {
-      try {
-        var detail = await routeGetLineDetail(seg.lineId);
-        var stn = routePlanFindBoardStation(detail, seg);
-        if (!stn) return;
-        var station = {
-          stationId: String(stn.stationId || seg.fromSId || seg.fromId || ""),
-          order: Number(stn.order) || Number(seg.fromOrder) || 0,
-          name: stn.name || seg.from || "",
-          lat: Number(stn.lat) || Number(seg.fromLat) || 0,
-          lng: Number(stn.lng) || Number(seg.fromLng) || 0
-        };
-        if (!station.order) return;
-        var res = await rpcWithTimeout("arrivals", { lineId: seg.lineId, station: station }, 8000);
-        var list = Array.isArray(res) ? res : (res && res.buses ? res.buses : (res && res.length ? res : []));
-        var b = list && list.length ? list[0] : null;
-        if (b) {
-          info = {
-            arrived: b.arrived === true || b.stationsAway === 0,
-            etaSeconds: b.etaSeconds,
-            stationsAway: b.stationsAway
-          };
-          if (!routePlanLiveText(info)) info = null;
-        }
-        if (!info) {
-          /* 当前没车：拉站点状态，用下一班发车预测/首班时间兜底 */
-          try {
-            var stRes = await rpcWithTimeout("stationStatus", { lineId: seg.lineId, station: station }, 8000);
-            var nextTxt = routePlanNextDepartureText(stRes, seg);
-            if (nextTxt) info = { text: nextTxt };
-          } catch (e2) {}
-        }
-        if (!info) return;
-        if (!routePlacesState.liveCache) routePlacesState.liveCache = {};
-        routePlacesState.liveCache[cacheKey] = { t: Date.now(), info: info };
-      } catch (e) { return; }
-    }
+    if (!seg) return;
+    var info = await routeFetchSegmentLive(seg);
+    if (!info) return;
     if (seq !== routePlacesState.liveSeq) return;
     if (!routePlacesState.liveByIdx) routePlacesState.liveByIdx = {};
     routePlacesState.liveByIdx[idx] = info;
@@ -17423,6 +17460,28 @@
   function routeLoadFirstLegs(plans, seq) {
     (plans || []).slice(0, 8).forEach(function (plan, idx) {
       if (plan) routeLoadFirstLeg(plan, idx, seq);
+    });
+  }
+  function routeLoadPlanSegmentsLive(planIdx) {
+    var plan = (routeState.plans || [])[planIdx];
+    if (!plan) return;
+    var segs = plan.segments || [];
+    segs.forEach(function (seg, segIdx) {
+      if (!seg || seg.mode === "walk") return;
+      routeFetchSegmentLive(seg).then(function (info) {
+        if (!info) return;
+        if (!routePlacesState.liveBySeg) routePlacesState.liveBySeg = {};
+        routePlacesState.liveBySeg[planIdx + ":" + segIdx] = info;
+        if (!routePlacesState.detailOpen || routePlacesState.detailIdx !== planIdx) return;
+        var row = document.querySelector('#routePlanDetailBody .cl-ride[data-seg-idx="' + segIdx + '"] .cl-next-status');
+        if (row && !(Number(plan.outOpTime) > 0 || plan.outOpTime === true)) {
+          var txt = routePlanLiveText(info) || (info && info.text) || "等待发车";
+          if (txt) {
+            row.textContent = txt;
+            if (row.classList) row.classList.add("live");
+          }
+        }
+      }).catch(function () {});
     });
   }
   function routePlanDestination(dest) {
@@ -17467,6 +17526,7 @@
       routePlacesState.selectedPlan = 0;
       routePlacesState.liveSeq = (routePlacesState.liveSeq || 0) + 1;
       routePlacesState.liveByIdx = {};
+      routePlacesState.liveBySeg = {};
       renderRoutePlanResults(plans, dest, origin, { answer: answer, message: message });
       routeUpdatePlanToolsUI();
       if (plans.length) {
@@ -17618,12 +17678,13 @@
     if (Number(plan.outOpTime) > 0 || plan.outOpTime === true) {
       statusTxt = "不在运营时间";
     } else {
-      var live = routePlacesState.liveByIdx && routePlacesState.liveByIdx[idx];
-      if (seg === routePlanFirstRide(plan) && live) {
-        statusTxt = routePlanLiveText(live) || "等待发车";
+      var segLive = routePlacesState.liveBySeg && routePlacesState.liveBySeg[idx + ":" + segIdx];
+      if (segLive) {
+        statusTxt = routePlanLiveText(segLive) || segLive.text || "等待发车";
         status.className += " live";
-      } else if (seg.firstTime) {
-        statusTxt = "首班 " + routeFmtTimeText(seg.firstTime);
+      } else {
+        var scheduleInfo = routePlanScheduleInfo(seg);
+        statusTxt = scheduleInfo.text || "等待发车";
       }
     }
     status.textContent = statusTxt;
@@ -17892,6 +17953,11 @@
     fields.forEach(function (k) { if (chosenCopy[k] !== undefined) seg[k] = chosenCopy[k]; });
     seg.alternatives = nextAlt;
     if (routePlacesState.liveByIdx) delete routePlacesState.liveByIdx[planIdx];
+    if (routePlacesState.liveBySeg) {
+      Object.keys(routePlacesState.liveBySeg).forEach(function (k) {
+        if (k.indexOf(planIdx + ":") === 0) delete routePlacesState.liveBySeg[k];
+      });
+    }
     var liveSeq = (routePlacesState.liveSeq = (routePlacesState.liveSeq || 0) + 1);
     renderRoutePlanResults(routeState.plans, routeState.dest, routeState.origin,
       { answer: routeState.transitAnswer, message: routeState.transitMessage });
@@ -17899,6 +17965,7 @@
     routeLoadFirstLegs(routeState.plans, liveSeq);
     var body = $("routePlanDetailBody");
     if (body) renderRoutePlanDetailInto(body, planIdx, routeState.plans, routeState.dest, routeState.origin);
+    routeLoadPlanSegmentsLive(planIdx);
   }
   var routeDetailLive = { timer: null, busy: false, seq: 0, sig: "" };
   function routeDetailProjectPoint(g, pts) {
@@ -17944,6 +18011,11 @@
       for (var ni = 0; ni < oldLiveNodes.length; ni++) oldLiveNodes[ni].classList.remove("live");
     }
     if (!routePlacesState.detailOpen) { clearMarkers(); routeDetailLive.sig = ""; return; }
+    var detailNow = Date.now();
+    if (!routePlacesState.detailLiveAt || detailNow - routePlacesState.detailLiveAt > 15000) {
+      routePlacesState.detailLiveAt = detailNow;
+      routeLoadPlanSegmentsLive(routePlacesState.detailIdx);
+    }
     var plan = (routeState.plans || [])[routePlacesState.detailIdx];
     if (!plan) { clearMarkers(); routeDetailLive.sig = ""; return; }
     var fix = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
@@ -18134,6 +18206,8 @@
     routeBindDetailSheetDrag();
     routeDetailSheetSetHeight(routeDetailSheetBounds().half, false);
     if (body.scrollTop) body.scrollTop = 0;
+    routePlacesState.detailLiveAt = 0;
+    routeLoadPlanSegmentsLive(idx);
     routeDetailStartLiveTracking();
     AppNav.register("routePlanDetail", closeRoutePlanDetailPage);
     routeRefreshMapTouch();
@@ -18460,6 +18534,7 @@
     routePlacesState.planSeq++;
     routePlacesState.liveSeq = (routePlacesState.liveSeq || 0) + 1;
     routePlacesState.liveByIdx = {};
+    routePlacesState.liveBySeg = {};
     routePlacesState.selectedPlan = 0;
     var si = $("routeSearchInput");
     if (si) si.value = "";
@@ -19046,6 +19121,7 @@
     routeState.transitMessage = "";
     routePlacesState.selectedTime = null;
     routePlacesState.liveByIdx = {};
+    routePlacesState.liveBySeg = {};
     routeMapState.path = [];
     routeMapState.dest = null;
     routeMapState.lastRectSig = "";

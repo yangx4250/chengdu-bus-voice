@@ -41,8 +41,8 @@ assert.ok(html.includes('id="setAutoAlertMode"') && html.includes('id="autoAlert
   html.includes('AUTO_ALERT_MODE_KEY') && html.includes('applyAutoAlertMode') &&
   html.includes('bridge.playAlertRingtone') && html.includes('autoAlertMode() === "ring"'),
   '设置页应提供详情播报/铃声提醒切换并接入原生铃声');
-assert.ok(html.includes('routeFmtTimeText(seg.firstTime)') && html.includes('function routeFmtTimeText'),
-  '首班时间应统一格式化为 HH:MM（含地铁）');
+assert.ok(html.includes('function routeFmtTimeText') && html.includes('routePlanScheduleInfo') && html.includes('routeFmtTimeText(ftRaw)'),
+  '首班/下一班时间应统一格式化为 HH:MM（含地铁）');
 assert.ok(html.includes('function routeOpenMetroLine') && html.includes('lineClickable = (seg.mode === "bus"'),
   '方案详情地铁段也应可点击跳转线路详情');
 assert.ok(html.includes('x = w - size - 18;') && html.includes('默认右下角'),
@@ -53,6 +53,9 @@ assert.ok(/cell\.onclick = function \(ev\) \{\s*if \(ev && ev\.stopPropagation\)
   '首页线路格子点击进入详情必须阻止冒泡，否则会把站点卡自动收起');
 assert.ok(/setTimeout\(function \(\) \{[\s\S]{0,300}navNativeSync\(navState\)/.test(html),
   '导航页显示后应延时再同步一次原生地图，避免空白深色页');
+assert.ok(html.includes('routeLoadPlanSegmentsLive') && html.includes('routePlacesState.liveBySeg') &&
+  html.includes('routeFetchSegmentLive') && html.includes('appendPreferredArrival(rowsBox, group, a, pref)'),
+  '方案详情各段应加载实时/下一班时间，首页应保留详情页换向后选择的方向');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }
