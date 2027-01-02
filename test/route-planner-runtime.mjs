@@ -52,7 +52,8 @@ const dom = new JSDOM(html, {
               segments: [
                 { mode: 'walk', walkDistance: 220, duration: 180, polyline: '104.049,30.649;104.050,30.650',
                   steps: [{ instruction: '沿武侯祠大街步行 220 米' }] },
-                { mode: 'bus', lineId: '028-16-0', name: '16路', from: '武侯祠', to: '天府广场', fromSId: '028-1',
+                { mode: 'bus', lineId: '028-16-0', name: '16路', from: '武侯祠', to: '天府广场',
+                  emergency: { busname: '地铁6号线', ldescription: '延时后末班车提示' }, fromSId: '028-1',
                   fromOrder: 3, viaNum: 5, duration: 900, finalStation: '火车南站公交站',
                   fromLat: 30.646, fromLng: 104.048, toLat: 30.657, toLng: 104.066, polyline: '104.048,30.646;104.057,30.652',
                   viaStops: [{ name: '武侯祠', stopLat: 30.646, stopLng: 104.048 }, { name: '人民公园', stopLat: 30.649, stopLng: 104.0525 }, { name: '天府广场', stopLat: 30.652, stopLng: 104.057 }],
@@ -125,13 +126,13 @@ try {
   const txt = firstCard.textContent;
   assert.match(txt, /30 分钟/, '时间短策略应把最短方案排最前');
   assert.match(txt, /🚶\s*160米/, '方案卡应显示步行距离');
-  assert.match(txt, /45路/, '方案卡应显示蓝色公交线路胶囊');
+  assert.match(txt, /45路/, '最短方案卡应显示公交线路胶囊');
   assert.ok(!firstCard.querySelector('.route-plan-tag'), '方案卡不再显示 tag 小标签');
   const secondCard = d.querySelectorAll('#routePlanResults .route-plan-card')[1];
   const txt2 = secondCard.textContent;
   assert.match(txt2, /40 分钟/, '第二张方案卡应显示总时长');
   assert.match(txt2, /🚶\s*320米/, '第二张方案卡应显示步行距离');
-  assert.match(txt2, /16路/ , '第二张方案卡应显示公交线路胶囊');
+  assert.match(txt2, /16路\s*\/\s*45路/, '第二张方案卡应把同一段的多条线路一起显示');
   assert.match(txt2, /1号线/, '第二张方案卡应显示地铁线路胶囊');
   assert.ok(!/地铁1号线/.test(txt2), '地铁胶囊应像图二一样省略「地铁」前缀');
   const live = secondCard.querySelector('.route-plan-live');
@@ -175,6 +176,7 @@ try {
   await new Promise((r) => setTimeout(r, 30));
   assert.ok((parseFloat(detailSheet.style.height) || 0) > sheetH0, '点击/拖动卡片可展开覆盖整页');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '详情页应有车来了风格顶部时长摘要');
+  assert.ok(!d.querySelector('#routePlanDetailBody .cl-alert'), '方案详情不应显示黄色应急提示条');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-row.live-origin .cl-start-ic'), '我的位置起点应为绿色圆环');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-start-ic .cl-live-pos'), '距站台大于50米时蓝色定位点应停在起点旁');
   assert.ok(!d.querySelector('#routePlanDetailBody .cl-ride-node.live'), '距站台大于50米时不应点亮公交图标');
@@ -183,7 +185,7 @@ try {
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-rail'), '站点节点应位于时间轴左侧');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-nextbox'), '公交段应有最近一班信息框');
   assert.match(d.getElementById('routePlanDetailBody').textContent, /A口 进 · B口 出/);
-  assert.match(d.getElementById('routePlanDetailBody').textContent, /或\s*45路/);
+  assert.match(d.getElementById('routePlanDetailBody').textContent, /16路\s*\/\s*45路/, '方案详情应合并显示同一段的多条线路');
   const stopsBtn = d.querySelector('#routePlanDetailBody .route-stops-toggle');
   assert.ok(stopsBtn, '公交段应提供展开站点按钮');
   stopsBtn.click();
@@ -234,10 +236,11 @@ try {
   assert.equal(d.getElementById('navPage').classList.contains('hidden'), true, '导航页返回');
   assert.equal(d.getElementById('routePlanDetailPage').classList.contains('hidden'), false, '导航页返回应回到方案详情地图页');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '返回后方案详情内容应保留');
-  const altMore = d.querySelector('#routePlanDetailBody .cl-alt-more');
-  assert.ok(altMore, '有多线路时应显示「或 xx路」切换入口');
-  altMore.click();
-  assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), false, '点击多线路应打开选择乘坐车次面板');
+  const multiPill = Array.from(d.querySelectorAll('#routePlanDetailBody .cl-ride-pill'))
+    .find((p) => /16路\s*\/\s*45路/.test(p.textContent));
+  assert.ok(multiPill, '有多线路时应合并显示在同一个线路胶囊里');
+  multiPill.click();
+  assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), false, '点击多线路胶囊应打开选择乘坐车次面板');
   assert.ok(d.querySelectorAll('#routeRideChoiceList .cl-choice-item').length >= 2, '选择车次面板应列出当前线路与备选线路');
   d.getElementById('routeRideChoiceClose').click();
   assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), true, '关闭选择车次面板');
