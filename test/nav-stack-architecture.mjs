@@ -11,7 +11,7 @@ assert.ok(/function backHandler\(\) \{[\s\S]{0,1800}AppNav\.back\(\)\) return tr
   '返回键必须优先走 AppNav 栈');
 for (const id of ['routePicker', 'routeSearchPick', 'routeMapPick', 'routePlaces',
   'routePlanDetail', 'routeRideChoice', 'routeTime', 'navPage', 'dmapVehicles', 'detailMapBig', 'routePickerAdd']) {
-  assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '页面未登记 AppNav：' + id);
+  assert.ok(new RegExp('(?:AppNav\\.register|ModalManager\\.show)\\("' + id + '"').test(html), '页面未登记 AppNav：' + id);
 }
 assert.ok(/body\.route-under-detail #routePlanDetailPage/.test(html) &&
   /function routeOpenLineDetail\(/.test(html) && /function routeRestoreAfterLineDetail\(/.test(html) &&

@@ -22,6 +22,19 @@
 - 子页面跳转不得在打开新页面前清空/关闭上一页；若新页是独立根视图（如线路详情），用 `body.route-under-detail` 等层级类暂时隐藏上一页，返回时恢复原有 DOM、滚动位置和地图。
 - 门禁：`test/nav-stack-architecture.mjs` 检查所有页面登记、`AppNav.back()` 优先级与线路详情恢复逻辑，新增页面必须同步接入。
 
+## 5. 统一基础架构模块
+
+- `LocationHub`：全局唯一定位源，页面用 `LocationHub.subscribe(cb)` 订阅、`LocationHub.refresh(ms)` 刷新；详情页蓝点、搜索目的地定位、全局定时刷新均走这里。
+- `MapViewport`：统一地图视口/触控避让矩形构造，`routeMapVisibleRect()` 与导航 `navNativeSync()` 都通过 `MapViewport.full/build` 生成。
+- `BottomSheet`：统一底部卡片手势，`attach()` 供方案详情卡片拖拽吸附，`swipe()` 供首页卡片下滑收起，新卡片不再手写 touch 事件。
+- `ModalManager`：弹窗统一登记与显隐，自动接入 AppNav 返回；出发时间、乘车车次等弹窗已迁移。
+- `PlacePicker`：地点选择统一出口（二级搜索/我的位置/历史），页面只调用 `PlacePicker.pick(place, opts)`。
+- `AppStorage`：本地 JSON/文本统一容错读写；常用地点、搜索历史已迁移，新存储不再各写 try/catch。
+- `MapEventBus`：原生地图回调统一 `emit`，页面模块订阅事件（center/tapped/bus/dragging/loaded/failed）。
+- `IconSet`：图标统一用 `--icon-*` CSS token + `.icon-mask` 公共遮罩类（底栏、详情时间轴共用）。
+- `Feedback`：提示/状态/导航提示统一服务。
+- 门禁：`test/unified-architecture.mjs` 检查以上模块与调用点的存在，新增能力必须复用对应模块。
+
 ## 3. 构建门禁
 
 `./build-apk.sh` 第 0 步会强制运行：
