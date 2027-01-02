@@ -5210,8 +5210,21 @@
   .cl-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
   .cl-rail-simple { display: flex; justify-content: center; align-items: flex-start; }
   .cl-start-ic { width: 28px; height: 28px; border-radius: 50%; box-sizing: border-box;
-    border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; }
+    border: 3px solid var(--accent); display: flex; align-items: center; justify-content: center; }
   .cl-start-ic i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); display: block; }
+  .cl-row.live-origin .cl-start-ic { border-color: var(--ok); }
+  .cl-row.live-origin .cl-start-ic i { display: none; }
+  .cl-live-pos { position: absolute; left: 50%; width: 20px; height: 20px; z-index: 4;
+    transform: translate(-50%, -50%); transition: top .5s ease;
+    border-radius: 50%; background: var(--card); border: 2px solid var(--accent);
+    box-sizing: border-box; display: block; }
+  .cl-live-pos::before { content: ""; position: absolute; left: 50%; top: 50%;
+    width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+    background: var(--accent); display: block; }
+  .cl-live-pos::after { content: ""; position: absolute; left: 50%; top: 50%;
+    width: 0; height: 0; margin-top: -4px; margin-left: 6px;
+    border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+    border-left: 6px solid var(--accent); display: block; }
   .cl-end-ic { width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box;
     border: 3px solid var(--hot); display: block; }
   .cl-walk-ic { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
@@ -9275,6 +9288,11 @@
     if (donateModalOpen) { closeDonateModal(); return true; }
     /* 发车时刻表弹窗：返回键先关弹窗。 */
     if (timetableModalOpen) { closeTimetableModal(); return true; }
+    /* 步行导航页在最上层：返回键必须先把导航页关掉，回到打开它的方案详情页 */
+    if (navPageOpen) {
+      closeInAppNavigation();
+      return true;
+    }
     /* 去哪儿页：时间选择弹窗优先关闭；子页面 方案详情 → 地点选择 → 常用地点 → 大地图 */
     if (typeof routePlacesState !== "undefined") {
       if (routeMapPickState.open) { routeMapPickClose(true); return true; }
@@ -9305,10 +9323,6 @@
     }
     if (view.name === "search") {
       closeSearchPage();
-      return true;
-    }
-    if (navPageOpen) {
-      closeInAppNavigation();
       return true;
     }
     if (goBack()) return true;
@@ -17229,9 +17243,10 @@
     pill.textContent = seg.mode === "metro" ? label.replace(/^地铁/, "") : label;
     return pill;
   }
-  function routeDetailLineSegRow(seg, plan, dest, origin, idx) {
+  function routeDetailLineSegRow(seg, plan, dest, origin, idx, segIdx) {
     var wrap = document.createElement("div");
     wrap.className = "cl-ride";
+    if (typeof segIdx === "number") wrap.setAttribute("data-seg-idx", String(segIdx));
     var rail = document.createElement("div");
     rail.className = "cl-ride-rail";
     var line = document.createElement("span");
@@ -17453,6 +17468,8 @@
     /* 起点 */
     var startRow = document.createElement("div");
     startRow.className = "cl-row";
+    var originNameTxt = (origin && origin.name) || "我的位置";
+    if (originNameTxt === "我的位置" || originNameTxt.indexOf("我的位置") === 0) startRow.className += " live-origin";
     var startRail = document.createElement("div");
     startRail.className = "cl-rail-simple";
     var startIc = document.createElement("div");
@@ -17467,7 +17484,7 @@
     startRow.appendChild(startRail); startRow.appendChild(startMain);
     tl.appendChild(startRow);
 
-    (plan.segments || []).forEach(function (seg) {
+    (plan.segments || []).forEach(function (seg, segIdx) {
       if (!seg) return;
       tl.appendChild(dots());
       if (seg.mode === "walk") {
@@ -17510,7 +17527,7 @@
         row.appendChild(wr); row.appendChild(wm);
         tl.appendChild(row);
       } else {
-        tl.appendChild(routeDetailLineSegRow(seg, plan, dest, origin, idx));
+        tl.appendChild(routeDetailLineSegRow(seg, plan, dest, origin, idx, segIdx));
       }
     });
     tl.appendChild(dots());
@@ -17532,6 +17549,7 @@
     tl.appendChild(endRow);
 
     body.appendChild(tl);
+    if (routePlacesState.detailOpen) routeDetailUpdateLiveMarker();
   }
   var routeRideChoiceState = { open: false };
   function routeOpenRideChoice(seg, planIdx) {
@@ -17597,6 +17615,95 @@
     var body = $("routePlanDetailBody");
     if (body) renderRoutePlanDetailInto(body, planIdx, routeState.plans, routeState.dest, routeState.origin);
   }
+  var routeDetailLive = { timer: null, busy: false, seq: 0 };
+  function routeDetailProjectPoint(g, pts) {
+    var best = { dist: Infinity, frac: 0 };
+    if (!g || !pts || pts.length < 2) return best;
+    var cosLat = Math.cos(Number(g.lat) * Math.PI / 180);
+    var cum = [0];
+    var total = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var dx = (pts[i].lng - pts[i - 1].lng) * 111320 * cosLat;
+      var dy = (pts[i].lat - pts[i - 1].lat) * 110540;
+      total += Math.sqrt(dx * dx + dy * dy);
+      cum.push(total);
+    }
+    if (!(total > 0)) return best;
+    for (var j = 0; j < pts.length - 1; j++) {
+      var ax = (pts[j].lng - g.lng) * 111320 * cosLat;
+      var ay = (pts[j].lat - g.lat) * 110540;
+      var bx = (pts[j + 1].lng - g.lng) * 111320 * cosLat;
+      var by = (pts[j + 1].lat - g.lat) * 110540;
+      var vx = bx - ax, vy = by - ay;
+      var len2 = vx * vx + vy * vy;
+      var t = len2 > 0 ? (-(ax * vx + ay * vy) / len2) : 0;
+      t = Math.max(0, Math.min(1, t));
+      var px = ax + vx * t, py = ay + vy * t;
+      var dist = Math.sqrt(px * px + py * py);
+      if (dist < best.dist) {
+        best.dist = dist;
+        best.frac = (cum[j] + t * (cum[j + 1] - cum[j])) / total;
+      }
+    }
+    return best;
+  }
+  function routeDetailUpdateLiveMarker() {
+    var body = $("routePlanDetailBody");
+    if (!body) return;
+    var oldMarkers = body.querySelectorAll(".cl-live-pos");
+    for (var oi = 0; oi < oldMarkers.length; oi++) {
+      if (oldMarkers[oi] && oldMarkers[oi].parentNode) oldMarkers[oi].parentNode.removeChild(oldMarkers[oi]);
+    }
+    if (!routePlacesState.detailOpen) return;
+    var plan = (routeState.plans || [])[routePlacesState.detailIdx];
+    if (!plan) return;
+    var fix = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
+    if (!fix || !routePlaceValidCoord(fix.lat, fix.lng)) return;
+    var g = lineMapGcj(Number(fix.lat), Number(fix.lng));
+    if (!g) return;
+    var best = null;
+    (plan.segments || []).forEach(function (seg, segIdx) {
+      if (!seg || seg.mode === "walk") return;
+      var pts = routePolylinePoints(seg.polyline);
+      if (pts.length < 2 && routePlaceValidCoord(seg.fromLat, seg.fromLng) &&
+          routePlaceValidCoord(seg.toLat, seg.toLng)) {
+        pts = [{ lat: Number(seg.fromLat), lng: Number(seg.fromLng) },
+          { lat: Number(seg.toLat), lng: Number(seg.toLng) }];
+      }
+      if (pts.length < 2) return;
+      var pr = routeDetailProjectPoint(g, pts);
+      if (!best || pr.dist < best.dist) best = { segIdx: segIdx, frac: pr.frac, dist: pr.dist };
+    });
+    if (!best) return;
+    var rail = body.querySelector('.cl-ride[data-seg-idx="' + best.segIdx + '"] .cl-ride-rail');
+    if (!rail) return;
+    var marker = document.createElement("span");
+    marker.className = "cl-live-pos";
+    marker.style.top = Math.max(0, Math.min(100, best.frac * 100)).toFixed(2) + "%";
+    rail.appendChild(marker);
+  }
+  function routeDetailStopLiveTracking() {
+    if (routeDetailLive.timer) { clearInterval(routeDetailLive.timer); routeDetailLive.timer = null; }
+    routeDetailLive.seq++;
+    routeDetailLive.busy = false;
+  }
+  function routeDetailStartLiveTracking() {
+    routeDetailStopLiveTracking();
+    var seq = routeDetailLive.seq;
+    function tick() {
+      if (!routePlacesState.detailOpen || routeDetailLive.busy) return;
+      routeDetailLive.busy = true;
+      Promise.resolve(relocate(3000)).catch(function () { return false; }).then(function () {
+        routeDetailLive.busy = false;
+        if (seq !== routeDetailLive.seq || !routePlacesState.detailOpen) return;
+        routeDetailUpdateLiveMarker();
+      });
+    }
+    routeDetailUpdateLiveMarker();
+    tick();
+    routeDetailLive.timer = setInterval(tick, 5000);
+  }
+  window.cdBusRouteDetailLive = function () { routeDetailUpdateLiveMarker(); };
   var routeDetailSheetState = { bound: false, dragging: false, potential: false,
     startY: 0, startH: 0, height: 0, onHandle: false, bodyAtTop: true };
   function routeDetailSheetBounds() {
@@ -17722,9 +17829,11 @@
     routeBindDetailSheetDrag();
     routeDetailSheetSetHeight(routeDetailSheetBounds().half, false);
     if (body.scrollTop) body.scrollTop = 0;
+    routeDetailStartLiveTracking();
     routeRefreshMapTouch();
   }
   function closeRoutePlanDetailPage() {
+    routeDetailStopLiveTracking();
     var page = $("routePlanDetailPage");
     if (page) page.classList.add("hidden");
     routePlacesState.detailOpen = false;

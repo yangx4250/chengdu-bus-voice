@@ -172,6 +172,14 @@ try {
   await new Promise((r) => setTimeout(r, 30));
   assert.ok((parseFloat(detailSheet.style.height) || 0) > sheetH0, '点击/拖动卡片可展开覆盖整页');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '详情页应有车来了风格顶部时长摘要');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-row.live-origin .cl-start-ic'), '我的位置起点应为绿色圆环');
+  const livePos = d.querySelector('#routePlanDetailBody .cl-live-pos');
+  assert.ok(livePos, '时间轴应有随定位移动的蓝色位置点');
+  const liveTop0 = parseFloat(livePos.style.top) || 0;
+  w.cdBusSetFix({ lat: 30.652, lng: 104.057 });
+  w.cdBusRouteDetailLive();
+  const livePos2 = d.querySelector('#routePlanDetailBody .cl-live-pos');
+  assert.ok(livePos2 && Math.abs((parseFloat(livePos2.style.top) || 0) - liveTop0) > 0.1, '定位变化后蓝色位置点应沿线路移动');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-walk'), '详情页摘要应显示步行距离');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-line'), '公交段左侧应有连续蓝色竖线');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-rail'), '站点节点应位于时间轴左侧');
