@@ -15,6 +15,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.view.animation.AlphaAnimation;
@@ -624,6 +625,22 @@ public final class MainActivity extends Activity {
     void notifyDetailMapDragging(final boolean dragging) {
         postMapEvent("window.cdBusDetailMapDragging && window.cdBusDetailMapDragging(" + (dragging ? "true" : "false") + ")");
     }
+    /** 关闭输入法并把焦点还给页面（规划结果页/地图选点打开时调用，避免 WebView 高度停在键盘高度）。 */
+    void hideKeyboard() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    View focus = getCurrentFocus();
+                    if (focus != null) {
+                        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                        if (imm != null) imm.hideSoftInputFromWindow(focus.getWindowToken(), 0);
+                        focus.clearFocus();
+                    }
+                } catch (Throwable e) { Log.w("MainActivity", "hideKeyboard", e); }
+            }
+        });
+    }
+
     /** 地图选点：镜头中心坐标回传网页（拖动/缩放结束后）。 */
     void notifyDetailMapCenter(double lat, double lng) {
         if (Double.isNaN(lat) || Double.isNaN(lng) || Double.isInfinite(lat) || Double.isInfinite(lng)) return;

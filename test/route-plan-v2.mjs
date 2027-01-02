@@ -48,8 +48,10 @@ assert.ok(/id="routeSearchPickPage"/.test(html) && /id="routeSearchPickMe"/.test
   /id="routeSearchPickBody"/.test(html), '二级搜索页应有搜索框、我的位置、地图选点与历史结果区');
 assert.ok(/id="routeLocateMe"/.test(html) && /function routeLocateMe/.test(html) && /routeLocateMe/.test(html),
   '去哪儿地图首页要有快速回到当前位置按钮');
-assert.ok(/\.rmp-locate \{ position: absolute; right: 14px; top: calc\(74px \+ env\(safe-area-inset-top, 0px\)\)/.test(html),
-  '地图选点的快速回到当前位置按钮应移到顶部栏下方，不放在顶部栏内');
+assert.ok(/\.rmp-locate \{ position: absolute; right: 14px; top: -58px;/.test(html) && /id="routeMapPickBottom"[\s\S]{0,800}id="routeMapPickLocate"/.test(html),
+  '地图选点的快速回到当前位置按钮应放在底部卡片上方，不放在顶部栏内');
+assert.ok(/\.route-od-swap svg \{[^}]*transform: rotate\(90deg\);/.test(html),
+  '起终点切换图标应旋转90度，上下显示而不是左右显示');
 assert.ok(/id="routeMapPickPage"/.test(html) && /id="routeMapPickLocate"/.test(html) && /id="routeMapPickConfirm"/.test(html) &&
   /id="routeMapPickAddr"/.test(html), '地图选点页应有中心选点、地址、回到当前位置和确定按钮');
 assert.ok(/window\.cdBusDetailMapCenter/.test(html) &&

@@ -1533,6 +1533,12 @@ public final class BusBridge {
         return currentView;
     }
 
+    /** 关闭系统输入法（不改变页面状态）。 */
+    @JavascriptInterface
+    public void hideKeyboard() {
+        try { if (activity != null) activity.hideKeyboard(); } catch (Throwable e) { Log.w(TAG, "hideKeyboard", e); }
+    }
+
     @JavascriptInterface
     public String backend() {
         return speech.backendName();
