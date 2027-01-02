@@ -4005,6 +4005,10 @@
     --c-b22c2c: #b22c2c;
     --c-b3261e: #b3261e;
     --c-b4c6d8: #b4c6d8;
+    --c-metro-1: #1f4fa3; --c-metro-2: #d24b2f; --c-metro-3: #e05a9a;
+    --c-metro-4: #4aa85a; --c-metro-5: #8b3f8f; --c-metro-6: #a85d1f;
+    --c-metro-7: #4fa8d8; --c-metro-8: #6fbf73; --c-metro-9: #d6a51a;
+    --c-metro-10: #1b4f9c; --c-metro-17: #7ec6a3; --c-metro-18: #0f7f68;
     --c-b5c9df: #b5c9df;
     --c-b79754: #b79754;
     --c-b9dcff: #b9dcff;
@@ -4916,18 +4920,24 @@
 
   /* ================= 去哪儿页：全功能面板（常用地点 / 地点搜索 / 路线方案） ================= */
   #routeSheet.plans #routeCommonCard { display: none; }
-  #routePlanResults { max-height: 44vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  /* 方案列表现在在搜索目的地页面内，由外层 .rpx-body 统一滚动，不能再次限制高度留出空白 */
+  #routePlanResults { max-height: none; overflow: visible; }
   #routePlanResults.hidden { display: none !important; }
-  .route-plan-card {
-    background: var(--glass-surface); border: 1px solid var(--glass-border);
-    border-radius: var(--radius-18); padding: 13px 15px; margin-top: 8px;
-    box-shadow: var(--glass-shadow); cursor: pointer;
+  /* 图二风格：方案卡片为整宽白底分区列表，不再是一张张悬浮玻璃卡 */
+  #routePickerPlans { padding-left: 0; padding-right: 0; }
+  #routePickerPlans .route-toolbar { margin-left: var(--pad); margin-right: var(--pad); }
+  #routePlanResults .route-plan-card {
+    background: var(--card); border: 0; border-radius: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    padding: 15px var(--pad) 17px; margin: 0; cursor: pointer;
+    border-bottom: 1px solid var(--line);
   }
   #routePlanResults > .route-plan-card:first-child { margin-top: 0; }
-  .route-plan-card.on { border-color: var(--accent); }
-  .route-plan-top { display: flex; align-items: baseline; gap: 10px; }
-  .route-plan-time { font-size: calc(var(--fs-xl) * 1.08); font-weight: 800; color: var(--text); line-height: 1.2; }
-  .route-plan-meta { font-size: var(--fs-sm); color: var(--muted); }
+  #routePlanResults .route-plan-card:last-child { border-bottom: 0; }
+  #routePlanResults .route-plan-card.on { border-color: var(--line); background: var(--card); }
+  .route-plan-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .route-plan-time { font-size: calc(var(--fs-xl) * 1.16); font-weight: 800; color: var(--text); line-height: 1.2; }
+  .route-plan-meta { font-size: calc(var(--fs) * 1.02); color: var(--text); font-weight: 600; }
   .route-plan-segs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
   .route-plan-seg { font-size: var(--fs-sm); font-weight: 600; color: var(--text2);
     background: var(--card2); border-radius: var(--radius-999); padding: 3px 9px; }
@@ -4968,20 +4978,20 @@
   .route-plan-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .route-plan-walk { margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
     color: var(--text2); font-size: var(--fs-sm); font-weight: 600; }
-  .route-plan-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-  .route-plan-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 4px;
-    border-radius: var(--radius-999); background: var(--glass-surface); border: 1px solid var(--glass-border);
-    font-size: var(--fs-sm); font-weight: 800; color: var(--text); }
-  .route-plan-pill .pill-badge { display: inline-flex; align-items: center; justify-content: center;
-    min-width: 24px; height: 24px; padding: 0 5px; border-radius: var(--radius-999);
-    background: var(--accent); color: var(--c-fff); font-size: 12px; font-weight: 800; }
-  .route-plan-pill.metro .pill-badge { background: var(--accent-soft); }
-  .route-plan-pill.walk { padding: 4px 9px; color: var(--muted); font-weight: 600; }
-  .route-plan-arrow { color: var(--muted); font-size: 13px; }
-  .route-plan-live { display: flex; align-items: center; gap: 6px; margin-top: 8px;
-    color: var(--text2); font-size: var(--fs-sm); }
-  .route-plan-live .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: 0 0 auto; }
-  .route-plan-live b { color: var(--ok); font-weight: 800; }
+  .route-plan-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+  .route-plan-pill { display: inline-flex; align-items: center; padding: 5px 14px;
+    border-radius: var(--radius-8); background: var(--card); border: 1.5px solid var(--accent);
+    font-size: var(--fs); font-weight: 700; color: var(--accent); }
+  .route-plan-pill.metro { background: var(--accent); border-color: var(--accent); color: var(--c-fff); }
+  .route-plan-pill.walk { padding: 4px 2px; border: 0; background: transparent; color: var(--muted); font-weight: 600; }
+  .route-plan-arrow { color: var(--muted); font-size: 12px; }
+  .route-plan-live { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 11px;
+    padding: 9px 12px; border-radius: var(--radius-12); background: var(--accent-bg);
+    border: 1px solid var(--glass-border); color: var(--muted); font-size: var(--fs-sm); }
+  .route-plan-live .live-line { color: var(--text); font-weight: 700; }
+  .route-plan-live .live-state { color: var(--muted); }
+  .route-plan-live b { color: var(--accent); font-weight: 700; }
+  .route-plan-live .live-board { color: var(--muted); }
   .route-plan-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
   .route-plan-pager-btn { min-height: 38px; padding: 0 12px; border-radius: var(--radius-999);
     border: 1px solid var(--glass-border); background: var(--glass-surface); box-shadow: var(--glass-shadow);
@@ -5092,6 +5102,39 @@
   .rpl-btn.danger { color: var(--hot); border-color: var(--hot); background: var(--err-bg); }
   .rpl-btn:active { opacity: .75; }
   #routePlanDetailBody .plan { margin: 0; }
+
+  /* 去哪儿方案详情：地图页 + 可上下拖动的方案卡片（半屏/整页） */
+  #routePlanDetailPage {
+    position: fixed; inset: 0; z-index: 76; display: block; background: transparent;
+    pointer-events: none; min-height: 0; height: auto;
+  }
+  #routePlanDetailPage > * { pointer-events: auto; }
+  #routePlanDetailPage.hidden { display: none !important; }
+  #routePlanDetailPage #routePlanDetailBack {
+    position: absolute; left: var(--pad); top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 3;
+  }
+  #routePlanDetailSheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+    height: 52vh; min-height: 0; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text); border-radius: var(--radius-20) var(--radius-20) 0 0;
+    box-shadow: var(--glass-shadow); overflow: hidden;
+    transition: height .22s cubic-bezier(.22,.8,.28,1);
+  }
+  #routePlanDetailSheet.dragging { transition: none; }
+  .rpds-handle { flex: 0 0 auto; height: 28px; display: flex; align-items: center;
+    justify-content: center; touch-action: none; cursor: grab; }
+  .rpds-handle span { width: 42px; height: 4px; border-radius: var(--radius-999);
+    background: var(--c-b4c6d8); opacity: .9; display: block; }
+  .rpds-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; box-sizing: border-box;
+    padding: 2px var(--pad) calc(22px + env(safe-area-inset-bottom, 0px)); }
+  body.route-detail-open #routePlacePicker,
+  body.route-detail-open #routeSearchPickPage,
+  body.route-detail-open #routeMapPickPage,
+  body.route-detail-open #routePlacesPage,
+  body.route-detail-open #routeSheet,
+  body.route-detail-open #routeLocateMe,
+  body.route-detail-open #tabbar { display: none !important; }
 
   /* ================= 新页面统一到液态玻璃架构（大地图 / 更多车辆 / 去哪儿功能页） ================= */
   /* 大地图 / 更多车辆页：头部取消背景，文字和返回按钮直接浮在地图/页面背景上 */
@@ -6117,13 +6160,12 @@
     </div>
   </div>
 </div>
-<div id="routePlanDetailPage" class="hidden" aria-label="方案详情">
-  <div class="rpx-head">
-    <button id="routePlanDetailBack" class="rpx-back" type="button" aria-label="返回">‹</button>
-    <div class="rpx-title">方案详情</div>
-    <button id="routePlanDetailMapBtn" class="rpx-mapbtn" type="button">地图</button>
+<div id="routePlanDetailPage" class="hidden" aria-label="方案详情地图">
+  <button id="routePlanDetailBack" class="rpx-back" type="button" aria-label="返回">‹</button>
+  <div id="routePlanDetailSheet">
+    <div id="routePlanDetailHandle" class="rpds-handle" aria-label="上下拖动卡片"><span></span></div>
+    <div id="routePlanDetailBody" class="rpds-body"></div>
   </div>
-  <div id="routePlanDetailBody" class="rpx-body"></div>
 </div>
 
 <div id="searchPage" class="hidden">
@@ -15888,6 +15930,20 @@
         quickRight: lr ? lr.right : 0, quickBottom: lr ? lr.bottom : 0
       };
     }
+    if (routePlacesState.detailOpen) {
+      var sheetEl = $("routePlanDetailSheet");
+      var sb = sheetEl && sheetEl.getBoundingClientRect ? sheetEl.getBoundingClientRect() : null;
+      var sheetTop = sb && sb.height > 0 ? sb.top : Math.round(vh * 0.48);
+      var backBtn = $("routePlanDetailBack");
+      var br = backBtn && backBtn.getBoundingClientRect ? backBtn.getBoundingClientRect() : null;
+      return {
+        x: 0, y: 0, w: vw, h: vh, mapTop: 0, mapH: vh,
+        touchLeft: 0, touchTop: 0, touchRight: vw, touchBottom: Math.max(0, sheetTop),
+        interactive: sheetTop > 90, fullscreen: true,
+        quickLeft: br && br.width > 1 ? br.left : 0, quickTop: br && br.height > 1 ? br.top : 0,
+        quickRight: br && br.width > 1 ? br.right : 0, quickBottom: br && br.height > 1 ? br.bottom : 0
+      };
+    }
     var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
     if (!r || !(r.width > 1) || !(r.height > 1)) {
       r = { left: 0, top: 0, right: vw, bottom: vh, width: vw, height: vh };
@@ -16363,39 +16419,40 @@
     if (t === "推荐") return "时间短";
     return t;
   }
+  function routeMetroPillColor(name) {
+    var m = String(name || "").match(/(\d+)\s*号线/);
+    var known = { "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1,
+      "7": 1, "8": 1, "9": 1, "10": 1, "17": 1, "18": 1 };
+    if (m && known[m[1]]) return "var(--c-metro-" + m[1] + ")";
+    return "var(--accent)";
+  }
   function routePlanRenderSegmentPills(segsBox, plan) {
     segsBox.innerHTML = "";
     var list = (plan && plan.segments) || [];
     var first = true;
     list.forEach(function (seg) {
-      if (!seg) return;
-      if (seg.mode === "walk") {
-        var wd = Number(seg.walkDistance) || 0;
-        var wDur = Number(seg.duration) || 0;
-        if (wd > 0 || wDur > 0) {
-          var we = document.createElement("span");
-          we.className = "route-plan-pill walk";
-          we.textContent = "步行" + (wd > 0 ? fmtWalk(wd) : "") +
-            (wDur > 0 ? " · " + Math.max(1, Math.round(wDur / 60)) + "分钟" : "");
-          segsBox.appendChild(we);
-        }
-        return;
-      }
+      if (!seg || seg.mode === "walk") return;
       if (!first) {
         var ar = document.createElement("span");
         ar.className = "route-plan-arrow";
-        ar.textContent = "›";
+        ar.textContent = "▶";
         segsBox.appendChild(ar);
       }
       first = false;
+      var isMetro = seg.mode === "metro";
       var pill = document.createElement("span");
-      pill.className = "route-plan-pill" + (seg.mode === "metro" ? " metro" : "");
-      var badge = document.createElement("span");
-      badge.className = "pill-badge";
-      badge.textContent = seg.mode === "metro" ? "地" : "公";
+      pill.className = "route-plan-pill" + (isMetro ? " metro" : "");
       var nm = document.createElement("span");
-      nm.textContent = seg.name || (seg.mode === "metro" ? "地铁" : "公交");
-      pill.appendChild(badge); pill.appendChild(nm);
+      var label = seg.name || (isMetro ? "地铁" : "公交");
+      if (isMetro) label = label.replace(/^地铁/, "");
+      nm.textContent = label;
+      pill.appendChild(nm);
+      if (isMetro) {
+        var col = routeMetroPillColor(seg.name);
+        pill.style.background = col;
+        pill.style.borderColor = col;
+        pill.style.color = "var(--c-fff)";
+      }
       segsBox.appendChild(pill);
     });
   }
@@ -16429,13 +16486,6 @@
         var card = document.createElement("div");
         card.className = "route-plan-card g-glass g-panel" + (idx === routePlacesState.selectedPlan ? " on" : "");
         card.setAttribute("data-plan-idx", String(idx));
-        var tagText = routePlanTagLabel(plan);
-        if (tagText) {
-          var tag = document.createElement("span");
-          tag.className = "route-plan-tag" + (/最快|直达/.test(tagText) ? " fast" : "");
-          tag.textContent = tagText;
-          card.appendChild(tag);
-        }
         var top = document.createElement("div");
         top.className = "route-plan-top route-plan-main";
         var time = document.createElement("span");
@@ -16444,11 +16494,8 @@
         time.textContent = dur > 0 ? fmtDuration(dur) : "—";
         var meta = document.createElement("span");
         meta.className = "route-plan-meta";
-        var bits = [];
-        if (Number(plan.transferCount) > 0) bits.push(Number(plan.transferCount) + "次换乘");
-        else bits.push(plan.cc === 1 || (plan.segments || []).some(function (x) { return x.mode !== "walk"; }) ? "直达" : "");
-        if (Number(plan.walkingDistance) > 0) bits.push("步行" + fmtWalk(Number(plan.walkingDistance)));
-        meta.textContent = bits.filter(Boolean).join(" · ");
+        var walkDist = Number(plan.walkingDistance) || 0;
+        meta.textContent = "🚶 " + (walkDist > 0 ? fmtWalk(walkDist).replace(/\s+/g, "") : "0米");
         top.appendChild(time); top.appendChild(meta);
         card.appendChild(top);
         var segs = document.createElement("div");
@@ -16462,19 +16509,20 @@
           live.className = "route-plan-live" +
             ((routePlacesState.liveByIdx && routePlacesState.liveByIdx[idx]) ? "" : " hidden");
           live.setAttribute("data-live-idx", String(idx));
-          var dot = document.createElement("span"); dot.className = "live-dot";
-          var lvText = document.createElement("span");
           var liveInfo = routePlacesState.liveByIdx && routePlacesState.liveByIdx[idx];
+          var lvLine = document.createElement("span");
+          lvLine.className = "live-line";
+          lvLine.textContent = firstRide.name || "首段";
+          var lvState = document.createElement("span");
+          lvState.className = "live-state";
           if (liveInfo) {
-            var liveTxt = routePlanLiveText(liveInfo);
-            lvText.appendChild(document.createTextNode((firstRide.name || "首段") + " "));
-            var b = document.createElement("b"); b.textContent = liveTxt;
-            lvText.appendChild(b);
-            lvText.appendChild(document.createTextNode(" · " + (firstRide.from || "上车站") + " 上车"));
-          } else {
-            lvText.textContent = (firstRide.name || "首段") + " · " + (firstRide.from || "上车站") + " 上车";
+            var b = document.createElement("b"); b.textContent = routePlanLiveText(liveInfo);
+            lvState.appendChild(b);
           }
-          live.appendChild(dot); live.appendChild(lvText);
+          var lvBoard = document.createElement("span");
+          lvBoard.className = "live-board";
+          lvBoard.textContent = "· 在 " + (firstRide.from || "上车站") + " 上车";
+          live.appendChild(lvLine); live.appendChild(lvState); live.appendChild(lvBoard);
           card.appendChild(live);
         }
         if (Number(plan.outOpTime) > 0 || plan.outOpTime === true) {
@@ -16729,13 +16777,16 @@
     var live = routePlanLiveText(info);
     if (!live) { row.classList.add("hidden"); return; }
     row.innerHTML = "";
-    var dot = document.createElement("span"); dot.className = "live-dot";
-    var txt = document.createElement("span");
-    txt.appendChild(document.createTextNode((seg.name || "首段") + " "));
+    var lvLine = document.createElement("span");
+    lvLine.className = "live-line"; lvLine.textContent = seg.name || "首段";
+    var lvState = document.createElement("span");
+    lvState.className = "live-state";
     var b = document.createElement("b"); b.textContent = live;
-    txt.appendChild(b);
-    txt.appendChild(document.createTextNode(" · " + (seg.from || "上车站") + " 上车"));
-    row.appendChild(dot); row.appendChild(txt);
+    lvState.appendChild(b);
+    var lvBoard = document.createElement("span");
+    lvBoard.className = "live-board";
+    lvBoard.textContent = "· 在 " + (seg.from || "上车站") + " 上车";
+    row.appendChild(lvLine); row.appendChild(lvState); row.appendChild(lvBoard);
     row.classList.remove("hidden");
   }
   async function routeLoadFirstLeg(plan, idx, seq) {
@@ -17031,6 +17082,117 @@
     card.appendChild(tl);
     body.appendChild(card);
   }
+  var routeDetailSheetState = { bound: false, dragging: false, potential: false,
+    startY: 0, startH: 0, height: 0, onHandle: false, bodyAtTop: true };
+  function routeDetailSheetBounds() {
+    var vh = (window && window.innerHeight) || 640;
+    return { vh: vh, min: Math.max(200, Math.round(vh * 0.30)),
+      half: Math.round(vh * 0.52), max: Math.round(vh * 0.94) };
+  }
+  function routeDetailSheetHeightNow() {
+    var sheet = $("routePlanDetailSheet");
+    if (routeDetailSheetState.height > 0) return routeDetailSheetState.height;
+    var b = routeDetailSheetBounds();
+    var h = sheet && sheet.style ? parseFloat(sheet.style.height) : 0;
+    return isFinite(h) && h > 0 ? h : b.half;
+  }
+  function routeDetailSheetSetHeight(h, animate) {
+    var sheet = $("routePlanDetailSheet");
+    if (!sheet) return;
+    var b = routeDetailSheetBounds();
+    h = Math.max(b.min, Math.min(b.max, Math.round(Number(h) || 0)));
+    sheet.style.height = h + "px";
+    if (sheet.classList) sheet.classList.toggle("dragging", !animate);
+    routeDetailSheetState.height = h;
+    routeMapState.lastRectSig = "";
+    routeMapSyncNative(false);
+    if (animate) {
+      setTimeout(function () {
+        if (!routePlacesState.detailOpen) return;
+        routeMapState.lastRectSig = "";
+        routeMapSyncNative(false);
+      }, 240);
+    }
+  }
+  function routeDetailSheetSnap() {
+    var b = routeDetailSheetBounds();
+    var h = routeDetailSheetHeightNow();
+    var target;
+    if (h >= (b.half + b.max) / 2) target = b.max;
+    else target = h >= (b.min + b.half) / 2 ? b.half : b.min;
+    routeDetailSheetSetHeight(target, true);
+  }
+  function routeBindDetailSheetDrag() {
+    if (routeDetailSheetState.bound) return;
+    var sheet = $("routePlanDetailSheet"), handle = $("routePlanDetailHandle"), bodyEl = $("routePlanDetailBody");
+    if (!sheet) return;
+    routeDetailSheetState.bound = true;
+    function start(y, target) {
+      if (!routePlacesState.detailOpen) return false;
+      var onHandle = !!(handle && (target === handle || (handle.contains && handle.contains(target))));
+      var atTop = !bodyEl || bodyEl.scrollTop <= 0;
+      if (!onHandle && !atTop) return false;
+      routeDetailSheetState.potential = true;
+      routeDetailSheetState.dragging = false;
+      routeDetailSheetState.onHandle = onHandle;
+      routeDetailSheetState.bodyAtTop = atTop;
+      routeDetailSheetState.startY = y;
+      routeDetailSheetState.startH = routeDetailSheetHeightNow();
+      return true;
+    }
+    function move(y, ev) {
+      var st = routeDetailSheetState;
+      if (!st.potential) return;
+      var dy = y - st.startY;
+      if (!st.dragging) {
+        if (Math.abs(dy) < 8) return;
+        var b = routeDetailSheetBounds();
+        if (dy > 0) {
+          /* 向下滑：收起卡片；已在最小高度则把滚动交还内容 */
+          if (!st.onHandle && !st.bodyAtTop) { st.potential = false; return; }
+          if (st.startH <= b.min + 2) { st.potential = false; return; }
+        } else {
+          /* 向上滑：展开卡片；已整页则把滚动交还内容 */
+          if (st.startH >= b.max - 2) { st.potential = false; return; }
+        }
+        st.dragging = true;
+        if (sheet.classList) sheet.classList.add("dragging");
+      }
+      routeDetailSheetSetHeight(st.startH - dy, false);
+      if (ev && ev.cancelable && ev.preventDefault) ev.preventDefault();
+    }
+    function finish() {
+      var st = routeDetailSheetState;
+      if (!st.potential) return;
+      var was = st.dragging;
+      st.potential = false;
+      st.dragging = false;
+      if (sheet.classList) sheet.classList.remove("dragging");
+      if (was) {
+        var b = routeDetailSheetBounds();
+        var h = routeDetailSheetHeightNow();
+        var target = h >= (b.half + b.max) / 2 ? b.max : (h >= (b.min + b.half) / 2 ? b.half : b.min);
+        routeDetailSheetSetHeight(target, true);
+      }
+    }
+    sheet.addEventListener("touchstart", function (ev) {
+      if (!ev.touches || ev.touches.length !== 1) return;
+      start(ev.touches[0].clientY, ev.target);
+    }, { passive: true });
+    sheet.addEventListener("touchmove", function (ev) {
+      if (!ev.touches || ev.touches.length !== 1) return;
+      move(ev.touches[0].clientY, ev);
+    }, { passive: false });
+    sheet.addEventListener("touchend", finish, { passive: true });
+    sheet.addEventListener("touchcancel", finish, { passive: true });
+    /* 鼠标/点击手柄也可切换半屏与整页 */
+    if (handle) handle.addEventListener("click", function () {
+      if (!routePlacesState.detailOpen) return;
+      var b = routeDetailSheetBounds();
+      var h = routeDetailSheetHeightNow();
+      routeDetailSheetSetHeight(h >= b.max - 20 ? b.half : b.max, true);
+    });
+  }
   function routeOpenPlanDetailPage(idx) {
     var page = $("routePlanDetailPage"), body = $("routePlanDetailBody");
     if (!page || !body) return;
@@ -17040,13 +17202,26 @@
     renderRoutePlanDetailInto(body, idx, plans, routeState.dest, routeState.origin);
     routePlacesState.detailOpen = true;
     routePlacesState.detailIdx = idx;
+    if (document.body && document.body.classList) document.body.classList.add("route-detail-open");
     page.classList.remove("hidden");
+    routeBindDetailSheetDrag();
+    routeDetailSheetSetHeight(routeDetailSheetBounds().half, false);
+    if (body.scrollTop) body.scrollTop = 0;
     routeRefreshMapTouch();
   }
   function closeRoutePlanDetailPage() {
     var page = $("routePlanDetailPage");
     if (page) page.classList.add("hidden");
     routePlacesState.detailOpen = false;
+    if (document.body && document.body.classList) document.body.classList.remove("route-detail-open");
+    var sheet = $("routePlanDetailSheet");
+    if (sheet) {
+      if (sheet.classList) { sheet.classList.remove("dragging"); }
+      sheet.style.height = "";
+    }
+    routeDetailSheetState.height = 0;
+    routeDetailSheetState.potential = false;
+    routeDetailSheetState.dragging = false;
     routeRefreshMapTouch();
   }
 
@@ -17712,11 +17887,6 @@
     if (routeLocateBtn) routeLocateBtn.onclick = routeLocateMe;
     var detailBack = $("routePlanDetailBack");
     if (detailBack) detailBack.onclick = closeRoutePlanDetailPage;
-    var detailMapBtn = $("routePlanDetailMapBtn");
-    if (detailMapBtn) detailMapBtn.onclick = function () {
-      closeRoutePlanDetailPage();
-      if (typeof routeSheetSetCollapsed === "function") routeSheetSetCollapsed(true);
-    };
     var searchIcon = $("routeSearchIcon");
     if (searchIcon) {
       var openFromIcon = function (ev) {

@@ -95,20 +95,22 @@ try {
   assert.equal(d.getElementById('routePlacePickerResults').classList.contains('hidden'), true, '结果显示时隐藏空搜索区');
   const firstCard = d.querySelector('#routePlanResults .route-plan-card');
   const txt = firstCard.textContent;
-  assert.match(txt, /最快/, '方案卡应显示服务端 tag');
   assert.match(txt, /30 分钟/, '时间短策略应把最短方案排最前');
-  assert.match(txt, /直达/, '直达方案应显示直达');
-  assert.match(txt, /45路/, '方案卡应显示线路胶囊');
+  assert.match(txt, /🚶\s*160米/, '方案卡应显示步行距离');
+  assert.match(txt, /45路/, '方案卡应显示蓝色公交线路胶囊');
+  assert.ok(!firstCard.querySelector('.route-plan-tag'), '方案卡不再显示 tag 小标签');
   const secondCard = d.querySelectorAll('#routePlanResults .route-plan-card')[1];
   const txt2 = secondCard.textContent;
-  assert.match(txt2, /换乘少/, '第二张方案卡应显示服务端 tag');
   assert.match(txt2, /40 分钟/, '第二张方案卡应显示总时长');
-  assert.match(txt2, /1次换乘/, 'cc=2 应显示 1 次换乘');
-  assert.match(txt2, /16路/ , '第二张方案卡应显示线路胶囊');
-  assert.match(txt2, /地铁1号线/, '第二张方案卡应显示地铁线路');
+  assert.match(txt2, /🚶\s*320米/, '第二张方案卡应显示步行距离');
+  assert.match(txt2, /16路/ , '第二张方案卡应显示公交线路胶囊');
+  assert.match(txt2, /1号线/, '第二张方案卡应显示地铁线路胶囊');
+  assert.ok(!/地铁1号线/.test(txt2), '地铁胶囊应像图二一样省略「地铁」前缀');
   const live = secondCard.querySelector('.route-plan-live');
   assert.ok(live && !live.classList.contains('hidden') && /16路/.test(live.textContent) && /武侯祠/.test(live.textContent),
-    '首段实时到站应回填线路/站名：' + (live && live.textContent));
+    '首段实时信息应回填到浅蓝信息框：' + (live && live.textContent));
+  assert.ok(live.querySelector('.live-state b') && live.querySelector('.live-board'),
+    '浅蓝信息框应分线路名/实时到站/上车站');
   assert.equal(transitPayloads[0].strategy, '0', '默认策略应请求 strategy=0 时间短');
 
   /* 切换策略 */
@@ -136,6 +138,14 @@ try {
   card16.click();
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(d.getElementById('routePlanDetailPage').classList.contains('hidden'), false, '应打开方案详情页');
+  assert.equal(d.body.classList.contains('route-detail-open'), true, '方案详情应切换为地图页模式');
+  const detailSheet = d.getElementById('routePlanDetailSheet');
+  assert.ok(detailSheet && d.getElementById('routePlanDetailHandle'), '方案详情应有可拖动卡片与拖动手柄');
+  const sheetH0 = parseFloat(detailSheet.style.height) || 0;
+  assert.ok(sheetH0 > 0, '方案卡片默认应处于半屏高度');
+  d.getElementById('routePlanDetailHandle').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok((parseFloat(detailSheet.style.height) || 0) > sheetH0, '点击/拖动卡片可展开覆盖整页');
   assert.match(d.querySelector('#routePlanDetailBody .route-plan-pager-title').textContent, /方案 2 \/ 2/);
   assert.match(d.getElementById('routePlanDetailBody').textContent, /A口 进 · B口 出/);
   assert.match(d.getElementById('routePlanDetailBody').textContent, /或 45路/);
@@ -149,6 +159,7 @@ try {
 
   /* 短距离答案 99：展示步行/骑行卡 */
   d.getElementById('routePlanDetailBack').click();
+  assert.equal(d.body.classList.contains('route-detail-open'), false, '返回后退出地图详情模式');
   transitMode = 'short';
   d.querySelector('#routeStrategies [data-st="0"]').click();
   await new Promise((r) => setTimeout(r, 350));
