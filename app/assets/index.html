@@ -15898,6 +15898,8 @@
   var dmapVehiclesOpen = false;
   /* 原生高德地图铺在 WebView 下面；切到全屏大地图时让 WebView 变透明，露出矢量底图。 */
   function lineMapSetNativeBackdrop(on) {
+    /* 导航页期间线路详情在下层：不要动导航页使用的透明背景 */
+    if (typeof navPageOpen !== "undefined" && navPageOpen) return;
     on = Boolean(on) && MapService.supports("backdrop");
     if (lineMapNativeBackdropOn === on) return;
     lineMapNativeBackdropOn = on;
@@ -15983,10 +15985,11 @@
         routeMapSyncNative(true);
       } catch (e) {}
     } else if (typeof view !== "undefined" && view && view.name === "detail") {
-      /* 从线路详情进导航：关闭后恢复线路地图（小地图/大地图） */
+      /* 从线路详情进导航：关闭后恢复线路地图（小地图/大地图）并恢复详情刷新 */
       try {
         lineMapNativeVisible = false;
         lineMapNativeRectSig = "";
+        if (typeof startDetailAutoRefresh === "function") startDetailAutoRefresh();
         if (typeof requestAnimationFrame === "function") {
           requestAnimationFrame(function () { syncLineMapNativeRect(); });
         } else syncLineMapNativeRect();
@@ -19547,6 +19550,7 @@
     var origin = navOriginPoint();
     var me = origin;
     navPageOpen = true;
+    if (typeof stopDetailAutoRefresh === "function") stopDetailAutoRefresh();
     page.classList.remove("hidden");
     page.classList.toggle("searchMode", !destPoint);
     if (document.body && document.body.classList) document.body.classList.add("nav-page-open");
@@ -20039,6 +20043,7 @@
       interactive: detailMapBigOpen && !vehOpen };
   }
   function hideLineMapNative() {
+    if (typeof navPageOpen !== "undefined" && navPageOpen) return;
     MapService.hide();
     lineMapNativeVisible = false;
     lineMapNativeRectSig = "";
@@ -20066,6 +20071,7 @@
     syncLineMapNativeRect();
   }
   function syncLineMapNativeRect() {
+    if (typeof navPageOpen !== "undefined" && navPageOpen) return;
     if (!lineMapNativeAvailable()) return;
     var rect = lineMapVisibleRect();
     if (!rect) { hideLineMapNative(); return; }
@@ -20082,6 +20088,7 @@
     }
   }
   function scheduleLineMapNativeRect() {
+    if (typeof navPageOpen !== "undefined" && navPageOpen) return;
     if (!lineMapNativeAvailable()) return;
     if (lineMapRectPending) return;
     lineMapRectPending = true;
@@ -20916,6 +20923,7 @@
     if (lineMapNativeAvailable()) scheduleLineMapNativeRect();
   }
   function renderLineMap(opts) {
+    if (typeof navPageOpen !== "undefined" && navPageOpen) return;
     var card = $("dmapCard");
     if (!card) return;
     bindLineMapControls();

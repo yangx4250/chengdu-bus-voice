@@ -56,6 +56,10 @@ assert.ok(/setTimeout\(function \(\) \{[\s\S]{0,300}navNativeSync\(navState\)/.t
 assert.ok(html.includes('routeLoadPlanSegmentsLive') && html.includes('routePlacesState.liveBySeg') &&
   html.includes('routeFetchSegmentLive') && html.includes('appendPreferredArrival(rowsBox, group, a, pref)'),
   '方案详情各段应加载实时/下一班时间，首页应保留详情页换向后选择的方向');
+assert.ok(html.includes('function lineMapSetNativeBackdrop(on) {\n    /* 导航页期间线路详情在下层') &&
+  html.includes('if (typeof navPageOpen !== "undefined" && navPageOpen) return;\n    var card = $("dmapCard");') &&
+  html.includes('if (typeof navPageOpen !== "undefined" && navPageOpen) return;\n    if (!lineMapNativeAvailable()) return;'),
+  '导航页期间线路详情刷新不得关闭导航地图背景/隐藏地图');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }
