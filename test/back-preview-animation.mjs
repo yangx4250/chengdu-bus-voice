@@ -12,7 +12,7 @@ const goBack = (html.match(/function goBack\(\) \{[\s\S]*?\n  \}/) || [''])[0];
 assert.ok(goBack.includes('viewStack.pop()') && goBack.includes('showView(next'), 'goBack 仍应按栈返回');
 const bh = (html.match(/function backHandler\(\) \{[\s\S]*?\n  \}/) || [''])[0];
 for (const token of ['optSheetOpen', 'rideSheetOpen', 'metroSheetOpen', 'metroCityMenuOpen',
-                     'timetableModalOpen', 'detailHistory', 'navPickOpen', 'cityPickerOpen',
+                     'timetableModalOpen', 'detailHistory', 'cityPickerOpen',
                      'backFromDiag']) {
   assert.ok(bh.includes(token), 'backHandler 分支缺失 ' + token);
 }

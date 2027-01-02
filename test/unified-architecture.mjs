@@ -18,6 +18,17 @@ for (const token of [
 ]) {
   assert.ok(html.includes(token), '统一架构缺失：' + token);
 }
+/* 性能与内存护栏：定位点缓存、后台定时器可见性保护、关闭页面释放大 DOM、旧弹层已删除 */
+assert.ok(html.includes('routeDetailLive.sig') && html.includes('if (!force && sig === routeDetailLive.sig) return'),
+  '详情定位点应命中签名缓存，避免每 5 秒重建 DOM');
+assert.ok(/lineMapOverlayTimer = setInterval\(function \(\) \{[\s\S]{0,160}document\.hidden/.test(html),
+  '地图覆盖检测定时器应在页面不可见时跳过');
+assert.ok(/routeOpenLineDetail\(opts\) \{[\s\S]{0,120}routeDetailStopLiveTracking\(\)/.test(html),
+  '进入线路详情时应停止下层方案详情的定位刷新');
+for (const token of ['body.innerHTML = ""', 'routeDetailLive.sig = ""']) {
+  assert.ok(html.includes(token), '关闭页面/详情时应释放大块 DOM 与定位缓存');
+}
+assert.ok(!/id="dnavpick"/.test(html) && !/var navPickOpen /.test(html), '旧第三方导航选择页应已删除');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }
