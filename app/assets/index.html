@@ -9172,6 +9172,36 @@
   })();
   window.cdBusLocationHub = LocationHub;
 
+  /* 所有地图页定位按钮统一行为：先按当前定位回中，再强制重新定位，成功后再次回中 */
+  var MapLocate = (function () {
+    function run(apply, opts) {
+      opts = opts || {};
+      var fn = typeof apply === "function" ? apply : function () {};
+      var hadApplied = false;
+      function useFix(fx) {
+        if (!fx) return false;
+        try {
+          var ok = fn(fx) !== false;
+          if (ok) hadApplied = true;
+          return ok;
+        } catch (e) { return false; }
+      }
+      useFix(LocationHub.current());
+      return Promise.resolve(LocationHub.refresh(opts.timeout || 3500)).catch(function () { return false; })
+        .then(function () {
+          var fresh = LocationHub.current();
+          if (fresh && useFix(fresh)) {
+            if (typeof opts.ok === "function") { try { opts.ok(); } catch (e) {} }
+            return true;
+          }
+          if (!hadApplied && typeof opts.fail === "function") { try { opts.fail(); } catch (e) {} }
+          return hadApplied;
+        });
+    }
+    return { run: run };
+  })();
+  window.cdBusMapLocate = MapLocate;
+
   /* 地图视口统一构造：所有页面用同一个矩形结构，避免漏传触控避让区 */
   var MapViewport = (function () {
     function boxOf(el, vw, vh) {
@@ -18833,12 +18863,15 @@
   }
   function routeMapPickLocateMe() {
     if (!routeMapPickState.open) return;
-    var fx = state.fix;
-    if (!fx || !routePlaceValidCoord(fx.lat, fx.lng)) { showToast("还没定位到当前位置", true); return; }
-    var g = wgs84ToGcj02(Number(fx.lat), Number(fx.lng));
-    if (!g) { showToast("定位转换失败", true); return; }
-    routeMapPickSyncNative({ lat: g.lat, lng: g.lng }, 17);
-    routeMapPickScheduleAddress({ lat: g.lat, lng: g.lng });
+    MapLocate.run(function (fx) {
+      if (!routeMapPickState.open || !fx || !routePlaceValidCoord(fx.lat, fx.lng)) return false;
+      var g = wgs84ToGcj02(Number(fx.lat), Number(fx.lng));
+      if (!g) return false;
+      routeMapPickState.center = { lat: g.lat, lng: g.lng };
+      routeMapPickSyncNative({ lat: g.lat, lng: g.lng }, 17);
+      routeMapPickScheduleAddress({ lat: g.lat, lng: g.lng });
+      return true;
+    }, { fail: function () { Feedback.toast("还没定位到当前位置", true); } });
   }
   window.cdBusDetailMapCenter = function (lat, lng) {
     MapEventBus.emit("center", { lat: lat, lng: lng });
@@ -19022,18 +19055,17 @@
     routeMapSyncNative(false);
   }
   function routeLocateMe() {
-    var fx = state.fix || (typeof loadLastFix === "function" ? loadLastFix() : null);
-    if (!fx || !routePlaceValidCoord(fx.lat, fx.lng)) {
-      showToast("还没定位到当前位置", true);
-      return;
-    }
-    var g = wgs84ToGcj02(Number(fx.lat), Number(fx.lng));
-    if (!g) { showToast("定位转换失败", true); return; }
-    routeMapState.center = { lat: g.lat, lng: g.lng };
-    routeMapState.zoom = 16;
-    routeMapState.seq = (routeMapState.seq || 0) + 1;
-    routeMapState.lastRectSig = "";
-    routeMapSyncNative(true);
+    MapLocate.run(function (fx) {
+      if (!fx || !routePlaceValidCoord(fx.lat, fx.lng)) return false;
+      var g = wgs84ToGcj02(Number(fx.lat), Number(fx.lng));
+      if (!g) return false;
+      routeMapState.center = { lat: g.lat, lng: g.lng };
+      routeMapState.zoom = 16;
+      routeMapState.seq = (routeMapState.seq || 0) + 1;
+      routeMapState.lastRectSig = "";
+      routeMapSyncNative(true);
+      return true;
+    }, { fail: function () { Feedback.toast("还没定位到当前位置", true); } });
   }
   function routeOpenLineDetail(opts) {
     routeDetailStopLiveTracking();
@@ -20470,13 +20502,8 @@
       st.zoom = Math.max(16, st.zoom || 15);
       return true;
     };
-    /* 先用现有定位立即回中，再后台重新定位一次，回来后修正 */
-    apply();
-    if (typeof relocate === "function") {
-      try {
-        Promise.resolve(relocate(3500)).then(function () { apply(); }).catch(function () {});
-      } catch (e) {}
-    }
+    /* 统一行为：先用现有定位回中，再重新定位并在返回后再次对中 */
+    MapLocate.run(apply, { timeout: 3500 });
   }
   function lineMapLocateVehicle() {
     if (!detailMapBigOpen) {
@@ -20724,10 +20751,7 @@
         }
         navRenderMap(navState);
       };
-      apply();
-      if (typeof relocate === "function") {
-        try { Promise.resolve(relocate(3500)).then(apply).catch(function () {}); } catch (e) {}
-      }
+      MapLocate.run(apply, { timeout: 3500 });
       return;
     }
     lineMapFocusMyLocation();

@@ -6,6 +6,7 @@ const html = fs.readFileSync(new URL('../app/assets/index.html', import.meta.url
 /* 统一基础模块：定位 / 地图视口 / 底部卡片手势 / 弹窗 / 地点选择 / 本地存储 / 地图事件 / 图标 / 提示 */
 for (const token of [
   'var LocationHub = (function ()', 'window.cdBusLocationHub = LocationHub;',
+  'var MapLocate = (function ()', 'MapLocate.run(function (fx)', 'MapLocate.run(apply',
   'LocationHub.subscribe(function ()', 'LocationHub.refresh(4000)', 'window.cdBusLocationHub.notify()',
   'var MapViewport = (function ()', 'MapViewport.full(vw, vh, {', 'MapViewport.build(vw, vh, r, {',
   'var BottomSheet = (function ()', 'BottomSheet.attach({', 'BottomSheet.swipe({',
