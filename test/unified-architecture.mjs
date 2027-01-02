@@ -30,6 +30,9 @@ for (const token of ['body.innerHTML = ""', 'routeDetailLive.sig = ""']) {
   assert.ok(html.includes(token), '关闭页面/详情时应释放大块 DOM 与定位缓存');
 }
 assert.ok(!/id="dnavpick"/.test(html) && !/var navPickOpen /.test(html), '旧第三方导航选择页应已删除');
+assert.ok(/body\.nav-page-open\.nav-native-map #rideSheet \{ display: none !important; \}/.test(html) &&
+  !/nav-page-open\.nav-native-map #rideSheet,\s*\n\s*\.navm-route-line/.test(html),
+  '导航页原生地图模式必须隐藏下层页面（含方案详情/去哪儿）');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }
