@@ -2021,7 +2021,9 @@
   .favfoldchip { display: inline-flex; align-items: center; padding: 3px 9px;
     border-radius: var(--radius-999); background: var(--glass-surface);
     border: 1px solid var(--glass-border); color: var(--text);
-    font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; }
+    font-size: var(--fs-sm); font-weight: 700; line-height: 1.35;
+    font-family: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .favfoldchip:active { opacity: .65; }
   html[data-mode="dark"] .favfoldchip { background: var(--glass-dark);
     border-color: var(--glass-dark-edge); color: var(--text); }
   .favcard { position: relative; min-width: 0; cursor: pointer; }
@@ -14321,9 +14323,28 @@
       foldSummary.className = "favfoldsum";
       foldSummary.style.display = foldOpen ? "none" : "";
       lineFavs.slice(showCount, showCount + 5).forEach(function (fav) {
-        var chip = document.createElement("span");
+        var chip = document.createElement("button");
+        chip.type = "button";
         chip.className = "favfoldchip";
         chip.textContent = luName(fav.lineName || "");
+        chip.onclick = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          var pref = getLineDirPref(fav.lineName);
+          var lineId = (pref && pref.lineId) || fav.lineId;
+          if (!lineId) return;
+          var fx1 = state.fix || {};
+          openDetail({
+            lineId: lineId,
+            routeDirId: (pref && pref.routeDirId) || fav.routeDirId || "",
+            lineName: fav.lineName,
+            stationId: fav.stationId || null,
+            stationName: fav.stationName || "",
+            fromOrder: fav.order || 0,
+            nearLat: fx1.lat,
+            nearLng: fx1.lng,
+            title: luName(fav.lineName) + (fav.stationName ? " · " + fav.stationName : "")
+          });
+        };
         foldSummary.appendChild(chip);
       });
       box.appendChild(foldSummary);

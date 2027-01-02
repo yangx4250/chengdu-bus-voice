@@ -63,6 +63,8 @@ assert.ok(html.includes('function lineMapSetNativeBackdrop(on) {\n    /* 导航�
 assert.ok(html.includes('favfoldsum') && html.includes('favfoldchip') &&
   html.includes('lineFavs.slice(showCount, showCount + 5)'),
   '收藏线路折叠时应显示被收起的线路号行，最多 5 个');
+assert.ok(html.includes('chip.className = "favfoldchip"') && html.includes('openDetail({\n            lineId: lineId,'),
+  '折叠线路小胶囊应可点击进入线路详情');
 for (const id of ['cityPicker', 'elderStationPicker', 'metroCityMenu', 'metroSheet', 'optSheet', 'rideSheet', 'setSub']) {
   assert.ok(new RegExp('AppNav\\.register\\("' + id + '"').test(html), '剩余弹层未接入 AppNav：' + id);
 }
