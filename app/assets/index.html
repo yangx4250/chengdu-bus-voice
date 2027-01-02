@@ -8796,14 +8796,22 @@
    */
   /* 站点卡线路展开状态（按站点缓存，30 秒自动刷新不丢失） */
   var stopExpand = {};
+  function stopExpandKey(stop) {
+    if (!stop) return "";
+    return String(stop.stationId || stop.physicalStId || stop.stationName || stop.name || "");
+  }
   function buildGroups(stops) {
     /* 车来了同款：只有离我最近的站（列表第一个）自动展开线路，
        其余站点的线路默认收起，点「展开 ▾」才铺开。 */
     return (stops || []).map(function (stop, i) {
+      var expandKey = stopExpandKey(stop);
+      var wasExpanded = i === 0 ? (stopExpand[expandKey] !== false) : Boolean(stopExpand[expandKey]);
+      /* 已经展开过的站点固定记住「展开」，列表刷新/从详情页返回即使顺序变了也不自动收起 */
+      if (wasExpanded) stopExpand[expandKey] = true;
       var g = {
         name: stop.name || "",
         distance: stop.distanceMeters,
-        _expanded: i === 0 ? (stopExpand[stop.stationId] !== false) : Boolean(stopExpand[stop.stationId]),
+        _expanded: wasExpanded,
         lat: stop.lat,
         lng: stop.lng,
         namesakeStSize: Number(stop.namesakeStSize) || 0,
@@ -8940,7 +8948,7 @@
       var expandEl = card.querySelector ? card.querySelector(".expandBtn") : null;
       var toggleExpand = function () {
         group._expanded = !group._expanded;
-        stopExpand[group.stationId] = group._expanded;
+        stopExpand[stopExpandKey(group)] = group._expanded;
         if (expandEl) {
           expandEl.dataset.state = group._expanded ? "on" : "off";
           expandEl.textContent = group._expanded ? "收起 ▴" : "展开 ▾";
