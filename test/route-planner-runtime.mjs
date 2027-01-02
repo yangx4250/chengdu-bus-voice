@@ -177,12 +177,30 @@ try {
   assert.ok(d.querySelector('#routePlanDetailBody .cl-ride-rail'), '站点节点应位于时间轴左侧');
   assert.ok(d.querySelector('#routePlanDetailBody .cl-nextbox'), '公交段应有最近一班信息框');
   assert.match(d.getElementById('routePlanDetailBody').textContent, /A口 进 · B口 出/);
-  assert.match(d.getElementById('routePlanDetailBody').textContent, /或 45路/);
+  assert.match(d.getElementById('routePlanDetailBody').textContent, /或\s*45路/);
   const stopsBtn = d.querySelector('#routePlanDetailBody .route-stops-toggle');
   assert.ok(stopsBtn, '公交段应提供展开站点按钮');
   stopsBtn.click();
   assert.ok(d.querySelector('#routePlanDetailBody .route-stops-list') && !d.querySelector('#routePlanDetailBody .route-stops-list').classList.contains('hidden'),
     '点击后应展开站点列表');
+  assert.ok(d.querySelectorAll('#routePlanDetailBody .cl-stop-row').length >= 1, '展开后应逐站竖排显示');
+  const walkNavBtn = d.querySelector('#routePlanDetailBody .cl-walk-nav');
+  assert.ok(walkNavBtn && /步行导航/.test(walkNavBtn.textContent), '步行入口应显示为步行导航');
+  walkNavBtn.click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(d.getElementById('navPage').classList.contains('hidden'), false, '点步行导航应进入导航页');
+  d.getElementById('navBack').click();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(d.getElementById('navPage').classList.contains('hidden'), true, '导航页返回');
+  assert.equal(d.getElementById('routePlanDetailPage').classList.contains('hidden'), false, '导航页返回应回到方案详情地图页');
+  assert.ok(d.querySelector('#routePlanDetailBody .cl-summary-time'), '返回后方案详情内容应保留');
+  const altMore = d.querySelector('#routePlanDetailBody .cl-alt-more');
+  assert.ok(altMore, '有多线路时应显示「或 xx路」切换入口');
+  altMore.click();
+  assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), false, '点击多线路应打开选择乘坐车次面板');
+  assert.ok(d.querySelectorAll('#routeRideChoiceList .cl-choice-item').length >= 2, '选择车次面板应列出当前线路与备选线路');
+  d.getElementById('routeRideChoiceClose').click();
+  assert.equal(d.getElementById('routeRideChoiceModal').classList.contains('hidden'), true, '关闭选择车次面板');
 
   /* 短距离答案 99：展示步行/骑行卡 */
   d.getElementById('routePlanDetailBack').click();
