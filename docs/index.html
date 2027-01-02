@@ -262,7 +262,7 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
     <div>
       <div class="eyebrow">REAL-TIME BUS TRACKING</div>
       <h1>下一班车，<br><span class="soft">几分钟后到。</span></h1>
-      <p class="lead">公交来了，全国 767 城实时公交到站查询。上车提醒叫你、下车提醒、去哪儿换乘规划、乘车码一步直达——把等车的焦虑留给过去。</p>
+      <p class="lead">公交来了，全国 767 城实时公交到站查询。上车提醒叫你、下车提醒、去哪儿换乘规划、应用内步行导航、乘车码一步直达——把等车的焦虑留给过去。</p>
       <div class="cta-row">
         <button id="dl" class="cta" type="button">
           <span class="spinner" aria-hidden="true"></span><span class="ic dl-ic" aria-hidden="true">↓</span>
@@ -318,6 +318,7 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
       <div class="fcard reveal"><div class="ico">🔔</div><h3>上车提醒叫你</h3><p>盯住某条线某个站，10 分钟 / 5 分钟 / 2 站 / 到站分段播报，锁屏后台照样响。</p></div>
       <div class="fcard reveal"><div class="ico">⬇️</div><h3>下车提醒</h3><p>选好下车站，靠定位判断到站，提前和到站都会语音提醒，坐过站不存在。</p></div>
       <div class="fcard reveal"><div class="ico">🧭</div><h3>去哪儿</h3><p>地点搜索 + 公交地铁换乘规划，少换乘 / 少步行 / 公交优先 / 地铁优先一键切换。</p></div>
+      <div class="fcard reveal"><div class="ico">🚶</div><h3>应用内导航</h3><p>步行段不用跳转第三方地图：应用内直接规划步行路线，地图查看全程、剩余时间和距离，支持缩放与回到我的位置；点「开始导航」后按实时位置和方向逐步引导。</p></div>
       <div class="fcard reveal"><div class="ico">🚇</div><h3>地铁线路图</h3><p>成都实时列车位置，天津 / 武汉 / 成都 / 合肥官方线路图双指缩放，点站看首末班与出口。</p></div>
       <div class="fcard reveal"><div class="ico">🎫</div><h3>乘车码</h3><p>支付宝 / 天府通 / 城市通，默认或每次询问；桌面长按图标直达乘车码。</p></div>
       <div class="fcard reveal"><div class="ico">🗣️</div><h3>语音播报</h3><p>到站信息中文播报，手动点一下就读当前站；上车提醒和下车提醒也有语音。</p></div>
@@ -361,11 +362,11 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
     <div class="sect-head reveal">
       <div class="eyebrow">PREVIEW</div>
       <h2>实机界面预览</h2>
-      <p>同一页面左右对照浅色与深色，左右滑动查看 11 个场景。</p>
+      <p>同一页面左右对照浅色与深色，左右滑动查看 12 个场景。</p>
     </div>
     <div class="swipe-hint" aria-hidden="true">
       <span class="swipe-arrow left">←</span>
-      <span>左右滑动，查看 11 组浅色 / 深色界面</span>
+      <span>左右滑动，查看 12 组浅色 / 深色界面</span>
       <span class="swipe-arrow right">→</span>
     </div>
     <div class="shots">
@@ -420,6 +421,13 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
       </figure>
       <figure class="shot pair reveal">
         <div class="pair-grid">
+          <div class="pane"><img src="./shots/nav-light.jpg" alt="公交来了应用内步行导航：路线、剩余时间与距离（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
+          <div class="pane"><img src="./shots/nav-dark.jpg" alt="公交来了应用内步行导航：路线、剩余时间与距离（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
+        </div>
+        <figcaption>应用内导航 · 浅色 / 深色</figcaption>
+      </figure>
+      <figure class="shot pair reveal">
+        <div class="pair-grid">
           <div class="pane"><img src="./shots/city-light.jpg" alt="公交来了全国城市切换（浅色模式）" loading="lazy"><span class="badge light">浅色</span></div>
           <div class="pane"><img src="./shots/city-dark.jpg" alt="公交来了全国城市切换（深色模式）" loading="lazy"><span class="badge dark">深色</span></div>
         </div>
@@ -461,6 +469,7 @@ footer .links { display: flex; gap: 18px; justify-content: center; margin-bottom
       <div class="qa reveal"><b>iOS 版怎么装？</b><p>iOS 提供未签名 IPA，需自签或使用巨魔（TrollStore）安装。下载按钮会自动获取最新 IPA。</p></div>
       <div class="qa reveal"><b>到站数据从哪里来？</b><p>实时到站来自车来了 / 掌上公交 / 月城公交等公开接口，地铁站点来自 OpenStreetMap，首末班来自成都轨道集团官网。到站时间为算法预测，仅供参考。</p></div>
       <div class="qa reveal"><b>锁屏后上车提醒还会响吗？</b><p>会。上车提醒和下车提醒由前台服务驱动，锁屏也能播报；建议在系统设置里允许本应用后台运行并关闭电池优化（App 内有品牌专属引导）。</p></div>
+      <div class="qa reveal"><b>应用内步行导航怎么用？</b><p>在「去哪儿」规划结果里点步行段的「步行导航」，或在线路详情点「导航」，会直接进入应用内导航页。规划态显示地图路线、预计时间与距离，支持缩放和回到我的位置；点「开始导航」后进入实时引导，顶部显示下一步转向提示，底部显示剩余时间与距离，并同步到状态栏 / 灵动岛。</p></div>
       <div class="qa reveal"><b>我的城市有覆盖吗？</b><p>全国 767 城，四川 21 个市州全覆盖。打开 App 左上角城市按钮即可搜索切换；定位到未覆盖城市会给出说明。</p></div>
     </div>
   </section>
